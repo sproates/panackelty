@@ -11,4 +11,11 @@ VMCrawlRegistry *vm_crawl_registry_claim(const VM *, Value *, size_t requests, c
 bool vm_crawl_registry_take(VMCrawlRegistry *, Function **, Value **);
 void vm_crawl_registry_commit(VMCrawlRegistry *);
 void vm_crawl_registry_close(VMCrawlRegistry *);
+
+/* Shared by pages/callbacks in one crawl; owned by its run/schedule. */
+typedef struct VMCrawlPacing VMCrawlPacing;
+VMCrawlPacing *vm_crawl_pacing_create(void);
+void vm_crawl_pacing_destroy(VMCrawlPacing *);
+void vm_crawl_pacing_close(VMCrawlPacing *);
+Value *vm_crawl_pacing_call(VM *, Value **, VMSchemaHandle *);
 #endif

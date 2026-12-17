@@ -116,6 +116,7 @@ main(): Void {
     Expected("process_run_isolated_async", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], "Result[ProcessOutput,HostError]", [NativeOwner("process/async.panack", "run")], true, false),
     Expected("host_sleep", ["Duration"], "Result[Unit,HostError]", [NativeOwner("time.panack", "sleep"), NativeOwner("host.panack", "sleep")], false, false),
     Expected("instant_now", [], "Result[Instant,ClockError]", [NativeOwner("time.panack", "now")], false, false),
+    Expected("crawl_pace_async", ["Str", "Nat"], "Result[Nat,Str]", [NativeOwner("internal/crawl/async.panack", "pace")], true, false),
     Expected("host_sleep_async", ["Duration"], "Result[Unit,HostError]", [NativeOwner("time/async.panack", "sleep")], true, false),
     Expected("instant_now_async", [], "Result[Instant,ClockError]", [NativeOwner("time/async.panack", "now")], true, false),
     Expected("environment_get", ["Str"], "Str", [NativeOwner("environment.panack", "get")], false, false),
@@ -201,7 +202,7 @@ main(): Void {
   }
   contracts = native_contracts()
   first = native_contract("http_stream_open_typed").value_or(contracts[0])
-  results = results.append(testing.expect("closed inventory", contracts.len() == 129 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 130 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
     !native_known("worker_unknown") && !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_unknown"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
@@ -510,6 +511,7 @@ pure specialised_tests(): [testing.TestResult] {
     ExpectedMetadata("process_run_isolated_async", 7, true, false, true, true, false),
     ExpectedMetadata("host_sleep", 1, true, false, false, true, false),
     ExpectedMetadata("instant_now", 0, true, false, false, true, false),
+    ExpectedMetadata("crawl_pace_async", 2, true, false, true, true, false),
     ExpectedMetadata("host_sleep_async", 1, true, false, true, true, false),
     ExpectedMetadata("instant_now_async", 0, true, false, true, true, false),
     ExpectedMetadata("environment_get", 1, true, false, false, true, false),

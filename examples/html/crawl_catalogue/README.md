@@ -17,7 +17,8 @@ processing request per category. Another category would use a different explicit
 context key and preserve its own processing intent. Duplicate admission does not
 replace the first context or imply that processing succeeded.
 
-The example uses a bounded GET policy, follows only same-origin product links,
+The example prepares robots rules as `Panackelty`, spaces requests to each origin
+by at least 100 ms at admission, and follows only same-origin product links,
 follows up to eight same-origin redirects, resolves product links against the final
 response URL, refuses non-200 final responses and performs no retries. Output
 order is unspecified. Finalisation runs once; the console sink has no buffered
@@ -31,3 +32,6 @@ route handles. The current registered handlers are named, non-generic functions.
 `tests/crawl_batch.sh` runs this complete example through source and saved bytecode
 against a local catalogue with two products and a repeated link. The same gate
 checks route typing, processing identities, bounds and owned cancellation.
+
+Robots-denied pages are counted as skips, independently of extracted products
+and failures. A robots preparation failure stops the example before page fetching.

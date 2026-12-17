@@ -982,6 +982,9 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         execution->yield_requested = true;
         return result;
     }
+    if (entry->dispatch == BUILTIN_CRAWL_PACING_ASYNC) {
+        return vm_crawl_pacing_call(vm, arguments, await_result);
+    }
     if (entry->dispatch == BUILTIN_INSTANT_NOW_ASYNC) {
         return host_type_call(vm, "instant_now", NULL);
     }

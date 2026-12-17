@@ -200,7 +200,7 @@ transportable worker context. Workers emit discovery messages to the sink.
 `submit(route, base, reference, context, key, policy)` resolves the address and
 returns `Admission { accepted, request }`. `request` is a stable zero-based ID
 within the registry. A duplicate returns the original ID and keeps its original
-context. `FetchPolicy(timeout_ms, header_bytes, body_bytes, redirects)` describes the actual
+context. `FetchPolicy(timeout_ms, header_bytes, body_bytes, redirects, site)` describes the actual
 bounded GET used by `fetch(request)`, with explicit redirect policy and no retries,
 headers/session configuration or response sharing. The request retains its
 resolved URL, original reference, typed context and immutable policy.
@@ -245,7 +245,7 @@ A root invocation also releases registries that were never run.
 
 The complete [catalogue example](../../examples/html/crawl_catalogue/README.md)
 shows listing-to-detail discovery and extraction with two context types. Broader
-robots/retry policies, direct route captures, persistent resume and
+retry policies, direct route captures, persistent resume and
 comparative application acceptance remain outside this delivery.
 
 ### Redirect handling
@@ -281,3 +281,49 @@ Redirect policy and hop limit participate in processing identity. An original
 URL and its final URL are never permanently aliased: a separately submitted final
 URL still runs. The helper neither shares responses nor bypasses the scheduler's
 stop/cancellation boundary to follow another hop.
+
+### Robots rules and per-site pacing
+
+Prepare one immutable policy per origin before the crawl:
+
+```panack
+site <- await crawl.sites.load(base, crawl.sites.Policy("Panackelty", 100, 10000))
+policy = crawl.FetchPolicy(3000, 8192, 65536,
+  crawl.RedirectPolicy.SameOrigin(8), Some(site))
+```
+
+The product token is sent as User-Agent for both robots and page requests.
+Preparation follows at most five robots redirects, including across authorities,
+while retaining the initial origin's rules. A 404 or 410 permits access; other
+unsuccessful responses and network/parse failures fail preparation. Its timeout
+includes requests, parsing and spacing. Prepare each origin once and reuse the
+site; policies expire after 24 hours with no automatic refresh or stale fallback.
+
+`fetch_outcome(request)` returns `Result[FetchOutcome,Str]`, where the outcome is
+`Fetched(response)` or `Skipped(url)`. A robots denial performs no request and is
+an expected skip; network, policy-limit and timeout failures remain errors. The
+response-only `fetch` convenience converts a skip into an error. The catalogue
+example counts skipped pages separately while retaining normal item accounting.
+
+Workers in the same run share a pacing gate per scheme/host/port. Each page and
+redirect checks robots, waits for the configured interval and rechecks the gate
+before opening HTTP. Waiting is cancellable and consumes the fetch deadline.
+The interval is 0–60,000 ms; distinct origins are independent, and conflicting
+intervals for one origin are errors. At most 64 origins can be paced per run.
+The gate closes on stop and before finalisation.
+This spaces transport admission, not remote receipt timestamps. Separate runs,
+preparation calls and custom HTTP calls do not share that run's gate.
+
+The pure `crawl.robots.parse(bytes, agent)` and `crawl.robots.decide(rules, path)`
+helpers support merged exact agent groups, wildcard fallback, Allow/Disallow,
+longest normalised-octet matching, `*`, terminal `$`, comments and UTF-8/percent
+paths. Unknown records are ignored, including Crawl-delay and Sitemap. Limits
+are 512 KiB input, 4,096 retained rules, 8,192-byte relevant fields/paths and
+8,388,608 matching steps. Limit exhaustion fails closed. Packed opaque rules
+cross ordinary worker snapshots; configured snapshot byte/work limits still apply.
+
+The fifth `FetchPolicy` field is `Option[sites.Site]`. `None()` explicitly retains
+unmanaged fetching. A prepared site's identity participates in deduplication,
+including the crawler identity, pacing interval and rules digest. See the
+[delivery record](../../docs/roadmap/records/crawl-robots-pacing.md) for the supported
+profile and focused evidence.

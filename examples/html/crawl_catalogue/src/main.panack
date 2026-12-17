@@ -9,10 +9,17 @@ import stdlib/state/async as state
 
 record Catalogue { category: Str }
 record Product { category: Str }
-enum Event { Discover(Str,Str,Str), ProductFound(Str,Str,Str) }
+enum Event { Discover(Str,Str,Str), ProductFound(Str,Str,Str), Skipped(Str) }
 
 async catalogue(page: crawl.Request[Catalogue], output: WorkerEndpoint[Event]): Result[Unit,Str] {
-  response <- await crawl.fetch(page)
+  outcome <- await crawl.fetch_outcome(page)
+  response = match outcome {
+    crawl.FetchOutcome.Fetched(value) => value,
+    crawl.FetchOutcome.Skipped(url) => {
+      await crawl.emit(output,Skipped(crawl.urls.fetch_address(url))) or return
+      return Ok(())
+    }
+  }
   if response.status != 200 { return Error("catalogue HTTP status ${response.status}") }
   source <- utf8.decode(response.body) or problem { return Error("invalid catalogue UTF-8") }
   document <- html.parse(source) or problem { return Error(problem.detail) }
@@ -25,7 +32,14 @@ async catalogue(page: crawl.Request[Catalogue], output: WorkerEndpoint[Event]): 
   Ok(())
 }
 async product(page: crawl.Request[Product], output: WorkerEndpoint[Event]): Result[Unit,Str] {
-  response <- await crawl.fetch(page)
+  outcome <- await crawl.fetch_outcome(page)
+  response = match outcome {
+    crawl.FetchOutcome.Fetched(value) => value,
+    crawl.FetchOutcome.Skipped(url) => {
+      await crawl.emit(output,Skipped(crawl.urls.fetch_address(url))) or return
+      return Ok(())
+    }
+  }
   if response.status != 200 { return Error("product HTTP status ${response.status}") }
   source <- utf8.decode(response.body) or problem { return Error("invalid product UTF-8") }
   document <- html.parse(source) or problem { return Error(problem.detail) }
@@ -46,10 +60,12 @@ async run(address: Str): Result[Unit,Str] {
   registry <- await crawl.registry[Event](crawl.RegistryLimits(2,128,1048576,1048576,4096,65536))
   catalogues <- await crawl.route(registry,@catalogue)
   products <- await crawl.route(registry,@product)
-  policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.SameOrigin(8))
+  site <- await crawl.sites.load(base,crawl.sites.Policy("Panackelty",100,10000))
+  policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.SameOrigin(8),Some(site))
   seeded <- await crawl.submit(catalogues,base,"",Catalogue("catalogue"),"catalogue",policy)
   duplicates = await state.create[Nat](0)
   written = await state.create[Nat](0)
+  skipped = await state.create[Nat](0)
   sink = async (event: Event): Result[Unit,Str] => {
     match event {
       Discover(source,reference,category) => {
@@ -58,6 +74,10 @@ async run(address: Str): Result[Unit,Str] {
         if crawl.urls.origin(target) != crawl.urls.origin(base) { return Error("off-origin product link refused") }
         admission <- await crawl.submit(products,parent,reference,Product(category),category,policy)
         if !admission.accepted { count = await state.update(duplicates,pure (n: Nat): Nat => n+1) }
+        Ok(())
+      },
+      Skipped(skipped_address) => {
+        count = await state.update(skipped,pure (n: Nat): Nat => n+1)
         Ok(())
       },
       ProductFound(category,name,price) => {
@@ -71,7 +91,8 @@ async run(address: Str): Result[Unit,Str] {
     crawl.ScheduleLimits(crawl.Limits(65536,65536,4096,65536,5000),4,128,60000))
   count = await state.read(written)
   repeated = await state.read(duplicates)
-  await console.write_line("products=${count} duplicates=${repeated} admitted=${result.registry.admitted} pending=${result.registry.pending}")
+  skipped_count = await state.read(skipped)
+  await console.write_line("products=${count} duplicates=${repeated} admitted=${result.registry.admitted} pending=${result.registry.pending} skipped=${skipped_count}")
     or problem { return Error(problem.render()) }
   if !reports.schedule_complete(result.schedule) { return Error("crawl incomplete; printed products remain written") }
   Ok(())

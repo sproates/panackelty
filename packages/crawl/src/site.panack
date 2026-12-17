@@ -1,0 +1,109 @@
+import stdlib/time/async as time
+import stdlib/digest/sha256 as sha256
+import stdlib/internal/crawl/async as native
+pub import http/url as urls
+pub import http/client/async as client
+pub import "robots.panack" as robots
+
+pub record Policy { agent: Str, interval_ms: Nat, timeout_ms: Nat }
+pub opaque record Site { address: Str, policy: Policy, rules: robots.Rules, fingerprint: Str, expires: Instant }
+pub pure origin(site: Site): Str { site.address }
+pub pure agent(site: Site): Str { site.policy.agent }
+pub pure identity(site: Site): Str { site.fingerprint }
+pure validate_policy(policy: Policy): Result[Unit,Str] {
+  if !robots.valid_agent(policy.agent) || policy.interval_ms > 60000 || policy.timeout_ms == 0 || policy.timeout_ms > 60000 {
+    return Error("invalid crawl site policy")
+  }
+  Ok(())
+}
+pure digest(data: Bytes): Str {
+  hash = sha256.hash(data)
+  digits = "0123456789abcdef"
+  mut out = ""
+  for index in 0..hash.len() { byte = hash.at(index)
+    out += digits[byte.divide(16)] + digits[byte % 16] }
+  out
+}
+pure location_name(name: Str): Bool {
+  data = name.encode_utf8()
+  target = "location".encode_utf8()
+  if data.len() != 8 { return false }
+  for i in 0..8 { b = data.at(i)
+    if (if b >= 65 && b <= 90 { b+32 } else { b }) != target.at(i) { return false } }
+  true
+}
+async pause(interval: Nat, deadline: Instant): Result[Unit,Str] {
+  before <- await time.now() or problem { return Error("crawl clock unavailable") }
+  if !before.add(time.milliseconds(interval)).is_before(deadline) { return Error("robots deadline expired") }
+  if interval > 0 { await time.sleep(time.milliseconds(interval)) or problem { return Error("robots pacing timer failed") } }
+  after <- await time.now() or problem { return Error("crawl clock unavailable") }
+  if !after.is_before(deadline) { return Error("robots deadline expired") }
+  Ok(())
+}
+// One explicit preparation per origin. No persistent cache or stale fallback.
+pub async load(base: urls.Url, policy: Policy): Result[Site,Str] {
+  validate_policy(policy) or return
+  started <- await time.now() or problem { return Error("crawl clock unavailable") }
+  deadline = started.add(time.milliseconds(policy.timeout_ms))
+  address = urls.origin(base)
+  initial <- urls.parse(address+"/robots.txt")
+  mut current = initial
+  mut visited: [Str] = [urls.fetch_address(initial)]
+  for hop in 0..6 {
+    if hop > 0 { pause_result <- await pause(policy.interval_ms,deadline) }
+    now <- await time.now() or problem { return Error("crawl clock unavailable") }
+    left = policy.timeout_ms*1000000 - now.difference(started).as_nanoseconds()
+    if left < 1000000 { return Error("robots deadline expired") }
+    response <- await client.get_identified(urls.fetch_address(current),client.ClientLimits((left/1).nat().divide(1000000),65536,524288),policy.agent)
+      or problem { return Error("robots unavailable: ${problem.render()}") }
+    if response.status == 301 || response.status == 302 || response.status == 303 || response.status == 307 || response.status == 308 {
+      if hop == 5 { return Error("robots redirect limit exceeded") }
+      mut location: Option[Str] = None()
+      for header in response.headers { if location_name(header.name) {
+        if location != None() { return Error("ambiguous robots redirect") }
+        location = Some(header.value)
+      } }
+      Some(reference) <- location {
+        target <- urls.resolve(current,reference)
+        key = urls.fetch_address(target)
+        for previous in visited { if previous == key { return Error("robots redirect cycle") } }
+        visited = visited.append(key)
+        current = target
+        continue
+      }
+      return Error("robots redirect has no Location")
+    }
+    if response.status != 404 && response.status != 410 && !(response.status >= 200 && response.status < 300) {
+      return Error("robots unavailable: HTTP ${response.status}")
+    }
+    data = if response.status == 404 || response.status == 410 { bytes() } else { response.body }
+    rules <- robots.parse(data,policy.agent)
+    completed <- await time.now() or problem { return Error("crawl clock unavailable") }
+    if completed.difference(started).as_nanoseconds() >= policy.timeout_ms*1000000 { return Error("robots deadline expired") }
+    key = "${address}:${policy.agent}:${policy.interval_ms}:${digest(data)}"
+    // Ensure the first page cannot immediately follow the robots control request.
+    pause_result <- await pause(policy.interval_ms,deadline)
+    return Ok(Site(address,policy,rules,key,completed.add(time.seconds(86400))))
+  }
+  Error("robots load ended unexpectedly")
+}
+// Denials do not consume a start slot. Waiting does not reserve future slots.
+pub async permit(site: Site, url: urls.Url, deadline: Instant): Result[Bool,Str] {
+  if urls.origin(url) != site.address { return Error("URL belongs to another crawl site") }
+  path = urls.fetch_address(url).slice(site.address.len(),urls.fetch_address(url).len())
+  checked <- await time.now() or problem { return Error("crawl clock unavailable") }
+  if !checked.is_before(site.expires) { return Error("robots policy expired; prepare the site again") }
+  if !checked.is_before(deadline) { return Error("crawl site deadline expired") }
+  decision <- robots.decide(site.rules,path)
+  if !decision.allowed { return Ok(false) }
+  while true {
+    now <- await time.now() or problem { return Error("crawl clock unavailable") }
+    if !now.is_before(site.expires) { return Error("robots policy expired; prepare the site again") }
+    if !now.is_before(deadline) { return Error("crawl site deadline expired") }
+    delay <- await native.pace(site.address,site.policy.interval_ms)
+    if delay == 0 { return Ok(true) }
+    if !now.add(time.milliseconds(delay)).is_before(deadline) { return Error("crawl site deadline expired") }
+    await time.sleep(time.milliseconds(delay)) or problem { return Error("crawl pacing timer failed") }
+  }
+  Error("crawl pacing loop ended unexpectedly")
+}

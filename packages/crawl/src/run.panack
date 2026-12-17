@@ -1,6 +1,8 @@
 import stdlib/internal/crawl/async as native
 import stdlib/internal/worker/typed as worker
 import stdlib/time/async as time
+pub import "robots.panack" as robots
+pub import "site.panack" as sites
 import "report.panack" as reports
 pub import stdlib/internal/crawl/async::{Limits}
 pub import "report.panack"::{Report}
@@ -67,7 +69,7 @@ pub import http/client/async as client
 
 // Redirects are opt-in. Byte limits apply to each response; timeout spans the chain.
 pub enum RedirectPolicy { Refuse, SameOrigin(Nat) }
-pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy }
+pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy, site: Option[sites.Site] }
 pub record RedirectHop { from: urls.Url, to: urls.Url, status: Nat, location: Str }
 pub record FetchResponse { status: Nat, headers: [client.Header], body: Bytes,
   requested_url: urls.Url, final_url: urls.Url, redirects: [RedirectHop] }
@@ -108,23 +110,37 @@ pub async submit[C,I](route: Route[C,I], base: urls.Url, reference: Str, context
   key: Str, policy: FetchPolicy): Result[Admission,Str] {
   hops <- validate_policy(policy)
   address <- urls.resolve(base,reference)
-  identity = "get-v2:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}"
+  site_key = match policy.site { Some(site) => sites.identity(site), None() => "unmanaged" }
+  identity = "get-v3:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}:${site_key}"
   await native.submit(route.registered,urls.fetch_address(address),identity,key,Request(address,reference,context,policy))
 }
+pub enum FetchOutcome { Fetched(FetchResponse), Skipped(urls.Url) }
+// Convenience for callers that require a response. Use fetch_outcome for expected skips.
 pub async fetch[C](request: Request[C]): Result[FetchResponse,Str] {
+  outcome <- await fetch_outcome(request)
+  match outcome { FetchOutcome.Fetched(response) => Ok(response),
+    FetchOutcome.Skipped(url) => Error("robots disallows ${urls.fetch_address(url)}") }
+}
+pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
   limit <- validate_policy(request.policy)
   started <- await time.now() or problem { return Error("crawl clock unavailable") }
+  deadline = started.add(time.milliseconds(request.policy.timeout_ms))
   mut current = request.url
   mut trace: [RedirectHop] = []
   mut visited: [Str] = [urls.fetch_address(current)]
   while true {
+    Some(site) <- request.policy.site {
+      permitted <- await sites.permit(site,current,deadline)
+      if !permitted { return Ok(FetchOutcome.Skipped(current)) }
+    }
     now <- await time.now() or problem { return Error("crawl clock unavailable") }
     elapsed = now.difference(started).as_nanoseconds()
     remaining = request.policy.timeout_ms * 1000000 - elapsed
     if remaining < 1000000 { return Error("crawl redirect chain timed out") }
     budget = (remaining / 1).nat().divide(1000000)
-    response <- await client.get_with_limits(urls.fetch_address(current),
-      client.ClientLimits(budget,request.policy.header_bytes,request.policy.body_bytes))
+    agent = match request.policy.site { Some(site) => sites.agent(site), None() => "" }
+    response <- await client.get_identified(urls.fetch_address(current),
+      client.ClientLimits(budget,request.policy.header_bytes,request.policy.body_bytes),agent)
       or problem {
         if problem.kind == client.HttpError.Timeout() { return Error("crawl redirect chain timed out") }
         return Error("crawl fetch ${urls.fetch_address(current)}: ${problem.render()}")
@@ -136,7 +152,7 @@ pub async fetch[C](request: Request[C]): Result[FetchResponse,Str] {
     redirect = response.status == 301 || response.status == 302 || response.status == 303 ||
       response.status == 307 || response.status == 308
     if !redirect || limit == 0 {
-      return Ok(FetchResponse(response.status,response.headers,response.body,request.url,current,trace))
+      return Ok(FetchOutcome.Fetched(FetchResponse(response.status,response.headers,response.body,request.url,current,trace)))
     }
     if trace.len() >= limit { return Error("crawl redirect hop limit exceeded") }
     mut locations: [Str] = []

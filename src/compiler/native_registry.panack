@@ -80,7 +80,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
     filesystem = contract.name.starts_with("fs_") && !staging && !bounded && !confined
     console = contract.name.starts_with("console_")
     process = contract.name.starts_with("process_run")
-    clock = contract.name.starts_with("instant_now") || contract.name.starts_with("host_sleep")
+    clock = contract.name == "crawl_pace_async" || contract.name.starts_with("instant_now") || contract.name.starts_with("host_sleep")
     environment = contract.name.starts_with("environment_")
     host = contract.name.starts_with("host_arguments_") ||
       contract.name.starts_with("host_stdout_") || contract.name.starts_with("host_stderr_") ||
@@ -170,7 +170,8 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
             else { "BUILTIN_CONSOLE_OUTPUT_ASYNC" }
           } else if process { "BUILTIN_PROCESS_RUN_ASYNC" }
           else if clock {
-            if contract.name.starts_with("instant_now") { "BUILTIN_INSTANT_NOW_ASYNC" }
+            if contract.name == "crawl_pace_async" { "BUILTIN_CRAWL_PACING_ASYNC" }
+            else if contract.name.starts_with("instant_now") { "BUILTIN_INSTANT_NOW_ASYNC" }
             else { "BUILTIN_HOST_SLEEP_ASYNC" }
           } else if environment { "BUILTIN_ENVIRONMENT_LOOKUP_ASYNC" }
           else if contract.name.starts_with("host_arguments_") { "BUILTIN_HOST_ARGUMENTS_ASYNC" }

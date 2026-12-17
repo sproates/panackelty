@@ -41,6 +41,8 @@ async finish(): Result[Unit, Str] { Ok(()) }
 async bad_finish(): Result[Unit, Str] { Error("flush failed") }
 
 async checks(base: Str): Result[Unit, Str] {
+  await routed.site_checks(base) or return
+  await routed.site_boundaries(base) or return
   await routed.redirects(base) or return
   await routed.redirect_identity(base) or return
   await routed.checks(base) or return

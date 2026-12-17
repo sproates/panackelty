@@ -976,7 +976,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     const char *error = NULL;
     assert(decode(wire, (size_t)length, &loaded, &error) && verify(&loaded, &error));
     free(wire);
-    size_t calls = 0;
+    size_t calls = 0, pacing_calls = 0;
     uint32_t nat = UINT32_MAX;
     for (uint32_t i = 0; vm_schema_type(loaded.schema_owner, i); i++) {
         const VMSchemaType *type = vm_schema_type(loaded.schema_owner, i);
@@ -985,7 +985,16 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     assert(nat != UINT32_MAX);
     for (size_t f = 0; f < loaded.count; f++) for (size_t i = 0; i < loaded.functions[f].ins_count; i++) {
         Instruction *instruction = &loaded.functions[f].ins[i];
-        if (instruction->op != OP_TYPED_NATIVE_AWAIT || (strcmp(instruction->name, "worker_crawl_batch_async") && strcmp(instruction->name, "worker_crawl_schedule_async") && typed_crawl_registry_operation(instruction->name)<0)) continue;
+        bool pacing = instruction->op == OP_TYPED_HOST_CALL && !strcmp(instruction->name,"crawl_pace_async");
+        if (!pacing && (instruction->op != OP_TYPED_NATIVE_AWAIT || (strcmp(instruction->name, "worker_crawl_batch_async") && strcmp(instruction->name, "worker_crawl_schedule_async") && typed_crawl_registry_operation(instruction->name)<0))) continue;
+        Opcode original_op = instruction->op;
+        if(pacing) {
+            pacing_calls++;
+            uint32_t input = instruction->type_arguments[0];
+            instruction->type_arguments[0] = nat;
+            assert(!verify(&loaded,&error));
+            instruction->type_arguments[0] = input;
+        }
         calls++;
         uint32_t target = instruction->target;
         instruction->target = nat;
@@ -997,10 +1006,10 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
         instruction->arity = arity;
         instruction->op = OP_AWAIT_CALL;
         assert(!verify(&loaded, &error));
-        instruction->op = OP_TYPED_NATIVE_AWAIT;
+        instruction->op = original_op;
         assert(verify(&loaded, &error));
     }
-    assert(calls);
+    assert(calls && pacing_calls);
     VM vm = {.program = &loaded};
     crawl_registry_phantom(&vm);
     size_t baseline = http_probe_descriptors();

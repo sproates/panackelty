@@ -1,4 +1,6 @@
+#include "platform.h"
 #include "crawl_registry.h"
+#include <time.h>
 #include "snapshot.h"
 #include "typed_native.h"
 #include <stdlib.h>
@@ -214,4 +216,53 @@ void vm_crawl_registry_commit(VMCrawlRegistry *r)
     if(!r || r->head==r->count) return;
     if(!r->closed) { release(r->requests[r->head].context); r->requests[r->head].context=NULL; }
     r->head++;
+}
+
+/* Cooperative tasks claim a start slot immediately before opening HTTP. Waiting
+ * callers reserve nothing; source timers recheck the gate after waking. */
+typedef struct CrawlSiteClock { char *origin; size_t length, interval; uint64_t next;
+    struct CrawlSiteClock *link; } CrawlSiteClock;
+struct VMCrawlPacing { CrawlSiteClock *sites; size_t count; bool closed; };
+VMCrawlPacing *vm_crawl_pacing_create(void) { return calloc(1,sizeof(VMCrawlPacing)); }
+void vm_crawl_pacing_close(VMCrawlPacing *p) { if(p) p->closed=true; }
+void vm_crawl_pacing_destroy(VMCrawlPacing *p)
+{
+    if(!p) return;
+    CrawlSiteClock *site=p->sites;
+    while(site) { CrawlSiteClock *next=site->link; free(site->origin); free(site); site=next; }
+    free(p);
+}
+Value *vm_crawl_pacing_call(VM *vm,Value **args,VMSchemaHandle *type)
+{
+    size_t interval;
+    if(!vm->crawl_pacing) return failure(type,"site pacing requires an active crawl run");
+    if(vm->crawl_pacing->closed) return failure(type,"crawl pacing is closed");
+    if(!args || !args[0] || args[0]->kind!=V_STR || !args[1] || args[1]->kind!=V_NAT ||
+       !value_index(args[1],&interval) || interval>60000 || !args[0]->as.bytes.length ||
+       args[0]->as.bytes.length>8192 || memchr(args[0]->as.bytes.data,0,args[0]->as.bytes.length))
+        return failure(type,"invalid crawl pacing policy");
+    struct timespec now;
+    if(clock_gettime(CLOCK_MONOTONIC,&now) || now.tv_sec<0 || (uint64_t)now.tv_sec>UINT64_MAX/1000000000ULL)
+        return failure(type,"crawl clock unavailable");
+    uint64_t tick=(uint64_t)now.tv_sec*1000000000ULL+(uint64_t)now.tv_nsec;
+    uint64_t distance=(uint64_t)interval*1000000ULL;
+    if(tick>UINT64_MAX-distance) return failure(type,"crawl clock overflow");
+    VMCrawlPacing *p=vm->crawl_pacing;
+    CrawlSiteClock *site=p->sites;
+    size_t length=args[0]->as.bytes.length;
+    while(site && (site->length!=length || memcmp(site->origin,args[0]->as.bytes.data,length))) site=site->link;
+    if(!site) {
+        if(p->count==64) return failure(type,"crawl origin pacing capacity exceeded");
+        site=calloc(1,sizeof(*site));
+        if(!site) return NULL;
+        site->origin=malloc(length);
+        if(!site->origin) { free(site); return NULL; }
+        memcpy(site->origin,args[0]->as.bytes.data,length); site->length=length; site->interval=interval;
+        site->link=p->sites; p->sites=site; p->count++;
+    }
+    if(site->interval!=interval) return failure(type,"conflicting pacing intervals for one origin");
+    size_t wait=site->next>tick ? (size_t)((site->next-tick+999999)/1000000) : 0;
+    Value *out=result_value(type,value_size(wait),true);
+    if(out && !wait) site->next=tick+distance;
+    return out;
 }

@@ -35,6 +35,7 @@ typedef struct VM {
     struct VMFilesystemStages *numeric_stages;
     struct VMGzipStreams *numeric_gzip;
     struct VMDigests *numeric_digests;
+    struct VMCrawlPacing *crawl_pacing; /* Borrowed from the enclosing crawl run. */
     struct VMCrawlRegistry *crawl_registries;
     bool crawl_registries_borrowed;
     struct VMCrawlRegistry *crawl_active_registry;

@@ -49,3 +49,7 @@ pub record RegistryStatus { registered: Nat, admitted: Nat, dispatched: Nat, pen
 pub async registry_status[I](registry: Registry[I]): Result[RegistryStatus,Str] {
   await worker_crawl_registry_status_async(registry)
 }
+
+pub async pace(origin: Str, interval_ms: Nat): Result[Nat,Str] {
+  await crawl_pace_async(origin,interval_ms)
+}

@@ -6,7 +6,7 @@ pub import "types.panack"::{Header, Response, HttpError}
 pub import "client.panack"::{ClientLimits}
 import "types.panack"::{HttpError.InvalidLimits, HttpError.DnsFailure, HttpError.ConnectFailure,
   HttpError.TlsFailure, HttpError.Timeout, HttpError.LimitExceeded,
-  HttpError.UnsupportedHost, HttpError.TransportFailure}
+  HttpError.UnsupportedHost, HttpError.TransportFailure, HttpError.InvalidRequest}
 import stdlib/network/http_stream/async as stream
 import stdlib/network/http_stream/errors::{HttpStreamErrorKind.NameResolutionFailed,
   HttpStreamErrorKind.ConnectionFailed, HttpStreamErrorKind.TlsVerificationFailed,
@@ -87,6 +87,16 @@ pub async get(url: Str): Result[Response,HttpClientError] {
   await get_with_limits(url,ClientLimits(10000,65536,1048576))
 }
 pub async get_with_limits(url: Str, limits: ClientLimits): Result[Response,HttpClientError] {
+  await get_identified(url,limits,"")
+}
+// Optional printable ASCII identification; CR/LF and control bytes are rejected.
+pub async get_identified(url: Str, limits: ClientLimits, agent: Str): Result[Response,HttpClientError] {
+  encoded = agent.encode_utf8()
+  if encoded.len() > 256 { return Error(HttpClientError(InvalidRequest(),None(),None())) }
+  for index in 0..encoded.len() {
+    byte = encoded.at(index)
+    if byte < 32 || byte > 126 { return Error(HttpClientError(InvalidRequest(),None(),None())) }
+  }
   if limits.timeout_ms == 0 || limits.timeout_ms > 60000 || limits.header_limit == 0 ||
     limits.header_limit > 65536 || limits.body_limit == 0 || limits.body_limit > 1048576 {
     Error(HttpClientError(InvalidLimits(),None(),None()))
@@ -97,6 +107,7 @@ pub async get_with_limits(url: Str, limits: ClientLimits): Result[Response,HttpC
         target = parsed.target
         host_header = parsed.host_header
         request = ("GET ${target} HTTP/1.1\r\nHost: ${host_header}\r\n" +
+          (if agent == "" { "" } else { "User-Agent: ${agent}\r\n" }) +
           "Accept-Encoding: identity\r\nConnection: close\r\n\r\n").encode_utf8()
         hostname = parsed.host
         port = parsed.port

@@ -2,6 +2,7 @@
 #include "crawl_run.h"
 #include "crawl_schedule.h"
 #include "crawl_invocation.h"
+#include "crawl_registry.h"
 #include "typed_native.h"
 #include <stdlib.h>
 #include <string.h>
@@ -129,6 +130,8 @@ static VMCrawlRun *create(const VM *vm, Value **a, VMSchemaHandle *result,
     run->template = (VM){.program=vm->program, .argc=vm->argc, .argv=vm->argv,
         .env_count=vm->env_count, .environment=vm->environment, .http_runtime=vm->http_runtime,
         .coverage=vm->coverage, .coverage_run=vm->coverage_run, .crawl_registries=vm->crawl_registries, .crawl_registries_borrowed=true};
+    run->template.crawl_pacing=vm_crawl_pacing_create();
+    if(!run->template.crawl_pacing) { *error="crawl pacing allocation failed"; vm_crawl_run_destroy(run); return NULL; }
     run->network = network; run->filesystem = filesystem; run->console = console;
     run->timeout_ms = limits[4]; run->deadline = now + limits[4];
     run->batch = batch;
@@ -171,6 +174,7 @@ static void stop_peers(VMCrawlRun *run)
     for (size_t i = 0; i < run->count; i++) {
         if (vm_crawl_invocation_stop_reason(run->pages[i]) == CRAWL_STOP_NONE) continue;
         run->stopping = true;
+        vm_crawl_pacing_close(run->template.crawl_pacing);
         for (size_t j = 0; j < run->count; j++)
             if (!vm_crawl_invocation_done(run->pages[j]))
                 vm_crawl_invocation_stop(run->pages[j], CRAWL_STOP_REQUESTED);
@@ -245,6 +249,7 @@ bool vm_crawl_run_poll(VMCrawlRun *run)
     if (done) {
         for (size_t i = 0; i < run->count; i++)
             if (!vm_crawl_invocation_begin_finalise(run->pages[i])) { run->error = "crawl finalisation unavailable"; return true; }
+        vm_crawl_pacing_close(run->template.crawl_pacing);
         run->finalising = true; run->final_deadline = now + run->timeout_ms;
         if (!callback_start(run, run->finish, NULL, 0)) return true;
     }
@@ -268,6 +273,7 @@ void vm_crawl_run_destroy(VMCrawlRun *run)
     }
     release(run->sink); release(run->finish); release(run->result);
     vm_schema_handle_release(run->result_type);
+    vm_crawl_pacing_destroy(run->template.crawl_pacing);
     free(run);
 }
 

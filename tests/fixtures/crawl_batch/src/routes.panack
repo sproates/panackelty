@@ -1,5 +1,6 @@
 import stdlib/encoding/utf8 as utf8
 import stdlib/time/async as time
+import stdlib/internal/crawl/async as native
 import crawl/run as crawl
 pub import crawl/report as reports
 import stdlib/state/async as state
@@ -24,14 +25,14 @@ pub async checks(base: Str): Result[Unit,Str] {
   registry <- await crawl.registry[Item](crawl.RegistryLimits(4,16,1048576,65536,1024,16384))
   listing_route <- await crawl.route(registry,@listing)
   detail_route <- await crawl.route(registry,@detail)
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
   url <- crawl.urls.parse(base+"/page")
   first <- await crawl.submit(listing_route,url,"#listing",Listing("food"),"catalogue",policy)
   duplicate <- await crawl.submit(listing_route,url,"#again",Listing("must not replace"),"catalogue",policy)
   if !first.accepted || duplicate.accepted || first.request != duplicate.request { return Error("listing identity failed") }
   a <- await crawl.submit(detail_route,url,"",Detail("direct",1),"same",policy)
   b <- await crawl.submit(detail_route,url,"",Detail("second",2),"other",policy)
-  c <- await crawl.submit(detail_route,url,"",Detail("policy",3),"same",crawl.FetchPolicy(2000,4096,8192,crawl.RedirectPolicy.Refuse()))
+  c <- await crawl.submit(detail_route,url,"",Detail("policy",3),"same",crawl.FetchPolicy(2000,4096,8192,crawl.RedirectPolicy.Refuse(),None()))
   if !a.accepted || !b.accepted || !c.accepted { return Error("route/context/policy identity conflated") }
   products = await state.create[Nat](0)
   sink = async (item: Item): Result[Unit,Str] => {
@@ -78,7 +79,7 @@ async bad_context(page: crawl.Request[State[Nat]], output: WorkerEndpoint[Item])
 async bad_callable(page: crawl.Request[[PureFn[Nat,Nat]]], output: WorkerEndpoint[Item]): Result[Unit,Str] { Ok(()) }
 async discard(item: Item): Result[Unit,Str] { Ok(()) }
 pub async boundaries(base: Str): Result[Unit,Str] {
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
   url <- crawl.urls.parse(base+"/page")
   limits = crawl.ScheduleLimits(crawl.Limits(65536,65536,1024,16384,3000),1,4,5000)
   match await crawl.registry[State[Nat]](crawl.RegistryLimits(2,4,65536,65536,1024,16384)) {
@@ -136,7 +137,7 @@ pub async identity_and_foreign(base: Str): Result[Unit,Str] {
   one <- await crawl.route(registry,@idle)
   two <- await crawl.route(registry,@idle)
   url <- crawl.urls.parse(base+"/page")
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
   for i in 0..512 {
     a <- await crawl.submit(one,url,"#one",Detail("one",i),"key:${i}",policy)
     b <- await crawl.submit(two,url,"#two",Detail("two",i),"key:${i}",policy)
@@ -181,7 +182,7 @@ pub async cancel_probe(base: Str, slow_sink: Bool): Result[[reports.Report],Str]
   registry <- await crawl.registry[Item](crawl.RegistryLimits(1,3,65536,65536,1024,16384))
   route <- await crawl.route(registry,@detail)
   url <- crawl.urls.parse(base+if slow_sink { "/page" } else { "/slow" })
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse())
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
   for i in 0..3 { admitted <- await crawl.submit(route,url,"",Detail("pending",i),"${i}",policy) }
   sink = async (item: Item): Result[Unit,Str] => {
     if slow_sink {
@@ -197,7 +198,7 @@ pub async cancel_probe(base: Str, slow_sink: Bool): Result[[reports.Report],Str]
 }
 
 pub async redirects(base: Str): Result[Unit,Str] {
-  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2))
+  policy = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None())
   for status in [301,302,303,307,308] {
     url <- crawl.urls.parse(base+"/redirect-code?${status}")
     response <- await crawl.fetch(crawl.Request(url,"original",(),policy))
@@ -211,7 +212,7 @@ pub async redirects(base: Str): Result[Unit,Str] {
   if response.redirects.len() != 2 || crawl.urls.fetch_address(response.final_url) != base+"/page" {
     return Error("relative redirect chain failed")
   }
-  refused <- await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse())))
+  refused <- await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())))
   if refused.status != 302 || refused.redirects.len() != 0 || refused.final_url != chain { return Error("redirect refusal changed response") }
   for check in [["/redirect-cycle","crawl redirect cycle"],
     ["/redirect-invalid","invalid crawl redirect Location:"],
@@ -226,11 +227,11 @@ pub async redirects(base: Str): Result[Unit,Str] {
       }
     }
   }
-  match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1)))) {
+  match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1),None()))) {
     Ok(unexpected) => { return Error("hop limit ignored") }, Error(problem) => { if problem != "crawl redirect hop limit exceeded" { return Error(problem) } }
   }
   for limit in [0,17] {
-    match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit)))) {
+    match await crawl.fetch(crawl.Request(chain,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit),None()))) {
       Ok(unexpected) => { return Error("invalid redirect policy accepted") }, Error(problem) => {}
     }
   }
@@ -238,7 +239,7 @@ pub async redirects(base: Str): Result[Unit,Str] {
   before <- await counter_value(base,"/redirect-final-count")
   successful <- await crawl.fetch(crawl.Request(delayed,"",(),policy))
   if successful.status != 200 { return Error("delayed chain control failed") }
-  match await crawl.fetch(crawl.Request(delayed,"",(),crawl.FetchPolicy(650,4096,4096,crawl.RedirectPolicy.SameOrigin(2)))) {
+  match await crawl.fetch(crawl.Request(delayed,"",(),crawl.FetchPolicy(650,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None()))) {
     Ok(unexpected) => { return Error("chain deadline renewed per hop") }, Error(problem) => { if problem != "crawl redirect chain timed out" { return Error(problem) } }
   }
   after <- await counter_value(base,"/redirect-final-count")
@@ -273,15 +274,15 @@ pub async redirect_identity(base: Str): Result[Unit,Str] {
   route <- await crawl.route(registry,@redirect_page)
   url <- crawl.urls.parse(base+"/redirect")
   for limit in [0,17] {
-    match await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit))) {
+    match await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(limit),None())) {
       Ok(unexpected) => { return Error("invalid submitted redirect policy accepted") }, Error(problem) => {}
     }
   }
-  refuse = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse())
-  follow = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2))
+  refuse = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),None())
+  follow = crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),None())
   first <- await crawl.submit(route,url,"",(),"same",refuse)
   second <- await crawl.submit(route,url,"",(),"same",follow)
-  third <- await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1)))
+  third <- await crawl.submit(route,url,"",(),"same",crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.SameOrigin(1),None()))
   fourth <- await crawl.submit(route,url,"/page",(),"same",follow)
   duplicate <- await crawl.submit(route,url,"#duplicate",(),"same",follow)
   if !first.accepted || !second.accepted || !third.accepted || !fourth.accepted || duplicate.accepted {
@@ -310,3 +311,166 @@ async counter_value(base: Str, path: Str): Result[Nat,Str] {
   Ok(text.parse_nat())
 }
 async ignore_status(value: Nat): Result[Unit,Str] { Ok(()) }
+
+pure robots_checks(): Result[Unit,Str] {
+  source = "Disallow: /orphan\rUser-agent: *\nDisallow: /wild\nUser-agent: TestBot\nDisallow: /private\nAllow: /private/public\nDisallow: /*.pdf$\nUser-agent: testbot\nDisallow: /merged\nAllow: /tie\nDisallow: /tie\nDisallow: /caf%C3%A9\nDisallow: /a%2Fb\nDisallow: /literal%2A\n"
+  rules <- crawl.robots.parse(source.encode_utf8(),"TestBot")
+  for path in ["/private","/private/child","/merged","/a.pdf","/caf%C3%A9","/café","/a%2fb","/literal*"] {
+    decision <- crawl.robots.decide(rules,path)
+    if decision.allowed { return Error("robots unexpectedly allowed ${path}") }
+  }
+  for path in ["/private/public","/wild","/orphan","/tie","/a.pdf?x","/a/b","/robots.txt"] {
+    decision <- crawl.robots.decide(rules,path)
+    if !decision.allowed { return Error("robots unexpectedly denied ${path}") }
+  }
+  wildcard <- crawl.robots.parse(source.encode_utf8(),"OtherBot")
+  denied <- crawl.robots.decide(wildcard,"/wild")
+  if denied.allowed { return Error("wildcard fallback ignored") }
+  empty <- crawl.robots.parse("User-agent: *\nDisallow: /\nUser-agent: TestBot\n".encode_utf8(),"TestBot")
+  allowed <- crawl.robots.decide(empty,"/anything")
+  if !allowed.allowed { return Error("empty exact group did not override wildcard") }
+  encoded <- crawl.robots.parse("User-agent: TestBot\nDisallow: /%70rivate\nUnknown: thing\nAllow: /private/public\n".encode_utf8(),"TestBot")
+  disallow <- crawl.robots.decide(encoded,"/private")
+  permit <- crawl.robots.decide(encoded,"/private/public")
+  if disallow.allowed || !permit.allowed { return Error("encoding or unknown record handling failed") }
+  priority <- crawl.robots.parse("User-agent: TestBot\nDisallow: /a%2Fb\nAllow: /a*b\n".encode_utf8(),"TestBot")
+  priority_result <- crawl.robots.decide(priority,"/a%2Fb")
+  if priority_result.allowed { return Error("normalised octet specificity ignored") }
+  malformed <- crawl.robots.parse("User-agent: TestBot\nDisallow: /first\nUser-agent: invalid bot\nDisallow: /second\n".encode_utf8(),"TestBot")
+  malformed_result <- crawl.robots.decide(malformed,"/second")
+  if malformed_result.allowed { return Error("invalid agent line terminated active group") }
+  long_agent <- crawl.robots.parse(("User-agent: TestBot\nDisallow: /\nUser-agent: "+repeat_text("a",129)+"\nAllow: /\n").encode_utf8(),"TestBot")
+  long_agent_result <- crawl.robots.decide(long_agent,"/second")
+  if long_agent_result.allowed { return Error("nonmatching long agent merged into active group") }
+  long_line = "Unknown: "+repeat_text("x",500000)+"é\nUser-agent: TestBot\nDisallow: /kept\n"
+  long_rules <- crawl.robots.parse(long_line.encode_utf8(),"TestBot")
+  retained <- crawl.robots.decide(long_rules,"/kept")
+  if retained.allowed { return Error("long unknown Unicode line lost valid rules") }
+  Ok(())
+}
+async site_page(request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit,Str] {
+  outcome <- await crawl.fetch_outcome(request)
+  match outcome {
+    crawl.FetchOutcome.Fetched(response) => { if response.status != 200 { return Error("site fetch failed") }
+      await crawl.emit(output,1) },
+    crawl.FetchOutcome.Skipped(url) => await crawl.emit(output,0)
+  }
+}
+pub async site_checks(base: Str): Result[Unit,Str] {
+  proof <- await crawl.run(@robots_probe,(),@ignore_status,@finish,crawl.Limits(65536,65536,4096,65536,15000))
+  if !reports.complete(proof) { return Error("robots parser checks failed or exceeded bounded execution time") }
+  root <- crawl.urls.parse(base)
+  site <- await crawl.sites.load(root,crawl.sites.Policy("Panackelty",100,3000))
+  policy = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.SameOrigin(2),Some(site))
+  paced <- crawl.urls.parse(base+"/paced")
+  denied <- crawl.urls.parse(base+"/denied")
+  redirected <- crawl.urls.parse(base+"/robots-redirect")
+  before <- await counter_value(base,"/pace-count")
+  total = await state.create[Nat](0)
+  skipped = await state.create[Nat](0)
+  sink = async (item: Nat): Result[Unit,Str] => {
+    if item == 0 { n = await state.update(skipped,pure (v: Nat): Nat => v+1) }
+    else { n = await state.update(total,pure (v: Nat): Nat => v+1) }
+    Ok(())
+  }
+  results <- await crawl.batch(@site_page,[crawl.Request(paced,"",(),policy),crawl.Request(paced,"",(),policy),
+    crawl.Request(paced,"",(),policy),crawl.Request(denied,"",(),policy),crawl.Request(redirected,"",(),policy)],
+    sink,@finish,crawl.Limits(1048576,65536,4096,65536,5000))
+  for result in results { if !reports.complete(result) { return Error("site batch incomplete") } }
+  after <- await counter_value(base,"/pace-count")
+  minimum <- await counter_value(base,"/pace-minimum")
+  blocked <- await counter_value(base,"/denied-count")
+  if after != before+3 || minimum < 60000000 || blocked != 0 || await state.read(total) != 3 || await state.read(skipped) != 2 {
+    return Error("site spacing or robots skip accounting failed")
+  }
+  slow_site <- await crawl.sites.load(root,crawl.sites.Policy("Panackelty",500,3000))
+  slow = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(slow_site))
+  start <- await counter_value(base,"/pace-count")
+  stopped <- await crawl.batch(@site_page,[crawl.Request(paced,"",(),slow),crawl.Request(paced,"",(),slow)],
+    @ignore_status,@finish,crawl.Limits(1048576,65536,4096,65536,150))
+  await time.sleep(time.milliseconds(600)) or problem { return Error("timer") }
+  end <- await counter_value(base,"/pace-count")
+  if end != start+1 { return Error("cancelled pacing waiter fetched") }
+  if reports.complete(stopped[0]) && reports.complete(stopped[1]) { return Error("pacing cancellation not reported") }
+  Ok(())
+}
+
+pure repeat_text(value: Str, count: Nat): Str {
+  mut result = ""
+  mut remaining = count
+  mut block = value
+  while remaining > 0 {
+    if remaining % 2 == 1 { result += block }
+    remaining = remaining.divide(2)
+    if remaining > 0 { block += block }
+  }
+  result
+}
+async pacing_boundaries(context: Unit, output: WorkerEndpoint[Nat]): Result[Unit,Str] {
+  first <- await native.pace("origin",1000)
+  waiting <- await native.pace("origin",1000)
+  if first != 0 || waiting == 0 { return Error("pacing gate did not retain interval") }
+  match await native.pace("origin",1) {
+    Ok(value) => { return Error("conflicting interval accepted") },
+    Error(problem) => { if problem != "conflicting pacing intervals for one origin" { return Error(problem) } }
+  }
+  for i in 0..63 { delay <- await native.pace("origin-${i}",0)
+    if delay != 0 { return Error("different origins share a pacing slot") } }
+  match await native.pace("overflow",0) {
+    Ok(value) => { return Error("origin capacity ignored") },
+    Error(problem) => { if problem != "crawl origin pacing capacity exceeded" { return Error(problem) } }
+  }
+  Ok(())
+}
+pub async site_boundaries(base: Str): Result[Unit,Str] {
+  for invalid_agent in ["Bad\r\nInjected: yes",repeat_text("a",257),"é"] {
+    match await crawl.client.get_identified(base+"/denied",crawl.client.ClientLimits(2000,4096,4096),invalid_agent) {
+      Ok(value) => { return Error("invalid User-Agent accepted") },
+      Error(problem) => { if problem.kind != crawl.client.HttpError.InvalidRequest() { return Error(problem.render()) } }
+    }
+  }
+  root <- crawl.urls.parse(base)
+  for agent in ["MissingBot","GoneBot"] {
+    prepared <- await crawl.sites.load(root,crawl.sites.Policy(agent,0,2000))
+    if crawl.sites.agent(prepared) != agent { return Error("missing robots identity changed") }
+  }
+  match await crawl.sites.load(root,crawl.sites.Policy("FailedBot",0,2000)) {
+    Ok(value) => { return Error("robots 503 did not fail closed") },
+    Error(problem) => { if problem != "robots unavailable: HTTP 503" { return Error(problem) } }
+  }
+  match await crawl.sites.load(root,crawl.sites.Policy("Panackelty",1000,300)) {
+    Ok(value) => { return Error("preparation spacing escaped deadline") },
+    Error(problem) => { if problem != "robots deadline expired" { return Error(problem) } }
+  }
+  redirected <- await crawl.sites.load(root,crawl.sites.Policy("RedirectBot",0,3000))
+  denied <- crawl.urls.parse(base+"/denied")
+  redirect_report <- await crawl.run(@site_page,crawl.Request(denied,"",(),crawl.FetchPolicy(2000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(redirected))),
+    @expect_skip,@finish,crawl.Limits(1048576,65536,4096,65536,3000))
+  if !reports.complete(redirect_report) { return Error("robots five-hop cross-authority policy not used at original origin") }
+  large <- await crawl.sites.load(root,crawl.sites.Policy("LargeBot",0,5000))
+  blocked <- crawl.urls.parse(base+"/blocked")
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(1,1,1048576,65536,4096,65536))
+  route <- await crawl.route(registry,@site_page)
+  submitted <- await crawl.submit(route,blocked,"",(),"large",crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(large)))
+  result <- await crawl.run_routes(registry,@expect_skip,@closed_pacing_finish,crawl.ScheduleLimits(crawl.Limits(1048576,65536,4096,65536,5000),1,1,5000))
+  if !reports.schedule_complete(result.schedule) { return Error("large robots policy cannot cross snapshots") }
+  gate <- await crawl.run(@pacing_boundaries,(),@ignore_status,@closed_pacing_finish,crawl.Limits(65536,65536,4096,65536,3000))
+  if !reports.complete(gate) { return Error("pacing bounds failed") }
+  match await native.pace("outside",0) {
+    Ok(value) => { return Error("pacing used outside crawl owner") }, Error(problem) => {}
+  }
+  Ok(())
+}
+async expect_skip(value: Nat): Result[Unit,Str] {
+  if value != 0 { return Error("robots policy did not skip") }
+  Ok(())
+}
+
+async robots_probe(context: Unit, output: WorkerEndpoint[Nat]): Result[Unit,Str] { robots_checks() }
+
+async closed_pacing_finish(): Result[Unit,Str] {
+  match await native.pace("finalisation",0) {
+    Ok(value) => Error("finalisation admitted another request"),
+    Error(problem) => if problem == "crawl pacing is closed" { Ok(()) } else { Error(problem) }
+  }
+}

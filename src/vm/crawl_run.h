@@ -7,6 +7,8 @@
 typedef struct VMCrawlRun VMCrawlRun;
 VMCrawlRun *vm_crawl_run_create(const VM *, Value **, VMSchemaHandle *, bool network,
     bool filesystem, bool console, const char **);
+VMCrawlRun *vm_crawl_batch_create(const VM *, Value **, VMSchemaHandle *, bool network,
+    bool filesystem, bool console, const char **);
 bool vm_crawl_run_poll(VMCrawlRun *);
 bool vm_crawl_run_idle(const VMCrawlRun *);
 Value *vm_crawl_run_result(const VMCrawlRun *);

@@ -1,6 +1,7 @@
 import http/server as http
 import stdlib/host/async as host
 import stdlib/time/async as time
+import stdlib/state/async as state
 
 pure repeated(value: Str, count: Nat): Str {
   mut result = ""
@@ -59,6 +60,26 @@ async page(request: http.Request, response: http.ResponseWriter): Result[Unit, S
 async main(): Unit {
   arguments = await host.arguments()
   server = http.create_bound_server("127.0.0.1", arguments[0].parse_nat())
+  arrivals = await state.create[Nat](0)
+  server.get("/together-count", async (request, response): Result[Unit, Str] => {
+    total = await state.read(arrivals)
+    response.send("${total}")
+    Ok(())
+  })
+  server.get("/together", async (request, response): Result[Unit, Str] => {
+    total = await state.update(arrivals, pure (value: Nat): Nat => value + 1)
+    target = if total % 2 == 0 { total } else { total + 1 }
+    // Neither response can finish until both requests have arrived.
+    mut ready = false
+    for attempt in 0..200 {
+      if await state.read(arrivals) >= target { ready = true
+        break }
+      await time.sleep(time.milliseconds(5)) or problem { return Error("timer") }
+    }
+    if !ready { response.status(503) }
+    response.send(if ready { "together" } else { "serial request" })
+    Ok(())
+  })
   server.fallback(@page)
   await server.listen() or problem {
     reported = await host.stderr(problem.message)

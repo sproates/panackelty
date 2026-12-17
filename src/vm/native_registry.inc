@@ -39,6 +39,7 @@
     {"$tcp_serve", 4, false, BUILTIN_TCP_SERVE, async_service_only},
     {"$tcp_serve_stream", 5, false, BUILTIN_TCP_SERVE_STREAM, async_service_only},
     {"$tcp_server_read_chunk", 1, false, BUILTIN_TCP_SERVER_READ_CHUNK, async_service_only},
+    {"worker_crawl_batch_async", 5, false, BUILTIN_CRAWL_BATCH, async_service_only},
     {"worker_crawl_run_async", 5, false, BUILTIN_CRAWL_RUN, async_service_only},
     {"worker_send_value_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},
     {"worker_receive_value_async", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},

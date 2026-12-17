@@ -43,8 +43,11 @@ done
 printf 'Start\nChapter\nOther\npages=3 duplicates=2 skipped=1 refused=1 pending=0 drained=true\n' > "$work/expected"
 "$panack" run --project "$example" "http://127.0.0.1:$port/crawl/start" > "$work/source"
 "$panack" run "$work/site.bc" "http://127.0.0.1:$port/crawl/start" > "$work/saved"
-cmp "$work/expected" "$work/source"
-cmp "$work/source" "$work/saved"
+LC_ALL=C sort "$work/expected" > "$work/expected.sorted"
+LC_ALL=C sort "$work/source" > "$work/source.sorted"
+LC_ALL=C sort "$work/saved" > "$work/saved.sorted"
+cmp "$work/expected.sorted" "$work/source.sorted"
+cmp "$work/source.sorted" "$work/saved.sorted"
 printf 'Start\npages=1 duplicates=0 skipped=0 refused=3 pending=1 drained=false\n' > "$work/limited.expected"
 status=0
 "$panack" run "$work/site.bc" "http://127.0.0.1:$port/crawl/start" 2 > "$work/limited" || status=$?

@@ -1,4 +1,4 @@
-// One route, one page at a time, with explicit discovery admission.
+// One route, bounded concurrent page groups, explicit discovery admission.
 import crawl/run as crawl
 import crawl/report as reports
 import crawl/frontier as frontier
@@ -10,9 +10,9 @@ import stdlib/state/async as state
 import stdlib/host/async as host
 import stdlib/console/async as console
 
-record Page { address: Str }
+record Page { address: Str, depth: Nat }
 
-enum Event { Title(Str), Link(Str) }
+enum Event { Title(Str), Link(Str, Str, Nat) }
 
 record Progress {
   frontier: frontier.Frontier, pages: Nat, duplicates: Nat, skipped: Nat, refused: Nat
@@ -33,7 +33,7 @@ async extract(page: Page, output: WorkerEndpoint[Event]): Result[Unit, Str] {
   links <- document.select("a[href]") or problem { return Error(problem.render()) }
   for link in links {
     Some(reference) <- link.attribute("href") {
-      await crawl.emit(output, Link(reference)) or return
+      await crawl.emit(output, Link(page.address, reference, page.depth + 1)) or return
     }
   }
   Ok(())
@@ -58,34 +58,49 @@ pure discover(progress: Progress, base: urls.Url, reference: Str, depth: Nat): P
 
 async finish_page(): Result[Unit, Str] { Ok(()) }
 
-async walk(seed: Str, requests: Nat): Result[Bool, Str] {
+async walk(seed: Str, requests: Nat, concurrency: Nat): Result[Bool, Str] {
+  if concurrency == 0 || concurrency > 16 { return Error("concurrency must be 1..16") }
   initial <- frontier.create(seed, frontier.Limits(requests, 1048576, 16))
   progress = await state.create(Progress(initial, 0, 0, 0, 0))
+  sink = async (event: Event): Result[Unit, Str] => {
+    match event {
+      Title(text) => {
+        await console.write_line(text) or problem { return Error(problem.render()) }
+        updated = await state.update(progress, pure (current: Progress): Progress =>
+          Progress(current.frontier, current.pages + 1, current.duplicates, current.skipped, current.refused))
+        Ok(())
+      },
+      Link(base, reference, depth) => {
+        address <- urls.parse(base)
+        updated = await state.update(progress, pure (current: Progress): Progress =>
+          discover(current, address, reference, depth))
+        Ok(())
+      }
+    }
+  }
   mut running = true
   while running {
     snapshot = await state.read(progress)
-    Some(dispatch) <- frontier.take(snapshot.frontier) {
+    mut queued = snapshot.frontier
+    mut pages: [Page] = []
+    mut admitting = true
+    while pages.len() < concurrency && admitting {
+      Some(dispatch) <- frontier.take(queued) {
+        pages = pages.append(Page(urls.fetch_address(dispatch.request.url), dispatch.request.depth))
+        queued = dispatch.frontier
+      } or { admitting = false }
+    }
+    if pages.len() == 0 { running = false }
+    else {
+      admitted = queued
       advanced = await state.update(progress, pure (current: Progress): Progress =>
-        Progress(dispatch.frontier, current.pages, current.duplicates, current.skipped, current.refused))
-      sink = async (event: Event): Result[Unit, Str] => {
-        match event {
-          Title(text) => {
-            await console.write_line(text) or problem { return Error(problem.render()) }
-            updated = await state.update(progress, pure (current: Progress): Progress =>
-              Progress(current.frontier, current.pages + 1, current.duplicates, current.skipped, current.refused))
-            Ok(())
-          },
-          Link(reference) => {
-            updated = await state.update(progress, pure (current: Progress): Progress =>
-              discover(current, dispatch.request.url, reference, dispatch.request.depth + 1))
-            Ok(())
-          }
-        }
+        Progress(admitted, current.pages, current.duplicates, current.skipped, current.refused))
+      results <- await crawl.batch(@extract, pages, sink, @finish_page,
+        crawl.Limits(16384, 16384, 4096, 65536, 5000))
+      for report in results {
+        if !reports.complete(report) { return Error("page invocation failed; previously printed titles remain written") }
       }
-      report <- await crawl.run(@extract, Page(urls.fetch_address(dispatch.request.url)), sink,
-        @finish_page, crawl.Limits(16384, 16384, 4096, 65536, 5000))
-      if !reports.complete(report) { return Error("page invocation failed; previously printed titles remain written") }
-    } or { running = false }
+    }
   }
   result = await state.read(progress)
   drained = !frontier.closed(result.frontier) && frontier.pending(result.frontier) == 0
@@ -96,12 +111,13 @@ async walk(seed: Str, requests: Nat): Result[Bool, Str] {
 
 async main(): Unit {
   arguments = await host.arguments()
-  if arguments.len() == 0 || arguments.len() > 2 {
-    await console.write_error_line("Usage: crawl_site URL [MAX_REQUESTS]") or problem { await host.exit(2) }
+  if arguments.len() == 0 || arguments.len() > 3 {
+    await console.write_error_line("Usage: crawl_site URL [MAX_REQUESTS] [CONCURRENCY]") or problem { await host.exit(2) }
     await host.exit(2)
   }
-  limit = if arguments.len() == 2 { arguments[1].parse_nat() } else { 128 }
-  drained <- await walk(arguments[0], limit) or problem {
+  limit = if arguments.len() >= 2 { arguments[1].parse_nat() } else { 128 }
+  concurrency = if arguments.len() == 3 { arguments[2].parse_nat() } else { 4 }
+  drained <- await walk(arguments[0], limit, concurrency) or problem {
     await console.write_error_line(problem) or failure { await host.exit(2) }
     await host.exit(1)
   }

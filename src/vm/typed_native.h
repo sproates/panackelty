@@ -48,4 +48,7 @@ bool typed_host_resource_result_type(VMSchemaHandle *, VMSchemaHost);
 bool typed_crawl_result_schema(const VMSchemaOwner *, uint32_t);
 bool typed_crawl_result_contract(VMSchemaHandle *);
 bool typed_crawl_arguments(Value **, VMSchemaHandle *);
+bool typed_crawl_batch_result_schema(const VMSchemaOwner *, uint32_t);
+bool typed_crawl_batch_result_contract(VMSchemaHandle *);
+bool typed_crawl_batch_arguments(Value **, VMSchemaHandle *);
 #endif

@@ -34,3 +34,5 @@ printf 'contextual worker source, bytecode and native admission: ok\n'
 sh tests/crawl_worker_http.sh
 
 sh tests/crawl_frontier.sh
+
+sh tests/crawl_batch.sh

@@ -2070,13 +2070,22 @@ staging publishes one complete directory atomically. See the
 for limits, cleanup and platform restrictions. These modules introduce no
 arbitrary foreign-function interface or new bytecode version.
 
-### Single-page crawl invocation in development
+### Crawl invocation groups in development
 
 The local `crawl/run` package provides typed async single-page invocation with an
 explicit context, acknowledged item sink and finalisation callback. It retains
 first-stop and delivery observations in an opaque report. Sink errors after
 submission are uncertain writes, not evidence that no effect occurred. This is
-a development package, not a general source scheduler or multi-page crawler.
+a development package, not a general source scheduler.
+
+`crawl.batch` admits 1–16 snapshotted contexts before execution, progresses their
+HTTP requests concurrently, serialises their shared item sink and finalises once.
+Reports retain context order; output order is unspecified. Failures stop unfinished
+peers while preserving completed outcomes and acknowledgements. Per-page snapshot
+limits scale with group size, and all pages share a deadline. The internal typed
+native bridge uses the existing v10 instruction format. The source example builds
+bounded groups from the frontier; rolling scheduling and whole-run policies remain
+separate work.
 See its [API and limits](../../packages/crawl/README.md) and
 [execution contract](../roadmap/records/crawl-source-run.md).
 

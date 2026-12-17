@@ -3,8 +3,9 @@
 `crawl/run` runs one typed asynchronous handler with an acknowledged item sink
 and explicit sink finalisation. `crawl/report` exposes its opaque report. This
 local path dependency is available in the checkout; it is not published or bundled
-in native distributions. A pure frontier and sequential multi-page example are
-available below; parallel scheduling, broader URL policy and retries remain ahead.
+in native distributions. A pure frontier and multi-page example are
+available below, including bounded concurrent page groups; broader URL policy and
+retries remain ahead.
 
 ```text
 import crawl/run as crawl
@@ -85,8 +86,8 @@ not counted as accepted items.
 The local `crawl/frontier` module supplies pure, same-origin FIFO admission for a
 single fixed route/context. See the complete [crawl_site example](../../examples/html/crawl_site/README.md).
 The example uses the existing owned extraction worker and acknowledged sink for
-each page. It is sequential; parallel scheduling, retries and heterogeneous routes
-remain future work.
+each page. Bounded concurrent groups are described below; rolling scheduling,
+retries and heterogeneous routes remain future work.
 
 `create(seed, Limits(requests, bytes, depth))` returns `Result[Frontier, Str]` and
 admits the seed at depth zero. `take(frontier)` returns `Option[Dispatch]`, with
@@ -119,3 +120,39 @@ Other refusal outcomes leave the frontier unchanged. `admitted`, `pending`,
 Scope controls admission of scheduled targets, not arbitrary HTTP calls made by
 a handler. A drained frontier does not establish website coverage or completeness
 of extraction.
+
+## Concurrent page groups
+
+`crawl.batch(handler, contexts, sink, finish, limits)` runs 1–16 contexts
+concurrently and returns `Result[[Report], Str]`. The handler has the same typed
+signature and named-function restriction as `run`. Reports retain context order;
+output across pages has no global order. Ready pages share one serial sink with
+round-robin selection. A slow asynchronous sink does not stop other pages from
+making progress, but each page still waits for its own item acknowledgement.
+This is cooperative HTTP concurrency, not a claim of parallel CPU execution.
+
+All contexts are validated and snapshotted before any handler runs. If one fails
+admission, the group returns an error without running handlers, sinks or finalisation.
+The count limit is inclusive. Context/item byte, node and work limits apply per
+page, so retained snapshot capacity scales with the admitted count, up to sixteen
+times those per-page limits. These bounds do not cover arbitrary handler/sink heap
+allocations. All pages share one deadline, including admission time.
+
+A handler failure, trap, deadline or adverse sink outcome stops unfinished peers.
+Already completed pages and acknowledged items remain recorded. An in-flight sink
+is allowed to settle under the existing deadline; it is never replayed. Caller
+cancellation instead quiesces the sink before teardown, as for `run`.
+
+`finish` runs exactly once after every admitted page and item settles, with its own
+interval of the configured timeout. Its shared outcome appears in every page report;
+that does not represent one finalisation call per report. A finalisation failure
+does not erase item acknowledgements. Failed admission or caller cancellation does
+not promise finalisation. This is one finite group, not a whole-site report.
+
+The `crawl_site` example defaults to four concurrent pages and accepts an explicit
+concurrency of 1–16. It processes frontier requests in groups: discoveries are
+admitted during extraction, and the next group starts once the current group settles.
+Capacity closure prevents subsequent groups; pages already dispatched are allowed
+to settle. This keeps concurrency bounded but can leave a slot idle behind a slower
+page. Rolling replacement, registered heterogeneous routes and whole-run policy/
+finalisation remain future framework work.

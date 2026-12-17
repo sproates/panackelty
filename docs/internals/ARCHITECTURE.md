@@ -1,5 +1,7 @@
 # Panackelty architecture
 
+`crawl.batch` reuses one single-page owner per context and coordinates up to sixteen owners through the shared native bridge. Owners progress cooperatively, share one serial sink and finalise once. Context admission is atomic before execution; failure stops unfinished peers. See the [concurrent group contract](../roadmap/records/crawl-concurrent-groups.md).
+
 `http/url` provides pure HTTP reference resolution. The local `crawl/frontier` package owns immutable same-origin admission and fetch-key retention; `examples/html/crawl_site` composes that frontier with one existing owned `crawl/run` invocation per page. Parsing, admission and execution remain separate. See the [delivery record](../roadmap/records/crawl-frontier-links.md).
 
 The internal HTML tree retains processing instructions as a distinct node kind,

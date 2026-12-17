@@ -1,6 +1,6 @@
 # Next release status
 
-RM#191 / GI#789: [context-aware fragments](roadmap/records/html-context-fragments.md) adds snippet parsing with HTML, table, template, SVG and MathML contexts, bounded metadata and extraction without document wrappers. Delivery takes effect on validated integration into `next`. Remaining input-character recovery, public queries, crawling and comparative acceptance remain open.
+RM#191 / GI#789: [input-character recovery](roadmap/records/html-input-character-recovery.md) retains control/noncharacter input with diagnostics across tokenizer contexts, preserves state-specific NUL recovery and admits 72 previously unsupported corpus cases. Delivery takes effect on validated integration into `next`. Public queries/packaging, broader conformance, crawling and comparative acceptance remain open.
 
 RM#191 / GI#789: [HTML validation reuse](roadmap/records/html-validation-reuse.md) enables disposable validated compilation caches and one parallel focused cycle, preserving all assertions and source/bytecode coverage. This reduces development overhead without changing parser scope. Delivery takes effect on validated integration into `next`.
 

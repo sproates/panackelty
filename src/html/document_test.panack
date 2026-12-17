@@ -496,8 +496,18 @@ pure opening_input_errors(): Bool {
       prefix = "<!doctype html><body>" + opening
       for strict in [false, true] {
         match html.parse(prefix + scalar, { ..options(), strict }) {
-          Ok(document) => { return false },
-          Error(problem) => { if problem.kind != html.Problem.Unsupported() || problem.offset != prefix.encode_utf8().length() { return false } }
+          Ok(document) => {
+            if strict || document.diagnostic_count < 2 || document.diagnostics[0].span.start.offset != prefix.encode_utf8().length() { return false }
+            expected = if scalar == "﷐" { html.comments.Code.NoncharacterInInputStream() } else { html.comments.Code.ControlCharacterInInputStream() }
+            if document.diagnostics[0].code != expected { return false }
+          },
+          Error(problem) => {
+            if !strict || problem.offset != prefix.encode_utf8().length() { return false }
+            html.Problem.Syntax(issue) <- problem.kind {
+              expected = if scalar == "﷐" { html.comments.Code.NoncharacterInInputStream() } else { html.comments.Code.ControlCharacterInInputStream() }
+              if issue.code != expected { return false }
+            } or { return false }
+          }
         }
       }
     }
@@ -739,8 +749,8 @@ pub pure cases(): [testing.TestResult] {
     check("body content after closing body recovers", body_text("<!doctype html><html><head></head><body></body>x</html>", "x", [html.comments.Code.UnexpectedContentAfterBody()])),
     check("numeric carriage return retained", body_text("<!doctype html><body>&#13;", "\r", [html.comments.Code.ControlCharacterReference()])),
     check("surrogate numeric recovery", body_text("<!doctype html>&#xD800;", "�", [html.comments.Code.SurrogateCharacterReference()])),
-    check("noncharacter rejected", rejected(page("﷐"), html.Problem.Unsupported())),
-    check("literal NUL rejected", rejected(page(bytes().push(0).decode_utf8()), html.Problem.Unsupported())),
+    check("noncharacter retained with input diagnostic", body_text("<!doctype html><body>﷐", "﷐", [html.comments.Code.NoncharacterInInputStream()])),
+    check("literal NUL ignored after tokenizer and tree diagnostics", body_text("<!doctype html><body>" + bytes().push(0).decode_utf8(), "", [html.comments.Code.UnexpectedNullCharacter(), html.comments.Code.UnexpectedNullCharacter()])),
     check("strict missing doctype", strict_syntax("<p>x", html.comments.Code.MissingDoctype(), 0)),
     check("strict reference before tree diagnostic", strict_syntax("&#0;", html.comments.Code.NullCharacterReference(), 3)),
     check("strict tree error before later reference", strict_syntax("x&#0;", html.comments.Code.MissingDoctype(), 0)),

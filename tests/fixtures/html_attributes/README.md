@@ -7,9 +7,9 @@ The upstream MIT licence is retained in `LICENSE`.
 
 The adapter accounts for all 1,606 cases. It selects the 290 whose original input
 starts with `<a `, covering the attribute-state matrix without renaming any input
-or expected attribute. Of these, 270 are accepted, including four self-closing
-non-void tags. Twenty input-stream control cases remain explicitly unsupported with
-checked category, detail and original offset in both policies. The other 1,316
+or expected attribute. Of these, 290 are accepted, including four self-closing
+non-void tags. The twenty input-stream control cases now retain characters and diagnose with
+checked error codes, original positions, retention caps and strict precedence. The other 1,316
 cases are outside this adapter, not conformance passes.
 
 A canonical doctype/body prefix and closing `</a>` provide the document context.
@@ -30,8 +30,8 @@ prevents accidental fixture changes. EOF, end-tag attributes, discarded-value
 budgets, Unicode names and a complete recovered-link example supplement the matrix.
 
 The separate `tests/html_doctype_corpus.panack` adapter selects all 824 DOCTYPE
-inputs from the same unchanged file. It accepts 772 and verifies the remaining
-52 as explicit input-character exclusions. The other 782 cases are outside that
+inputs from the same unchanged file. It accepts all 824 selected cases, including the 52 formerly excluded
+input-character cases. The other 782 cases are outside that
 adapter. It checks names, optional literal identifiers, force-quirks flags and
 ordered diagnostic positions, with capped details and strict first errors.
 The corpus counts supplementary scalars as two UTF-16 columns; positions are

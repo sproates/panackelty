@@ -58,7 +58,7 @@ pure character(data: Bytes, at: Position): Character {
   }
 }
 
-pure input_problem(scalar: Nat): Option[Code] {
+pub pure input_problem(scalar: Nat): Option[Code] {
   if (scalar >= 64976 && scalar <= 65007) ||
     (scalar <= 1114111 && (scalar % 65536 == 65534 || scalar % 65536 == 65535)) {
     Some(NoncharacterInInputStream())

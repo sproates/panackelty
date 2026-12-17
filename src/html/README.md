@@ -127,8 +127,7 @@ token; the other text elements retain it. NUL recovers to U+FFFD with a diagnost
 EOF in a text element diagnoses and closes it in permissive mode, while strict
 mode fails. CRLF and CR
 normalise to LF. The existing comment scanner supplies permissive recovery,
-strict failures and globally relocated byte/scalar diagnostics. Other unimplemented
-input diagnostics are unsupported errors in both modes. Strict mode is not
+strict failures and globally relocated byte/scalar diagnostics. Input controls and noncharacters are recovered as described below. Strict mode is not
 an XML mode, and these development restrictions are not the eventual HTML rules.
 
 Title, style, script or noframes between a closed head and the body reports a diagnostic and attaches to that retained
@@ -202,8 +201,8 @@ limits, diagnostics, Unicode, document structure, extraction and explicit failur
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](../../tests/fixtures/html_text/README.md)
-records accepted, explicitly unsupported and inapplicable states. Fragments,
-remaining input-character recovery, selectors, public handles and comparative acceptance remain outstanding.
+records accepted and inapplicable states. Selectors, public handles, broader
+conformance and comparative acceptance remain outstanding.
 
 Structural end tags for the supported containers, pre/listing and ul/ol now
 search HTML scope. An absent target diagnoses without changing the stack; a
@@ -410,8 +409,8 @@ tree nodes only; no constructors execute. Iframe/noembed/noframes use inert raw
 text. Noframes and title restore the retained head when encountered after head
 closure. Plaintext consumes the entire remaining input literally, while body
 formatting and table insertion still operate; its tokenizer state persists even
-when reconstruction changes the current node. Remaining
-input-character recovery remain open.
+when reconstruction changes the current node. Input-character recovery is
+described below.
 
 The [head/document batch](../../docs/roadmap/records/html-head-special-tag-recovery.md)
 adds early-end recovery, base/basefont/bgsound metadata, late metadata restoration,
@@ -437,17 +436,16 @@ Use `{ ..options, scripting: true }` for the enabled-policy tree: noscript conte
 are raw text in both head and body. This option does not execute scripts or fetch
 resources. Strictness remains the independent `strict` option. Both policies
 retain the existing input-character boundaries, resource budgets and original
-positions. Disabled data-state nulls remain explicitly unsupported; enabled raw
-text recovers nulls with diagnostics. See the [noscript record](../../docs/roadmap/records/html-noscript-recovery.md).
+positions. Disabled data-state nulls reach tree recovery before being ignored; enabled raw
+text replaces nulls with diagnostics. See the [noscript record](../../docs/roadmap/records/html-noscript-recovery.md).
 
 Processing instructions have a distinct `Kind.ProcessingInstruction`: `name`
 retains the case-sensitive target and `text` retains literal data. Malformed or
 disallowed targets recover as comments; unfinished instructions at EOF diagnose
 and emit no node. Nodes follow the supported document/table placement rules and
 do not contribute link or title text. They do not execute, load resources or
-interpret pseudo-attributes. Valid instruction data retains the general explicit
-unsupported null/control/noncharacter boundary; malformed-comment nulls use
-existing comment recovery. See the [processing-instruction record](../../docs/roadmap/records/html-processing-instructions.md).
+interpret pseudo-attributes. Valid instruction data retains NUL and diagnoses input controls/noncharacters;
+malformed-comment nulls use existing comment recovery. See the [processing-instruction record](../../docs/roadmap/records/html-processing-instructions.md).
 
 ## Embedded SVG and MathML
 
@@ -468,8 +466,8 @@ attribute prefixes. Source positions and all existing limits still apply.
 
 Extraction selects HTML titles and anchors only, including HTML descendants inside
 foreign content. Run `sh tests/html_foreign.sh` or the saved-page example with
-`tests/fixtures/html_document/foreign.html`. Fragments and
-remaining input-character recovery stay unfinished. See the
+`tests/fixtures/html_document/foreign.html`. Context-aware fragments and input
+recovery are described below. See the
 [delivery record](../../docs/roadmap/records/html-foreign-content.md) for evidence.
 
 ## Template contents
@@ -550,3 +548,24 @@ PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/extract_fragment/mai
 The fragment API remains internal and is not installed as a public stdlib module.
 Run `sh tests/html_fragments.sh` for focused checks. See the
 [delivery record](../../docs/roadmap/records/html-context-fragments.md).
+
+## Input characters
+
+Literal control characters other than ASCII whitespace/NUL, and all Unicode
+noncharacters, are retained with input-stream diagnostics in permissive mode.
+Strict mode stops at the first relevant error. This applies to names, values,
+text, doctypes, processing instructions and discarded incomplete tokens, as well
+as comments. A bounded original-input cursor preserves byte/scalar coordinates
+and reports reconsumed characters once. Numeric-reference diagnostics remain
+separate from raw input diagnostics. UTF-8 `Str` cannot contain lone surrogates.
+
+NUL follows the tokenizer and insertion mode. HTML data emits a NUL token before
+tree construction ignores it; this still triggers head/body/frameset transitions
+and consumes the initial-newline opportunity. Tokenizer and tree errors are
+counted separately. Text modes replace NUL, ordinary body text omits it, and valid
+processing-instruction data retains it. Malformed instruction/comment recovery
+continues to replace NUL. No instruction or script is executed.
+
+Run `sh tests/html_input.sh`; the complete extraction example also accepts
+`tests/fixtures/html_document/input-recovery.html`. See the
+[delivery record](../../docs/roadmap/records/html-input-character-recovery.md).

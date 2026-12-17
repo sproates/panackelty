@@ -28,6 +28,8 @@ pure number(value: json.Value): Result[Nat, Str] {
   Error("Expected coordinate")
 }
 pure code(name: Str): Result[html.comments.Code, Str] {
+  if name == "control-character-in-input-stream" { return Ok(html.comments.Code.ControlCharacterInInputStream()) }
+  if name == "noncharacter-in-input-stream" { return Ok(html.comments.Code.NoncharacterInInputStream()) }
   if name == "eof-in-doctype" { return Ok(html.comments.Code.EofInDoctype()) }
   if name == "unexpected-null-character" { return Ok(html.comments.Code.UnexpectedNullCharacter()) }
   if name == "missing-whitespace-before-doctype-name" { return Ok(html.comments.Code.MissingWhitespaceBeforeDoctypeName()) }
@@ -76,33 +78,6 @@ run(wrong: Bool): Result[Nat, Str] {
     if input.len() < 9 || input.slice(0, 9) != "<!DOCTYPE" { excluded += 1; continue }
     errors_value = match field(item, "errors") { Ok(value) => value, Error(problem) => json.Value.Array([]) }
     errors <- array(errors_value)
-    mut unsupported_at: Option[html.comments.Position] = None()
-    for error in errors {
-      value <- field(error, "code"); name <- string(value)
-      if name == "control-character-in-input-stream" || name == "noncharacter-in-input-stream" {
-        at <- position(input, error); unsupported_at = Some(at); break
-      }
-    }
-    Some(at) <- unsupported_at {
-      Error(problem) <- html.parse(input, structure.options()) {
-        if problem.kind != html.Problem.Unsupported() || problem.offset != at.offset { return Error("Unsupported case ${index} changed") }
-      } or { return Error("Unsupported case ${index} accepted") }
-      first_value <- field(errors[0], "code"); first_name <- string(first_value)
-      first_at <- position(input, errors[0])
-      for cap in [0, 16] {
-        Error(problem) <- html.parse(input, { ..structure.options(), strict: true, diagnostics: cap }) {
-          if first_name == "control-character-in-input-stream" || first_name == "noncharacter-in-input-stream" {
-            if problem.kind != html.Problem.Unsupported() || problem.offset != first_at.offset { return Error("Strict unsupported case ${index} changed") }
-          } else {
-            wanted <- code(first_name)
-            html.Problem.Syntax(issue) <- problem.kind {
-              if issue.code != wanted || issue.span.start != first_at { return Error("Strict preceding error ${index} changed") }
-            } or { return Error("Strict error kind ${index} changed") }
-          }
-        } or { return Error("Strict unsupported case ${index} accepted") }
-      }
-      unsupported += 1; continue
-    }
     output_value <- field(item, "output"); output <- array(output_value)
     if output.len() != 1 { return Error("Expected one doctype") }
     token <- array(output[0])
@@ -137,7 +112,7 @@ run(wrong: Bool): Result[Nat, Str] {
     accepted += 1
     if !valid { failures += 1; print("FAIL doctype corpus case ${index}") }
   }
-  if accepted != 772 || unsupported != 52 || excluded != 782 { return Error("Doctype corpus inventory changed: ${accepted}/${unsupported}/${excluded}") }
+  if accepted != 824 || unsupported != 0 || excluded != 782 { return Error("Doctype corpus inventory changed: ${accepted}/${unsupported}/${excluded}") }
   print("HTML doctypes: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} outside scope, failures: ${failures}")
   Ok(failures)
 }

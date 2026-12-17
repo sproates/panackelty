@@ -130,11 +130,11 @@ pure solidus_and_null(): Bool {
     } or { return false }
   }
   zero = bytes().push(0).decode_utf8()
-  for strict in [false, true] {
-    Error(problem) <- html.parse(base() + "<body><noscript>${zero}</noscript>", { ..structure.options(), strict }) {
-      if problem.kind != html.Problem.Unsupported() || problem.offset != 31 { return false }
-    } or { return false }
-  }
+  recovered <- html.parse(base() + "<body><noscript>${zero}</noscript>", structure.options()) or problem { return false }
+  if recovered.diagnostic_count != 2 || recovered.diagnostics[0].code != html.comments.Code.UnexpectedNullCharacter() || recovered.diagnostics[0].span.start.offset != 31 { return false }
+  Error(problem) <- html.parse(base() + "<body><noscript>${zero}</noscript>", { ..structure.options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.UnexpectedNullCharacter() || problem.offset != 31 { return false } } or { return false }
+  } or { return false }
   null_result <- html.parse(base() + "<body><noscript>é\r\n${zero}</noscript>", { ..structure.options(), scripting: true }) or problem { return false }
   if null_result.diagnostics[0].span.start != html.comments.Position(35, 2, 1) { return false }
   checked(base() + "<noscript>${zero}</noscript>", root() + "|   <head>\n|     <noscript>\n|       \"�\"\n|   <body>\n", [html.comments.Code.UnexpectedNullCharacter()], true)

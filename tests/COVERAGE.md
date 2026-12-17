@@ -4359,3 +4359,18 @@ The complete fragment extraction example covers a row snippet, invalid context,
 invalid UTF-8, missing input and usage errors. The document launcher owns the
 fragment suite, so the combined runner executes each of its 18 suites once.
 See the [delivery record](../docs/roadmap/records/html-context-fragments.md).
+
+## HTML input-character recovery
+
+Eleven focused groups add all control/noncharacter scalar ranges, context matrices,
+UTF-8/CRLF spans, caps, strict precedence, table lookahead, comment ownership,
+discarded tokens and exact/one-short work limits. Complete trees exercise NUL in
+head, initial, pre, table, frameset and after-body modes. Existing text/noscript
+and instruction tests now assert recovery rather than `Unsupported`.
+
+Pinned attribute acceptance expands from 270 to 290 cases and doctype acceptance
+from 772 to 824, with zero input-character exclusions in either selected corpus.
+The original outputs, diagnostics, strict modes, cap checks and negative controls
+are retained. The new extraction fixture checks literal recovery in source and
+saved v10. The combined cycle has 19 HTML suites and 503 native assertions.
+See the [record](../docs/roadmap/records/html-input-character-recovery.md).

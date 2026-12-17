@@ -116,9 +116,13 @@ pure characters(): Bool {
   noncharacter = bytes().push(239).push(183).push(144).decode_utf8()
   for value in [zero, control, noncharacter] {
     for ending in ["?>", ""] {
-      for strict in [false, true] {
-        Error(problem) <- html.parse(prefix() + "<?x a" + value + ending, { ..structure.options(), strict }) {
-          if problem.kind != html.Problem.Unsupported() || problem.offset != 26 { return false }
+      parsed <- html.parse(prefix() + "<?x a" + value + ending, structure.options()) or problem { return false }
+      wanted = (if value == zero { 0 } else { 1 }) + (if ending == "" { 1 } else { 0 })
+      if parsed.diagnostic_count != wanted { return false }
+      if ending != "" && parsed.nodes[5].text != "a" + value { return false }
+      if value != zero {
+        Error(problem) <- html.parse(prefix() + "<?x a" + value + ending, { ..structure.options(), strict: true }) {
+          html.Problem.Syntax(issue) <- problem.kind { if problem.offset != 26 { return false } } or { return false }
         } or { return false }
       }
     }

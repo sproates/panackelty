@@ -258,7 +258,7 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("text ending truncation matrix", truncated_endings(), "truncation mismatch"),
    testing.expect("legacy named reference context matrix", named_boundaries(), "named boundary mismatch"),
    testing.expect("numeric reference Unicode boundaries", numeric_boundaries(), "numeric boundary mismatch"),
-   testing.expect("unsupported characters retain exact location", unsupported_characters(), "unsupported boundary mismatch"),
+   testing.expect("input character recovery retains exact location", recovered_characters(), "input recovery mismatch"),
    testing.expect("list attributes and late-head tree interactions", tree_interactions(), "tree interaction mismatch"),
    testing.expect("NUL recovery diagnostics and caps", null_matrix(), "NUL recovery mismatch"),
    testing.expect("generated depth boundaries", generated_depth(), "depth boundary mismatch"),
@@ -388,15 +388,20 @@ pure numeric_boundaries(): Bool {
   true
 }
 
-pure unsupported_characters(): Bool {
+pure recovered_characters(): Bool {
   for value in [bytes().push(1).decode_utf8(), bytes().push(127).decode_utf8(), "﷐", "􏿿"] {
     for name in ["title", "textarea", "style", "xmp", "script"] {
       prefix = "<!doctype html><" + name + ">é😀\r\n"
       for strict in [false, true] {
         for cap in 0..2 {
-          Error(problem) <- html.parse(prefix + value + "</" + name + ">", { ..options(), strict: strict, diagnostics: cap }) {
-            if problem.kind != html.Problem.Unsupported() || problem.offset != prefix.encode_utf8().length() || problem.detail != "input character needs recovery" { return false }
-          } or { return false }
+          result = html.parse(prefix + value + "</" + name + ">", { ..options(), strict: strict, diagnostics: cap })
+          if strict {
+            Error(problem) <- result {
+              html.Problem.Syntax(issue) <- problem.kind { if problem.offset != prefix.encode_utf8().length() { return false } } or { return false }
+            } or { return false }
+          } else {
+            Ok(parsed) <- result { if parsed.diagnostic_count != 1 || parsed.diagnostics.len() != cap { return false } } or { return false }
+          }
         }
       }
     }

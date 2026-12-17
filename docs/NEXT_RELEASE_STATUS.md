@@ -8,7 +8,10 @@ and a complete catalogue-to-product example on validated integration. Independen
 review feedback is addressed; focused source/saved, native/sanitizer and compiler
 bootstrap checks passed. This does not allocate a public release.
 
-Remaining programme work is broader redirect/robots/retry policy, direct route
+[Bounded redirect handling](roadmap/records/crawl-redirect-handling.md) adds explicit
+same-origin following, chain deadlines and final-URL discovery.
+
+Remaining programme work is broader robots/retry policy, direct route
 captures, broader parser conformance, the known large-foster budget issue and
 practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
 and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)

@@ -200,8 +200,8 @@ transportable worker context. Workers emit discovery messages to the sink.
 `submit(route, base, reference, context, key, policy)` resolves the address and
 returns `Admission { accepted, request }`. `request` is a stable zero-based ID
 within the registry. A duplicate returns the original ID and keeps its original
-context. `FetchPolicy(timeout_ms, header_bytes, body_bytes)` describes the actual
-bounded GET used by `fetch(request)`, without automatic redirects, retries,
+context. `FetchPolicy(timeout_ms, header_bytes, body_bytes, redirects)` describes the actual
+bounded GET used by `fetch(request)`, with explicit redirect policy and no retries,
 headers/session configuration or response sharing. The request retains its
 resolved URL, original reference, typed context and immutable policy.
 
@@ -245,5 +245,39 @@ A root invocation also releases registries that were never run.
 
 The complete [catalogue example](../../examples/html/crawl_catalogue/README.md)
 shows listing-to-detail discovery and extraction with two context types. Broader
-redirect/robots/retry policies, direct route captures, persistent resume and
+robots/retry policies, direct route captures, persistent resume and
 comparative application acceptance remain outside this delivery.
+
+### Redirect handling
+
+Set `redirects` to `RedirectPolicy.Refuse()` to receive the original response,
+including any 3xx status, without following it. `RedirectPolicy.SameOrigin(hops)`
+follows 301, 302, 303, 307 and 308 responses, with a limit of 1–16 hops. Every
+request remains a GET. Other statuses are returned unchanged.
+
+`fetch(request)` returns `FetchResponse { status, headers, body, requested_url,
+final_url, redirects }`. Each `RedirectHop { from, to, status, location }` preserves
+the response's Location value and its resolved destination. Resolve extracted
+links against `final_url`; the request's original reference remains discovery
+provenance. HTML `<base>` is a separate, explicit application choice.
+
+Each followed response must contain exactly one valid Location header. Relative
+references use the current response URL. Targets must retain the original
+normalised scheme, host and port. Credentials, unsupported schemes, malformed
+URLs, cycles and hop exhaustion return an error before another request is sent.
+Fragment-only redirects count as cycles because fragments do not change the
+fetch address. HTTP-to-HTTPS changes are cross-origin under this policy.
+
+`timeout_ms` is one monotonic deadline for the entire chain, including response
+processing, with the remaining whole milliseconds passed to each transport.
+Header/body limits apply separately to each response, including intermediate
+ones. At most `hops + 1` responses are fetched; intermediate bodies are discarded
+and the bounded hop history is retained. The HTTP client's existing 16 MiB raw
+response ceiling still applies before parsing. Cancellation uses the existing
+worker-owned HTTP teardown. Failures currently return diagnostic `Str` values,
+not a partial response or structured partial redirect history.
+
+Redirect policy and hop limit participate in processing identity. An original
+URL and its final URL are never permanently aliased: a separately submitted final
+URL still runs. The helper neither shares responses nor bypasses the scheduler's
+stop/cancellation boundary to follow another hop.

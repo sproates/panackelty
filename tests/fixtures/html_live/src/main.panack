@@ -15,14 +15,74 @@ pure repeated(value: Str, count: Nat): Str {
   result
 }
 
+async redirect_fixture(request: http.Request, response: http.ResponseWriter): Result[Unit,Str] {
+  if request.path == "/redirect-code" {
+    response.status(request.query.parse_nat())
+    response.header("lOcAtIoN", "/page#arrived")
+    response.send("redirect")
+  } else if request.path == "/redirect-chain" {
+    response.status(302)
+    response.header("Location", "redirect?relative=yes")
+    response.send("chain")
+  } else if request.path == "/redirect-cycle" {
+    response.status(301)
+    response.header("Location", "#again")
+    response.send("cycle")
+  } else if request.path == "/redirect-invalid" {
+    response.status(302)
+    response.header("Location", "%")
+    response.send("invalid")
+  } else if request.path == "/redirect-missing" {
+    response.status(302)
+    response.send("missing")
+  } else if request.path == "/redirect-wait" {
+    await time.sleep(time.milliseconds(500)) or problem { return Error("timer") }
+    response.status(302)
+    response.header("Location", "/redirect-forbidden")
+    response.send("too late")
+  } else if request.path == "/redirect-large" || request.path == "/redirect-headers" {
+    response.status(302)
+    response.header("Location", "/redirect-forbidden")
+    if request.path == "/redirect-headers" { response.header("X-Large",repeated("x",5000)) }
+    response.send(if request.path == "/redirect-large" { repeated("x",5000) } else { "headers" })
+  } else if request.path == "/redirect-duplicate" {
+    response.status(302)
+    response.header("Location", "/page")
+    response.add_header("LOCATION", "/page")
+    response.send("duplicate")
+
+  } else if request.path == "/redirect-delayed" {
+    await time.sleep(time.milliseconds(400)) or problem { return Error("timer") }
+    response.status(302)
+    response.header("Location", "/redirect-delayed-final")
+    response.send("delayed")
+  } else if request.path == "/catalogue-redirect" {
+    response.status(302)
+    response.header("Location", "/moved/catalogue")
+    response.send("catalogue moved")
+  } else {
+    response.status(404)
+    response.send("unknown redirect fixture")
+  }
+  Ok(())
+}
+
 async page(request: http.Request, response: http.ResponseWriter): Result[Unit, Str] {
   response.header("Content-Type", "text/html; charset=utf-8")
-  if request.path == "/crawl/start" {
+  if request.path.starts_with_at("/redirect-",0) || request.path == "/catalogue-redirect" {
+    return await redirect_fixture(request,response)
+  } else if request.path == "/crawl/start" {
     response.send("<title>Start</title><a href=chapter>Chapter</a><a href=other>Other</a><a href=https://example.invalid/>Outside</a><a href=\"%\">Invalid</a>")
   } else if request.path == "/crawl/failure" {
     response.send("<title>Before failure</title><a href=/missing>Missing</a>")
   } else if request.path == "/crawl/chapter" {
     response.send("<title>Chapter</title><a href=start#cycle>Back</a><a href=other#duplicate>Other</a>")
+  } else if request.path == "/moved/catalogue" {
+    response.send("<a class=product href=milk>Milk</a><a class=product href=tea>Tea</a><a class=product href=milk#again>Milk again</a>")
+  } else if request.path == "/moved/milk" {
+    response.send("<h1>Milk</h1><p class=price>£2</p>")
+  } else if request.path == "/moved/tea" {
+    response.send("<h1>Tea</h1><p class=price>£3</p>")
   } else if request.path == "/catalogue" {
     response.send("<title>Catalogue</title><a class=product href=/product/milk>Milk</a><a class=product href=/product/tea>Tea</a><a class=product href=/product/milk#again>Milk again</a>")
   } else if request.path == "/product/milk" {
@@ -86,6 +146,35 @@ async main(): Unit {
     }
     if !ready { response.status(503) }
     response.send(if ready { "together" } else { "serial request" })
+    Ok(())
+  })
+  final_arrivals = await state.create[Nat](0)
+  server.get("/redirect-delayed-final", async (request, response): Result[Unit,Str] => {
+    count = await state.update(final_arrivals,pure (n: Nat): Nat => n+1)
+    await time.sleep(time.milliseconds(400)) or problem { return Error("timer") }
+    response.send("done")
+    Ok(())
+  })
+  server.get("/redirect-final-count", async (request, response): Result[Unit,Str] => {
+    count = await state.read(final_arrivals)
+    response.send("${count}")
+    Ok(())
+  })
+  blocked = await state.create[Nat](0)
+  server.get("/redirect-off-origin", async (request, response): Result[Unit,Str] => {
+    response.status(302)
+    response.header("Location", "http://localhost:${arguments[0]}/redirect-forbidden")
+    response.send("outside")
+    Ok(())
+  })
+  server.get("/redirect-forbidden", async (request, response): Result[Unit,Str] => {
+    count = await state.update(blocked,pure (n: Nat): Nat => n+1)
+    response.send("forbidden")
+    Ok(())
+  })
+  server.get("/redirect-forbidden-count", async (request, response): Result[Unit,Str] => {
+    count = await state.read(blocked)
+    response.send("${count}")
     Ok(())
   })
   server.fallback(@page)

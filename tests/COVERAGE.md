@@ -4444,3 +4444,17 @@ The saved-page query example checks output and errors in source and verified
 saved v10. Registration brings the focused session to 522 native assertions
 across 20 HTML suites. Review and final validation evidence is recorded in the
 [navigation record](../docs/roadmap/records/html-navigation-selectors.md).
+
+## Crawl redirect policy
+
+The focused `tests/crawl_batch.sh` gate covers explicit refusal and same-origin
+GET redirects, status handling, relative targets and final-URL discovery,
+requested/final provenance, case-insensitive and ambiguous Location headers,
+cycles, hop/policy bounds, processing-key separation, and independent admission
+of original and final URLs. A successful delayed-chain control plus final-endpoint
+arrival counts make the chain deadline check sensitive to per-hop timeout renewal.
+Oversized intermediate headers/body and deadline cancellation leave their next
+destination untouched. Source and verified saved bytecode execute the same
+assertions and a moved catalogue with relative product links. Existing native
+lifecycle and descriptor-balance probes remain in the gate. This is focused crawl
+acceptance, not whole-project or comparative scraping acceptance.

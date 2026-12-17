@@ -1,0 +1,48 @@
+// Source-facing terminal report contract. Execution remains a native adapter gate.
+pub enum HandlerOutcome { Completed, Failed(Str), Trapped(Str), Cancelled }
+pub enum StopReason { NoneRequested, Requested, Deadline, LimitReached, HandlerFailure, SinkFailure }
+pub enum SinkOutcome { Finalised, FinalisationFailed(Str), Unfinished }
+
+// These are outcomes of accepted items. Admission rejections are not accepted items.
+pub record Delivery {
+  accepted: Nat,
+  acknowledged: Nat,
+  rejected: Nat,
+  failed: Nat,
+  unknown: Nat
+}
+
+pub enum ReportProblem { UnaccountedItems(Nat, Nat) }
+pub opaque record Report {
+  handler_outcome: HandlerOutcome,
+  initial_stop: StopReason,
+  item_delivery: Delivery,
+  sink_outcome: SinkOutcome
+}
+
+// Arithmetic validation does not authenticate observations supplied by a caller.
+// Outstanding items cannot appear in a terminal report: resolve them first,
+// preserving unknown external effects rather than guessing success or failure.
+pub pure terminal(handler: HandlerOutcome, stop: StopReason,
+  delivery: Delivery, sink: SinkOutcome): Result[Report, ReportProblem] {
+  accounted = delivery.acknowledged + delivery.rejected + delivery.failed + delivery.unknown
+  if delivery.accepted != accounted {
+    return Error(UnaccountedItems(delivery.accepted, accounted))
+  }
+  Ok(Report(handler, stop, delivery, sink))
+}
+
+pub pure handler(report: Report): HandlerOutcome { report.handler_outcome }
+pub pure stop_reason(report: Report): StopReason { report.initial_stop }
+pub pure delivery(report: Report): Delivery { report.item_delivery }
+pub pure sink(report: Report): SinkOutcome { report.sink_outcome }
+
+// Complete means this single-page invocation finished successfully. It does not
+// establish multi-page coverage or a sink's storage durability.
+pub pure complete(report: Report): Bool {
+  handler_ok = match report.handler_outcome { Completed() => true, Failed(problem) => false, Trapped(problem) => false, Cancelled() => false }
+  unstopped = match report.initial_stop { NoneRequested() => true, Requested() => false, Deadline() => false, LimitReached() => false, HandlerFailure() => false, SinkFailure() => false }
+  sink_ok = match report.sink_outcome { Finalised() => true, FinalisationFailed(problem) => false, Unfinished() => false }
+  items = report.item_delivery
+  handler_ok && unstopped && sink_ok && items.rejected == 0 && items.failed == 0 && items.unknown == 0
+}

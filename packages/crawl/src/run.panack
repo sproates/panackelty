@@ -41,3 +41,21 @@ pub async batch[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], con
   }
   Ok(result)
 }
+
+pub import stdlib/internal/crawl/async::{ScheduleLimits}
+pub import "report.panack"::{ScheduleReport}
+// next and sink are serial. None means empty now; active pages can discover work.
+pub async schedule[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]],
+  next: AsyncFn[Result[Option[C],Str]], sink: AsyncFn[I,Result[Unit,Str]],
+  finish: AsyncFn[Result[Unit,Str]], limits: ScheduleLimits): Result[ScheduleReport,Str] {
+  raw <- await native.schedule(handler, next, sink, finish, limits)
+  mut pages: [Report] = []
+  for summary in raw.pages {
+    page <- from_summary(summary)
+    pages = pages.append(page)
+  }
+  problem: Option[Str] = if raw.problem == "" { None() } else { Some(raw.problem) }
+  sink_result: reports.SinkOutcome = if raw.sink_failed { reports.SinkOutcome.FinalisationFailed(raw.sink_detail) }
+    else { reports.SinkOutcome.Finalised() }
+  Ok(reports.terminal_schedule(pages, raw.offered, problem, raw.drained, sink_result))
+}

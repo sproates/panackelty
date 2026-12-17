@@ -3,6 +3,9 @@
 17 December 2026. RM#191 / GI#789. Delivery takes effect on validated integration
 into `next`.
 
+Subsequent [rolling scheduling](crawl-rolling-scheduling.md) replaces the example's
+group barrier. This record describes the finite-group delivery.
+
 `crawl.batch` progresses 1–16 page contexts concurrently, with one shared serial
 item sink and one finalisation callback. The linked-site example now defaults to
 four pages per group and accepts concurrency from 1 to 16. HTTP requests overlap;

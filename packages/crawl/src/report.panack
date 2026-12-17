@@ -46,3 +46,29 @@ pub pure complete(report: Report): Bool {
   items = report.item_delivery
   handler_ok && unstopped && sink_ok && items.rejected == 0 && items.failed == 0 && items.unknown == 0
 }
+
+// Admission-ordered page reports and one shared finalisation outcome.
+pub opaque record ScheduleReport {
+  page_reports: [Report], offered_count: Nat, scheduling_problem: Option[Str],
+  frontier_drained: Bool, shared_sink: SinkOutcome
+}
+// Like terminal(), this records caller-supplied observations, not their provenance.
+pub pure terminal_schedule(pages: [Report], offered: Nat, problem: Option[Str],
+  drained: Bool, sink: SinkOutcome): ScheduleReport {
+  ScheduleReport(pages, offered, problem, drained, sink)
+}
+pub pure pages(report: ScheduleReport): [Report] { report.page_reports }
+pub pure offered(report: ScheduleReport): Nat { report.offered_count }
+pub pure problem(report: ScheduleReport): Option[Str] { report.scheduling_problem }
+pub pure drained(report: ScheduleReport): Bool { report.frontier_drained }
+pub pure schedule_sink(report: ScheduleReport): SinkOutcome { report.shared_sink }
+pub pure schedule_complete(report: ScheduleReport): Bool {
+  if !report.frontier_drained || report.scheduling_problem != None() { return false }
+  match report.shared_sink {
+    Finalised() => {},
+    FinalisationFailed(problem) => { return false },
+    Unfinished() => { return false }
+  }
+  for page in report.page_reports { if !complete(page) { return false } }
+  true
+}

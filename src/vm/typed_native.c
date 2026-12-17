@@ -132,7 +132,7 @@ bool typed_worker_native(const char *name)
 {
     return name && (!strcmp(name, "worker_send_async") || !strcmp(name, "worker_receive_async") ||
         !strcmp(name, "worker_send_value_async") || !strcmp(name, "worker_receive_value_async") ||
-        !strcmp(name, "worker_crawl_run_async") || !strcmp(name, "worker_crawl_batch_async"));
+        !strcmp(name, "worker_crawl_run_async") || !strcmp(name, "worker_crawl_batch_async") || !strcmp(name, "worker_crawl_schedule_async"));
 }
 
 bool typed_worker_result_schema(const VMSchemaOwner *owner, uint32_t expression, bool send)
@@ -946,3 +946,64 @@ bool typed_crawl_arguments(Value **a, VMSchemaHandle *result)
 { return crawl_arguments(a, result, false); }
 bool typed_crawl_batch_arguments(Value **a, VMSchemaHandle *result)
 { return crawl_arguments(a, result, true); }
+
+static bool crawl_schedule_record(TcpType t, bool summary)
+{
+    static const char *const fields[] = {"pages", "offered", "problem", "drained", "sink_failed", "sink_detail"};
+    static const char *const limits[] = {"page", "concurrency", "requests", "timeout_ms"};
+    const VMSchemaRecord *r = vm_schema_record(t.owner, tcp_target(t));
+    uint32_t arity;
+    size_t count = summary ? 6 : 4;
+    if (tcp_kind(t) != SCHEMA_NOMINAL || tcp_arity(t) || !r || r->opaque ||
+        vm_schema_enum(t.owner, tcp_target(t)) || vm_schema_guard(t.owner, tcp_target(t)) ||
+        r->package != SCHEMA_TOOLCHAIN || strcmp(r->package_name, "") || strcmp(r->package_version, "") ||
+        strcmp(r->module, "internal/crawl/async.panack") || strcmp(r->name, summary ? "ScheduleSummary" : "ScheduleLimits") ||
+        r->field_count != count || !vm_schema_binder(t.owner, r->binder, &arity) || arity) return false;
+    for (size_t i = 0; i < count; i++) {
+        const VMSchemaField *f = vm_schema_field(t.owner, r->field_start + i);
+        if (!f || strcmp(f->name, summary ? fields[i] : limits[i])) return false;
+        TcpType field = {t.owner, NULL, f->type};
+        if (!i) {
+            if (summary) {
+                if (tcp_kind(field) != SCHEMA_COLLECTION || tcp_target(field) != SCHEMA_ARRAY || tcp_arity(field) != 1 ||
+                    !crawl_record(tcp_child(field, 0), true)) return false;
+            } else if (!crawl_record(field, false)) return false;
+        } else if (!tcp_core(field, !summary || i == 1 ? SCHEMA_NAT : i == 2 || i == 5 ? SCHEMA_STR : SCHEMA_BOOL)) return false;
+    }
+    return true;
+}
+bool typed_crawl_schedule_result_schema(const VMSchemaOwner *owner, uint32_t expression)
+{
+    TcpType t = {owner, NULL, expression};
+    return tcp_result(t) && crawl_schedule_record(tcp_child(t, 0), true);
+}
+bool typed_crawl_schedule_arguments(Value **a, VMSchemaHandle *result)
+{
+    if (!result) return false;
+    VMSchemaOwner *owner = vm_schema_handle_owner(result);
+    TcpType r = {owner, result, UINT32_MAX};
+    if (!tcp_result(r) || !crawl_schedule_record(tcp_child(r, 0), true)) return false;
+    VMSchemaHandle *handles[5];
+    for (size_t i = 0; i < 5; i++) {
+        handles[i] = value_schema(a[i]);
+        if (!handles[i] || vm_schema_handle_owner(handles[i]) != owner) return false;
+    }
+    for (size_t i = 0; i < 4; i++) {
+        TcpType t = {owner, handles[i], UINT32_MAX};
+        if (tcp_kind(t) != SCHEMA_CALLABLE || tcp_target(t) != SCHEMA_ASYNC || tcp_arity(t) != (i == 0 ? 3u : i == 2 ? 2u : 1u)) return false;
+    }
+    if (!crawl_schedule_record((TcpType){owner, handles[4], UINT32_MAX}, false)) return false;
+    VMSchemaHandle *endpoint = vm_schema_handle_argument(handles[0], 1);
+    if (vm_schema_handle_kind(endpoint) != SCHEMA_ENDPOINT || vm_schema_handle_arity(endpoint) != 1 ||
+        !typed_worker_result_contract(vm_schema_handle_argument(handles[0], 2), endpoint, true) ||
+        !typed_worker_result_contract(vm_schema_handle_argument(handles[2], 1), endpoint, true) ||
+        !typed_worker_result_contract(vm_schema_handle_argument(handles[3], 0), endpoint, true)) return false;
+    TcpType provider = tcp_child((TcpType){owner, handles[1], UINT32_MAX}, 0);
+    TcpType option = tcp_child(provider, 0);
+    static const char *const names[] = {"None", "Some"};
+    return tcp_result(provider) && tcp_kind(option) == SCHEMA_NOMINAL && tcp_arity(option) == 1 &&
+        enum_contract(owner, tcp_target(option), "Option", 1, names, 2, true, false) &&
+        http_same(tcp_child(option, 0), tcp_child((TcpType){owner, handles[0], UINT32_MAX}, 0)) &&
+        http_same((TcpType){owner, vm_schema_handle_argument(endpoint, 0), UINT32_MAX},
+            tcp_child((TcpType){owner, handles[2], UINT32_MAX}, 0));
+}

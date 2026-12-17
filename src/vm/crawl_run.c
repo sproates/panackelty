@@ -1,5 +1,6 @@
 #include "platform.h"
 #include "crawl_run.h"
+#include "crawl_schedule.h"
 #include "crawl_invocation.h"
 #include "typed_native.h"
 #include <stdlib.h>
@@ -7,6 +8,7 @@
 #include <time.h>
 
 struct VMCrawlRun {
+    VMCrawlSchedule *schedule;
     VM template, callback_vm;
     VMCrawlInvocation *invocation, *pages[16];
     size_t count, cursor;
@@ -177,6 +179,7 @@ static void stop_peers(VMCrawlRun *run)
 }
 bool vm_crawl_run_poll(VMCrawlRun *run)
 {
+    if (run && run->schedule) return vm_crawl_schedule_poll(run->schedule);
     if (!run || run->result || run->error) return true;
     run->idle = false;
     uint64_t now;
@@ -248,12 +251,13 @@ bool vm_crawl_run_poll(VMCrawlRun *run)
     run->idle = !run->callback && pages_idle(run);
     return false;
 }
-bool vm_crawl_run_idle(const VMCrawlRun *run) { return run && run->idle; }
-Value *vm_crawl_run_result(const VMCrawlRun *run) { return run ? run->result : NULL; }
-const char *vm_crawl_run_error(const VMCrawlRun *run) { return run ? run->error : "crawl setup failed"; }
+bool vm_crawl_run_idle(const VMCrawlRun *run) { return run && (run->schedule ? vm_crawl_schedule_idle(run->schedule) : run->idle); }
+Value *vm_crawl_run_result(const VMCrawlRun *run) { return run && run->schedule ? vm_crawl_schedule_result(run->schedule) : run ? run->result : NULL; }
+const char *vm_crawl_run_error(const VMCrawlRun *run) { return run && run->schedule ? vm_crawl_schedule_error(run->schedule) : run ? run->error : "crawl setup failed"; }
 void vm_crawl_run_destroy(VMCrawlRun *run)
 {
     if (!run) return;
+    if (run->schedule) { vm_crawl_schedule_destroy(run->schedule); free(run); return; }
     for (size_t i = 0; i < run->count; i++) vm_crawl_invocation_stop(run->pages[i], CRAWL_STOP_REQUESTED);
     callback_clear(run);
     if (run->submitted) vm_crawl_invocation_resolve(run->invocation, run->ticket, CRAWL_ITEM_UNKNOWN);
@@ -265,4 +269,13 @@ void vm_crawl_run_destroy(VMCrawlRun *run)
     release(run->sink); release(run->finish); release(run->result);
     vm_schema_handle_release(run->result_type);
     free(run);
+}
+
+VMCrawlRun *vm_crawl_schedule_create(const VM *vm, Value **a, VMSchemaHandle *type, bool network, bool filesystem, bool console, const char **error)
+{
+    VMCrawlRun *run = calloc(1, sizeof(*run));
+    if (!run) { *error = "native VM out of memory"; return NULL; }
+    run->schedule = vm_crawl_schedule_new(vm, a, type, network, filesystem, console, error);
+    if (!run->schedule) { free(run); return NULL; }
+    return run;
 }

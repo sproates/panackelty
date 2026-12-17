@@ -300,7 +300,7 @@ pure typed_native_names(): [Str] {
     "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
 }
 pure typed_worker_name(name: Str): Bool {
-  name == "worker_crawl_run_async" || name == "worker_crawl_batch_async" || name == "worker_send_async" || name == "worker_receive_async" ||
+  name == "worker_crawl_run_async" || name == "worker_crawl_batch_async" || name == "worker_crawl_schedule_async" || name == "worker_send_async" || name == "worker_receive_async" ||
     name == "worker_send_value_async" || name == "worker_receive_value_async"
 }
 pure typed_tcp_name(name: Str): Bool {

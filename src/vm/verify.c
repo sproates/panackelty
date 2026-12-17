@@ -394,6 +394,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
                     !typed_expression_in_scope(p->schema_owner, in->target, contract->binder, 0, &work) ||
                     !(native->dispatch == BUILTIN_CRAWL_RUN
                         ? typed_crawl_result_schema(p->schema_owner, in->target)
+                        : native->dispatch == BUILTIN_CRAWL_SCHEDULE ? typed_crawl_schedule_result_schema(p->schema_owner, in->target)
                         : native->dispatch == BUILTIN_CRAWL_BATCH ? typed_crawl_batch_result_schema(p->schema_owner, in->target)
                         : typed_worker_result_schema(p->schema_owner, in->target, native->dispatch == BUILTIN_WORKER_SEND))) goto invalid;
                 break;
@@ -405,7 +406,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
                 if (!in->name) goto invalid;
                 if (builtin(in->name)) {
                     int native_result = typed_native_result_id(in->name);
-                    if (in->op == OP_AWAIT_CALL && typed_worker_native(in->name) && strcmp(in->name, "worker_crawl_run_async") && strcmp(in->name, "worker_crawl_batch_async")) break;
+                    if (in->op == OP_AWAIT_CALL && typed_worker_native(in->name) && strcmp(in->name, "worker_crawl_run_async") && strcmp(in->name, "worker_crawl_batch_async") && strcmp(in->name, "worker_crawl_schedule_async")) break;
                     if ((in->op == OP_CALL || in->op == OP_AWAIT_CALL) && typed_state_access(in->name)) break;
                     if (in->op != OP_CALL) goto invalid;
                     if (native_result >= 0) {
@@ -544,7 +545,7 @@ bool verify(Program *p, const char **error)
                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
                 const Builtin *b = builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->op == OP_TYPED_HTTP_CALL ? typed_http_backend(instruction->name) : instruction->name);
                 if (b && p->typed_version != 10 &&
-                    (!strcmp(b->name, "worker_crawl_run_async") || !strcmp(b->name, "worker_crawl_batch_async") || !strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
+                    (!strcmp(b->name, "worker_crawl_run_async") || !strcmp(b->name, "worker_crawl_batch_async") || !strcmp(b->name, "worker_crawl_schedule_async") || !strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
                     *error = "composite worker operations require typed bytecode";
                     return false;
                 }

@@ -86,8 +86,8 @@ not counted as accepted items.
 The local `crawl/frontier` module supplies pure, same-origin FIFO admission for a
 single fixed route/context. See the complete [crawl_site example](../../examples/html/crawl_site/README.md).
 The example uses the existing owned extraction worker and acknowledged sink for
-each page. Bounded concurrent groups are described below; rolling scheduling,
-retries and heterogeneous routes remain future work.
+each page. Concurrent groups and rolling scheduling are described below; retries
+and heterogeneous routes remain future work.
 
 `create(seed, Limits(requests, bytes, depth))` returns `Result[Frontier, Str]` and
 admits the seed at depth zero. `take(frontier)` returns `Option[Dispatch]`, with
@@ -149,10 +149,40 @@ that does not represent one finalisation call per report. A finalisation failure
 does not erase item acknowledgements. Failed admission or caller cancellation does
 not promise finalisation. This is one finite group, not a whole-site report.
 
-The `crawl_site` example defaults to four concurrent pages and accepts an explicit
-concurrency of 1–16. It processes frontier requests in groups: discoveries are
-admitted during extraction, and the next group starts once the current group settles.
-Capacity closure prevents subsequent groups; pages already dispatched are allowed
-to settle. This keeps concurrency bounded but can leave a slot idle behind a slower
-page. Rolling replacement, registered heterogeneous routes and whole-run policy/
-finalisation remain future framework work.
+## Rolling scheduling
+
+`crawl.schedule(handler, next, sink, finish, limits)` replaces completed pages
+without a group barrier. `next: AsyncFn[Result[Option[Context], Str]]` can capture
+state shared with the sink. Provider, sink and finaliser calls are serial; active
+pages keep progressing while a callback awaits. `None` means empty now. Item
+completion or page retirement permits another provider call; empty with no active
+pages means drained. External producers are not awaited after drainage.
+
+`ScheduleLimits(page, concurrency, requests, timeout_ms)` accepts concurrency
+1–16, requests 1–4096 and a whole-schedule timeout of 1–3,600,000 milliseconds.
+Per-page limits retain their existing bounds. Each page deadline is capped by the
+whole-schedule deadline. Finalisation has its own interval of `page.timeout_ms`.
+Workers and context snapshots are released on retirement, with bounded summaries
+retained in admission order. Handler diagnostics are limited to 1,024 bytes.
+
+The opaque `ScheduleReport` has functions `pages`, `offered`, `problem`,
+`drained`, `schedule_sink` and `schedule_complete` in `crawl/report`.
+Provider errors and later admission failures retain completed work. At the
+request limit, one further provider call distinguishes `None` from excess work.
+An extra `Some` is consumed but not admitted, making `offered` one greater than
+the page count. Retain an application dispatch ledger when that context matters.
+A request-limit failure stops unfinished pages; it does not replay the context.
+
+Finalisation runs once even with empty input or provider failure. Its shared
+outcome does not erase page acknowledgements. Caller cancellation quiesces the
+live callback before tearing down workers; it promises neither a report nor a
+finaliser call. Setup errors return `Error`; catastrophic runtime failures can
+still trap. The pure report constructors record caller-supplied observations,
+not authenticated runtime evidence.
+
+The `crawl_site` example uses rolling scheduling with default concurrency four.
+A closed frontier prevents new dispatch while active pages settle. Its final
+application summary checks frontier closure as well as schedule drainage.
+See the [delivery record](../../docs/roadmap/records/crawl-rolling-scheduling.md)
+for ownership, fairness and validation details. Heterogeneous routes and broader
+crawl policy remain future framework work.

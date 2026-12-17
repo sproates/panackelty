@@ -23,6 +23,8 @@ async page(request: http.Request, response: http.ResponseWriter): Result[Unit, S
     response.send("<title>Before failure</title><a href=/missing>Missing</a>")
   } else if request.path == "/crawl/chapter" {
     response.send("<title>Chapter</title><a href=start#cycle>Back</a><a href=other#duplicate>Other</a>")
+  } else if request.path == "/crawl/capacity" {
+    response.send("<title>Capacity</title><a href=other>Admitted</a><a href=overflow>Refused</a>")
   } else if request.path == "/crawl/other" {
     response.send("<title>Other</title>")
   } else if request.path == "/page" {

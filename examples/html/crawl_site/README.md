@@ -7,7 +7,7 @@ Run from the checkout with the development compiler:
 ```
 
 The example prints titles and follows `a[href]` links in FIFO order within the
-seed's origin. It dispatches up to four pages per group by default; the optional
+seed's origin. It keeps up to four pages active by default, replacing completed pages as work becomes available; the optional
 third argument sets concurrency from 1 to 16. Page output order is unspecified. A link back to an already admitted page, including a different
 fragment, is counted as a duplicate. Invalid links and policy skips have separate
 counts. A request or retained-text capacity refusal stops further dispatch and
@@ -21,18 +21,18 @@ application-owned frontier. Its acknowledgement means that the event was handled
 not that the link was admitted or a discovered page fetched. The summary counts
 printed titles separately from events acknowledged by the invocation report.
 
-Group finalisation runs once and is a no-op because the console sink has no buffered output.
-A real file/database sink would need application-level finalisation after the
-whole traversal as well as handling each page's report.
+Finalisation runs once after the whole schedule and is a no-op because the console
+sink has no buffered output. A file/database sink can flush in this callback; its
+outcome is retained alongside admission-ordered page reports.
 
 Responses must be HTTP 200 and valid UTF-8. Redirects are refused; relative links
 use the requested page URL. HTML `<base>` does not silently change resolution.
 This intentionally small example has no robots policy, retry, rate limiting,
-rolling replacement of completed pages or persistent resume. `drained=true` means the admitted queue
+or persistent resume. `drained=true` means the admitted queue
 was processed without a capacity stop; check skipped/refused counts as well. It
 is not a claim that the entire site was crawled or all its data extracted.
 
 `tests/crawl_frontier.sh` checks a three-page cyclic site through source and saved
 bytecode, a capacity stop with unstarted work, and redirect refusal.
 `tests/crawl_batch.sh` proves overlapping requests with a server rendezvous, serial
-sink callbacks, one finalisation per group, failure cancellation and typed bounds.
+sink callbacks, one finalisation per schedule, failure cancellation and typed bounds.

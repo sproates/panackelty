@@ -1,4 +1,4 @@
-// One route, bounded concurrent page groups, explicit discovery admission.
+// One route, bounded rolling scheduling, explicit discovery admission.
 import crawl/run as crawl
 import crawl/report as reports
 import crawl/frontier as frontier
@@ -78,29 +78,19 @@ async walk(seed: Str, requests: Nat, concurrency: Nat): Result[Bool, Str] {
       }
     }
   }
-  mut running = true
-  while running {
+  next = async (): Result[Option[Page], Str] => {
     snapshot = await state.read(progress)
-    mut queued = snapshot.frontier
-    mut pages: [Page] = []
-    mut admitting = true
-    while pages.len() < concurrency && admitting {
-      Some(dispatch) <- frontier.take(queued) {
-        pages = pages.append(Page(urls.fetch_address(dispatch.request.url), dispatch.request.depth))
-        queued = dispatch.frontier
-      } or { admitting = false }
-    }
-    if pages.len() == 0 { running = false }
-    else {
-      admitted = queued
+    Some(dispatch) <- frontier.take(snapshot.frontier) {
       advanced = await state.update(progress, pure (current: Progress): Progress =>
-        Progress(admitted, current.pages, current.duplicates, current.skipped, current.refused))
-      results <- await crawl.batch(@extract, pages, sink, @finish_page,
-        crawl.Limits(16384, 16384, 4096, 65536, 5000))
-      for report in results {
-        if !reports.complete(report) { return Error("page invocation failed; previously printed titles remain written") }
-      }
+        Progress(dispatch.frontier, current.pages, current.duplicates, current.skipped, current.refused))
+      return Ok(Some(Page(urls.fetch_address(dispatch.request.url), dispatch.request.depth)))
     }
+    Ok(None())
+  }
+  schedule <- await crawl.schedule(@extract, next, sink, @finish_page,
+    crawl.ScheduleLimits(crawl.Limits(16384, 16384, 4096, 65536, 5000), concurrency, requests, 60000))
+  if !reports.schedule_complete(schedule) {
+    return Error("page invocation failed; previously printed titles remain written")
   }
   result = await state.read(progress)
   drained = !frontier.closed(result.frontier) && frontier.pending(result.frontier) == 0

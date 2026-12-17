@@ -960,7 +960,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     assert(nat != UINT32_MAX);
     for (size_t f = 0; f < loaded.count; f++) for (size_t i = 0; i < loaded.functions[f].ins_count; i++) {
         Instruction *instruction = &loaded.functions[f].ins[i];
-        if (instruction->op != OP_TYPED_NATIVE_AWAIT || strcmp(instruction->name, "worker_crawl_batch_async")) continue;
+        if (instruction->op != OP_TYPED_NATIVE_AWAIT || (strcmp(instruction->name, "worker_crawl_batch_async") && strcmp(instruction->name, "worker_crawl_schedule_async"))) continue;
         calls++;
         uint32_t target = instruction->target;
         instruction->target = nat;
@@ -983,12 +983,12 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     assert(checked && !vm.error && !strcmp(checked->as.named.name, "Ok"));
     release(checked); release(check_url);
     assert(http_probe_descriptors() == baseline);
-    for (size_t grant = 0; grant < 3; grant++) {
+    for (size_t rolling = 0; rolling < 4; rolling++) for (size_t grant = 0; grant < 3; grant++) {
         size_t descriptors = http_probe_descriptors();
         off_t before = http_probe_received(received);
         Value *url = value_data(V_STR, (const uint8_t *)base, strlen(base));
         VMExecution *execution = vm_execution_create_async(&vm,
-            crawl_function(&loaded, "cancel_probe"), &url, NULL, NULL, &error);
+            crawl_function(&loaded, rolling == 3 ? "sink_cancel_probe" : rolling == 2 ? "provider_cancel_probe" : rolling == 1 ? "schedule_cancel_probe" : "cancel_probe"), &url, NULL, NULL, &error);
         release(url);
         assert(execution && !error && vm_execution_enable_tcp(execution));
         if (grant) assert(vm_execution_enable_crawl(execution));
@@ -999,7 +999,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
             if (grant == 2 && status == VM_COMPLETED) { completed = true; break; }
             assert(status == VM_YIELDED || status == VM_WAITING);
             if (status == VM_WAITING) vm_execution_poll_network(execution, 0);
-            if (http_probe_received(received) - before >= (off_t)(2 * strlen("slow-request\n"))) {
+            if (http_probe_received(received) - before >= (off_t)((rolling > 1 ? 1 : 2) * strlen("slow-request\n"))) {
                 both = true;
                 assert(!vm_execution_complete_print(execution, NULL));
                 if (grant == 1) break;
@@ -1011,7 +1011,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
             assert(completed && both && !vm.error);
             Value *result = vm_execution_result(execution);
             assert(result && !strcmp(result->as.named.name, "Ok"));
-            assert(result->as.named.values[0]->kind == V_ARRAY && result->as.named.values[0]->as.sequence.count == 2);
+            assert(result->as.named.values[0]->kind == V_ARRAY && result->as.named.values[0]->as.sequence.count == (rolling == 3 ? 1u : rolling == 2 ? 0u : 2u));
         } else if (grant) {
             assert(both && http_probe_descriptors() > descriptors && !vm.error);
             Value *foreign = value_unit();
@@ -1027,12 +1027,12 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     struct timespec started, ended;
     assert(!clock_gettime(CLOCK_MONOTONIC, &started));
     clock_t cpu_started = clock();
-    Value *result = execute(&vm, crawl_function(&loaded, "cancel_probe"), &address);
+    Value *result = execute(&vm, crawl_function(&loaded, "schedule_cancel_probe"), &address);
     assert(result && !vm.error && !strcmp(result->as.named.name, "Ok"));
     assert(!clock_gettime(CLOCK_MONOTONIC, &ended));
     double elapsed = (double)(ended.tv_sec - started.tv_sec) + (double)(ended.tv_nsec - started.tv_nsec) / 1e9;
     double cpu = (double)(clock() - cpu_started) / CLOCKS_PER_SEC;
-    printf("concurrent crawl idle probe: pages=2 elapsed=%.3fs cpu=%.3fs\n", elapsed, cpu);
+    printf("rolling crawl idle probe: pages=2 elapsed=%.3fs cpu=%.3fs\n", elapsed, cpu);
     release(result); release(address);
     free_program(&loaded);
     puts("concurrent crawl native: verifier, grants, two-request cancellation and descriptor balance passed");

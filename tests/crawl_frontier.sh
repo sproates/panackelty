@@ -50,9 +50,18 @@ cmp "$work/expected.sorted" "$work/source.sorted"
 cmp "$work/source.sorted" "$work/saved.sorted"
 printf 'Start\npages=1 duplicates=0 skipped=0 refused=3 pending=1 drained=false\n' > "$work/limited.expected"
 status=0
-"$panack" run "$work/site.bc" "http://127.0.0.1:$port/crawl/start" 2 > "$work/limited" || status=$?
+"$panack" run "$work/site.bc" "http://127.0.0.1:$port/crawl/start" 2 1 > "$work/limited" || status=$?
 [ "$status" -eq 3 ]
 cmp "$work/limited.expected" "$work/limited"
+# Rolling dispatch starts the admitted child before the following refusal closes
+# the frontier. Already dispatched work settles; no further target is dispatched.
+status=0
+"$panack" run "$work/site.bc" "http://127.0.0.1:$port/crawl/capacity" 2 4 > "$work/rolling-limited" || status=$?
+[ "$status" -eq 3 ]
+printf 'Capacity\nOther\npages=2 duplicates=0 skipped=0 refused=1 pending=0 drained=false\n' > "$work/rolling-limited.expected"
+LC_ALL=C sort "$work/rolling-limited" > "$work/rolling-limited.sorted"
+LC_ALL=C sort "$work/rolling-limited.expected" > "$work/rolling-limited.expected.sorted"
+cmp "$work/rolling-limited.expected.sorted" "$work/rolling-limited.sorted"
 status=0
 "$panack" run "$work/site.bc" "http://127.0.0.1:$port/redirect" > "$work/redirect" 2> "$work/redirect.err" || status=$?
 [ "$status" -eq 1 ]

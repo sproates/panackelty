@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [bounded linked-page traversal](docs/roadmap/records/crawl-frontier-links.md) adds HTTP URL resolution, same-origin FIFO admission, persistent duplicate detection and a working sequential source crawl example. Capacity stops retain visible pending work. Concurrent scheduling and whole-run policy/reporting remain ahead. Delivery takes effect on validated integration into `next`.
+
 RM#191 / GI#789: [typed source crawl invocation](docs/roadmap/records/crawl-source-run.md) adds the local `crawl/run` entry point, acknowledged async sinks, explicit finalisation and an opaque report. Source/saved HTTP execution and cancellation exercise the bridge. Delivery takes effect on validated integration into `next`; multi-page frontier, URL policy, retries and comparative acceptance remain ahead.
 
 RM#191 / GI#789: [native terminal observations](docs/roadmap/records/crawl-terminal-observations.md) retain the first observed stop reason and a bounded copied sink diagnostic. Real HTTP report projections read owner facts, including failure after acknowledgement and preservation of earlier stops. Delivery takes effect on validated integration into `next`; the source async bridge remains ahead.

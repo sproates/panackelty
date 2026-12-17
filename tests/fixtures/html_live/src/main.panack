@@ -16,7 +16,15 @@ pure repeated(value: Str, count: Nat): Str {
 
 async page(request: http.Request, response: http.ResponseWriter): Result[Unit, Str] {
   response.header("Content-Type", "text/html; charset=utf-8")
-  if request.path == "/page" {
+  if request.path == "/crawl/start" {
+    response.send("<title>Start</title><a href=chapter>Chapter</a><a href=other>Other</a><a href=https://example.invalid/>Outside</a><a href=\"%\">Invalid</a>")
+  } else if request.path == "/crawl/failure" {
+    response.send("<title>Before failure</title><a href=/missing>Missing</a>")
+  } else if request.path == "/crawl/chapter" {
+    response.send("<title>Chapter</title><a href=start#cycle>Back</a><a href=other#duplicate>Other</a>")
+  } else if request.path == "/crawl/other" {
+    response.send("<title>Other</title>")
+  } else if request.path == "/page" {
     response.send("<!doctype html><title>Shop</title><main><p class=price>£12 &amp; delivery<p class=price>€8 <b>today</b></main><script>not extracted</script>")
   } else if request.path == "/slow" {
     await host.stdout("slow-request") or problem { return Error("fixture notification failed") }

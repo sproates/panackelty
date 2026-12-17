@@ -1,1 +1,1 @@
-{"schema":1,"package":"panackelty.crawl","version":"0.1.0","language":"modules-v1","toolchain":"0.1.0-alpha.16","source":"src","exports":{"report":"report.panack"},"dependencies":{}}
+{"schema":1,"package":"panackelty.crawl","version":"0.1.0","language":"modules-v1","toolchain":"0.1.0-alpha.16","source":"src","exports":{"report":"report.panack","run":"run.panack"},"dependencies":{}}

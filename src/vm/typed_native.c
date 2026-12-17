@@ -131,7 +131,8 @@ bool typed_state_access(const char *name)
 bool typed_worker_native(const char *name)
 {
     return name && (!strcmp(name, "worker_send_async") || !strcmp(name, "worker_receive_async") ||
-        !strcmp(name, "worker_send_value_async") || !strcmp(name, "worker_receive_value_async"));
+        !strcmp(name, "worker_send_value_async") || !strcmp(name, "worker_receive_value_async") ||
+        !strcmp(name, "worker_crawl_run_async"));
 }
 
 bool typed_worker_result_schema(const VMSchemaOwner *owner, uint32_t expression, bool send)
@@ -874,4 +875,58 @@ bool typed_host_resource_result_type(VMSchemaHandle *type,VMSchemaHost resource)
     return tcp_kind(result)==SCHEMA_NOMINAL&&tcp_arity(result)==2&&
         enum_contract(result.owner,tcp_target(result),"Result",2,variants,2,false,true)&&
         host_record(tcp_child(result,1),0)&&http_host(tcp_child(result,0),resource);
+}
+
+/* Internal crawl bridge records are a closed toolchain-owned grammar. */
+static bool crawl_record(TcpType t, bool summary)
+{
+    static const char *const limits[] = {"context_bytes", "item_bytes", "max_nodes", "max_work", "timeout_ms"};
+    static const char *const fields[] = {"handler", "handler_detail", "stop", "accepted", "acknowledged",
+        "rejected", "failed", "unknown", "sink_failed", "sink_detail"};
+    const VMSchemaRecord *r = vm_schema_record(t.owner, tcp_target(t));
+    uint32_t arity;
+    size_t count = summary ? 10 : 5;
+    if (tcp_kind(t) != SCHEMA_NOMINAL || tcp_arity(t) || !r || r->opaque ||
+        vm_schema_enum(t.owner, tcp_target(t)) || vm_schema_guard(t.owner, tcp_target(t)) ||
+        r->package != SCHEMA_TOOLCHAIN || strcmp(r->package_name, "") || strcmp(r->package_version, "") ||
+        strcmp(r->module, "internal/crawl/async.panack") || strcmp(r->name, summary ? "Summary" : "Limits") ||
+        r->field_count != count || !vm_schema_binder(t.owner, r->binder, &arity) || arity) return false;
+    for (size_t i = 0; i < count; i++) {
+        const VMSchemaField *f = vm_schema_field(t.owner, r->field_start + i);
+        VMSchemaCore core = summary && (i == 1 || i == 9) ? SCHEMA_STR : summary && i == 8 ? SCHEMA_BOOL : SCHEMA_NAT;
+        if (!f || strcmp(f->name, summary ? fields[i] : limits[i]) ||
+            !tcp_core((TcpType){t.owner, NULL, f->type}, core)) return false;
+    }
+    return true;
+}
+bool typed_crawl_result_schema(const VMSchemaOwner *owner, uint32_t expression)
+{
+    TcpType type = {owner, NULL, expression};
+    return tcp_result(type) && crawl_record(tcp_child(type, 0), true);
+}
+bool typed_crawl_result_contract(VMSchemaHandle *type)
+{
+    TcpType t = {vm_schema_handle_owner(type), type, UINT32_MAX};
+    return type && tcp_result(t) && crawl_record(tcp_child(t, 0), true);
+}
+bool typed_crawl_arguments(Value **a, VMSchemaHandle *result)
+{
+    if (!typed_crawl_result_contract(result)) return false;
+    VMSchemaOwner *owner = vm_schema_handle_owner(result);
+    VMSchemaHandle *h = value_schema(a[0]), *sink = value_schema(a[2]), *finish = value_schema(a[3]), *limits = value_schema(a[4]);
+    if (!h || !sink || !finish || !limits || vm_schema_handle_owner(h) != owner ||
+        vm_schema_handle_owner(sink) != owner || vm_schema_handle_owner(finish) != owner ||
+        vm_schema_handle_owner(limits) != owner) return false;
+    TcpType handler = {owner, h, UINT32_MAX}, output = {owner, sink, UINT32_MAX}, finalise = {owner, finish, UINT32_MAX};
+    if (tcp_kind(handler) != SCHEMA_CALLABLE || tcp_target(handler) != SCHEMA_ASYNC || tcp_arity(handler) != 3 ||
+        tcp_kind(output) != SCHEMA_CALLABLE || tcp_target(output) != SCHEMA_ASYNC || tcp_arity(output) != 2 ||
+        tcp_kind(finalise) != SCHEMA_CALLABLE || tcp_target(finalise) != SCHEMA_ASYNC || tcp_arity(finalise) != 1 ||
+        !crawl_record((TcpType){owner, limits, UINT32_MAX}, false)) return false;
+    VMSchemaHandle *endpoint = vm_schema_handle_argument(h, 1);
+    if (vm_schema_handle_kind(endpoint) != SCHEMA_ENDPOINT || vm_schema_handle_arity(endpoint) != 1 ||
+        !typed_worker_result_contract(vm_schema_handle_argument(h, 2), endpoint, true) ||
+        !typed_worker_result_contract(vm_schema_handle_argument(sink, 1), endpoint, true) ||
+        !typed_worker_result_contract(vm_schema_handle_argument(finish, 0), endpoint, true)) return false;
+    bool equal = false;
+    return vm_schema_handle_equal(vm_schema_handle_argument(endpoint, 0), vm_schema_handle_argument(sink, 0), &equal) == SCHEMA_OK && equal;
 }

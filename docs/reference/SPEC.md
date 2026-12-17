@@ -2070,6 +2070,16 @@ staging publishes one complete directory atomically. See the
 for limits, cleanup and platform restrictions. These modules introduce no
 arbitrary foreign-function interface or new bytecode version.
 
+### Single-page crawl invocation in development
+
+The local `crawl/run` package provides typed async single-page invocation with an
+explicit context, acknowledged item sink and finalisation callback. It retains
+first-stop and delivery observations in an opaque report. Sink errors after
+submission are uncertain writes, not evidence that no effect occurred. This is
+a development package, not a general source scheduler or multi-page crawler.
+See its [API and limits](../../packages/crawl/README.md) and
+[execution contract](../roadmap/records/crawl-source-run.md).
+
 ### Internal worker endpoints in development
 
 `WorkerEndpoint` is an opaque native-owned resource with no source constructor.

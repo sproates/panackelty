@@ -50,4 +50,12 @@ if "$panack" compile --project "$work/wrong/panack.json" -o "$work/wrong.bc" > "
 fi
 grep -F 'argument 2 to bind' "$work/wrong.err" > /dev/null || { cat "$work/wrong.err"; exit 1; }
 test ! -e "$work/wrong.bc"
+sed -e 's/sink_ok(item: Item)/sink_ok(item: Listing)/' -e 's/sink_finish():/sink_finish(unexpected: Str):/' tests/fixtures/crawl_worker/src/main.panack > "$work/wrong/src/main.panack"
+if "$panack" compile --project "$work/wrong/panack.json" -o "$work/sink-wrong.bc" > "$work/sink-wrong.out" 2> "$work/sink-wrong.err"; then
+  echo 'wrong crawl sink signatures were accepted' >&2
+  exit 1
+fi
+grep -F 'argument 3 to run' "$work/sink-wrong.err" > /dev/null || { cat "$work/sink-wrong.err"; exit 1; }
+grep -F 'argument 4 to run' "$work/sink-wrong.err" > /dev/null || { cat "$work/sink-wrong.err"; exit 1; }
+test ! -e "$work/sink-wrong.bc"
 printf '%s\n' 'Crawl HTTP authoring gate: source/saved routes, wrong-context rejection and native ownership passed.'

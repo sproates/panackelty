@@ -675,6 +675,73 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
     puts("crawl invocation: typed contexts, bounded admission, HTTP delivery and owned teardown passed");
 }
 
+static void crawl_source_cancellation(VM *vm, const char *base, const char *received)
+{
+    for (size_t grant = 0; grant < 3; grant++) {
+        size_t descriptors = http_probe_descriptors();
+        off_t before = http_probe_received(received);
+        char address[1024];
+        int n = snprintf(address, sizeof(address), "%s/slow", base);
+        assert(n > 0 && (size_t)n < sizeof(address));
+        Value *url = value_data(V_STR, (const uint8_t *)address, (size_t)n);
+        const char *error = NULL;
+        VMExecution *execution = vm_execution_create_async(vm, crawl_function(vm->program, "source_cancel"), &url, NULL, NULL, &error);
+        release(url);
+        assert(execution && !error);
+        assert(vm_execution_enable_tcp(execution));
+        if (grant) assert(vm_execution_enable_crawl(execution));
+        bool received_request = false, blocked_completion = false, completed = false;
+        for (size_t turn = 0; turn < 10000; turn++) {
+            VMExecutionStatus status = vm_execution_advance(execution, 2048);
+            if (!grant && status == VM_TRAPPED) break;
+            if (grant == 2 && status == VM_COMPLETED) { completed = true; break; }
+            assert(status == VM_YIELDED || status == VM_WAITING);
+            if (status == VM_WAITING) vm_execution_poll_network(execution, 0);
+            if (http_probe_received(received) > before) {
+                received_request = true;
+                if (!blocked_completion) {
+                    assert(!vm_execution_complete_print(execution, NULL));
+                    blocked_completion = true;
+                }
+                if (grant == 1) break;
+            }
+            struct timespec pause = {0, 1000000};
+            assert(!nanosleep(&pause, NULL));
+        }
+        if (grant == 2) {
+            assert(completed && received_request && blocked_completion && !vm->error);
+            Value *result = vm_execution_result(execution);
+            assert(result && !strcmp(result->as.named.name, "Ok"));
+        } else if (grant) {
+            assert(received_request && http_probe_descriptors() > descriptors && !vm->error);
+            assert(!vm_execution_complete_print(execution, NULL));
+            Value *foreign = value_unit();
+            assert(!vm_execution_complete_read(execution, foreign));
+            assert(!vm_execution_complete_worker(execution, VM_WORKER_SEND, foreign));
+            release(foreign);
+        }
+        else assert(!received_request && vm->error && strstr(vm->error, "crawl service is unavailable"));
+        assert(vm_execution_destroy(execution));
+        vm->error = NULL;
+        assert(http_probe_descriptors() == descriptors);
+    }
+    char address[1024];
+    int length = snprintf(address, sizeof(address), "%s/slow", base);
+    assert(length > 0 && (size_t)length < sizeof(address));
+    Value *url = value_data(V_STR, (const uint8_t *)address, (size_t)length);
+    struct timespec started, ended;
+    assert(!clock_gettime(CLOCK_MONOTONIC, &started));
+    clock_t cpu_started = clock();
+    Value *result = execute(vm, crawl_function(vm->program, "source_cancel"), &url);
+    assert(result && !vm->error && !strcmp(result->as.named.name, "Ok"));
+    assert(!clock_gettime(CLOCK_MONOTONIC, &ended));
+    double elapsed = (double)(ended.tv_sec - started.tv_sec) + (double)(ended.tv_nsec - started.tv_nsec) / 1e9;
+    double cpu = (double)(clock() - cpu_started) / CLOCKS_PER_SEC;
+    printf("crawl root idle probe: elapsed=%.3fs cpu=%.3fs\n", elapsed, cpu);
+    release(result); release(url);
+    puts("crawl source bridge: explicit grant, completion isolation and sink cancellation passed");
+}
+
 void worker_http_artifact(const char *path, const char *url, const char *received)
 {
     FILE *file = fopen(path, "rb");
@@ -688,6 +755,32 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
     assert(decode(wire, (size_t)length, &loaded, &error) && verify(&loaded, &error));
     free(wire);
     assert(loaded.verified_typed && loaded.typed_version == 10);
+    size_t crawl_calls = 0;
+    uint32_t nat_type = UINT32_MAX;
+    for (uint32_t i = 0; vm_schema_type(loaded.schema_owner, i); i++) {
+        const VMSchemaType *type = vm_schema_type(loaded.schema_owner, i);
+        if (type->kind == SCHEMA_CORE && type->target == SCHEMA_NAT) nat_type = i;
+    }
+    assert(nat_type != UINT32_MAX);
+    for (size_t f = 0; f < loaded.count; f++) for (size_t i = 0; i < loaded.functions[f].ins_count; i++) {
+        Instruction *instruction = &loaded.functions[f].ins[i];
+        if (instruction->op != OP_TYPED_NATIVE_AWAIT || strcmp(instruction->name, "worker_crawl_run_async")) continue;
+        crawl_calls++;
+        uint32_t target = instruction->target;
+        instruction->target = nat_type;
+        assert(!verify(&loaded, &error));
+        instruction->target = target;
+        uint8_t arity = instruction->arity;
+        instruction->arity = 4;
+        assert(!verify(&loaded, &error));
+        instruction->arity = arity;
+        instruction->op = OP_AWAIT_CALL;
+        assert(!verify(&loaded, &error));
+        instruction->op = OP_TYPED_NATIVE_AWAIT;
+        assert(verify(&loaded, &error));
+    }
+    assert(crawl_calls);
+
     Function *factory = NULL;
     for (size_t i = 0; i < loaded.count; i++) {
         if (!strcmp(loaded.functions[i].name, "jobs")) {
@@ -707,6 +800,14 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
     VMSchemaHandle *item_type = vm_schema_call_parameter(item_contract, 0);
     assert(item_type);
     VM vm = {.program = &loaded};
+    char source_url[1024];
+    int source_length = snprintf(source_url, sizeof(source_url), "%s/page", url);
+    assert(source_length > 0 && (size_t)source_length < sizeof(source_url));
+    Value *source_argument = value_data(V_STR, (const uint8_t *)source_url, (size_t)source_length);
+    Value *source_checks = execute(&vm, crawl_function(&loaded, "source_run_cases"), &source_argument);
+    assert(source_checks && source_checks->kind == V_BOOL && source_checks->as.boolean && !vm.error);
+    release(source_checks); release(source_argument);
+
     enum { SUCCESS, DENIED, CANCEL, DEADLINE, HTTP_ERROR, CASES };
     for (size_t mode = 0; mode < CASES; mode++) {
         size_t descriptors = http_probe_descriptors();
@@ -832,6 +933,7 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
     vm_tasks_destroy(session);
     crawl_emitter_contracts(&vm, url);
     crawl_invocation_contracts(&vm, url);
+    crawl_source_cancellation(&vm, url, received);
     vm_schema_call_release(item_contract);
     free_program(&loaded);
     puts("typed HTTP workers: grants, captures, results, denial, cancellation and deadline passed");

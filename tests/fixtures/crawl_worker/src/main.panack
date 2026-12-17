@@ -60,3 +60,17 @@ async emit_titles(url: Str, output: WorkerEndpoint[Item]): Result[Nat, Str] {
   await worker.send(output, Item("second", text)) or return
   Ok(2)
 }
+
+pure listing_context(url: Str): Listing { Listing(url, "owned listing") }
+pure detail_context(url: Str): Detail { Detail(url, 23) }
+async crawl_listing(context: Listing, output: WorkerEndpoint[Item]): Result[Unit, Str] {
+  item <- await listing(context)
+  await worker.send(output, item)
+}
+async crawl_detail(context: Detail, output: WorkerEndpoint[Item]): Result[Unit, Str] {
+  item <- await detail(context)
+  await worker.send(output, item)
+}
+
+async wrong_output_route(context: Listing, output: Str): Result[Unit, Str] { Ok(()) }
+async generic_route[C](context: C, output: WorkerEndpoint[Item]): Result[Unit, Str] { Ok(()) }

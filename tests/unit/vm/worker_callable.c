@@ -7,6 +7,7 @@
 #include "worker_service.h"
 #include "crawl_delivery.h"
 #include "crawl_emitter.h"
+#include "crawl_invocation.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -487,6 +488,112 @@ static void crawl_emitter_contracts(VM *vm, const char *base)
     puts("crawl source emission: acknowledged waits, authority, pressure and cancellation passed");
 }
 
+static Function *crawl_function(Program *program, const char *name)
+{
+    for (size_t i = 0; i < program->count; i++)
+        if (!strcmp(program->functions[i].name, name)) return &program->functions[i];
+    assert(!"missing crawl fixture function");
+    return NULL;
+}
+static void crawl_invocation_contracts(VM *vm, const char *base)
+{
+    enum { LISTING_OK, DETAIL_OK, NETWORK_DENIED, SINK_FAILURE, STOP_SETUP, EXPIRED,
+        SUBMITTED_STOP, FETCH_FAILURE, INVOCATION_CASES };
+    for (size_t mode = 0; mode < INVOCATION_CASES; mode++) {
+        size_t descriptors = http_probe_descriptors();
+        char address[1024];
+        int length = snprintf(address, sizeof(address), "%s/%s", base, mode == FETCH_FAILURE ? "missing" : "page");
+        assert(length > 0 && (size_t)length < sizeof(address));
+        Value *url = value_data(V_STR, (const uint8_t *)address, (size_t)length);
+        Value *listing_context = execute(vm, crawl_function(vm->program, "listing_context"), &url);
+        Value *detail_context = execute(vm, crawl_function(vm->program, "detail_context"), &url);
+        release(url);
+        assert(listing_context && detail_context && !vm->error);
+        Function *listing = crawl_function(vm->program, "crawl_listing");
+        Function *detail = crawl_function(vm->program, "crawl_detail");
+        VMCrawlInvocationLimits limits = {65536, 65536, 128, 4096,
+            mode == EXPIRED ? 1 : UINT64_MAX, mode != NETWORK_DENIED};
+        const char *error = NULL;
+        assert(!vm_crawl_invocation_create(vm, listing, detail_context, limits, &error));
+        assert(error && !strcmp(error, "invalid crawl context"));
+        VMCrawlInvocationLimits small = limits;
+        small.context_bytes = 1;
+        assert(!vm_crawl_invocation_create(vm, listing, listing_context, small, &error));
+        assert(error && !strcmp(error, "crawl context limit"));
+        Function foreign = *listing;
+        assert(!vm_crawl_invocation_create(vm, &foreign, listing_context, limits, &error));
+        assert(!vm_crawl_invocation_create(vm, crawl_function(vm->program, "listing"), listing_context, limits, &error));
+        assert(!vm_crawl_invocation_create(vm, crawl_function(vm->program, "wrong_output_route"), listing_context, limits, &error));
+        assert(!vm_crawl_invocation_create(vm, crawl_function(vm->program, "generic_route"), listing_context, limits, &error));
+        size_t references = mode == DETAIL_OK ? detail_context->refs : listing_context->refs;
+        VMCrawlInvocation *invocation = vm_crawl_invocation_create(vm,
+            mode == DETAIL_OK ? detail : listing, mode == DETAIL_OK ? detail_context : listing_context, limits, &error);
+        assert(invocation && !error);
+        assert((mode == DETAIL_OK ? detail_context->refs : listing_context->refs) == references);
+        assert(vm_crawl_invocation_context_bytes(invocation) > 0);
+        assert(vm_crawl_invocation_context_bytes(invocation) <= limits.context_bytes);
+        assert(vm_crawl_invocation_context_workspace(invocation) > 0);
+        release(listing_context); release(detail_context); /* No source context borrow survives admission. */
+        assert(!vm_crawl_invocation_done(invocation));
+        assert(!vm_crawl_invocation_destroy(invocation));
+        assert(!vm_crawl_invocation_begin_finalise(invocation));
+        if (mode == STOP_SETUP) {
+            vm_crawl_invocation_stop(invocation);
+            assert(!vm_crawl_invocation_start(invocation));
+        } else {
+            assert(vm_crawl_invocation_start(invocation));
+            assert(!vm_crawl_invocation_start(invocation));
+            for (size_t turn = 0; !vm_crawl_invocation_done(invocation); turn++) {
+                assert(turn < 10000 && vm_crawl_invocation_pump(invocation, mode == EXPIRED ? 1 : 0, 2048));
+                VMQueueTicket ticket;
+                Value *item;
+                if (vm_crawl_invocation_take(invocation, &ticket, &item)) {
+                    text_is(field(item, "key"), mode == DETAIL_OK ? "detail:23" : "owned listing");
+                    text_is(field(item, "text"), "Shop");
+                    assert(!vm_crawl_invocation_done(invocation));
+                    assert(!vm_crawl_invocation_begin_finalise(invocation));
+                    if (mode == SUBMITTED_STOP) {
+                        vm_crawl_invocation_stop(invocation);
+                        assert(vm_crawl_invocation_report(invocation).submitted == 1);
+                        assert(!vm_crawl_invocation_destroy(invocation));
+                        assert(!vm_crawl_invocation_begin_finalise(invocation));
+                    }
+                    assert(vm_crawl_invocation_resolve(invocation, ticket,
+                        mode == SUBMITTED_STOP ? CRAWL_ITEM_UNKNOWN :
+                        mode == SINK_FAILURE ? CRAWL_ITEM_FAILED : CRAWL_ITEM_ACKNOWLEDGED));
+                    assert(!vm_crawl_invocation_resolve(invocation, ticket, CRAWL_ITEM_ACKNOWLEDGED));
+                }
+                if (!vm_crawl_invocation_done(invocation)) {
+                    struct timespec pause = {0, 1000000};
+                    assert(!nanosleep(&pause, NULL));
+                }
+            }
+        }
+        VMCrawlDeliveryReport report = vm_crawl_invocation_report(invocation);
+        assert(!report.pending && !report.submitted);
+        if (mode == LISTING_OK || mode == DETAIL_OK || mode == SINK_FAILURE || mode == FETCH_FAILURE) {
+            assert(vm_crawl_invocation_status(invocation) == TASK_COMPLETED);
+            Value *result = vm_crawl_invocation_result(invocation);
+            bool success = mode == LISTING_OK || mode == DETAIL_OK;
+            assert(result && result->kind == V_VARIANT && !strcmp(result->as.named.name, success ? "Ok" : "Error"));
+            assert(report.acknowledged == (success ? 1 : 0));
+            if (!success) text_is(result->as.named.values[0], mode == SINK_FAILURE ? "sink rejected item" : "unexpected HTTP status");
+        } else if (mode == NETWORK_DENIED) {
+            assert(vm_crawl_invocation_status(invocation) == TASK_TRAPPED);
+            assert(strstr(vm_crawl_invocation_error(invocation), "HTTP transport is unavailable"));
+        } else {
+            assert(vm_crawl_invocation_status(invocation) == TASK_CANCELLED);
+            assert(report.unknown == (mode == SUBMITTED_STOP ? 1 : 0));
+        }
+        assert(vm_crawl_invocation_begin_finalise(invocation));
+        assert(!vm_crawl_invocation_begin_finalise(invocation));
+        assert(vm_crawl_invocation_finish(invocation, mode != SINK_FAILURE));
+        assert(vm_crawl_invocation_destroy(invocation));
+        assert(http_probe_descriptors() == descriptors);
+    }
+    puts("crawl invocation: typed contexts, bounded admission, HTTP delivery and owned teardown passed");
+}
+
 void worker_http_artifact(const char *path, const char *url, const char *received)
 {
     FILE *file = fopen(path, "rb");
@@ -643,6 +750,7 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
     assert(strstr(vm_tasks_error(session, child), "HTTP transport is unavailable"));
     vm_tasks_destroy(session);
     crawl_emitter_contracts(&vm, url);
+    crawl_invocation_contracts(&vm, url);
     vm_schema_call_release(item_contract);
     free_program(&loaded);
     puts("typed HTTP workers: grants, captures, results, denial, cancellation and deadline passed");

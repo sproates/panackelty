@@ -1,0 +1,151 @@
+#include "crawl_invocation.h"
+#include "snapshot.h"
+#include <stdlib.h>
+
+struct VMCrawlInvocation {
+    VMWorkerGroup *group;
+    VMCrawlEmitter *output;
+    VMSnapshotBudget *contexts;
+    VMTaskId task;
+};
+
+VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
+    const Value *context, VMCrawlInvocationLimits limits, const char **error)
+{
+    if (!error) return NULL;
+    *error = "invalid crawl invocation";
+    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+        !handler || !context) return NULL;
+    Program *program = vm->program;
+    size_t index = 0;
+    while (index < program->count && &program->functions[index] != handler) index++;
+    if (index == program->count || index > UINT32_MAX || !handler->is_async || handler->param_count != 2)
+        return NULL;
+    VMSchemaCall *call = NULL;
+    if (vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call) != SCHEMA_OK)
+        return NULL;
+    VMSchemaHandle *endpoint = vm_schema_call_parameter(call, 1);
+    if (vm_schema_handle_kind(endpoint) != SCHEMA_ENDPOINT || vm_schema_handle_arity(endpoint) != 1) {
+        vm_schema_call_release(call);
+        return NULL;
+    }
+    VMCrawlInvocation *invocation = calloc(1, sizeof(*invocation));
+    Value *snapshot = NULL, *output = NULL;
+    if (!invocation) { vm_schema_call_release(call); *error = "crawl allocation failed"; return NULL; }
+    invocation->contexts = vm_snapshot_budget_create(limits.context_bytes, limits.max_nodes, limits.max_work);
+    if (!invocation->contexts) { *error = "crawl context budget unavailable"; goto fail; }
+    VMSnapshotStatus copied = vm_snapshot_create(invocation->contexts,
+        vm_schema_call_parameter(call, 0), context, &snapshot);
+    if (copied != SNAPSHOT_OK) {
+        *error = copied == SNAPSHOT_INVALID ? "invalid crawl context" :
+            copied == SNAPSHOT_NO_MEMORY ? "crawl context allocation failed" : "crawl context limit";
+        goto fail;
+    }
+    vm_snapshot_budget_close(invocation->contexts);
+    invocation->group = vm_worker_group_create(vm, 1, 1, error);
+    if (!invocation->group) goto fail;
+    invocation->output = vm_crawl_emitter_create(invocation->group, endpoint,
+        limits.item_bytes, limits.max_nodes, limits.max_work);
+    if (!invocation->output) { *error = "crawl output setup failed"; goto fail; }
+    output = vm_crawl_emitter_prepare(invocation->output);
+    if (!output) { *error = "crawl output capability unavailable"; goto fail; }
+    Value *arguments[] = {snapshot, output};
+    invocation->task = vm_worker_group_add(invocation->group, handler, arguments, limits.deadline, error);
+    if (!invocation->task.slot) goto fail;
+    if (!vm_crawl_emitter_bind(invocation->output, output, invocation->task) ||
+        !vm_worker_group_expect_completion(invocation->group, invocation->task) ||
+        (limits.network && !vm_worker_group_enable_network(invocation->group, invocation->task))) {
+        *error = "crawl worker setup failed";
+        goto fail;
+    }
+    release(snapshot);
+    release(output);
+    vm_schema_call_release(call);
+    *error = NULL;
+    return invocation;
+fail:
+    /* No worker has run, so there can be no submitted external effect. */
+    if (invocation->group) vm_worker_group_stop(invocation->group);
+    if (invocation->output) {
+        vm_crawl_emitter_begin_finalise(invocation->output);
+        vm_crawl_emitter_finish(invocation->output, false);
+        vm_crawl_emitter_destroy(invocation->output);
+    }
+    vm_worker_group_destroy(invocation->group);
+    release(snapshot);
+    release(output);
+    vm_snapshot_budget_release(invocation->contexts);
+    vm_schema_call_release(call);
+    free(invocation);
+    return NULL;
+}
+
+bool vm_crawl_invocation_start(VMCrawlInvocation *invocation)
+{
+    return invocation && vm_worker_group_start(invocation->group);
+}
+bool vm_crawl_invocation_pump(VMCrawlInvocation *invocation, uint64_t now, size_t budget)
+{
+    if (!invocation || !vm_worker_group_pump(invocation->group, now, budget)) return false;
+    vm_crawl_emitter_poll(invocation->output);
+    return true;
+}
+bool vm_crawl_invocation_done(const VMCrawlInvocation *invocation)
+{
+    return invocation && vm_worker_group_done(invocation->group);
+}
+VMTaskStatus vm_crawl_invocation_status(const VMCrawlInvocation *invocation)
+{
+    return invocation ? vm_worker_group_status(invocation->group, invocation->task) : TASK_INVALID;
+}
+Value *vm_crawl_invocation_result(const VMCrawlInvocation *invocation)
+{
+    return invocation ? vm_worker_group_result(invocation->group, invocation->task) : NULL;
+}
+const char *vm_crawl_invocation_error(const VMCrawlInvocation *invocation)
+{
+    return invocation ? vm_worker_group_error(invocation->group, invocation->task) : NULL;
+}
+bool vm_crawl_invocation_take(VMCrawlInvocation *invocation, VMQueueTicket *ticket, Value **item)
+{
+    return invocation && vm_crawl_emitter_take(invocation->output, ticket, item);
+}
+bool vm_crawl_invocation_resolve(VMCrawlInvocation *invocation, VMQueueTicket ticket, VMCrawlItemOutcome outcome)
+{
+    return invocation && vm_crawl_emitter_resolve(invocation->output, ticket, outcome);
+}
+void vm_crawl_invocation_stop(VMCrawlInvocation *invocation)
+{
+    if (!invocation) return;
+    vm_worker_group_stop(invocation->group);
+    vm_crawl_emitter_poll(invocation->output);
+}
+bool vm_crawl_invocation_begin_finalise(VMCrawlInvocation *invocation)
+{
+    return invocation && vm_crawl_emitter_begin_finalise(invocation->output);
+}
+bool vm_crawl_invocation_finish(VMCrawlInvocation *invocation, bool success)
+{
+    return invocation && vm_crawl_emitter_finish(invocation->output, success);
+}
+VMCrawlDeliveryReport vm_crawl_invocation_report(const VMCrawlInvocation *invocation)
+{
+    return vm_crawl_emitter_report(invocation ? invocation->output : NULL);
+}
+size_t vm_crawl_invocation_context_bytes(const VMCrawlInvocation *invocation)
+{
+    return vm_snapshot_budget_used(invocation ? invocation->contexts : NULL);
+}
+size_t vm_crawl_invocation_context_workspace(const VMCrawlInvocation *invocation)
+{
+    return vm_snapshot_budget_workspace(invocation ? invocation->contexts : NULL);
+}
+bool vm_crawl_invocation_destroy(VMCrawlInvocation *invocation)
+{
+    if (!invocation) return true;
+    if (!vm_crawl_emitter_destroy(invocation->output)) return false;
+    vm_worker_group_destroy(invocation->group);
+    vm_snapshot_budget_release(invocation->contexts);
+    free(invocation);
+    return true;
+}

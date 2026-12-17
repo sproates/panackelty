@@ -453,5 +453,5 @@ budgets and mixed-node navigation ergonomics. Re-review found no blocking
 coherence or encoding issue with `OPQ1`; the complete extension-combination matrix
 and distinction between old transparent artifacts and missing metadata at an
 opaque admission boundary are explicit acceptance requirements.
-This is review of the proposal,
-not implementation acceptance or owner approval of new language syntax.
+This is review of the proposal, not implementation acceptance. The owner's
+subsequent approval of the language direction is recorded above.

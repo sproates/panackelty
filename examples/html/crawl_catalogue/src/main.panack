@@ -19,7 +19,7 @@ async catalogue(page: crawl.Request[Catalogue], output: WorkerEndpoint[Event]): 
   links <- document.select("a.product[href]") or problem { return Error(problem.render()) }
   for link in links {
     Some(reference) <- link.attribute("href") {
-      await crawl.emit(output,Discover(crawl.urls.fetch_address(page.url),reference,page.context.category)) or return
+      await crawl.emit(output,Discover(crawl.urls.fetch_address(response.final_url),reference,page.context.category)) or return
     }
   }
   Ok(())
@@ -46,7 +46,7 @@ async run(address: Str): Result[Unit,Str] {
   registry <- await crawl.registry[Event](crawl.RegistryLimits(2,128,1048576,1048576,4096,65536))
   catalogues <- await crawl.route(registry,@catalogue)
   products <- await crawl.route(registry,@product)
-  policy = crawl.FetchPolicy(3000,8192,65536)
+  policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.SameOrigin(8))
   seeded <- await crawl.submit(catalogues,base,"",Catalogue("catalogue"),"catalogue",policy)
   duplicates = await state.create[Nat](0)
   written = await state.create[Nat](0)

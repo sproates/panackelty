@@ -18,7 +18,8 @@ context key and preserve its own processing intent. Duplicate admission does not
 replace the first context or imply that processing succeeded.
 
 The example uses a bounded GET policy, follows only same-origin product links,
-refuses non-200 responses, and performs no automatic redirects or retries. Output
+follows up to eight same-origin redirects, resolves product links against the final
+response URL, refuses non-200 final responses and performs no retries. Output
 order is unspecified. Finalisation runs once; the console sink has no buffered
 output to flush. Partial output remains written after failure, and the final
 summary includes admitted requests and undispatched pending work.

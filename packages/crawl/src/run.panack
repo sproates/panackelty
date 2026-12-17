@@ -1,5 +1,6 @@
 import stdlib/internal/crawl/async as native
 import stdlib/internal/worker/typed as worker
+import stdlib/time/async as time
 import "report.panack" as reports
 pub import stdlib/internal/crawl/async::{Limits}
 pub import "report.panack"::{Report}
@@ -64,8 +65,36 @@ pub import stdlib/internal/crawl/async::{Registry, RegistryLimits, RegistryStatu
 pub import http/url as urls
 pub import http/client/async as client
 
-// Initial policy is a bounded GET, without automatic redirects or response sharing.
-pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat }
+// Redirects are opt-in. Byte limits apply to each response; timeout spans the chain.
+pub enum RedirectPolicy { Refuse, SameOrigin(Nat) }
+pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy }
+pub record RedirectHop { from: urls.Url, to: urls.Url, status: Nat, location: Str }
+pub record FetchResponse { status: Nat, headers: [client.Header], body: Bytes,
+  requested_url: urls.Url, final_url: urls.Url, redirects: [RedirectHop] }
+
+pure validate_policy(policy: FetchPolicy): Result[Nat,Str] {
+  if policy.timeout_ms == 0 || policy.timeout_ms > 60000 || policy.header_bytes == 0 || policy.header_bytes > 65536 ||
+      policy.body_bytes == 0 || policy.body_bytes > 1048576 { return Error("invalid crawl GET policy") }
+  match policy.redirects {
+    RedirectPolicy.Refuse() => Ok(0),
+    RedirectPolicy.SameOrigin(limit) => {
+      if limit == 0 || limit > 16 { return Error("redirect limit must be between 1 and 16") }
+      Ok(limit)
+    }
+  }
+}
+
+pure location_name(name: Str): Bool {
+  encoded = name.encode_utf8()
+  wanted = "location".encode_utf8()
+  if encoded.len() != wanted.len() { return false }
+  for index in 0..wanted.len() {
+    byte = encoded.at(index)
+    folded = if byte >= 65 && byte <= 90 { byte + 32 } else { byte }
+    if folded != wanted.at(index) { return false }
+  }
+  true
+}
 pub record Request[C] { url: urls.Url, original: Str, context: C, policy: FetchPolicy }
 pub opaque record Route[C,I] { registered: native.Route[Request[C],I] }
 pub record RoutedReport { schedule: ScheduleReport, registry: RegistryStatus }
@@ -77,17 +106,53 @@ pub async route[C,I](registry: Registry[I], handler: AsyncFn[Request[C],WorkerEn
 }
 pub async submit[C,I](route: Route[C,I], base: urls.Url, reference: Str, context: C,
   key: Str, policy: FetchPolicy): Result[Admission,Str] {
-  if policy.timeout_ms == 0 || policy.timeout_ms > 60000 || policy.header_bytes == 0 || policy.header_bytes > 65536 ||
-      policy.body_bytes == 0 || policy.body_bytes > 1048576 { return Error("invalid crawl GET policy") }
+  hops <- validate_policy(policy)
   address <- urls.resolve(base,reference)
-  identity = "get-v1:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}"
+  identity = "get-v2:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}"
   await native.submit(route.registered,urls.fetch_address(address),identity,key,Request(address,reference,context,policy))
 }
-pub async fetch[C](request: Request[C]): Result[client.Response,Str] {
-  response <- await client.get_with_limits(urls.fetch_address(request.url),
-    client.ClientLimits(request.policy.timeout_ms,request.policy.header_bytes,request.policy.body_bytes))
-    or problem { return Error(problem.render()) }
-  Ok(response)
+pub async fetch[C](request: Request[C]): Result[FetchResponse,Str] {
+  limit <- validate_policy(request.policy)
+  started <- await time.now() or problem { return Error("crawl clock unavailable") }
+  mut current = request.url
+  mut trace: [RedirectHop] = []
+  mut visited: [Str] = [urls.fetch_address(current)]
+  while true {
+    now <- await time.now() or problem { return Error("crawl clock unavailable") }
+    elapsed = now.difference(started).as_nanoseconds()
+    remaining = request.policy.timeout_ms * 1000000 - elapsed
+    if remaining < 1000000 { return Error("crawl redirect chain timed out") }
+    budget = (remaining / 1).nat().divide(1000000)
+    response <- await client.get_with_limits(urls.fetch_address(current),
+      client.ClientLimits(budget,request.policy.header_bytes,request.policy.body_bytes))
+      or problem {
+        if problem.kind == client.HttpError.Timeout() { return Error("crawl redirect chain timed out") }
+        return Error("crawl fetch ${urls.fetch_address(current)}: ${problem.render()}")
+      }
+    completed <- await time.now() or problem { return Error("crawl clock unavailable") }
+    if completed.difference(started).as_nanoseconds() >= request.policy.timeout_ms * 1000000 {
+      return Error("crawl redirect chain timed out")
+    }
+    redirect = response.status == 301 || response.status == 302 || response.status == 303 ||
+      response.status == 307 || response.status == 308
+    if !redirect || limit == 0 {
+      return Ok(FetchResponse(response.status,response.headers,response.body,request.url,current,trace))
+    }
+    if trace.len() >= limit { return Error("crawl redirect hop limit exceeded") }
+    mut locations: [Str] = []
+    for header in response.headers {
+      if location_name(header.name) { locations = locations.append(header.value) }
+    }
+    if locations.len() != 1 { return Error("crawl redirect requires exactly one Location header") }
+    target <- urls.resolve(current,locations[0]) or problem { return Error("invalid crawl redirect Location: ${problem}") }
+    if urls.origin(target) != urls.origin(request.url) { return Error("off-origin crawl redirect refused") }
+    address = urls.fetch_address(target)
+    for previous in visited { if address == previous { return Error("crawl redirect cycle") } }
+    trace = trace.append(RedirectHop(current,target,response.status,locations[0]))
+    visited = visited.append(address)
+    current = target
+  }
+  Error("crawl redirect loop ended unexpectedly")
 }
 pub async registry_status[I](registry: Registry[I]): Result[RegistryStatus,Str] { await native.registry_status(registry) }
 pub async run_routes[I](registry: Registry[I], sink: AsyncFn[I,Result[Unit,Str]],

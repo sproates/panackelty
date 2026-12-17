@@ -199,7 +199,7 @@ signatures; they refine the older draft's illustrative infallible query loops.
 html.parse(source, options = html.options()): Result[Document, ParseError]
 Document.select(selector, options = html.query_options()): Result[[Element], QueryError]
 Document.select_first(selector, options = html.query_options()): Result[Option[Element], QueryError]
-html.escape_identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError]
+html.identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError]
 Element.text(options = html.query_options()): Result[Str, QueryError]
 Element.attribute(name): Option[Str]
 Element.parent(): Option[Node]

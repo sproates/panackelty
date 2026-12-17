@@ -13,14 +13,16 @@ the public proposal; current internal functions are not a published contract.
 Proposed signature:
 
 ```text
-html.escape_identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError]
+html.identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError]
 ```
 
-It converts one literal name into CSS identifier text for insertion into a
-selector. It does not perform a search. For an element with `id="order:1042"`:
+Encode a literal name as a CSS identifier. The agreed name is `html.identifier`:
+shorter than `escape_identifier`, without suggesting HTML text escaping or
+escaping a whole selector. It does not perform a search.
+For an element with `id="order:1042"`:
 
 ```text
-id <- html.escape_identifier("order:1042")
+id <- html.identifier("order:1042")
 order <- document.select_first("#${id}")
 ```
 
@@ -32,13 +34,13 @@ library calls.
 The same helper supports each identifier position:
 
 ```text
-tag <- html.escape_identifier(tag_name)
+tag <- html.identifier(tag_name)
 elements <- document.select(tag)
 
-class_name <- html.escape_identifier("w-1/2")
+class_name <- html.identifier("w-1/2")
 elements <- document.select("article .${class_name}")
 
-attribute <- html.escape_identifier(attribute_name)
+attribute <- html.identifier(attribute_name)
 elements <- document.select("a[${attribute}]")
 ```
 

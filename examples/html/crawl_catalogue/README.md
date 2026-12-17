@@ -18,8 +18,8 @@ context key and preserve its own processing intent. Duplicate admission does not
 replace the first context or imply that processing succeeded.
 
 The example prepares robots rules as `Panackelty`, spaces requests to each origin
-by at least 100 ms at admission, and follows only same-origin product links,
-follows up to eight same-origin redirects, resolves product links against the final
+by at least 100 ms at admission, follows only explicitly allowed origins and
+up to eight redirects within that scope, and resolves product links against the final
 response URL and retries transient GET failures up to twice, with 100–1,000 ms
 backoff inside the original fetch deadline. It refuses non-200 final responses. Output
 order is unspecified. Finalisation runs once; the console sink has no buffered
@@ -36,3 +36,16 @@ checks route typing, processing identities, bounds and owned cancellation.
 
 Robots-denied pages are counted as skips, independently of extracted products
 and failures. A robots preparation failure stops the example before page fetching.
+
+To include another origin, pass it after the starting URL:
+
+```sh
+./bin/panack run --project examples/html/crawl_catalogue/panack.json https://shop.example/catalogue https://products.example
+```
+
+The starting origin is included automatically. Each additional URL contributes
+its exact scheme, host and port, not a path restriction. Up to 64 distinct origins
+are supported; duplicate origins are rejected before robots preparation. Each
+origin gets its own robots policy. Excluded discoveries are counted as skips
+without aborting, including repeated excluded links. The fixture tests both a
+cross-origin product catalogue and the same catalogue with that origin excluded.

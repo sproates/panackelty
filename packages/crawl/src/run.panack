@@ -5,6 +5,7 @@ import "retry.panack" as retry
 pub import "retry.panack"::{RetryPolicy}
 pub import "robots.panack" as robots
 pub import "site.panack" as sites
+pub import "scope.panack" as scopes
 import "report.panack" as reports
 pub import stdlib/internal/crawl/async::{Limits}
 pub import "report.panack"::{Report}
@@ -70,8 +71,8 @@ pub import http/url as urls
 pub import http/client/async as client
 
 // Redirects are opt-in. Byte limits apply to each response; timeout spans the chain.
-pub enum RedirectPolicy { Refuse, SameOrigin(Nat) }
-pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy, site: Option[sites.Site], retries: RetryPolicy }
+pub enum RedirectPolicy { Refuse, SameOrigin(Nat), InScope(Nat) }
+pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy, scope: Option[scopes.Scope], retries: RetryPolicy }
 pub record RedirectHop { from: urls.Url, to: urls.Url, status: Nat, location: Str }
 pub record FetchResponse { status: Nat, headers: [client.Header], body: Bytes,
   requested_url: urls.Url, final_url: urls.Url, redirects: [RedirectHop], retries: Nat }
@@ -83,6 +84,11 @@ pure validate_policy(policy: FetchPolicy): Result[Nat,Str] {
   match policy.redirects {
     RedirectPolicy.Refuse() => Ok(0),
     RedirectPolicy.SameOrigin(limit) => {
+      if limit == 0 || limit > 16 { return Error("redirect limit must be between 1 and 16") }
+      Ok(limit)
+    },
+    RedirectPolicy.InScope(limit) => {
+      if policy.scope == None() { return Error("in-scope redirects require an explicit scope") }
       if limit == 0 || limit > 16 { return Error("redirect limit must be between 1 and 16") }
       Ok(limit)
     }
@@ -113,17 +119,26 @@ pub async submit[C,I](route: Route[C,I], base: urls.Url, reference: Str, context
   key: Str, policy: FetchPolicy): Result[Admission,Str] {
   hops <- validate_policy(policy)
   address <- urls.resolve(base,reference)
-  site_key = match policy.site { Some(site) => sites.identity(site), None() => "unmanaged" }
+  Some(scope) <- policy.scope {
+    if !scopes.contains(scope, address) { return Error("crawl submission is outside scope") }
+  }
+  scope_key = match policy.scope { Some(scope) => scopes.identity(scope), None() => "unrestricted" }
+  redirect_key = match policy.redirects {
+    RedirectPolicy.Refuse() => "refuse",
+    RedirectPolicy.SameOrigin(count) => "same",
+    RedirectPolicy.InScope(count) => "scope"
+  }
   retry_key = retry.identity(policy.retries)
-  identity = "get-v4:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}:${site_key}:${retry_key}"
+  identity = "get-v5:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}:${redirect_key}:${scope_key}:${retry_key}"
   await native.submit(route.registered,urls.fetch_address(address),identity,key,Request(address,reference,context,policy))
 }
-pub enum FetchOutcome { Fetched(FetchResponse), Skipped(urls.Url) }
+pub enum FetchOutcome { Fetched(FetchResponse), Skipped(urls.Url), OutOfScope(urls.Url) }
 // Convenience for callers that require a response. Use fetch_outcome for expected skips.
 pub async fetch[C](request: Request[C]): Result[FetchResponse,Str] {
   outcome <- await fetch_outcome(request)
   match outcome { FetchOutcome.Fetched(response) => Ok(response),
-    FetchOutcome.Skipped(url) => Error("robots disallows ${urls.fetch_address(url)}") }
+    FetchOutcome.Skipped(url) => Error("robots disallows ${urls.fetch_address(url)}"),
+    FetchOutcome.OutOfScope(url) => Error("crawl fetch is outside scope: ${urls.fetch_address(url)}") }
 }
 pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
   limit <- validate_policy(request.policy)
@@ -134,7 +149,12 @@ pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
   mut trace: [RedirectHop] = []
   mut visited: [Str] = [urls.fetch_address(current)]
   while true {
-    Some(site) <- request.policy.site {
+    mut selected: Option[sites.Site] = None()
+    Some(scope) <- request.policy.scope {
+      if !scopes.contains(scope, current) { return Ok(FetchOutcome.OutOfScope(current)) }
+      selected = scopes.site(scope, current)
+    }
+    Some(site) <- selected {
       permitted <- await sites.permit(site,current,deadline)
       if !permitted { return Ok(FetchOutcome.Skipped(current)) }
     }
@@ -143,7 +163,7 @@ pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
     remaining = request.policy.timeout_ms * 1000000 - elapsed
     if remaining < 1000000 { return Error("crawl redirect chain timed out") }
     budget = (remaining / 1).nat().divide(1000000)
-    agent = match request.policy.site { Some(site) => sites.agent(site), None() => "" }
+    agent = match selected { Some(site) => sites.agent(site), None() => "" }
     response <- await client.get_identified(urls.fetch_address(current),
       client.ClientLimits(budget,request.policy.header_bytes,request.policy.body_bytes),agent)
       or problem {
@@ -184,7 +204,9 @@ pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
     }
     if locations.len() != 1 { return Error("crawl redirect requires exactly one Location header") }
     target <- urls.resolve(current,locations[0]) or problem { return Error("invalid crawl redirect Location: ${problem}") }
-    if urls.origin(target) != urls.origin(request.url) { return Error("off-origin crawl redirect refused") }
+    RedirectPolicy.SameOrigin(count) <- request.policy.redirects {
+      if urls.origin(target) != urls.origin(request.url) { return Error("off-origin crawl redirect refused") }
+    }
     address = urls.fetch_address(target)
     for previous in visited { if address == previous { return Error("crawl redirect cycle") } }
     trace = trace.append(RedirectHop(current,target,response.status,locations[0]))

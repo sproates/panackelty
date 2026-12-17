@@ -3170,3 +3170,11 @@ the existing async timer suspends a page during backoff. Each transport attempt
 re-enters robots/pacing under the same deadline, preserving redirect history and
 one shared retry allowance. The scheduler, page handler and sink are not replayed.
 See [bounded retry handling](../roadmap/records/crawl-retry-handling.md).
+
+`packages/crawl/src/scope.panack` owns opaque, bounded origin allowlists. Canonical
+ordering and a cached SHA-256 identity separate policy comparison from the full
+snapshot payload. Routed submission checks scope before native admission; the GET
+loop checks each destination before selecting its prepared robots/pacing policy.
+`InScope` redirects retain the existing deadline and redirect/retry ledgers.
+These source policies do not change registry ownership or the bytecode bridge.
+See [origin scope](../roadmap/records/crawl-scope-policy.md).

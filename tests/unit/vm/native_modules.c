@@ -45,6 +45,7 @@ void task_contracts(void);
 void worker_execution_contracts(void);
 void task_artifact(const char *path);
 void worker_dispatch_artifact(const char *path);
+void crawl_batch_artifact(const char *, const char *, const char *);
 void worker_http_artifact(const char *path, const char *url, const char *received);
 void worker_source_artifact(const char *path);
 void worker_application_contracts(const char *path);
@@ -1861,6 +1862,10 @@ int main(int argc, char **argv)
     }
     if (argc == 3 && !strcmp(argv[1], "worker-dispatch")) {
         worker_dispatch_artifact(argv[2]);
+        return 0;
+    }
+    if (argc == 5 && !strcmp(argv[1], "crawl-batch")) {
+        crawl_batch_artifact(argv[2], argv[3], argv[4]);
         return 0;
     }
     if (argc == 5 && !strcmp(argv[1], "worker-http")) {

@@ -1132,13 +1132,13 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         }
         return NULL;
     }
-    if (entry->dispatch == BUILTIN_CRAWL_RUN) {
+    if (entry->dispatch == BUILTIN_CRAWL_RUN || entry->dispatch == BUILTIN_CRAWL_BATCH) {
         if (!await_result || (execution->embedded && !execution->crawl_enabled)) {
             vm->error = "VM trap: crawl service is unavailable";
             return NULL;
         }
         const char *error = NULL;
-        execution->crawl = vm_crawl_run_create(vm, arguments, await_result,
+        execution->crawl = (entry->dispatch == BUILTIN_CRAWL_BATCH ? vm_crawl_batch_create : vm_crawl_run_create)(vm, arguments, await_result,
             !execution->embedded || execution->network_enabled,
             !execution->embedded || execution->filesystem_enabled,
             !execution->embedded || execution->console_enabled, &error);

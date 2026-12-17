@@ -9,3 +9,9 @@ pub async run[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], conte
   sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[Summary,Str] {
   await worker_crawl_run_async(handler, context, sink, finish, limits)
 }
+
+// Bounded concurrent group; the sink and finalisation callback are shared.
+pub async batch[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], contexts: [C],
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[[Summary],Str] {
+  await worker_crawl_batch_async(handler, contexts, sink, finish, limits)
+}

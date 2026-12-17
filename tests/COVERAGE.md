@@ -1,5 +1,7 @@
 # Specification coverage
 
+Concurrent crawling adds a two-request HTTP rendezvous, serial-sink and one-finalisation checks, ordered reports, 1/16-context boundaries, partial-admission rollback, completed-peer preservation, deadline/uncertain-write cases, typed signature negatives, verifier mutations and two-request cancellation with descriptor balance.
+
 The linked-page gate adds URL resolution/identity and frontier bound assertions, a 512-URL duplicate/drain workload, cyclic source/saved traversal, explicit capacity stop, later-page partial output, redirect refusal and relocated package resolution.
 
 The source crawl bridge adds ordinary/saved invocation, async sink outcomes,

@@ -551,6 +551,7 @@ pure specialised_tests(): [testing.TestResult] {
     ExpectedMetadata("tcp_serve", 4, true, false, true, true, true),
     ExpectedMetadata("tcp_serve_stream", 5, true, false, true, true, true),
     ExpectedMetadata("tcp_server_read_chunk", 1, true, false, true, true, true),
+    ExpectedMetadata("worker_crawl_batch_async", 5, true, false, true, true, false),
     ExpectedMetadata("worker_crawl_run_async", 5, true, false, true, true, false),
     ExpectedMetadata("worker_send_value_async", 2, true, false, true, true, false),
     ExpectedMetadata("worker_receive_value_async", 1, true, false, true, true, false),
@@ -572,7 +573,7 @@ pure specialised_tests(): [testing.TestResult] {
   }
   fixed = native_contracts()
   specialised = native_specialisations()
-  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 86))
+  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 87))
   results = results.append(testing.equal_str("specialised contracts valid", validate_specialisations(fixed, specialised), ""))
   for contract in specialised {
     results = results.append(testing.expect("specialised lookup/" + contract.name,
@@ -625,6 +626,7 @@ pure specialised_tests(): [testing.TestResult] {
     "    {\"$tcp_serve\", 4, false, BUILTIN_TCP_SERVE, async_service_only},",
     "    {\"$tcp_serve_stream\", 5, false, BUILTIN_TCP_SERVE_STREAM, async_service_only},",
     "    {\"$tcp_server_read_chunk\", 1, false, BUILTIN_TCP_SERVER_READ_CHUNK, async_service_only},",
+    "    {\"worker_crawl_batch_async\", 5, false, BUILTIN_CRAWL_BATCH, async_service_only},",
     "    {\"worker_crawl_run_async\", 5, false, BUILTIN_CRAWL_RUN, async_service_only},",
     "    {\"worker_send_value_async\", 2, false, BUILTIN_WORKER_SEND, async_service_only},",
     "    {\"worker_receive_value_async\", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},",
@@ -683,7 +685,7 @@ pure specialised_tests(): [testing.TestResult] {
           mut expected_output = header + "\n/* Specialised compiler-owned operations. */"
           mut row_index = 0
           for row in rows {
-            if row_index == 42 {
+            if row_index == 43 {
               expected_output = expected_output + "\n/* Fixed-signature operations. */" +
                 prefix.slice(header.len(), prefix.len()) + "\n/* Specialised compiler-owned operations. */"
             }
@@ -758,6 +760,7 @@ pure specialised_owner_validation_tests(): [testing.TestResult] {
     ["tcp_serve_stream", "tcp.panack", "serve_stream"],
     ["tcp_server_read_chunk", "tcp.panack", "read_chunk"],
     ["worker_send_value_async", "internal/worker/typed.panack", "send"],
+    ["worker_crawl_batch_async", "internal/crawl/async.panack", "batch"],
     ["worker_crawl_run_async", "internal/crawl/async.panack", "run"],
     ["worker_receive_value_async", "internal/worker/typed.panack", "receive"],
     ["async_fake_read", "testing_async.panack", "read"],

@@ -132,7 +132,7 @@ bool typed_worker_native(const char *name)
 {
     return name && (!strcmp(name, "worker_send_async") || !strcmp(name, "worker_receive_async") ||
         !strcmp(name, "worker_send_value_async") || !strcmp(name, "worker_receive_value_async") ||
-        !strcmp(name, "worker_crawl_run_async"));
+        !strcmp(name, "worker_crawl_run_async") || !strcmp(name, "worker_crawl_batch_async"));
 }
 
 bool typed_worker_result_schema(const VMSchemaOwner *owner, uint32_t expression, bool send)
@@ -909,9 +909,9 @@ bool typed_crawl_result_contract(VMSchemaHandle *type)
     TcpType t = {vm_schema_handle_owner(type), type, UINT32_MAX};
     return type && tcp_result(t) && crawl_record(tcp_child(t, 0), true);
 }
-bool typed_crawl_arguments(Value **a, VMSchemaHandle *result)
+static bool crawl_arguments(Value **a, VMSchemaHandle *result, bool batch)
 {
-    if (!typed_crawl_result_contract(result)) return false;
+    if (!(batch ? typed_crawl_batch_result_contract(result) : typed_crawl_result_contract(result))) return false;
     VMSchemaOwner *owner = vm_schema_handle_owner(result);
     VMSchemaHandle *h = value_schema(a[0]), *sink = value_schema(a[2]), *finish = value_schema(a[3]), *limits = value_schema(a[4]);
     if (!h || !sink || !finish || !limits || vm_schema_handle_owner(h) != owner ||
@@ -930,3 +930,19 @@ bool typed_crawl_arguments(Value **a, VMSchemaHandle *result)
     bool equal = false;
     return vm_schema_handle_equal(vm_schema_handle_argument(endpoint, 0), vm_schema_handle_argument(sink, 0), &equal) == SCHEMA_OK && equal;
 }
+
+static bool crawl_batch_result(TcpType type)
+{
+    TcpType payload = tcp_child(type, 0);
+    return tcp_result(type) && tcp_kind(payload) == SCHEMA_COLLECTION &&
+        tcp_target(payload) == SCHEMA_ARRAY && tcp_arity(payload) == 1 &&
+        crawl_record(tcp_child(payload, 0), true);
+}
+bool typed_crawl_batch_result_schema(const VMSchemaOwner *owner, uint32_t expression)
+{ return crawl_batch_result((TcpType){owner, NULL, expression}); }
+bool typed_crawl_batch_result_contract(VMSchemaHandle *type)
+{ return type && crawl_batch_result((TcpType){vm_schema_handle_owner(type), type, UINT32_MAX}); }
+bool typed_crawl_arguments(Value **a, VMSchemaHandle *result)
+{ return crawl_arguments(a, result, false); }
+bool typed_crawl_batch_arguments(Value **a, VMSchemaHandle *result)
+{ return crawl_arguments(a, result, true); }

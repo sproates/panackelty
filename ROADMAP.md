@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [concurrent crawling in bounded groups](docs/roadmap/records/crawl-concurrent-groups.md) adds 1–16 overlapping page invocations, one serial sink and one finalisation callback. The linked-site example defaults to four pages. Reports preserve context order and prior outcomes on failure; rolling replacement and whole-run policy remain ahead. Delivery takes effect on validated integration into `next`.
+
 RM#191 / GI#789: [bounded linked-page traversal](docs/roadmap/records/crawl-frontier-links.md) adds HTTP URL resolution, same-origin FIFO admission, persistent duplicate detection and a working sequential source crawl example. Capacity stops retain visible pending work. Concurrent scheduling and whole-run policy/reporting remain ahead. Delivery takes effect on validated integration into `next`.
 
 RM#191 / GI#789: [typed source crawl invocation](docs/roadmap/records/crawl-source-run.md) adds the local `crawl/run` entry point, acknowledged async sinks, explicit finalisation and an opaque report. Source/saved HTTP execution and cancellation exercise the bridge. Delivery takes effect on validated integration into `next`; multi-page frontier, URL policy, retries and comparative acceptance remain ahead.

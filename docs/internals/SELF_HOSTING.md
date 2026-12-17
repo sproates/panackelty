@@ -1,5 +1,7 @@
 # Self-hosting status and milestone history
 
+The compiler seed includes the restricted typed `worker_crawl_batch_async` bridge and array-of-summary result checking. It retains bytecode v10; the seed refresh verifies compiler fixed points and standard-library source/artifact/output parity.
+
 The development launcher, [bootstrap seed](../../bootstrap/README.md),
 compiler stages and packaged compiler use v10. The direct driver defaults
 to v10 and retains explicit v9 output for compatibility tests. Compiler coverage uses the v10 seed.

@@ -11,6 +11,10 @@ pub async emit[I](output: WorkerEndpoint[I], item: I): Result[Unit,Str] {
 pub async run[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], context: C,
   sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[Report,Str] {
   raw <- await native.run(handler, context, sink, finish, limits)
+  from_summary(raw)
+}
+
+pure from_summary(raw: native.Summary): Result[Report, Str] {
   handler_outcome: reports.HandlerOutcome = if raw.handler == 0 { reports.HandlerOutcome.Completed() }
     else if raw.handler == 1 { reports.HandlerOutcome.Failed(raw.handler_detail) }
     else if raw.handler == 2 { reports.HandlerOutcome.Trapped(raw.handler_detail) } else { reports.HandlerOutcome.Cancelled() }
@@ -24,4 +28,16 @@ pub async run[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], conte
     reports.Delivery(raw.accepted, raw.acknowledged, raw.rejected, raw.failed, raw.unknown), sink_outcome)
     or problem { return Error("invalid native crawl accounting") }
   Ok(report)
+}
+
+// Results retain input-context order; ready pages share a serial sink selected round-robin.
+pub async batch[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], contexts: [C],
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[[Report],Str] {
+  summaries <- await native.batch(handler, contexts, sink, finish, limits)
+  mut result: [Report] = []
+  for summary in summaries {
+    report <- from_summary(summary)
+    result = result.append(report)
+  }
+  Ok(result)
 }

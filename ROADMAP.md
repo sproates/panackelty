@@ -1,3 +1,5 @@
+RM#191 / GI#789: [bounded GET retries](docs/roadmap/records/crawl-retry-handling.md) add opt-in transient recovery, capped backoff and Retry-After handling within the original deadline. Independent review findings are addressed and focused validation passed. Delivery takes effect on validated integration into `next`. Broader scope policy and practical/comparative acceptance remain ahead.
+
 RM#191 / GI#789: [robots rules and per-origin pacing](docs/roadmap/records/crawl-robots-pacing.md) add prepared site policies, coordinated request starts and explicit skipped-fetch outcomes. Independent review findings are addressed. Delivery takes effect on validated integration into `next`; retries, broader scope policy and comparative acceptance remain ahead.
 
 # Roadmap

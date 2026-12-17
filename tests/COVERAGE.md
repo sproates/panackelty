@@ -4476,3 +4476,12 @@ ordinary/routed finalisation. Bytecode mutations change pacing argument/result
 types, arity and opcode. Normal and sanitizer lifecycle/descriptor checks execute
 the same owned scheduler. These are focused programme checks, not comparative
 scraper acceptance or complete robots/parser conformance.
+
+## Bounded crawl GET retries
+
+The crawl batch adds real HTTP recovery/exhaustion and non-retryable status cases,
+retry-policy identity and validation, whole-chain counts across redirects,
+Retry-After limits/invalid/duplicate/date cases, robots and pacing composition,
+and cancellation during backoff. Source and verified bytecode exercise the same
+assertions. The focused gate passed, including real connection failure, exact backoff/cap,
+cumulative-deadline, oversized-response and negative compiler cases. See the [delivery record](../docs/roadmap/records/crawl-retry-handling.md).

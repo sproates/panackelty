@@ -200,9 +200,9 @@ transportable worker context. Workers emit discovery messages to the sink.
 `submit(route, base, reference, context, key, policy)` resolves the address and
 returns `Admission { accepted, request }`. `request` is a stable zero-based ID
 within the registry. A duplicate returns the original ID and keeps its original
-context. `FetchPolicy(timeout_ms, header_bytes, body_bytes, redirects, site)` describes the actual
-bounded GET used by `fetch(request)`, with explicit redirect policy and no retries,
-headers/session configuration or response sharing. The request retains its
+context. `FetchPolicy(timeout_ms, header_bytes, body_bytes, redirects, site, retries)` describes the actual
+bounded GET used by `fetch(request)`, with explicit redirect and retry policies.
+Custom headers/session configuration and response sharing remain outside this API. The request retains its
 resolved URL, original reference, typed context and immutable policy.
 
 Processing identity combines the fragment-free fetch address, those GET policy
@@ -245,7 +245,7 @@ A root invocation also releases registries that were never run.
 
 The complete [catalogue example](../../examples/html/crawl_catalogue/README.md)
 shows listing-to-detail discovery and extraction with two context types. Broader
-retry policies, direct route captures, persistent resume and
+direct route captures, persistent resume and
 comparative application acceptance remain outside this delivery.
 
 ### Redirect handling
@@ -253,10 +253,10 @@ comparative application acceptance remain outside this delivery.
 Set `redirects` to `RedirectPolicy.Refuse()` to receive the original response,
 including any 3xx status, without following it. `RedirectPolicy.SameOrigin(hops)`
 follows 301, 302, 303, 307 and 308 responses, with a limit of 1–16 hops. Every
-request remains a GET. Other statuses are returned unchanged.
+request remains a GET. Other statuses are returned after applying the configured retry policy.
 
 `fetch(request)` returns `FetchResponse { status, headers, body, requested_url,
-final_url, redirects }`. Each `RedirectHop { from, to, status, location }` preserves
+final_url, redirects, retries }`. Each `RedirectHop { from, to, status, location }` preserves
 the response's Location value and its resolved destination. Resolve extracted
 links against `final_url`; the request's original reference remains discovery
 provenance. HTML `<base>` is a separate, explicit application choice.
@@ -271,7 +271,7 @@ fetch address. HTTP-to-HTTPS changes are cross-origin under this policy.
 `timeout_ms` is one monotonic deadline for the entire chain, including response
 processing, with the remaining whole milliseconds passed to each transport.
 Header/body limits apply separately to each response, including intermediate
-ones. At most `hops + 1` responses are fetched; intermediate bodies are discarded
+ones. At most `hops + 1 + max_retries` transport attempts are made; intermediate bodies are discarded
 and the bounded hop history is retained. The HTTP client's existing 16 MiB raw
 response ceiling still applies before parsing. Cancellation uses the existing
 worker-owned HTTP teardown. Failures currently return diagnostic `Str` values,
@@ -289,7 +289,7 @@ Prepare one immutable policy per origin before the crawl:
 ```panack
 site <- await crawl.sites.load(base, crawl.sites.Policy("Panackelty", 100, 10000))
 policy = crawl.FetchPolicy(3000, 8192, 65536,
-  crawl.RedirectPolicy.SameOrigin(8), Some(site))
+  crawl.RedirectPolicy.SameOrigin(8), Some(site), crawl.RetryPolicy.Never())
 ```
 
 The product token is sent as User-Agent for both robots and page requests.
@@ -327,3 +327,32 @@ unmanaged fetching. A prepared site's identity participates in deduplication,
 including the crawler identity, pacing interval and rules digest. See the
 [delivery record](../../docs/roadmap/records/crawl-robots-pacing.md) for the supported
 profile and focused evidence.
+
+### Retry handling
+
+Set the sixth `FetchPolicy` field to `crawl.RetryPolicy.Never()` or
+`crawl.RetryPolicy.Transient(max_retries, initial_delay_ms, max_delay_ms)`.
+The latter permits 1–8 additional GET attempts across the whole redirect chain,
+with exponential backoff bounded by ordered delays of 1–60,000 ms. The catalogue
+example uses `Transient(2, 100, 1000)`. All retry settings participate in request
+deduplication identity.
+
+HTTP 408, 429, 500, 502, 503 and 504 and DNS/connection/transport failures are
+retryable. TLS, protocol and byte-limit failures are not. A timeout consumes the
+remaining fetch budget; it is not renewed. Every attempt checks robots and pacing,
+and all attempts, redirects and waits share the original fetch deadline.
+
+A single `Retry-After` field in decimal seconds raises the wait to at least the
+server's delay. A delay above the configured cap or remaining deadline preserves
+the response without retrying early. Duplicate, malformed and HTTP-date values
+also preserve the response; HTTP-date parsing is not yet supported. Backoff is
+per fetch, not an origin-wide cooldown. Configured pacing still applies across
+workers in the run.
+
+Exhaustion returns the last HTTP response or transport error. `FetchResponse.retries`
+counts additional attempts, separately from `redirects`. Handler calls, discoveries
+and sink writes are never replayed. Backoff suspends the current page and is
+cancellable; other pages can progress. Robots skips are never retried, and robots
+preparation retains its existing separate failure policy. See the
+[delivery record](../../docs/roadmap/records/crawl-retry-handling.md) for bounds,
+evidence and limitations.

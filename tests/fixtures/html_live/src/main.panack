@@ -243,6 +243,63 @@ async main(): Unit {
     response.send("moved")
     Ok(())
   })
+  retry_clock <- await time.now() or problem { return () }
+  retry_state = await state.create(Pace(retry_clock, 0, 999999999999))
+  server.get("/retry-reset", async (request, response): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    reset = await state.update(retry_state, pure (prior: Pace): Pace => Pace(now, 0, 999999999999))
+    response.send("reset")
+    Ok(())
+  })
+  server.get("/retry-count", async (request, response): Result[Unit, Str] => {
+    current = await state.read(retry_state)
+    response.send("${current.count}")
+    Ok(())
+  })
+  server.get("/retry-gap", async (request, response): Result[Unit, Str] => {
+    current = await state.read(retry_state)
+    response.send("${current.minimum}")
+    Ok(())
+  })
+  retry_response = async (request: http.Request, response: http.ResponseWriter): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    current = await state.update(retry_state, pure (prior: Pace): Pace => {
+      gap = now.difference(prior.last).as_nanoseconds()
+      minimum = if prior.count > 0 && gap < prior.minimum { gap } else { prior.minimum }
+      Pace(now, prior.count + 1, minimum)
+    })
+    if request.path == "/retry-slow" {
+      await time.sleep(time.milliseconds(100)) or problem { return Error("timer") }
+      response.status(503)
+      response.send("slow")
+      return Ok(())
+    }
+    if request.path == "/retry-large" {
+      response.status(503)
+      response.send(repeated("x", 8192))
+      return Ok(())
+    }
+    if request.path == "/retry-flaky" {
+      response.status(if current.count % 3 == 0 { 200 } else { 503 })
+    } else if request.path == "/retry-hop" {
+      response.status(if current.count == 1 { 503 } else { 302 })
+      response.header("Location", "/retry-status?503")
+    } else if request.path == "/retry-after" {
+      response.status(503)
+      response.header("rEtRy-AfTeR", if request.query == "date" { "Sun, 06 Nov 1994 08:49:37 GMT" } else { request.query })
+    } else if request.path == "/retry-duplicate" {
+      response.status(503)
+      response.header("Retry-After", "0")
+      response.add_header("Retry-After", "0")
+    } else {
+      response.status(request.query.parse_nat())
+    }
+    response.send("${current.count}")
+    Ok(())
+  }
+  for path in ["/retry-flaky", "/retry-hop", "/retry-after", "/retry-status", "/retry-duplicate", "/retry-slow", "/retry-large"] {
+    server.get(path, retry_response)
+  }
   server.fallback(@page)
   await server.listen() or problem {
     reported = await host.stderr(problem.message)

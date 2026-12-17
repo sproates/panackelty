@@ -21,7 +21,9 @@ project=tests/fixtures/crawl_batch/panack.json
 "$panack" compile --project tests/fixtures/html_live/panack.json -o "$work/server.bc" > /dev/null
 "$panack" compile --project "$project" -o "$work/contracts.bc" > /dev/null
 "$vm" check "$work/contracts.bc" > /dev/null
+closed_port=$("$ports" port)
 port=$("$ports" port)
+while [ "$closed_port" = "$port" ]; do closed_port=$("$ports" port); done
 "$panack" run "$work/server.bc" "$port" > "$work/server.out" 2> "$work/server.err" &
 peer=$!
 ready=false
@@ -32,8 +34,8 @@ for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 [ "$ready" = true ] || { cat "$work/server.err"; exit 1; }
 printf 'concurrent batch contracts passed\n' > "$work/expected"
-"$panack" run --project "$project" "http://127.0.0.1:$port" > "$work/source"
-"$panack" run "$work/contracts.bc" "http://127.0.0.1:$port" > "$work/saved"
+"$panack" run --project "$project" "http://127.0.0.1:$port" "http://127.0.0.1:$closed_port" > "$work/source"
+"$panack" run "$work/contracts.bc" "http://127.0.0.1:$port" "http://127.0.0.1:$closed_port" > "$work/saved"
 cmp "$work/expected" "$work/source"
 cmp "$work/source" "$work/saved"
 "${PANACK_BATCH_NATIVE:-${PANACK_NATIVE_MODULE_TEST:-build/vm/test_modules}}" crawl-batch "$work/contracts.bc" "http://127.0.0.1:$port" "$work/server.out"

@@ -288,6 +288,10 @@
       "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
     },
     {
+      "path": "src/html/selector_names.panack",
+      "reason": "CSS identifier serialization and decoding are covered by the focused HTML session and pinned/golden cases; not part of the published full-project collection."
+    },
+    {
       "path": "src/html/text_edits.panack",
       "reason": "Internal ordered text-edit support has direct source/saved-bytecode tests and a focused native session outside the published measured corpus."
     },

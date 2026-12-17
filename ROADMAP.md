@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: [literal selector identifiers](docs/roadmap/records/html-identifier-implementation.md) add `html.identifier`, matching Unicode/escape decoding, bounded assembly and a complete dynamic-ID extraction example. Delivery takes effect on validated integration into `next`. Packaging, larger recovered-page preparation, comparative acceptance and crawling remain open.
+
 RM#191 / GI#789: [public HTML handles](docs/roadmap/records/html-public-handles.md) add opaque documents, fragments, nodes and elements, prepared navigation and a complete product-extraction example. Delivery takes effect on validated integration into `next`. Identifier escaping, packaging, larger recovered-page preparation, comparative acceptance and crawling remain open.
 
 RM#191 / GI#789: [opaque records](docs/roadmap/records/opaque-record-implementation.md) implement the approved module-private representation prerequisite, with v10 metadata and redacted display. Delivery takes effect on validated integration into `next`. Public HTML handles, identifier escaping, packaging and crawling remain open.

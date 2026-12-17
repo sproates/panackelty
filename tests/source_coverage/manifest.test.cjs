@@ -57,6 +57,7 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'src/html/html.panack',
     'src/html/query.panack',
     'src/html/references.panack',
+    'src/html/selector_names.panack',
     'src/html/text_edits.panack',
     'src/html/topology.panack',
     'src/html/topology_slots.panack',

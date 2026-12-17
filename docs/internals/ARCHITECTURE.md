@@ -3107,6 +3107,13 @@ and initial-newline semantics. See the
 
 ### Opaque HTML values
 
+`src/html/selector_names.panack` owns literal identifier serialization and CSS
+identifier decoding. Serialization copies only a bounded input prefix and uses
+binary-carry byte pieces; decoded selectors are scanned and charged before
+assembly. The live piece spine is logarithmic, avoiding repeated checks of a
+growing flat collection. Unicode ranges and strict escape errors are pinned in
+the [identifier contract](../roadmap/records/html-selector-identifier-helper.md).
+
 `src/html/html.panack` wraps the internal parser/query engine with opaque immutable
 documents, fragments, nodes and elements. Parse completion validates canonical
 order and builds paged parent/child/sibling links within the remaining work budget.

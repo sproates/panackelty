@@ -80,7 +80,7 @@ pure case_rules(): Bool {
 }
 pure invalid(): Bool {
   fragment <- tree("<p>x</p>") or problem { return false }
-  for selector in ["", " ", ",p", "p,", "p,,a", "p >", "> p", "p + a", "p:hover", "p[", "[x=y]", "[x='y'", "#", ".", "p\\x", "a|p", "p[x='a\\b']", "p[x='a\nb']", "p, a:hover"] {
+  for selector in ["", " ", ",p", "p,", "p,,a", "p >", "> p", "p + a", "p:hover", "p[", "[x=y]", "[x='y'", "#", ".", "p\\", "a|p", "p[x='a\\b']", "p[x='a\nb']", "p, a:hover"] {
     Error(problem) <- query.select_first(fragment.nodes, 0, selector, query.defaults()) {
       if problem.code != query.Code.Syntax() { return false }
     } or { return false }
@@ -166,13 +166,14 @@ pure literal_tags(): Bool {
   false
 }
 pure storage_and_complexity(): Bool {
-  fragment <- tree("<div><div><p></p></div></div>") or problem { return false }
+  fragment <- tree("<div><div><div><div><div><div><div><div><p></p></div></div></div></div></div></div></div></div>") or problem { return false }
   for selector in ["p,p,p", "div div p", "p.x.y.z", "[a][b][c]"] {
     Error(problem) <- query.select(fragment.nodes, 0, selector, { ..query.defaults(), complexity: 2 }) { if problem.code != query.Code.ComplexityLimit() { return false } } or { return false }
   }
-  // Plan fits in two units; several ancestor alternatives need more search storage.
-  Error(storage) <- query.select(fragment.nodes, 0, "div p", { ..query.defaults(), storage: 2 }) { if storage.code != query.Code.StorageLimit() { return false } } or { return false }
-  result <- query.select(fragment.nodes, 0, "div p", { ..query.defaults(), storage: 4 }) or problem { return false }
+  // Two parts and four decoded bytes fit six units; ancestor alternatives
+  // independently need more search storage.
+  Error(storage) <- query.select(fragment.nodes, 0, "div p", { ..query.defaults(), storage: 6 }) { if storage.code != query.Code.StorageLimit() { return false } } or { return false }
+  result <- query.select(fragment.nodes, 0, "div p", { ..query.defaults(), storage: 16 }) or problem { return false }
   result.indices.len() == 1
 }
 pure namespace_and_values(): Bool {

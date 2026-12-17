@@ -1,8 +1,9 @@
 # Literal names in HTML selectors
 
 17 December 2026. RM#191 / GI#789, proposed public API in
-[PR #870](https://github.com/sproates/panackelty/pull/870). This is design, not an
-implemented helper or a change to the installed library.
+[PR #870](https://github.com/sproates/panackelty/pull/870). The subsequent
+[implementation record](html-identifier-implementation.md) owns delivery and
+acceptance. This design alone is not a change to the installed library.
 
 Use one public search vocabulary: `select` returns all matches, and `select_first`
 returns the first match. Both accept selectors. Remove `find` and `find_all` from
@@ -10,7 +11,7 @@ the public proposal; current internal functions are not a published contract.
 
 ## What the user writes
 
-Proposed signature:
+Agreed signature:
 
 ```text
 html.identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError]
@@ -28,8 +29,8 @@ order <- document.select_first("#${id}")
 
 The resulting selector text is `#order\:1042`. The colon belongs to the ID; it
 does not introduce a pseudo-class. These snippets assume an enclosing function
-that can propagate QueryError. They show the proposed API, not currently runnable
-library calls.
+that can propagate QueryError. The checkout facade implements them through the
+linked delivery batch; installed-package availability remains separate.
 
 The same helper supports each identifier position:
 
@@ -126,18 +127,25 @@ byte, complexity and work checks: prefixes, suffixes and several interpolated
 values can exceed that limit even when each helper call succeeds. Nothing is
 truncated, and helper success is not a claim that the whole query is valid.
 
-The transformation must run in linear time with storage proportional to bounded
-output. Count UTF-8 output bytes before appending each encoded scalar. Avoid
+Implementation review on 17 December corrected the original linear-time
+assumption: exposed string/byte concatenation copies its inputs, and no bulk
+flattening operation is available. Use balanced assembly with O(B log B) time
+and O(B) live storage, where B is the bounded processed/output byte size. Count
+UTF-8 output bytes before retaining each encoded scalar. Avoid
 repeated whole-string concatenation, whole-input copying before a small limit
 can reject it, and allocating a worst-case expansion before checking the cap.
-No new compiler/runtime capability or general-purpose escaping framework is
-required for this helper.
+Copy at most `max_bytes + 1` Unicode scalars of input once, using the original
+cached scalar length for the lone-hyphen rule. Each accepted scalar produces at
+least one byte, so the extra scalar establishes exhaustion without scanning the
+remaining input. No compiler/runtime change is selected for this helper; a
+general bulk-assembly primitive is separate potential work.
 
 ## Matching parser support must ship with it
 
-The current internal selector parser rejects escapes and restricts names to
-ASCII. Publishing this helper without extending that parser would be a broken
-API. Implement both as one slice before the public package is accepted.
+Before the implementation batch, the internal selector parser rejected escapes
+and restricted names to ASCII. Publishing this helper without extending that
+parser would be a broken API. Both therefore ship as one slice before the public
+package is accepted.
 
 Use the [CSS Syntax identifier/escape rules](https://drafts.csswg.org/css-syntax-3/#consume-escaped-code-point)
 for selector names: simple escapes, one-to-six-digit hexadecimal escapes and
@@ -159,6 +167,13 @@ as U+FFFD, following CSS Syntax. This differs from rejecting NUL in the helper's
 literal input. A dangling backslash or backslash followed by a newline remains
 a positioned Syntax error: the selector API rejects malformed input rather than
 recovering like a stylesheet parser.
+
+Treat CRLF as one optional hexadecimal-escape terminator, preserving original
+byte offsets. Backslash followed by CR, LF or FF is invalid. Raw NUL selectors
+are strict syntax errors; only numeric escapes use the CSS replacement rule.
+Apply CSS identifier-start rules: bare `-` and `-1` are rejected, while escaped
+spellings and `--` are accepted. This intentionally tightens the internal
+parser's earlier unconditional acceptance of a leading hyphen.
 
 ## Acceptance
 

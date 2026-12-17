@@ -69,3 +69,4 @@ sh tests/html_input.sh
 sh tests/html_queries.sh
 
 sh tests/html_handles.sh
+sh tests/html_identifiers.sh

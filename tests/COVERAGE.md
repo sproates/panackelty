@@ -4383,6 +4383,16 @@ are retained. The new extraction fixture checks literal recovery in source and
 saved v10. The combined cycle has 19 HTML suites and 503 native assertions.
 See the [record](../docs/roadmap/records/html-input-character-recovery.md).
 
+## Literal HTML selector identifiers
+
+Seventeen groups add 44 ported WPT serialization cases, independent Unicode
+boundary and numeric-decoding expectations, 784 generated round trips, delimiter
+isolation, malformed escapes, byte offsets, composition/prefix edges and exact
+work/storage limits. The focused collection now has 556 assertions. Source and
+saved-bytecode acceptance cover the complete dynamic-ID example and error paths;
+a deliberately wrong serialization oracle must fail. The pinned source, explicit
+deviations and licence are in `tests/fixtures/html_identifiers`.
+
 ## Public HTML handles
 
 Seventeen assertion groups cover retained opaque values, equality, navigation,

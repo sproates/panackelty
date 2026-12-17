@@ -5,6 +5,7 @@ pub import "comment.panack"::{ScanError as CommentError, Failure as CommentFailu
 pub import "query.panack"::{Code}
 import "document.panack" as parser
 import "query.panack" as query
+import "selector_names.panack" as identifiers
 
 pub record QueryOptions {
   selector_bytes: Nat, complexity: Nat, compile_work: Nat, work: Nat,
@@ -24,6 +25,14 @@ pub pure options(): Options {
 
 pub pure query_options(): QueryOptions {
   QueryOptions(4096, 256, 1048576, 16777216, 65536, 16384, 1048576)
+}
+
+pub pure identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError] {
+  result <- identifiers.identifier(value, max_bytes) or problem {
+    code = if problem.code == identifiers.Code.Limit() { Code.SelectorLimit() } else { Code.InvalidIdentifier() }
+    return Error(QueryError(code, problem.offset, problem.detail))
+  }
+  Ok(result)
 }
 
 pure internal_options(value: QueryOptions): query.Options {

@@ -1,9 +1,10 @@
 // Internal queries over the parser's indexed tree, not the eventual public handles.
 pub import "document.panack" as html
 pub import "topology_slots.panack" as slots
+import "selector_names.panack" as identifiers
 
 pub record Options { selector_bytes: Nat, complexity: Nat, compile_work: Nat, work: Nat, storage: Nat, results: Nat, output_bytes: Nat }
-pub enum Code { Syntax, SelectorLimit, ComplexityLimit, CompileLimit, WorkLimit, StorageLimit, ResultLimit, OutputLimit, InvalidTree, InvalidScope }
+pub enum Code { Syntax, SelectorLimit, ComplexityLimit, CompileLimit, WorkLimit, StorageLimit, ResultLimit, OutputLimit, InvalidTree, InvalidScope, InvalidIdentifier }
 pub record Problem { code: Code, offset: Nat, detail: Str }
 pub record Selection { indices: [Nat], compile_work: Nat, work: Nat }
 pub record Text { value: Str, work: Nat }
@@ -18,16 +19,17 @@ pure charge(used: Nat, amount: Nat, limit: Nat, code: Code): Result[Nat, Problem
 }
 pure space(c: Nat): Bool { c == 9 || c == 10 || c == 12 || c == 13 || c == 32 }
 pure preceding(value: Nat): Nat { if value > 0 { value - 1 } else { 0 } }
-pure letter(c: Nat): Bool { (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95 || c == 45 }
-pure name_byte(c: Nat): Bool { letter(c) || (c >= 48 && c <= 57) }
 pure at(data: Bytes, index: Nat): Nat { if index < data.length() { data.at(index) } else { 256 } }
 pure spaces(data: Bytes, start: Nat): Nat { mut index = start; while space(at(data, index)) { index += 1 }; index }
-record Word { value: Str, end: Nat }
-pure word(data: Bytes, start: Nat): Result[Word, Problem] {
-  if !letter(at(data, start)) { return Error(fail(Syntax(), start, "expected an ASCII identifier")) }
-  mut end = start + 1
-  while name_byte(at(data, end)) { end += 1 }
-  Ok(Word(data.slice(start, end).decode_utf8(), end))
+pure word(data: Bytes, start: Nat, storage: Nat, used: Nat, options: Options): Result[identifiers.Word, Problem] {
+  remaining_storage = if options.storage >= storage { (options.storage / 1 - storage).nat() } else { 0 }
+  remaining_work = if options.compile_work >= used { (options.compile_work / 1 - used).nat() } else { 0 }
+  value <- identifiers.word(data, start, remaining_storage, remaining_work) or problem {
+    code = if problem.code == identifiers.Code.Storage() { StorageLimit() }
+      else if problem.code == identifiers.Code.Work() { CompileLimit() } else { Syntax() }
+    return Error(fail(code, problem.offset, problem.detail))
+  }
+  Ok(value)
 }
 enum Test { Tag(Str), Id(Str), Class(Str), Attribute(Str, Option[Str]) }
 enum Relation { Start, Descendant, Child }
@@ -36,22 +38,25 @@ record Plan { groups: [[Part]], work: Nat }
 
 // Full parsing always precedes tree access, including for select_first.
 // Four units per input byte cover scanning, slicing and decoding; collection
-// copies are charged separately. Only the documented ASCII selector grammar is accepted.
+// copies and decoded identifier storage are charged separately.
 pure compile(source: Str, options: Options): Result[Plan, Problem] {
+  if source.len() > options.selector_bytes { return Error(fail(SelectorLimit(), 0, "selector byte limit")) }
   data = source.encode_utf8()
   if data.length() > options.selector_bytes { return Error(fail(SelectorLimit(), 0, "selector byte limit")) }
   initial <- charge(0, 4 * data.length(), options.compile_work, CompileLimit())
   mut work = initial
   mut index = spaces(data, 0)
   mut count: Nat = 0
+  mut decoded: Nat = 0
   mut groups: [[Part]] = []
   mut parts: [Part] = []
   mut relation = Start()
   while true {
     mut tests: [Test] = []
     mut qualified = false
-    if at(data, index) == 42 { index += 1; qualified = true } else if letter(at(data, index)) {
-      tag <- word(data, index)
+    if at(data, index) == 42 { index += 1; qualified = true } else if identifiers.starts(data, index) {
+      tag <- word(data, index, count + decoded, work, options)
+      decoded += tag.size; work += tag.work
       tests = tests.append(Tag(tag.value)); index = tag.end
       qualified = true
     }
@@ -60,11 +65,13 @@ pure compile(source: Str, options: Options): Result[Plan, Problem] {
       index += 1
       mut test = Tag("")
       if marker == 35 || marker == 46 {
-        value <- word(data, index)
+        value <- word(data, index, count + decoded, work, options)
+        decoded += value.size; work += value.work
         test = if marker == 35 { Id(value.value) } else { Class(value.value) }
         index = value.end
       } else {
-        key <- word(data, spaces(data, index))
+        key <- word(data, spaces(data, index), count + decoded, work, options)
+        decoded += key.size; work += key.work
         index = spaces(data, key.end)
         mut value: Option[Str] = None()
         if at(data, index) == 61 {
@@ -88,7 +95,7 @@ pure compile(source: Str, options: Options): Result[Plan, Problem] {
       }
       count += 1
       if count > options.complexity { return Error(fail(ComplexityLimit(), index, "selector complexity limit")) }
-      if count > options.storage { return Error(fail(StorageLimit(), index, "selector storage limit")) }
+      if count + decoded > options.storage { return Error(fail(StorageLimit(), index, "selector storage limit")) }
       next_work <- charge(work, tests.len() + 1, options.compile_work, CompileLimit())
       work = next_work
       tests = tests.append(test)
@@ -97,7 +104,7 @@ pure compile(source: Str, options: Options): Result[Plan, Problem] {
     if !qualified { return Error(fail(Syntax(), index, "expected a selector")) }
     count += 1
     if count > options.complexity { return Error(fail(ComplexityLimit(), index, "selector complexity limit")) }
-    if count > options.storage { return Error(fail(StorageLimit(), index, "selector storage limit")) }
+    if count + decoded > options.storage { return Error(fail(StorageLimit(), index, "selector storage limit")) }
     part_work <- charge(work, parts.len() + 1, options.compile_work, CompileLimit())
     work = part_work
     parts = parts.append(Part(tests, relation))

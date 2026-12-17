@@ -605,11 +605,18 @@ The facade uses `select` and `select_first`; it does not expose internal `find`.
 
 See the [API reference](../../docs/reference/html.md) and
 [product extraction example](../../examples/html/extract_products/README.md).
-This is a checkout API, not a published package. Identifier escaping remains
-separate work. Large recovered trees can still exhaust preparation's work budget;
+This is a checkout API, not a published package. `identifier` escapes a literal
+name for interpolation into selectors; `selector_names.panack` owns bounded
+serialization and Unicode/escape decoding. Decoded bytes and copying consume
+query storage/compile-work limits. Large recovered trees can still exhaust preparation's work budget;
 the [delivery record](../../docs/roadmap/records/html-public-handles.md) records
 measurements and ownership evidence.
 
 `tests/html_handles.sh` covers source/saved execution, privacy, native ownership
 and complete example outputs/error paths. The document launcher owns this suite
 within the focused HTML cycle; do not run it a second time alongside that cycle.
+
+`tests/html_identifiers.sh` adds pinned CSSOM cases, generated round trips,
+Unicode boundaries, exact limits and complete dynamic-ID extraction. The document
+launcher owns this suite too. Identifier assembly is bounded O(B log B), with
+small-cap rejection independent of the unprocessed input suffix.

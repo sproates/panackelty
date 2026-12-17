@@ -498,11 +498,12 @@ static Function *crawl_function(Program *program, const char *name)
 static void crawl_invocation_contracts(VM *vm, const char *base)
 {
     enum { LISTING_OK, DETAIL_OK, NETWORK_DENIED, SINK_FAILURE, STOP_SETUP, EXPIRED,
-        SUBMITTED_STOP, FETCH_FAILURE, INVOCATION_CASES };
+        SUBMITTED_STOP, FETCH_FAILURE, FINALISE_FAILURE, REQUEST_FINALISE_FAILURE,
+        LIMIT_SETUP, UNKNOWN_SINK, HANDLER_FINALISE_FAILURE, BOUNDARY_DIAGNOSTIC, INVOCATION_CASES };
     for (size_t mode = 0; mode < INVOCATION_CASES; mode++) {
         size_t descriptors = http_probe_descriptors();
         char address[1024];
-        int length = snprintf(address, sizeof(address), "%s/%s", base, mode == FETCH_FAILURE ? "missing" : "page");
+        int length = snprintf(address, sizeof(address), "%s/%s", base, (mode == FETCH_FAILURE || mode == HANDLER_FINALISE_FAILURE) ? "missing" : "page");
         assert(length > 0 && (size_t)length < sizeof(address));
         Value *url = value_data(V_STR, (const uint8_t *)address, (size_t)length);
         Value *listing_context = execute(vm, crawl_function(vm->program, "listing_context"), &url);
@@ -512,7 +513,7 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
         Function *listing = crawl_function(vm->program, "crawl_listing");
         Function *detail = crawl_function(vm->program, "crawl_detail");
         VMCrawlInvocationLimits limits = {65536, 65536, 128, 4096,
-            mode == EXPIRED ? 1 : UINT64_MAX, mode != NETWORK_DENIED};
+            (mode == EXPIRED || mode == SUBMITTED_STOP || mode == LISTING_OK) ? 1 : UINT64_MAX, mode != NETWORK_DENIED};
         const char *error = NULL;
         assert(!vm_crawl_invocation_create(vm, listing, detail_context, limits, &error));
         assert(error && !strcmp(error, "invalid crawl context"));
@@ -525,6 +526,7 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
         assert(!vm_crawl_invocation_create(vm, crawl_function(vm->program, "listing"), listing_context, limits, &error));
         assert(!vm_crawl_invocation_create(vm, crawl_function(vm->program, "wrong_output_route"), listing_context, limits, &error));
         assert(!vm_crawl_invocation_create(vm, crawl_function(vm->program, "generic_route"), listing_context, limits, &error));
+        assert(!vm_crawl_invocation_create(vm, crawl_function(vm->program, "wrong_result_route"), listing_context, limits, &error));
         size_t references = mode == DETAIL_OK ? detail_context->refs : listing_context->refs;
         VMCrawlInvocation *invocation = vm_crawl_invocation_create(vm,
             mode == DETAIL_OK ? detail : listing, mode == DETAIL_OK ? detail_context : listing_context, limits, &error);
@@ -537,8 +539,14 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
         assert(!vm_crawl_invocation_done(invocation));
         assert(!vm_crawl_invocation_destroy(invocation));
         assert(!vm_crawl_invocation_begin_finalise(invocation));
-        if (mode == STOP_SETUP) {
-            vm_crawl_invocation_stop(invocation);
+        assert(vm_crawl_invocation_stop_reason(invocation) == CRAWL_STOP_NONE);
+        assert(!vm_crawl_invocation_stop(invocation, CRAWL_STOP_DEADLINE));
+        assert(!vm_crawl_invocation_finish(invocation, "premature"));
+        assert(!vm_crawl_invocation_sink_error(invocation));
+        assert(vm_crawl_invocation_stop_reason(invocation) == CRAWL_STOP_NONE);
+        if (mode == STOP_SETUP || mode == LIMIT_SETUP) {
+            assert(vm_crawl_invocation_stop(invocation, mode == LIMIT_SETUP ? CRAWL_STOP_LIMIT : CRAWL_STOP_REQUESTED));
+            assert(vm_crawl_invocation_stop(invocation, CRAWL_STOP_REQUESTED));
             assert(!vm_crawl_invocation_start(invocation));
         } else {
             assert(vm_crawl_invocation_start(invocation));
@@ -553,15 +561,19 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
                     assert(!vm_crawl_invocation_done(invocation));
                     assert(!vm_crawl_invocation_begin_finalise(invocation));
                     if (mode == SUBMITTED_STOP) {
-                        vm_crawl_invocation_stop(invocation);
+                        assert(vm_crawl_invocation_stop(invocation, CRAWL_STOP_REQUESTED));
+                        assert(vm_crawl_invocation_pump(invocation, 1, 0));
+                        assert(vm_crawl_invocation_stop_reason(invocation) == CRAWL_STOP_REQUESTED);
                         assert(vm_crawl_invocation_report(invocation).submitted == 1);
                         assert(!vm_crawl_invocation_destroy(invocation));
                         assert(!vm_crawl_invocation_begin_finalise(invocation));
                     }
                     assert(vm_crawl_invocation_resolve(invocation, ticket,
-                        mode == SUBMITTED_STOP ? CRAWL_ITEM_UNKNOWN :
+                        (mode == SUBMITTED_STOP || mode == UNKNOWN_SINK) ? CRAWL_ITEM_UNKNOWN :
                         mode == SINK_FAILURE ? CRAWL_ITEM_FAILED : CRAWL_ITEM_ACKNOWLEDGED));
-                    assert(!vm_crawl_invocation_resolve(invocation, ticket, CRAWL_ITEM_ACKNOWLEDGED));
+                    VMCrawlStopReason before_duplicate = vm_crawl_invocation_stop_reason(invocation);
+                    assert(!vm_crawl_invocation_resolve(invocation, ticket, CRAWL_ITEM_FAILED));
+                    assert(vm_crawl_invocation_stop_reason(invocation) == before_duplicate);
                 }
                 if (!vm_crawl_invocation_done(invocation)) {
                     struct timespec pause = {0, 1000000};
@@ -571,13 +583,17 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
         }
         VMCrawlDeliveryReport report = vm_crawl_invocation_report(invocation);
         assert(!report.pending && !report.submitted);
-        if (mode == LISTING_OK || mode == DETAIL_OK || mode == SINK_FAILURE || mode == FETCH_FAILURE) {
+        bool handler_success = mode == LISTING_OK || mode == DETAIL_OK ||
+            mode == FINALISE_FAILURE || mode == REQUEST_FINALISE_FAILURE || mode == BOUNDARY_DIAGNOSTIC;
+        if (handler_success || mode == SINK_FAILURE || mode == FETCH_FAILURE ||
+            mode == HANDLER_FINALISE_FAILURE || mode == UNKNOWN_SINK) {
             assert(vm_crawl_invocation_status(invocation) == TASK_COMPLETED);
             Value *result = vm_crawl_invocation_result(invocation);
-            bool success = mode == LISTING_OK || mode == DETAIL_OK;
+            bool success = handler_success;
             assert(result && result->kind == V_VARIANT && !strcmp(result->as.named.name, success ? "Ok" : "Error"));
             assert(report.acknowledged == (success ? 1 : 0));
-            if (!success) text_is(result->as.named.values[0], mode == SINK_FAILURE ? "sink rejected item" : "unexpected HTTP status");
+            if (!success) text_is(result->as.named.values[0], mode == SINK_FAILURE ? "sink rejected item" :
+                mode == UNKNOWN_SINK ? "sink outcome unknown" : "unexpected HTTP status");
         } else if (mode == NETWORK_DENIED) {
             assert(vm_crawl_invocation_status(invocation) == TASK_TRAPPED);
             assert(strstr(vm_crawl_invocation_error(invocation), "HTTP transport is unavailable"));
@@ -585,21 +601,49 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
             assert(vm_crawl_invocation_status(invocation) == TASK_CANCELLED);
             assert(report.unknown == (mode == SUBMITTED_STOP ? 1 : 0));
         }
+        if (mode == LISTING_OK) {
+            assert(vm_crawl_invocation_pump(invocation, 1, 0));
+            assert(vm_crawl_invocation_stop_reason(invocation) == CRAWL_STOP_NONE);
+        }
         assert(vm_crawl_invocation_begin_finalise(invocation));
         assert(!vm_crawl_invocation_begin_finalise(invocation));
-        assert(vm_crawl_invocation_finish(invocation, mode != SINK_FAILURE));
+        if (mode == REQUEST_FINALISE_FAILURE)
+            assert(vm_crawl_invocation_stop(invocation, CRAWL_STOP_REQUESTED));
+        bool sink_failure = mode == SINK_FAILURE || mode == FINALISE_FAILURE ||
+            mode == REQUEST_FINALISE_FAILURE || mode == HANDLER_FINALISE_FAILURE || mode == BOUNDARY_DIAGNOSTIC;
+        char diagnostic[VM_CRAWL_DIAGNOSTIC_BYTES + 1] = "sink finalisation failed";
+        if (mode == BOUNDARY_DIAGNOSTIC) {
+            for (size_t i = 0; i < VM_CRAWL_DIAGNOSTIC_BYTES; i += 2) {
+                diagnostic[i] = (char)0xc3; diagnostic[i + 1] = (char)0xa9;
+            }
+            diagnostic[VM_CRAWL_DIAGNOSTIC_BYTES] = 0;
+        }
+        char expected_diagnostic[sizeof(diagnostic)];
+        memcpy(expected_diagnostic, diagnostic, sizeof(diagnostic));
+        char oversized[VM_CRAWL_DIAGNOSTIC_BYTES + 2];
+        memset(oversized, 'x', sizeof(oversized) - 1); oversized[sizeof(oversized) - 1] = 0;
+        VMCrawlStopReason before_finish = vm_crawl_invocation_stop_reason(invocation);
+        assert(!vm_crawl_invocation_finish(invocation, oversized));
+        assert(!vm_crawl_invocation_finish(invocation, ""));
+        assert(!vm_crawl_invocation_finish(invocation, "\xff"));
+        assert(vm_crawl_invocation_stop_reason(invocation) == before_finish);
+        assert(!vm_crawl_invocation_sink_error(invocation));
+        assert(vm_crawl_invocation_finish(invocation, sink_failure ? diagnostic : NULL));
+        diagnostic[0] = 'X'; /* Owner retained a copy, not caller storage. */
+        assert(!vm_crawl_invocation_finish(invocation, "replacement"));
+        assert(!vm_crawl_invocation_stop(invocation, CRAWL_STOP_REQUESTED));
         report = vm_crawl_invocation_report(invocation);
         VMTaskStatus status = vm_crawl_invocation_status(invocation);
         Value *handler_result = vm_crawl_invocation_result(invocation);
         size_t handler_code = status == TASK_CANCELLED ? 3 : status == TASK_TRAPPED ? 2 :
             handler_result && !strcmp(handler_result->as.named.name, "Error") ? 1 : 0;
-        /* Stop reason is supplied by this driver; native preservation is a later bridge obligation. */
-        size_t stop_code = mode == EXPIRED ? 2 : mode == STOP_SETUP || mode == SUBMITTED_STOP ? 1 :
-            mode == SINK_FAILURE ? 5 : mode == NETWORK_DENIED || mode == FETCH_FAILURE ? 4 : 0;
+        size_t stop_code = vm_crawl_invocation_stop_reason(invocation);
         const char *trap_text = status == TASK_TRAPPED ? vm_crawl_invocation_error(invocation) : "";
         Value *handler_detail = handler_code == 1 ? retain(handler_result->as.named.values[0]) :
             value_data(V_STR, (const uint8_t *)trap_text, strlen(trap_text));
-        const char *sink_detail = mode == SINK_FAILURE ? "sink finalisation failed" : "";
+        const char *sink_detail = vm_crawl_invocation_sink_error(invocation);
+        if (!sink_detail) sink_detail = "";
+        assert(!strcmp(sink_detail, sink_failure ? expected_diagnostic : ""));
         Value *arguments[] = {value_size(handler_code), value_size(stop_code), value_size(report.accepted),
             value_size(report.acknowledged), value_size(report.rejected), value_size(report.failed),
             value_size(report.unknown), value_size(report.sink == CRAWL_SINK_FINISHED ? 0 : 1),
@@ -608,16 +652,19 @@ static void crawl_invocation_contracts(VM *vm, const char *base)
         Value *observed = execute(vm, crawl_function(vm->program, "observe_report"), arguments);
         for (size_t i = 0; i < 10; i++) release(arguments[i]);
         assert(observed && !vm->error);
-        const char *expected_handler = mode == LISTING_OK || mode == DETAIL_OK ? "completed" :
-            mode == SINK_FAILURE || mode == FETCH_FAILURE ? "failed" : mode == NETWORK_DENIED ? "trapped" : "cancelled";
+        const char *expected_handler = handler_success ? "completed" :
+            mode == SINK_FAILURE || mode == FETCH_FAILURE || mode == HANDLER_FINALISE_FAILURE || mode == UNKNOWN_SINK ? "failed" : mode == NETWORK_DENIED ? "trapped" : "cancelled";
         const char *expected_detail = mode == SINK_FAILURE ? "sink rejected item" :
-            mode == FETCH_FAILURE ? "unexpected HTTP status" : mode == NETWORK_DENIED ? trap_text : "";
-        const char *expected_stop = mode == EXPIRED ? "deadline" : mode == STOP_SETUP || mode == SUBMITTED_STOP ? "requested" :
-            mode == SINK_FAILURE ? "sink" : mode == NETWORK_DENIED || mode == FETCH_FAILURE ? "handler" : "none";
-        char expected[512];
+            (mode == FETCH_FAILURE || mode == HANDLER_FINALISE_FAILURE) ? "unexpected HTTP status" :
+            mode == UNKNOWN_SINK ? "sink outcome unknown" : mode == NETWORK_DENIED ? trap_text : "";
+        const char *expected_stop = mode == EXPIRED ? "deadline" : mode == LIMIT_SETUP ? "limit" :
+            mode == STOP_SETUP || mode == SUBMITTED_STOP || mode == REQUEST_FINALISE_FAILURE ? "requested" :
+            mode == SINK_FAILURE || mode == FINALISE_FAILURE || mode == UNKNOWN_SINK || mode == BOUNDARY_DIAGNOSTIC ? "sink" :
+            mode == NETWORK_DENIED || mode == FETCH_FAILURE || mode == HANDLER_FINALISE_FAILURE ? "handler" : "none";
+        char expected[VM_CRAWL_DIAGNOSTIC_BYTES + 512];
         int expected_length = snprintf(expected, sizeof(expected), "%s|%s|%s|%s|%s|%s|%zu:%zu:%zu:%zu:%zu",
             mode == LISTING_OK || mode == DETAIL_OK ? "true" : "false", expected_handler, expected_detail,
-            expected_stop, mode == SINK_FAILURE ? "failed" : "finalised", sink_detail, report.accepted,
+            expected_stop, sink_failure ? "failed" : "finalised", sink_detail, report.accepted,
             report.acknowledged, report.rejected, report.failed, report.unknown);
         assert(expected_length > 0 && (size_t)expected_length < sizeof(expected));
         text_is(observed, expected);

@@ -3,6 +3,10 @@
 17 December 2026. RM#191 / GI#789. Delivery takes effect on validated integration
 into `next`.
 
+Follow-up: [native terminal observations](crawl-terminal-observations.md) now
+retain stop reasons and sink diagnostics and require `Result[Unit, Str]` handlers.
+The account below records the earlier delivery boundary.
+
 The source execution entry point needs a typed async runtime bridge which does
 not yet exist. This batch establishes and tests the report that bridge will
 return. It adds a local development `panackelty.crawl` package exporting

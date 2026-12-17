@@ -34,7 +34,9 @@ extends this original byte-transport foundation with composite queue payloads.
 The [application completion fixture](../roadmap/records/worker-application-completion-acceptance.md)
 checks sink acknowledgement separately from handler completion, including a selected
 synchronous file backend. No component exposes a
-source task API or a completed crawler.
+source task API or a completed crawler. The [single-page invocation owner](../roadmap/records/crawl-terminal-observations.md)
+retains initial stop observations and bounded sink diagnostics for the source
+report contract; the async source bridge remains unfinished.
 
 The development launcher and direct compiler emit only v10 for standalone
 sources and resolved applications. The launcher rejects a request for v9

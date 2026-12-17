@@ -197,10 +197,9 @@ signatures; they refine the older draft's illustrative infallible query loops.
 
 ```text
 html.parse(source, options = html.options()): Result[Document, ParseError]
-Document.find(tag, options = html.query_options()): Result[Option[Element], QueryError]
-Document.find_all(tag, options = html.query_options()): Result[[Element], QueryError]
 Document.select(selector, options = html.query_options()): Result[[Element], QueryError]
 Document.select_first(selector, options = html.query_options()): Result[Option[Element], QueryError]
+html.escape_identifier(value: Str, max_bytes: Nat = 4096): Result[Str, QueryError]
 Element.text(options = html.query_options()): Result[Str, QueryError]
 Element.attribute(name): Option[Str]
 Element.parent(): Option[Node]
@@ -216,6 +215,13 @@ Document.as_node(): Node
 Fragment.as_node(): Node
 Fragment.diagnostics(): Option[Diagnostics]
 ```
+
+Public searching uses only `select` and `select_first`; the distinction is all
+matches versus the first match, not literal names versus selector syntax.
+[The identifier helper](html-selector-identifier-helper.md) handles dynamic
+literal names without introducing another search vocabulary. Its parser support
+must ship alongside it; the current internal `find` functions are not a public
+contract.
 
 Document, Fragment and Element share the search/text operations. Parent/sibling
 operations use prepared links and return absent values at root boundaries.

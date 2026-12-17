@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Literal names in HTML selectors](records/html-selector-identifier-helper.md)
 - [Public HTML values and private record representation](records/html-public-value-design.md)
 - [HTML navigation and selectors](records/html-navigation-selectors.md)
 - [HTML processing instructions](records/html-processing-instructions.md)

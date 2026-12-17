@@ -20,8 +20,11 @@ comparative acceptance remain unfinished.
 | Applications and acceptance | Saved-page examples and pinned reference corpora exercise parser subsets | Complete practical scraping applications; comparison with Beautiful Soup/Scrapy on correctness, ergonomics and performance; public package/release acceptance |
 
 The current functional milestone is internal navigation and selector queries.
-Public handles still depend on module-private representation, whose language
-syntax has not been selected. Crawling remains undelivered; internal queries
+Public handles still depend on module-private representation. The
+[public-value design](html-public-value-design.md) records the approved
+`pub opaque record` direction, with detailed representation, retention/equality
+and runtime metadata design still subject to implementation review. The language
+feature is not implemented. Crawling remains undelivered; internal queries
 do not imply public-package or crawler acceptance.
 
 The [navigation/query record](html-navigation-selectors.md) records the current

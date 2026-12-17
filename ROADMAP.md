@@ -1,5 +1,7 @@
 # Roadmap
 
+RM#191 / GI#789: the [public HTML value proposal](docs/roadmap/records/html-public-value-design.md) specifies module-private record representation, retained document/element values, equality, generic display and transport boundaries. This is design work for owner review; no syntax or bytecode version is selected and public packaging remains open.
+
 RM#191 / GI#789: [navigation and selectors](docs/roadmap/records/html-navigation-selectors.md) add scoped tag, class, ID and attribute queries, child/descendant groups, text and sibling navigation, with explicit template access. Delivery takes effect on validated integration into `next`. Public handle representation, packaging, broader conformance and crawling remain open.
 
 RM#191 / GI#789: [input-character recovery](docs/roadmap/records/html-input-character-recovery.md) retains control/noncharacter input with diagnostics across tokenizer contexts, preserves state-specific NUL recovery and admits 72 previously unsupported corpus cases. Delivery takes effect on validated integration into `next`. Public queries/packaging, broader conformance, crawling and comparative acceptance remain open.

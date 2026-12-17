@@ -27,7 +27,10 @@ moves the same unmeasured modules without altering the measured corpus.
 The distribution harness quick-start timeout grows from 90 to 480 seconds to
 include these additional HTML compiler traversals. No assertions are removed;
 the standalone `check` traversal is omitted because compilation already checks
-the same source.
+the same source. The hosted TLS job allowance grows from 10 to 15 minutes: its
+first Linux run passed the archive step (8m42s) but reached the old whole-job
+limit during subsequent Git checks. macOS passed. All steps and assertions stay
+in place; the final hosted run must complete them on both platforms.
 
 Packaging changes require full `make check`, plus exact-head hosted integration
 checks. The staged package preflight, 81 coverage-integrity checks, fixture

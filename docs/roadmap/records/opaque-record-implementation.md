@@ -49,3 +49,8 @@ standard-library artifacts. The unchanged-program native artifact preflight also
 passes. Integration requires the full local `make check` and hosted checks on the
 exact PR head; their final results accompany the implementation PR. No release
 or website publication is claimed by this implementation record.
+
+The full run also exposed an existing installation-inventory omission: the JSON
+module was packaged correctly but absent from the expected file list. The list
+now includes `share/panackelty/stdlib/json.panack`; installation behaviour is
+unchanged.

@@ -92,3 +92,8 @@ source/saved fixture passed before the last test-only additions; the added cases
 were compiled with the refreshed normal launcher and exercised in final normal
 and sanitizer native runs. Follow-up review accepted both runtime fixes with no
 further findings. No full local project suite was run.
+
+The source-coverage and installed-file inventories include the internal bridge
+module. It is explicitly unmeasured in the separate bounded coverage corpus;
+existing measured scope and assertion sessions are unchanged. All 81 hosted
+coverage-integrity assertions pass locally after this registration correction.

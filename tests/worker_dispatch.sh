@@ -30,3 +30,5 @@ rm "$work/main.panack" "$work/wrong.panack"
 printf 'compiled contextual worker dispatch: ok\n' > "$work/expected-native"
 cmp "$work/expected-native" "$work/output"
 printf 'contextual worker source, bytecode and native admission: ok\n'
+
+sh tests/crawl_worker_http.sh

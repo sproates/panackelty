@@ -45,6 +45,7 @@ void task_contracts(void);
 void worker_execution_contracts(void);
 void task_artifact(const char *path);
 void worker_dispatch_artifact(const char *path);
+void worker_http_artifact(const char *path, const char *url, const char *received);
 void worker_source_artifact(const char *path);
 void worker_application_contracts(const char *path);
 void resumable_artifact(const char *path, size_t budget);
@@ -1862,6 +1863,10 @@ int main(int argc, char **argv)
         worker_dispatch_artifact(argv[2]);
         return 0;
     }
+    if (argc == 5 && !strcmp(argv[1], "worker-http")) {
+        worker_http_artifact(argv[2], argv[3], argv[4]);
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "worker-execution")) {
         worker_execution_contracts();
         puts("native worker execution contracts: ok");
@@ -1971,6 +1976,11 @@ int main(int argc, char **argv)
     }
     if (argc == 3 && !strcmp(argv[1], "tasks")) {
         task_artifact(argv[2]);
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "task-core")) {
+        task_contracts();
+        puts("native task contracts: ok");
         return 0;
     }
     if (argc == 4 && !strcmp(argv[1], "resume")) {

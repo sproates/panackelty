@@ -1,0 +1,52 @@
+import http/client/async as http
+import html/document as html
+import stdlib/encoding/utf8 as utf8
+import stdlib/host/async as host
+import stdlib/console/async as console
+
+record Listing { url: Str, label: Str }
+record Detail { url: Str, number: Nat }
+record Item { key: Str, text: Str }
+record Route[C] { handler: AsyncFn[C, Result[Item, Str]] }
+
+async title(url: Str): Result[Str, Str] {
+  response <- await http.get_with_limits(url, http.ClientLimits(2000, 4096, 16384)) or problem {
+    return Error(problem.render())
+  }
+  if response.status != 200 { return Error("unexpected HTTP status") }
+  source <- utf8.decode(response.body) or problem { return Error("invalid UTF-8") }
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  element <- document.select_first("title") or problem { return Error(problem.render()) }
+  Some(value) <- element {
+    text <- value.text() or problem { return Error(problem.render()) }
+    return Ok(text)
+  }
+  Error("missing title")
+}
+async listing(context: Listing): Result[Item, Str] {
+  text <- await title(context.url)
+  Ok({ key: context.label, text })
+}
+async detail(context: Detail): Result[Item, Str] {
+  text <- await title(context.url)
+  Ok({ key: "detail:${context.number}", text })
+}
+pure bind[C](route: Route[C], context: C): AsyncFn[Result[Item, Str]] {
+  async (): Result[Item, Str] => await route.handler.call(context)
+}
+pure jobs(url: Str): [AsyncFn[Result[Item, Str]]] {
+  first: Route[Listing] = { handler: @listing }
+  second: Route[Detail] = { handler: @detail }
+  [bind(first, Listing(url, "listing")), bind(second, Detail(url, 7))]
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  for job in jobs(arguments[0]) {
+    item <- await job.call() or problem {
+      reported = await console.write_error_line(problem)
+      await host.exit(1)
+    }
+    await console.write_line("${item.key}:${item.text}") or problem { await host.exit(1) }
+  }
+  ()
+}

@@ -30,6 +30,12 @@ static Worker *find_worker(const VMWorkerGroup *group, VMTaskId task)
     return NULL;
 }
 
+bool vm_worker_group_enable_network(VMWorkerGroup *group, VMTaskId task)
+{
+    return group && !group->started && !group->stopping && find_worker(group, task) &&
+           vm_tasks_enable_network(group->tasks, task);
+}
+
 VMWorkerGroup *vm_worker_group_create(const VM *vm, size_t workers, size_t events,
                                       const char **error)
 {

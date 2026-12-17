@@ -687,8 +687,31 @@ void worker_service_contracts(void);
 void worker_callable_contracts(void);
 void worker_source_contracts(void);
 
+static void network_grants_freeze_before_dispatch(void)
+{
+    VM vm = {.program = &program};
+    const char *error = NULL;
+    VMTasks *session = vm_tasks_create(&vm, 1, 1, &error);
+    assert(session && !error);
+    Value *value = value_size(42);
+    VMTaskId task = vm_tasks_spawn(session, (VMTaskId){0}, &functions[1], &value,
+                                   UINT64_MAX, &error);
+    assert(task.slot && !error);
+    assert(!vm_tasks_enable_network(NULL, task));
+    assert(!vm_tasks_enable_network(session, (VMTaskId){0}));
+    assert(!vm_tasks_enable_network(session, (VMTaskId){task.session + 1, task.slot}));
+    assert(vm_tasks_enable_network(session, task));
+    assert(vm_tasks_pump(session, 0, 0));
+    assert(vm_tasks_status(session, task) == TASK_READY);
+    assert(!vm_tasks_enable_network(session, task));
+    vm_tasks_destroy(session);
+    assert(value->refs == 1);
+    release(value);
+}
+
 void worker_execution_contracts(void)
 {
+    network_grants_freeze_before_dispatch();
     unchanged_collection_then_stop_reports_new_outcomes();
     worker_callable_contracts();
     worker_source_contracts();

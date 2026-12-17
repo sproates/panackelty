@@ -30,7 +30,7 @@ struct VMTasks {
     size_t count, capacity, event_capacity, event_head, event_count, cursor;
     uint64_t identity, now;
     size_t registered, released, terminal_count, ready_roots;
-    bool pumping, settle_dirty;
+    bool pumping, pumped, settle_dirty;
     uint64_t worker_owner;
     VMWorkerAdmission worker_admission;
     void *worker_context;
@@ -221,6 +221,13 @@ VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Val
 {
     return spawn(tasks, parent, (VMCallable){function, NULL}, arguments,
                  function ? function->param_count : 0, false, deadline, error, false, NULL, 0);
+}
+
+bool vm_tasks_enable_network(VMTasks *tasks, VMTaskId id)
+{
+    Task *task = mutable_task(tasks, id);
+    return task && !tasks->pumped && !tasks->pumping && task->status == TASK_READY &&
+           vm_execution_enable_tcp(task->execution);
 }
 
 VMTaskId vm_tasks_spawn_typed(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
@@ -430,6 +437,7 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
         return false;
     }
     tasks->pumping = true;
+    tasks->pumped = true;
     tasks->now = now;
     deliver_completions(tasks);
     for (size_t i = 0; i < tasks->count; i++) {

@@ -1,5 +1,6 @@
 import http/server as http
 import stdlib/host/async as host
+import stdlib/time/async as time
 
 pure repeated(value: Str, count: Nat): Str {
   mut result = ""
@@ -17,6 +18,10 @@ async page(request: http.Request, response: http.ResponseWriter): Result[Unit, S
   response.header("Content-Type", "text/html; charset=utf-8")
   if request.path == "/page" {
     response.send("<!doctype html><title>Shop</title><main><p class=price>£12 &amp; delivery<p class=price>€8 <b>today</b></main><script>not extracted</script>")
+  } else if request.path == "/slow" {
+    await host.stdout("slow-request") or problem { return Error("fixture notification failed") }
+    await time.sleep(time.milliseconds(500)) or problem { return Error("fixture timer failed") }
+    response.send("<title>Shop</title>")
   } else if request.path == "/redirect" {
     response.status(302)
     response.header("Location", "/page")

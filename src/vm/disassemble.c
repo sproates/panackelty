@@ -113,7 +113,9 @@ static bool schemas(FILE *out, const VMSchemaOwner *owner)
         fprintf(out, "DECLARATION|%zu|package=%u|", i, (unsigned)r->package);
         name(out, r->package_name); fputc('|', out); name(out, r->package_version);
         fputc('|', out); name(out, r->module); fputc('|', out); name(out, r->name);
-        fprintf(out, "|binder=%" PRIu32 "|fields=%" PRIu32 ":%" PRIu32 "\n", r->binder, r->field_start, r->field_count);
+        fprintf(out, "|binder=%" PRIu32 "|fields=%" PRIu32 ":%" PRIu32, r->binder, r->field_start, r->field_count);
+        if (r->opaque) fputs("|opaque", out);
+        fputc('\n', out);
     }
     for (size_t i = 0;; i++) {
         const VMSchemaType *t = vm_schema_type(owner, i);

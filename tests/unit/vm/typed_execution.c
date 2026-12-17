@@ -1228,7 +1228,7 @@ static void guard_metadata_limits(void)
     assert(guards && nodes && records);
     for (size_t i = 0; i < GROUPS; i++) {
         snprintf(names[i], sizeof(names[i]), "Guard%zu", i); binders[i] = 0;
-        records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "limits", names[i], (uint32_t)i, 0, 0};
+        records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "limits", names[i], (uint32_t)i, 0, 0, false};
         guards[i] = (VMSchemaGuard){(uint32_t)i, 0, (uint32_t)(i * VM_SCHEMA_MAX_GUARD_RULE), VM_SCHEMA_MAX_GUARD_RULE};
         for (size_t j = 0; j < VM_SCHEMA_MAX_GUARD_RULE; j++)
             nodes[i * VM_SCHEMA_MAX_GUARD_RULE + j] = j ?
@@ -1264,8 +1264,8 @@ static void guard_snapshot_shared_aliases(void)
         VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
                                 {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0},
                                 {SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 0}};
-        VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "fixture", "Small", 0, 0, 0},
-                                    {SCHEMA_STANDALONE, "", "", "fixture", "Pair", 1, 0, 2}};
+        VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "fixture", "Small", 0, 0, 0, false},
+                                    {SCHEMA_STANDALONE, "", "", "fixture", "Pair", 1, 0, 2, false}};
         VMSchemaField fields[] = {{refined_first ? "refined" : "plain", refined_first ? 1 : 0},
                                   {refined_first ? "plain" : "refined", refined_first ? 0 : 1}};
         uint32_t binders[] = {0, 0};
@@ -1460,7 +1460,7 @@ static void domain_text_work_limits(void)
 {
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
         {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}};
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "limits", "Printable", 0, 0, 0};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "limits", "Printable", 0, 0, 0, false};
     uint32_t binder = 0;
     VMSchemaInput input = {&record, 1, types, 2, NULL, 0, NULL, 0, &binder, 1};
     VMSchemaGuard guard = {0, 0, 0, 3};
@@ -1628,7 +1628,7 @@ static void decimal_guard_metadata_limits(void)
 {
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_DEC, VM_SCHEMA_CLOSED, 0, 0},
         {SCHEMA_GUARD, 0, VM_SCHEMA_CLOSED, 0, 0}};
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "decimal", "Price", 0, 0, 0};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "decimal", "Price", 0, 0, 0, false};
     uint32_t binder = 0;
     VMSchemaInput input = {&record, 1, types, 2, NULL, 0, NULL, 0, &binder, 1};
     VMSchemaGuard guard = {0, 0, 0, 3};

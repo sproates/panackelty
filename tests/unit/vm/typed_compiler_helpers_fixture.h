@@ -38,7 +38,7 @@ static bool typed_compiler_helpers_fixture_init(TypedCompilerHelpersFixture *f,
     };
     uint32_t argument = CH_NAT, binders[] = {0, 0, 0};
     VMSchemaField field = {"value", CH_NAT};
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "fixture.panack", "Box", 2, 0, 1};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "fixture.panack", "Box", 2, 0, 1, false};
     VMSchemaInput input = {&record, 1, types, CH_TYPE_COUNT, &argument, 1, &field, 1, binders, 3};
     int op = typed_host_native(operation);
     if (op < 77 || op >= 85) return false;

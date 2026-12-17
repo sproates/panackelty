@@ -9,6 +9,7 @@
 #include "vm.h"
 #include "schema_bytes.h"
 #include "snapshot.h"
+#include "render.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -28,9 +29,9 @@ static void fixture(Fixture *f) {
   memset(f, 0, sizeof(*f));
   strcpy(f->box_name, "Box");
   f->records[0] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "main.panack",
-                                   f->box_name,       0,  0,  1};
+                                   f->box_name,       0,  0,  1, false};
   f->records[1] = (VMSchemaRecord){
-      SCHEMA_STANDALONE, "", "", "main.panack", "Node", 1, 1, 1};
+      SCHEMA_STANDALONE, "", "", "main.panack", "Node", 1, 1, 1, false};
   f->types[0] = (VMSchemaType){SCHEMA_PARAMETER, 0, 0, 0, 0};
   f->types[1] = (VMSchemaType){SCHEMA_PARAMETER, 0, 1, 0, 0};
   f->types[2] = (VMSchemaType){SCHEMA_NOMINAL, 1, VM_SCHEMA_CLOSED, 0, 1};
@@ -201,7 +202,7 @@ static void depth_and_names(void) {
                               (uint32_t)(i - 1), 1};
   }
   VMSchemaRecord record = {SCHEMA_MANIFEST, "package", "1", "main.panack",
-                           "Box",           0,         0,   0};
+                           "Box",           0,         0,   0, false};
   VMSchemaInput input = {&record,   1,
                          types,     VM_SCHEMA_MAX_DEPTH,
                          arguments, VM_SCHEMA_MAX_DEPTH - 1,
@@ -339,7 +340,7 @@ static void instantiation_depth_and_budget(void) {
 static void phantom_identity_and_comparison_work(void) {
   uint32_t arity = 1, arguments[] = {0, 1};
   VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack",
-                           "Catalogue",       0,  0,  1};
+                           "Catalogue",       0,  0,  1, false};
   VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
                           {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
                           {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
@@ -704,7 +705,7 @@ typedef struct {
 
 static void function_fixture(FunctionFixture *f) {
   memset(f, 0, sizeof(*f));
-  f->record = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "main", "Box", 0, 0, 1};
+  f->record = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "main", "Box", 0, 0, 1, false};
   f->field = (VMSchemaField){"value", 0};
   f->types[0] = (VMSchemaType){SCHEMA_PARAMETER, 0, 0, 0, 0};
   f->types[1] = (VMSchemaType){SCHEMA_PARAMETER, 0, 1, 0, 0};
@@ -1623,7 +1624,7 @@ static void schema_direct_call_native_target(void)
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_PATH, VM_SCHEMA_CLOSED, 0, 0},
                             {SCHEMA_PARAMETER, 0, 0, 0, 0},
                             {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1}};
-    VMSchemaRecord record = {SCHEMA_TOOLCHAIN, "", "", "core.panack", "Option", 0, 0, 0};
+    VMSchemaRecord record = {SCHEMA_TOOLCHAIN, "", "", "core.panack", "Option", 0, 0, 0, false};
     VMSchemaInput input = {&record, 1, types, 3, &argument, 1, NULL, 0, binders, 3};
     VMSchemaEnum group = {0, 0, 2};
     VMSchemaVariant choices[] = {{"None", 0, 0}, {"Some", 0, 1}};
@@ -1733,7 +1734,7 @@ static void collection_schemas(void) {
     {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 13, 1},
     {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 7, 1}
   };
-  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main", "Box", 2, 0, 1};
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main", "Box", 2, 0, 1, false};
   VMSchemaField field = {"label", 0};
   VMSchemaInput input = {&record, 1, types, 16, arguments, 14, &field, 1, binders, 3};
   uint32_t parameter = 8;
@@ -1856,8 +1857,8 @@ static void collection_schema_bytes_and_depth(void) {
 static void record_member_schemas(void) {
   uint32_t binders[] = {0, 2}, arguments[] = {0, 1, 2, 3, 5};
   VMSchemaRecord records[] = {
-    {SCHEMA_STANDALONE, "", "", "m", "Pair", 1, 1, 3},
-    {SCHEMA_STANDALONE, "", "", "m", "Empty", 0, 0, 0}
+    {SCHEMA_STANDALONE, "", "", "m", "Pair", 1, 1, 3, false},
+    {SCHEMA_STANDALONE, "", "", "m", "Empty", 0, 0, 0, false}
   };
   VMSchemaType types[] = {
     {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
@@ -1963,7 +1964,7 @@ static void scalar_value_contracts(void) {
   types[12] = (VMSchemaType){SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1};
   types[13] = (VMSchemaType){SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0};
   uint32_t argument = 0, binder = 0;
-  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Nat", 0, 0, 0};
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Nat", 0, 0, 0, false};
   VMSchemaInput input = {&record, 1, types, 14, &argument, 1, NULL, 0, &binder, 1};
   VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX); assert(budget);
   VMSchemaStatus status;
@@ -2135,7 +2136,7 @@ static void scalar_and_identity_work_boundaries(void)
     uint32_t binder = 0;
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
                             {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0}};
-    VMSchemaRecord declaration = {SCHEMA_STANDALONE, "", "", "fixture", "Number", 0, 0, 1};
+    VMSchemaRecord declaration = {SCHEMA_STANDALONE, "", "", "fixture", "Number", 0, 0, 1, false};
     VMSchemaField field = {"value", 0};
     VMSchemaInput input = {&declaration, 1, types, 2, NULL, 0, &field, 1, &binder, 1};
     VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
@@ -2196,7 +2197,7 @@ static void scalar_and_identity_work_boundaries(void)
 
 static void structural_value_contracts(void) {
   uint32_t args[] = {0, 1, 2, 0, 3, 4, 1, 4}, binder = 0;
-  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Item", 0, 0, 0};
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Item", 0, 0, 0, false};
   VMSchemaType types[] = {
     {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
     {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
@@ -2376,9 +2377,9 @@ static void call_variant_matches(void)
 {
     uint32_t binders[] = {0, 0, 1, 0}, arguments[] = {2, 2};
     VMSchemaRecord records[] = {
-        {SCHEMA_STANDALONE, "", "", "m", "Choice", 0, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "m", "Other", 1, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "m", "Box", 2, 0, 0}
+        {SCHEMA_STANDALONE, "", "", "m", "Choice", 0, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "m", "Other", 1, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "m", "Box", 2, 0, 0, false}
     };
     VMSchemaType types[] = {
         {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
@@ -2452,9 +2453,9 @@ static void nominal_group_lifetime(void)
 {
     uint32_t binders[] = {0, 0, 0};
     VMSchemaRecord records[] = {
-        {SCHEMA_STANDALONE, "", "", "m", "Never", 0, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "m", "Empty", 1, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "m", "Choice", 2, 0, 0}
+        {SCHEMA_STANDALONE, "", "", "m", "Never", 0, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "m", "Empty", 1, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "m", "Choice", 2, 0, 0, false}
     };
     VMSchemaType types[] = {
         {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
@@ -2497,8 +2498,8 @@ static void nominal_group_lifetime(void)
 static void nominal_member_values(void) {
   uint32_t binders[] = {1, 1}, args[] = {2, 3, 1, 0, 0}, payloads[] = {3, 5};
   VMSchemaRecord records[] = {
-    {SCHEMA_STANDALONE, "", "", "m", "R", 0, 0, 2},
-    {SCHEMA_STANDALONE, "", "", "m", "E", 1, 0, 0}
+    {SCHEMA_STANDALONE, "", "", "m", "R", 0, 0, 2, false},
+    {SCHEMA_STANDALONE, "", "", "m", "E", 1, 0, 0, false}
   };
   VMSchemaType types[] = {
     {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
@@ -2624,10 +2625,10 @@ static void nominal_member_aggregate_work(void) {
   enum { WIDTH = 64, FIELDS = 31, LEAF = WIDTH + 1 };
   uint32_t binders[] = {WIDTH, 0, 0, 0}, arguments[WIDTH + 1], payloads[61];
   VMSchemaRecord records[] = {
-    {SCHEMA_STANDALONE, "", "", "m", "Leaf", 0, 0, 0},
-    {SCHEMA_STANDALONE, "", "", "m", "Fits", 1, 0, FIELDS - 1},
-    {SCHEMA_STANDALONE, "", "", "m", "Exceeds", 2, 0, FIELDS},
-    {SCHEMA_STANDALONE, "", "", "m", "Choice", 3, 0, 0}
+    {SCHEMA_STANDALONE, "", "", "m", "Leaf", 0, 0, 0, false},
+    {SCHEMA_STANDALONE, "", "", "m", "Fits", 1, 0, FIELDS - 1, false},
+    {SCHEMA_STANDALONE, "", "", "m", "Exceeds", 2, 0, FIELDS, false},
+    {SCHEMA_STANDALONE, "", "", "m", "Choice", 3, 0, 0, false}
   };
   VMSchemaType types[WIDTH + 6];
   VMSchemaField fields[FIELDS]; char names[FIELDS][12];
@@ -2686,7 +2687,7 @@ static void nominal_member_aggregate_work(void) {
 
 static void conversion_limits(void) {
   uint32_t binder = 1, args[] = {0, 1, 2};
-  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Pair", 0, 0, 2};
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Pair", 0, 0, 2, false};
   VMSchemaType types[] = {
     {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
     {SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0},
@@ -2750,7 +2751,7 @@ static void conversion_stored_depth(void) {
   types[1] = (VMSchemaType){SCHEMA_CORE, SCHEMA_INT, VM_SCHEMA_CLOSED, 0, 0};
   for (size_t i = 0; i < N; i++) {
     snprintf(names[i], sizeof(names[i]), "R%zu", i); binders[i] = 1;
-    records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "m", names[i], (uint32_t)i, (uint32_t)i, 1};
+    records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "m", names[i], (uint32_t)i, (uint32_t)i, 1, false};
     uint32_t p = 2 + (uint32_t)i * 3;
     types[p] = (VMSchemaType){SCHEMA_PARAMETER, 0, (uint32_t)i, 0, 0};
     types[p+1] = (VMSchemaType){SCHEMA_NOMINAL, (uint32_t)(i+1 == N ? i : i+1), VM_SCHEMA_CLOSED, (uint32_t)i*2, 1};
@@ -2783,7 +2784,7 @@ static void conversion_stored_depth(void) {
 
 static void typed_collection_values(void) {
   uint32_t binder = 1, args[] = {0,1,3,4,3,0,4,1,3,4};
-  VMSchemaRecord record = {SCHEMA_STANDALONE,"","","m","Box",0,0,1};
+  VMSchemaRecord record = {SCHEMA_STANDALONE,"","","m","Box",0,0,1, false};
   VMSchemaField field = {"value",2};
   VMSchemaType types[] = {
     {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
@@ -2979,7 +2980,7 @@ static void workspace_owner_sizes(void)
     assert(records && types && binders && names);
     for (size_t i = 0; i < declarations; i++) {
         snprintf(names[i], sizeof(names[i]), "Record%zu", i);
-        records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "workspace.panack", names[i], (uint32_t)i, 0, 0};
+        records[i] = (VMSchemaRecord){SCHEMA_STANDALONE, "", "", "workspace.panack", names[i], (uint32_t)i, 0, 0, false};
     }
     for (size_t i = 0; i < count; i++) types[i] = (VMSchemaType){SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
     binders[0] = 1;
@@ -3032,7 +3033,7 @@ static void workspace_owner_sizes(void)
 
 static void resolution_workspace_reuse(void)
 {
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "workspace.panack", "AboveTwo", 0, 0, 0};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "workspace.panack", "AboveTwo", 0, 0, 0, false};
     uint32_t binders[] = {0, 1}, arguments[] = {0, 1};
 
     enum { parameter_index = 8192 / sizeof(VMSchemaHandle *), base_index, map_index, type_count };
@@ -3207,8 +3208,8 @@ static void shared_core_handles(void) {
 
 static void shared_nominal_handles(void) {
   VMSchemaRecord records[] = {
-    {SCHEMA_STANDALONE, "", "", "main.panack", "First", 0, 0, 0},
-    {SCHEMA_STANDALONE, "", "", "main.panack", "Second", 1, 0, 0}
+    {SCHEMA_STANDALONE, "", "", "main.panack", "First", 0, 0, 0, false},
+    {SCHEMA_STANDALONE, "", "", "main.panack", "Second", 1, 0, 0, false}
   };
   VMSchemaType types[] = {
     {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
@@ -3279,9 +3280,9 @@ static void shared_nominal_handles(void) {
 
 static void uniform_nominal_arrays(void) {
   VMSchemaRecord records[] = {
-    {SCHEMA_STANDALONE, "", "", "main.panack", "First", 0, 0, 0},
-    {SCHEMA_STANDALONE, "", "", "main.panack", "Second", 1, 0, 0},
-    {SCHEMA_STANDALONE, "", "", "main.panack", "Choice", 2, 0, 0}
+    {SCHEMA_STANDALONE, "", "", "main.panack", "First", 0, 0, 0, false},
+    {SCHEMA_STANDALONE, "", "", "main.panack", "Second", 1, 0, 0, false},
+    {SCHEMA_STANDALONE, "", "", "main.panack", "Choice", 2, 0, 0, false}
   };
   VMSchemaType types[] = {
     {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0},
@@ -3571,7 +3572,7 @@ static void shared_call_environments(void)
 
 static VMSchemaOwner *result_reuse_owner(VMSchemaBudget *budget)
 {
-  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "results.panack", "Seven", 0, 0, 0};
+  VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "results.panack", "Seven", 0, 0, 0, false};
   VMSchemaType types[] = {
     {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
     {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
@@ -3673,8 +3674,8 @@ static void retained_call_results(void)
 
 static VMSchemaOwner *root_sharing_owner(VMSchemaBudget *budget)
 {
-  VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "roots", "Box", 0, 0, 1},
-    {SCHEMA_STANDALONE, "", "", "roots", "Nonempty", 1, 0, 0}};
+  VMSchemaRecord records[] = {{SCHEMA_STANDALONE, "", "", "roots", "Box", 0, 0, 1, false},
+    {SCHEMA_STANDALONE, "", "", "roots", "Nonempty", 1, 0, 0, false}};
   VMSchemaType types[] = {
     {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
     {SCHEMA_PARAMETER, 0, 0, 0, 0},
@@ -3791,9 +3792,9 @@ static void root_slot_charge(void)
 static void empty_array_contract_case(uint32_t member,unsigned cache,size_t limit,bool measure,size_t *base_out,size_t *delta_out)
 {
  uint32_t binders[]={0,0,0},args[]={0,1,2,3},payloads[]={member};
- VMSchemaRecord records[]={{SCHEMA_STANDALONE,"","","empty","Leaf",0,0,0},
- {SCHEMA_STANDALONE,"","","empty","Container",1,0,1},
- {SCHEMA_STANDALONE,"","","empty","Choice",2,0,0}};
+ VMSchemaRecord records[]={{SCHEMA_STANDALONE,"","","empty","Leaf",0,0,0, false},
+ {SCHEMA_STANDALONE,"","","empty","Container",1,0,1, false},
+ {SCHEMA_STANDALONE,"","","empty","Choice",2,0,0, false}};
  VMSchemaType types[]={{SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
  {SCHEMA_CORE,SCHEMA_VOID,VM_SCHEMA_CLOSED,0,0},{SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,0},
  {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,0,1},
@@ -3884,7 +3885,128 @@ static void native_result_names(void)
     }
 }
 
+static void opaque_snapshot_eligibility(void) {
+  for (unsigned callable = 0; callable < 2; callable++) {
+    for (unsigned stored = 0; stored < 3; stored++) {
+      VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "m", "Hidden", 0, 0, 1, true};
+      VMSchemaType types[] = {
+        {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {callable ? SCHEMA_CALLABLE : SCHEMA_STATE, 0, VM_SCHEMA_CLOSED, 0, 1},
+        {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 1, 1},
+        {SCHEMA_PARAMETER, 0, 0, 0, 0},
+        {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 2, 1}
+      };
+      uint32_t arguments[] = {0, 1, 3}, binder = 1;
+      VMSchemaField field = {"private", stored == 0 ? 0 : stored == 1 ? 3 : 4};
+      VMSchemaInput input = {&record, 1, types, 5, arguments, 3, &field, 1, &binder, 1};
+      VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+      VMSchemaStatus status;
+      VMSchemaOwner *owner = vm_schema_owner_create(budget, &input, &status);
+      VMSchemaHandle *type = NULL;
+      assert(owner && status == SCHEMA_OK);
+      assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+      assert(vm_schema_snapshot_eligible(type) == (stored == 0));
+      vm_schema_handle_release(type); vm_schema_owner_release(owner);
+      assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    }
+  }
+}
+
+static void opaque_record_contracts(void) {
+  const uint8_t extension[] = {'O','P','Q','1', 0,0,0,1, 0,0,0,0};
+  uint8_t bytes[sizeof(schema_bytes) + 2 * sizeof(extension)];
+  memcpy(bytes, schema_bytes, sizeof(schema_bytes));
+  memcpy(bytes + sizeof(schema_bytes), extension, sizeof(extension));
+  size_t length = sizeof(schema_bytes) + sizeof(extension);
+  VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+  VMSchemaOwner *owner = NULL;
+  assert(budget && decode_schema(bytes, length, budget, &owner) == SCHEMA_OK);
+  assert(vm_schema_record(owner, 0)->opaque);
+  VMSchemaHandle *type = NULL;
+  assert(vm_schema_resolve(owner, 2, VM_SCHEMA_CLOSED, NULL, 0, &type) == SCHEMA_OK);
+  Value *text = value_data(V_STR, (const uint8_t *)"hidden", 6), *value = NULL;
+  assert(text && vm_schema_record_create(type, &text, 1, &value) == SCHEMA_OK);
+  release(text);
+  Value *raw = named_value(V_RECORD, value->as.named.name, value->as.named.names, value->as.named.values, 1);
+  bool matches = true;
+  assert(raw && vm_schema_runtime_check(type, raw, &matches) == SCHEMA_OK && !matches);
+  release(raw);
+  VMSnapshotBudget *snapshots = vm_snapshot_budget_create(SIZE_MAX, 256, 65536);
+  Value *copy = NULL;
+  assert(snapshots && vm_snapshot_create(snapshots, type, value, &copy) == SNAPSHOT_OK);
+  assert(value_equal(value, copy) == VALUE_EQUAL);
+  vm_schema_handle_release(type);
+  vm_schema_owner_release(owner);
+  for (int display = 0; display < 2; display++) {
+    Buffer output = {0};
+    assert(render(&output, copy, display != 0));
+    assert(output.length == 13 && !memcmp(output.data, "Box(<opaque>)", 13));
+    free(output.data);
+    Value *array = value_sequence(V_ARRAY, &copy, 1);
+    output = (Buffer){0};
+    assert(array && render(&output, array, display != 0));
+    assert(output.length == 15 && !memcmp(output.data, "[Box(<opaque>)]", 15));
+    free(output.data); release(array);
+  }
+  release(copy); release(value); vm_snapshot_budget_release(snapshots);
+  assert(!vm_schema_budget_used(budget));
+  for (size_t n = sizeof(schema_bytes) + 1; n < length; n++)
+    wire_rejected(budget, bytes, n, SCHEMA_INVALID);
+  bytes[sizeof(schema_bytes) + 7] = 0;
+  wire_rejected(budget, bytes, length, SCHEMA_INVALID);
+  bytes[sizeof(schema_bytes) + 7] = 1;
+  bytes[length - 1] = 1;
+  wire_rejected(budget, bytes, length, SCHEMA_INVALID);
+  bytes[length - 1] = 0;
+  memcpy(bytes + length, extension, sizeof(extension));
+  wire_rejected(budget, bytes, sizeof(bytes), SCHEMA_INVALID);
+  memcpy(bytes + length, "GRD1\0\0\0\0\0\0\0\0", 12);
+  wire_rejected(budget, bytes, sizeof(bytes), SCHEMA_INVALID);
+  memcpy(bytes + sizeof(schema_bytes), "GRD1\0\0\0\0\0\0\0\0", 12);
+  memcpy(bytes + length, extension, sizeof(extension));
+  assert(decode_schema(bytes, sizeof(bytes), budget, &owner) == SCHEMA_OK);
+  assert(vm_schema_record(owner, 0)->opaque);
+  vm_schema_owner_release(owner);
+  assert(!vm_schema_budget_used(budget));
+  /* Two independent declarations exercise ordering, rather than rejecting a
+   * duplicate merely because the count exceeds the declaration table. */
+  uint8_t pair[sizeof(schema_bytes) + 28 + 4 + 16];
+  memcpy(pair, schema_bytes, 48);
+  pair[3] = 2; pair[19] = 2;
+  memcpy(pair + 48, schema_bytes + 20, 28);
+  memcpy(pair + 61, "Two", 3);
+  pair[67] = 1; pair[75] = 0;
+  memcpy(pair + 76, schema_bytes + 48, sizeof(schema_bytes) - 48);
+  size_t end = sizeof(schema_bytes) + 28;
+  memset(pair + end, 0, 4); end += 4;
+  const uint8_t both[] = {'O','P','Q','1',0,0,0,2,0,0,0,0,0,0,0,1};
+  memcpy(pair + end, both, sizeof(both));
+  assert(decode_schema(pair, sizeof(pair), budget, &owner) == SCHEMA_OK);
+  assert(vm_schema_record(owner, 0)->opaque && vm_schema_record(owner, 1)->opaque);
+  vm_schema_owner_release(owner);
+  pair[sizeof(pair) - 1] = 0;
+  wire_rejected(budget, pair, sizeof(pair), SCHEMA_INVALID);
+  pair[end + 11] = 1;
+  wire_rejected(budget, pair, sizeof(pair), SCHEMA_INVALID);
+  pair[end + 4] = 1;
+  wire_rejected(budget, pair, sizeof(pair), SCHEMA_LIMIT);
+
+  VMSchemaRecord guard_record = {SCHEMA_STANDALONE, "", "", "m", "Positive", 0, 0, 0, true};
+  VMSchemaType natural = {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0};
+  uint32_t binder = 0;
+  VMSchemaInput input = {&guard_record, 1, &natural, 1, NULL, 0, NULL, 0, &binder, 1};
+  VMSchemaGuard guard = {0, 0, 0, 1};
+  VMSchemaGuardNode predicate = {GUARD_GT, 0, 0, "0"};
+  VMSchemaGuards guards = {&guard, 1, &predicate, 1};
+  VMSchemaStatus status;
+  assert(!vm_schema_owner_create_guarded(budget, &input, NULL, NULL, &guards, &status));
+  assert(status == SCHEMA_INVALID && !vm_schema_budget_used(budget));
+  vm_schema_budget_release(budget);
+}
+
 void schema_contracts(void) {
+  opaque_snapshot_eligibility();
+  opaque_record_contracts();
   native_result_names();
   empty_array_member_contracts();
   closed_root_sharing();

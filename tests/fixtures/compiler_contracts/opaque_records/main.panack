@@ -1,0 +1,8 @@
+import "model.panack" as model
+
+main(): Void {
+  box = model.make(42)
+  print(box)
+  print([box])
+  print(box.read())
+}

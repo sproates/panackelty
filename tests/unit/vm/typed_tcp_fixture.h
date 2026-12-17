@@ -49,11 +49,11 @@ static bool typed_tcp_fixture_init_limit(TypedTcpFixture *f, size_t quota)
         TCP_SUMMARY,TCP_STR,TCP_BYTES,TCP_RESULT_BYTES,TCP_READY,TCP_RESULT_UNIT};
     uint32_t binders[] = {2,0,0,0,0,0,0,0,0};
     VMSchemaRecord records[] = {
-        {SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0},
-        {SCHEMA_TOOLCHAIN,"","","tcp.panack","TcpServerLimits",1,0,7},
-        {SCHEMA_TOOLCHAIN,"","","tcp_service.panack","TcpServiceLimits",2,7,5},
-        {SCHEMA_TOOLCHAIN,"","","tcp_service.panack","TcpServiceReady",3,12,2},
-        {SCHEMA_TOOLCHAIN,"","","tcp_service.panack","TcpServiceSummary",4,14,3}};
+        {SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","tcp.panack","TcpServerLimits",1,0,7, false},
+        {SCHEMA_TOOLCHAIN,"","","tcp_service.panack","TcpServiceLimits",2,7,5, false},
+        {SCHEMA_TOOLCHAIN,"","","tcp_service.panack","TcpServiceReady",3,12,2, false},
+        {SCHEMA_TOOLCHAIN,"","","tcp_service.panack","TcpServiceSummary",4,14,3, false}};
     VMSchemaField fields[] = {{"clients",TCP_NAT},{"concurrency",TCP_NAT},{"request_limit",TCP_NAT},
         {"response_limit",TCP_NAT},{"client_timeout_ms",TCP_NAT},{"admission_timeout_ms",TCP_NAT},{"drain_ms",TCP_NAT},
         {"concurrency",TCP_NAT},{"request_limit",TCP_NAT},{"response_limit",TCP_NAT},{"client_timeout_ms",TCP_NAT},{"drain_ms",TCP_NAT},

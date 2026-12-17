@@ -451,6 +451,13 @@ typed IR and writes canonical version-9 artifacts using only portable byte
 buffer operations. Complete artifacts are compared byte-for-byte with the
 bootstrap serializer.
 
+Opaque records keep their field layout in checked compiler and VM schemas while
+restricting source construction and representation access to the defining module.
+Canonical module identity survives aliases, re-exports and versioned caches. The
+v10 `OPQ1` extension marks opaque declarations; rendering uses that metadata to
+redact fields, including retained snapshots. Snapshot eligibility still examines
+the hidden layout. See the [implementation record](../roadmap/records/opaque-record-implementation.md).
+
 The development-only `src/bytecode/typed_codec.panack` writer emits an opt-in v10
 record profile. Its native decoder owns schema metadata independently of Program
 lifetime, and typed records retain closed schema handles. The native VM also

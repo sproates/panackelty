@@ -475,7 +475,7 @@ static VMSchemaStatus validate_guards(const VMSchemaInput *in, const VMSchemaVar
         if (guard->node_count > VM_SCHEMA_MAX_GUARD_RULE) return SCHEMA_LIMIT;
         const VMSchemaRecord *record = &in->records[guard->declaration];
         const VMSchemaType *base = &in->types[guard->base];
-        if (record->field_start || record->field_count || in->binders[record->binder] ||
+        if (record->opaque || record->field_start || record->field_count || in->binders[record->binder] ||
             workspace->validation.scopes[guard->base] != VM_SCHEMA_CLOSED ||
             (base->kind != SCHEMA_COLLECTION && base->kind != SCHEMA_NOMINAL &&
              !(base->kind == SCHEMA_CORE && (base->target == SCHEMA_NAT || base->target == SCHEMA_INT || base->target == SCHEMA_DEC || base->target == SCHEMA_STR))))
@@ -633,7 +633,7 @@ static VMSchemaStatus validate_variants(const VMSchemaInput *in, const VMSchemaV
             return SCHEMA_INVALID;
         if (group->variant_count > VM_SCHEMA_MAX_ARITY) return SCHEMA_LIMIT;
         const VMSchemaRecord *declaration = &in->records[group->declaration];
-        if (declaration->field_start || declaration->field_count) return SCHEMA_INVALID;
+        if (declaration->opaque || declaration->field_start || declaration->field_count) return SCHEMA_INVALID;
         for (size_t j = 0; j < group->variant_count; j++) {
             const VMSchemaVariant *variant = &table->variants[next + j];
             VMSchemaStatus status = name_size(variant->name, false, text_size);

@@ -974,6 +974,44 @@ pure next_column(position: SourcePos): Nat {
 }
 ```
 
+### Opaque records
+
+`pub opaque record` exports a nominal type while keeping its fields and implicit
+constructor private to its defining source module:
+
+```panackelty
+pub opaque record Counter { value: Nat }
+
+pub pure counter(value: Nat): Counter { Counter(value) }
+
+impl Counter {
+  pub pure read(): Nat { self.value }
+}
+```
+
+Other modules can name, retain, pass and return `Counter`, and call its public
+methods or factory functions. They cannot construct it directly, access its
+fields, use a contextual literal or record update to construct it, or destructure
+it, including empty destructuring. Aliases and re-exports preserve the defining
+module's identity and do not grant additional access. Functions in that module
+retain normal access; public callable signatures must still expose accessible
+types. Only the hidden field layout may refer to private types.
+
+Generic records support the same modifier. Ordinary `pub record` remains
+transparent. `opaque` is contextual before `record`; it remains usable as an
+ordinary identifier elsewhere. An opaque record must be public; use an ordinary
+private record when its type need not be exported.
+
+Rendering uses `Counter(<opaque>)`, including inside collections and after
+snapshots, without displaying hidden fields or generic arguments. Equality and
+key eligibility retain ordinary record value semantics. Snapshot eligibility
+still considers hidden stored values. Opacity is source encapsulation, not
+encryption, a resource type or a new immutability rule. Saved execution carries
+the representation flag in the v10 schema extension; legacy lowering rejects
+opaque declarations.
+
+### Contextual record literals
+
 A contextual literal uses the expected named record type from an annotation,
 parameter or enclosing field. It does not infer a record identity from field
 names. All required fields must occur exactly once; unknown fields are errors.

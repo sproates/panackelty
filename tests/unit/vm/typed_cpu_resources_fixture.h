@@ -32,9 +32,9 @@ static bool typed_cpu_fixture_init(TypedCpuFixture *f,const char *operation,size
         {SCHEMA_NOMINAL,3,VM_SCHEMA_CLOSED,10,1},{SCHEMA_NOMINAL,3,VM_SCHEMA_CLOSED,11,1}};
     uint32_t args[]={CPU_SHA,CPU_ERROR,CPU_GZIP,CPU_ERROR,CPU_UNIT,CPU_ERROR,CPU_BYTES,CPU_ERROR,CPU_CHUNK,CPU_ERROR,CPU_SHA,CPU_GZIP};
     uint32_t binders[]={2,0,0,1,0,0};
-    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0},
-        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3},{SCHEMA_TOOLCHAIN,"","","gzip.panack","GzipChunk",2,3,3},
-        {SCHEMA_TOOLCHAIN,"","","core.panack","Option",3,0,0}};
+    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3, false},{SCHEMA_TOOLCHAIN,"","","gzip.panack","GzipChunk",2,3,3, false},
+        {SCHEMA_TOOLCHAIN,"","","core.panack","Option",3,0,0, false}};
     VMSchemaField fields[]={{"operation",CPU_STR},{"code",CPU_STR},{"native_code",CPU_NAT},{"consumed",CPU_NAT},{"data",CPU_BYTES},{"finished",CPU_BOOL}};
     VMSchemaInput input={records,4,types,CPU_TYPE_COUNT,args,12,fields,6,binders,6};
     VMSchemaEnum enums[]={{0,0,2},{3,2,2}};VMSchemaVariant variants[]={{"Ok",0,1},{"Error",1,1},{"None",2,0},{"Some",2,1}};

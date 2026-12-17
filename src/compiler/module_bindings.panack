@@ -78,7 +78,8 @@ pub record ModuleDeclarationBinding {
   is_public: Bool,
   span: SourceSpan,
   method: Option[OwnedMethodIdentity],
-  intrinsic: Option[OwnedIntrinsic]
+  intrinsic: Option[OwnedIntrinsic],
+  is_opaque: Bool
 }
 
 pub record ModuleImportBinding {
@@ -148,7 +149,7 @@ pure module_declaration_binding(
     None() => None(),
     Some(value) => Some(OwnedMethodIdentity(method_owner_identity(identity, value.owner), value.name))
   }
-  ModuleDeclarationBinding(DeclarationIdentity(identity, name), kind, syntax.is_public, syntax.span, method, None())
+  ModuleDeclarationBinding(DeclarationIdentity(identity, name), kind, syntax.is_public, syntax.span, method, None(), syntax.is_opaque)
 }
 
 pub pure collect_module_bindings(identity: ModuleIdentity, parsed: ParsedModule): ModuleBindings {
@@ -199,7 +200,7 @@ pub pure collect_module_bindings(identity: ModuleIdentity, parsed: ParsedModule)
         DeclarationIdentity(identity, "$intrinsic$" + intrinsic.owner + "$" + intrinsic.name),
         ModuleFunction(), true, SourceSpan(position, position),
         Some(OwnedMethodIdentity(BuiltinMethodOwner(intrinsic.owner), intrinsic.name)),
-        Some(intrinsic.id)))
+        Some(intrinsic.id), false))
     }
   }
   mut methods: Map[Str, Map[Str, ModuleDeclarationBinding]] = map()

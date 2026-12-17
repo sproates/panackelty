@@ -46,9 +46,9 @@ static bool typed_callable_fixture_init_limit(TypedCallableFixture *f, size_t li
         {SCHEMA_NOMINAL, 2, VM_SCHEMA_CLOSED, 0, 0}};
     uint32_t arguments[] = {0, 0, 2, 0, 1, 0, 9}, binders[] = {1, 0, 0, 0, 0, 0, 0, 0};
     VMSchemaRecord records[] = {
-        {SCHEMA_STANDALONE, "", "", "fixture", "Option", 0, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "fixture", "CallbackChoice", 6, 0, 0},
-        {SCHEMA_STANDALONE, "", "", "fixture", "EndpointChoice", 7, 0, 0}};
+        {SCHEMA_STANDALONE, "", "", "fixture", "Option", 0, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "fixture", "CallbackChoice", 6, 0, 0, false},
+        {SCHEMA_STANDALONE, "", "", "fixture", "EndpointChoice", 7, 0, 0, false}};
     VMSchemaInput input = {records, 3, types, 14, arguments, 7, NULL, 0, binders, 8};
     VMSchemaEnum groups[] = {{0, 0, 2}, {1, 2, 2}, {2, 4, 2}};
     VMSchemaVariant choices[] = {{"None", 0, 0}, {"Some", 0, 1},

@@ -83,6 +83,15 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Opaque records, 17 December 2026.** After release allocation and acceptance,
+  the website maintainer should document `pub opaque record`, owner-only
+  construction and fields, and redacted display in the versioned language
+  reference. The [implementation record](opaque-record-implementation.md) tracks
+  core delivery. Public HTML examples additionally depend on the planned facade
+  and package. This is promotion pending; the core delivery owner retains the
+  handover until accepted by the website maintainer. No publication or article
+  changes are authorised here.
+
 - **JSON standard library, 15 December 2026.** After release allocation and
   acceptance, the website maintainer should add the [JSON reference](../../reference/json.md)
   to the versioned standard-library index, with exact numeric semantics,

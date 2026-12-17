@@ -26,9 +26,9 @@ static bool typed_invocation_fixture_init(TypedInvocationFixture *f,const char *
         {SCHEMA_PARAMETER,0,3,0,0},{SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,2},{SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,2,2},
         {SCHEMA_NOMINAL,3,VM_SCHEMA_CLOSED,4,1},{SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,4,1}};
     uint32_t args[]={INV_UNIT,INV_ERROR,INV_INSTANT,INV_CLOCK,INV_STR},binders[]={2,0,0,1,0,0};
-    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0},
-        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3},{SCHEMA_TOOLCHAIN,"","","time.panack","ClockError",2,0,0},
-        {SCHEMA_TOOLCHAIN,"","","core.panack","Option",3,0,0}};
+    VMSchemaRecord records[]={{SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3, false},{SCHEMA_TOOLCHAIN,"","","time.panack","ClockError",2,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","core.panack","Option",3,0,0, false}};
     VMSchemaField fields[]={{"operation",INV_STR},{"code",INV_STR},{"native_code",INV_NAT}};
     VMSchemaInput input={records,4,types,INV_TYPE_COUNT,args,5,fields,3,binders,6};
     VMSchemaEnum enums[]={{0,0,2},{2,2,1},{3,3,2}};VMSchemaVariant variants[]={{"Ok",0,1},{"Error",1,1},{"ClockUnavailable",2,0},{"None",2,0},{"Some",2,1}};

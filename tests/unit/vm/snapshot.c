@@ -33,8 +33,8 @@ static Fixture fixture(void)
     types[21] = (VMSchemaType){SCHEMA_NOMINAL,1,VM_SCHEMA_CLOSED,8,1};
     types[22] = (VMSchemaType){SCHEMA_COLLECTION,SCHEMA_MAP,VM_SCHEMA_CLOSED,9,2};
     VMSchemaRecord records[] = {
-        {SCHEMA_STANDALONE,"","","main","Pair",0,0,2},
-        {SCHEMA_STANDALONE,"","","main","Choice",1,0,0}};
+        {SCHEMA_STANDALONE,"","","main","Pair",0,0,2, false},
+        {SCHEMA_STANDALONE,"","","main","Choice",1,0,0, false}};
     VMSchemaField fields[] = {{"left",12},{"right",12}};
     uint32_t arguments[] = {0,5,0,5,0,5,13,17,0,0,1}, binders[] = {1,1}, payloads[] = {20};
     VMSchemaInput input = {records,2,types,23,arguments,11,fields,2,binders,2};
@@ -265,7 +265,7 @@ static void shared_schema_limit(Fixture *f)
 static void uniform_nominal_snapshot(void)
 {
     uint32_t binder=0, argument=1;
-    VMSchemaRecord record={SCHEMA_STANDALONE,"","","main","Cell",0,0,1};
+    VMSchemaRecord record={SCHEMA_STANDALONE,"","","main","Cell",0,0,1, false};
     VMSchemaField field={"value",0};
     VMSchemaType types[]={
         {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
@@ -497,13 +497,13 @@ static void phantom_and_recursive_eligibility(void)
      * argument indefinitely at the declaration level. Relay swaps parameters,
      * so its second parameter is stored only after following recursion. */
     VMSchemaRecord records[] = {
-        {SCHEMA_STANDALONE,"","","eligibility","Marker",0,0,1},
-        {SCHEMA_STANDALONE,"","","eligibility","Box",1,1,1},
-        {SCHEMA_STANDALONE,"","","eligibility","Loop",2,2,2},
-        {SCHEMA_STANDALONE,"","","eligibility","Grow",3,4,2},
-        {SCHEMA_STANDALONE,"","","eligibility","Hidden",4,6,1},
-        {SCHEMA_STANDALONE,"","","eligibility","Relay",5,7,2},
-        {SCHEMA_STANDALONE,"","","eligibility","Spiral",6,9,1}};
+        {SCHEMA_STANDALONE,"","","eligibility","Marker",0,0,1, false},
+        {SCHEMA_STANDALONE,"","","eligibility","Box",1,1,1, false},
+        {SCHEMA_STANDALONE,"","","eligibility","Loop",2,2,2, false},
+        {SCHEMA_STANDALONE,"","","eligibility","Grow",3,4,2, false},
+        {SCHEMA_STANDALONE,"","","eligibility","Hidden",4,6,1, false},
+        {SCHEMA_STANDALONE,"","","eligibility","Relay",5,7,2, false},
+        {SCHEMA_STANDALONE,"","","eligibility","Spiral",6,9,1, false}};
     uint32_t binders[] = {1,1,1,1,1,2,1};
     uint32_t arguments[] = {0,0,0,0,10,9,15,14,17,11,13,12,20,22,23,24};
     VMSchemaType types[80] = {
@@ -568,7 +568,7 @@ static void phantom_and_recursive_eligibility(void)
 
 static void highest_snapshot_parameter(void)
 {
-    VMSchemaRecord record={SCHEMA_STANDALONE,"","","eligibility","Last",0,0,1};
+    VMSchemaRecord record={SCHEMA_STANDALONE,"","","eligibility","Last",0,0,1, false};
     VMSchemaType types[]={
         {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
         {SCHEMA_CALLABLE,SCHEMA_PURE,VM_SCHEMA_CLOSED,0,2},

@@ -27,7 +27,7 @@ pub import project/src/compiler/module_bindings::{ModuleIdentity}
 import project/src/compiler/module_bindings::{ModuleBindings, ModuleDeclarationKind.ModuleFunction, collect_module_bindings, module_binding_diagnostics, source_module_identity, source_package_module_identity, module_relative_path, module_programs}
 import project/src/compiler/module_signatures::{CheckedModuleSignatures, check_module_signatures}
 import project/src/compiler/module_resolution::{ModuleImportEdge, module_graph_diagnostics, module_identity_in}
-import project/src/compiler/module_emission::{ModuleEmissionResult, module_emission_program, module_emission_program_reusing, module_emission_callable_symbol}
+import project/src/compiler/module_emission::{ModuleEmissionResult, module_emission_program, module_emission_program_reusing, module_emission_callable_symbol, opaque_emission_diagnostics}
 import project/src/compiler/parser::{
   ParsedModule, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration,
   TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, TopLevel.ImportDeclaration,
@@ -1243,7 +1243,12 @@ pure check_project_sources_with_reuse(
       }
     }
     effects_checked = signatures_valid
-    if identity_ready {
+    if identity_ready && !code_mode && opaque_emission_diagnostics(loaded.modules).len() > 0 {
+      // Semantic tooling retains the checked graph, never a transparent legacy
+      // substitute for opaque values. Executable preparation checks this again.
+      program = append_program_declarations([])
+      preparation = Some(source.context)
+    } else if identity_ready {
       entry_identity: ModuleIdentity = source.context.entry
       emitted: ModuleEmissionResult = module_emission_program_reusing(
         graph, loaded.modules, signatures, bodies, entry_identity, if code_mode { reused } else { [] })

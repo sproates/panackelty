@@ -4,6 +4,12 @@ The development launcher, [bootstrap seed](../../bootstrap/README.md),
 compiler stages and packaged compiler use v10. The direct driver defaults
 to v10 and retains explicit v9 output for compatibility tests. Compiler coverage uses the v10 seed.
 
+The [opaque record implementation](../roadmap/records/opaque-record-implementation.md)
+refreshes the v10 seed for module-private representation, cache metadata and
+typed schema emission. Fresh stages 2–4 and their standard-library artifacts
+matched byte for byte. Opaque values use the optional `OPQ1` v10 extension;
+unchanged transparent programs retain their existing wire layout.
+
 ## Earlier seed history
 
 The [module cache](../roadmap/records/typed-module-cache.md) refreshes

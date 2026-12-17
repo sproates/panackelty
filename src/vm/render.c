@@ -1,6 +1,7 @@
 #include "render.h"
 
 #include "buffer.h"
+#include "schema.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -161,7 +162,14 @@ bool render(Buffer *b, const Value *v, bool display)
     size_t depth = 0, capacity = sizeof(local) / sizeof(*local);
     bool ok = true;
     for (;;) {
-        if (composite(v)) {
+        const VMSchemaRecord *record = NULL;
+        VMSchemaHandle *type = value_schema(v);
+        if (v->kind == V_RECORD && type && vm_schema_handle_kind(type) == SCHEMA_NOMINAL)
+            record = vm_schema_record(vm_schema_handle_owner(type), vm_schema_handle_target(type));
+        if (record && record->opaque) {
+            ok = buffer_text(b, record->name) && buffer_text(b, "(<opaque>)");
+            if (!ok) break;
+        } else if (composite(v)) {
             if (depth == capacity) {
                 if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { ok = false; break; }
                 size_t grown = capacity * 2;

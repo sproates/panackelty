@@ -386,7 +386,7 @@ static void schema_empty_array_preflight(void)
     for (unsigned cache = 0; cache < 3; cache++) {
         fault_reset(0);
         uint32_t binder = 0, argument = 0;
-        VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "empty", "Container", 0, 0, 1};
+        VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "empty", "Container", 0, 0, 1, false};
         VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
                                {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1},
                                {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 0}};
@@ -483,7 +483,7 @@ static void schema_decode_allocations(void)
 
 static void schema_leaf_sharing_preflight(VMSchemaTypeKind kind)
 {
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack", "Marker", 0, 0, 0};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack", "Marker", 0, 0, 0, false};
     VMSchemaType types[] = {{kind, 0, VM_SCHEMA_CLOSED, 0, 0},
         {SCHEMA_COLLECTION, SCHEMA_ARRAY, VM_SCHEMA_CLOSED, 0, 1}};
     uint32_t binder = 0, argument = 0;
@@ -525,7 +525,7 @@ static void schema_allocations(void)
     VMSchemaType types[] = {{SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
                             {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 1}};
     VMSchemaField field = {"name", 0};
-    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack", "Item", 0, 0, 1};
+    VMSchemaRecord record = {SCHEMA_STANDALONE, "", "", "main.panack", "Item", 0, 0, 1, false};
     VMSchemaInput input = {&record, 1, types, 2, &argument, 1, &field, 1, binders, 2};
     uint32_t parameter = 1;
     VMSchemaFunction function = {0, 1, 0, 1, 0, SCHEMA_PURE};
@@ -892,7 +892,7 @@ static void constructor_operand_allocations(void)
                                  constructor_variant ? "Choice" : "Box",
                                  0,
                                  0,
-                                 constructor_variant ? 0 : constructor_count};
+                                 constructor_variant ? 0 : constructor_count, false};
         VMSchemaInput input = {&record, 1, types,  2,
                                NULL,    0, fields, constructor_variant ? 0 : constructor_count,
                                binders, 2};

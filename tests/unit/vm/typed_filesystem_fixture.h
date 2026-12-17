@@ -42,14 +42,14 @@ static bool typed_filesystem_fixture_init(TypedFilesystemFixture *f,const char *
         FS_STR,FS_BYTES,FS_OPTION_BYTES,FS_ERROR,FS_PROCESS,FS_ERROR};
     uint32_t binders[]={2,0,0,0,0,0,1,0,0,0};
     VMSchemaRecord records[]={
-        {SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0},
-        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3},
-        {SCHEMA_TOOLCHAIN,"","","package_filesystem.panack","FilesystemRootIdentity",2,3,2},
-        {SCHEMA_TOOLCHAIN,"","","package_filesystem.panack","FilesystemRootRead",3,5,2},
-        {SCHEMA_TOOLCHAIN,"","","filesystem.panack","FileKind",4,0,0},
-        {SCHEMA_TOOLCHAIN,"","","filesystem.panack","FileMetadata",5,7,2},
-        {SCHEMA_TOOLCHAIN,"","","core.panack","Option",6,0,0},
-        {SCHEMA_TOOLCHAIN,"","","process/legacy.panack","ProcessOutput",7,9,4}};
+        {SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","host.panack","HostError",1,0,3, false},
+        {SCHEMA_TOOLCHAIN,"","","package_filesystem.panack","FilesystemRootIdentity",2,3,2, false},
+        {SCHEMA_TOOLCHAIN,"","","package_filesystem.panack","FilesystemRootRead",3,5,2, false},
+        {SCHEMA_TOOLCHAIN,"","","filesystem.panack","FileKind",4,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","filesystem.panack","FileMetadata",5,7,2, false},
+        {SCHEMA_TOOLCHAIN,"","","core.panack","Option",6,0,0, false},
+        {SCHEMA_TOOLCHAIN,"","","process/legacy.panack","ProcessOutput",7,9,4, false}};
     VMSchemaField fields[]={{"operation",FS_STR},{"code",FS_STR},{"native_code",FS_NAT},
         {"device",FS_NAT},{"inode",FS_NAT},{"identity",FS_IDENTITY},{"contents",FS_BYTES},
         {"kind",FS_KIND},{"size",FS_NAT},{"exit_code",FS_NAT},{"signal",FS_NAT},{"stdout",FS_BYTES},{"stderr",FS_BYTES}};

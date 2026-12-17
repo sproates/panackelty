@@ -608,7 +608,10 @@ See the [API reference](https://github.com/sproates/panackelty/blob/next/docs/re
 This is a checkout API, not a published package. `identifier` escapes a literal
 name for interpolation into selectors; `selector_names.panack` owns bounded
 serialization and Unicode/escape decoding. Decoded bytes and copying consume
-query storage/compile-work limits. Large recovered trees can still exhaust preparation's work budget;
+query storage/compile-work limits. Recovered arenas above 1,024 nodes use paged ordering/remapping and balanced
+assembly; smaller arenas retain their bounded fast path. The
+[capacity record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-recovered-preparation.md)
+covers complete 512/1,024-row extraction. Larger trees can still exhaust work;
 the [delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-public-handles.md) records
 measurements and ownership evidence.
 

@@ -1,5 +1,10 @@
 # Specification coverage
 
+Recovered-page preparation adds five groups for complete 512/1,024-row
+extraction, template isolation, exact work/storage boundaries and independent
+breadth-first-to-preorder oracles at strategy boundaries, plus a deeply reordered
+arena that avoids document-depth assembly recursion.
+
 HTML package acceptance checks installed inventory, local dependency locks,
 source and verified saved-bytecode extraction, unexported-module rejection and
 opaque-field/constructor rejection outside the checkout. The archive smoke

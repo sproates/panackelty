@@ -21,7 +21,7 @@ for entry in html_doctypes html_doctype_corpus; do
   cmp "$work/source.out" "$work/saved.out"
   case "$entry" in
     html_doctypes) grep -qx 'tests: 9, failures: 0' "$work/source.out" ;;
-    html_doctype_corpus) grep -qx 'HTML doctypes: 772 accepted, 52 explicit unsupported, 782 outside scope, failures: 0' "$work/source.out" ;;
+    html_doctype_corpus) grep -qx 'HTML doctypes: 824 accepted, 0 explicit unsupported, 782 outside scope, failures: 0' "$work/source.out" ;;
   esac
 done
 for mode in source saved; do
@@ -29,7 +29,7 @@ for mode in source saved; do
   if "$panack" "$@" --wrong > "$work/wrong.out" 2> "$work/wrong.err"; then
     echo 'Mutated doctype oracle unexpectedly passed' >&2; exit 1
   fi
-  grep -qx 'HTML doctypes: 772 accepted, 52 explicit unsupported, 782 outside scope, failures: 1' "$work/wrong.out"
+  grep -qx 'HTML doctypes: 824 accepted, 0 explicit unsupported, 782 outside scope, failures: 1' "$work/wrong.out"
   test ! -s "$work/wrong.err"
 done
 printf '%s\n' 'HTML doctypes: focused and upstream assertions passed in source and saved v10.'

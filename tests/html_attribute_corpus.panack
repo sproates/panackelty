@@ -35,6 +35,8 @@ pure hex(data: Bytes): Str {
   result
 }
 pure code(value: Str): Result[html.comments.Code, Str] {
+  if value == "control-character-in-input-stream" { return Ok(html.comments.Code.ControlCharacterInInputStream()) }
+  if value == "noncharacter-in-input-stream" { return Ok(html.comments.Code.NoncharacterInInputStream()) }
   if value == "unexpected-null-character" { return Ok(html.comments.Code.UnexpectedNullCharacter()) }
   if value == "unexpected-character-in-attribute-name" { return Ok(html.comments.Code.UnexpectedCharacterInAttributeName()) }
   if value == "unexpected-equals-sign-before-attribute-name" { return Ok(html.comments.Code.UnexpectedEqualsSignBeforeAttributeName()) }
@@ -112,23 +114,7 @@ run(wrong: Bool): Result[Nat, Str] {
       Error(problem) => json.Value.Array([])
     }
     errors <- array(errors_value)
-    mut unimplemented = false
-    for error in errors {
-      code_value <- field(error, "code")
-      name <- string(code_value)
-      if name == "control-character-in-input-stream" || name == "noncharacter-in-input-stream" { unimplemented = true }
-    }
     actual_source = "<!doctype html><body>" + input + "</a>"
-    if unimplemented {
-      position <- expected_position(input, errors[0])
-      for strict in [false, true] {
-        Error(problem) <- html.parse(actual_source, { ..structure.options(), strict: strict }) {
-          if problem.kind != html.Problem.Unsupported() || problem.offset != position.offset || problem.detail != "input character needs recovery" { return Error("Unsupported boundary changed") }
-        } or { return Error("Unsupported input unexpectedly accepted") }
-      }
-      unsupported += 1
-      continue
-    }
     output_value <- field(item, "output")
     output <- array(output_value)
     if output.len() != 1 { return Error("Expected one upstream start tag") }
@@ -175,7 +161,7 @@ run(wrong: Bool): Result[Nat, Str] {
     accepted += 1
     if !valid { failures += 1; print("FAIL attribute corpus case ${index}") }
   }
-  if accepted != 270 || unsupported != 20 || excluded != 1316 { return Error("Attribute corpus classification changed") }
+  if accepted != 290 || unsupported != 0 || excluded != 1316 { return Error("Attribute corpus classification changed") }
   print("HTML attributes: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} outside scope, failures: ${failures}")
   Ok(failures)
 }

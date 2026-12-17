@@ -147,15 +147,43 @@ pure at(data: Bytes, offset: Nat): Nat {
   if offset < data.length() { data.at(offset) } else { 256 }
 }
 
-pure unsupported_input(data: Bytes, offset: Nat): Bool {
-  value = at(data, offset)
-  if value == 256 { return false }
-  if value < 128 { return (value != 0 && value < 32 && !space(value)) || value == 127 }
-  width = if value < 224 { 2 } else if value < 240 { 3 } else { 4 }
-  mut scalar = value % if width == 2 { 32 } else if width == 3 { 16 } else { 8 }
-  for next in offset + 1..offset + width { scalar = scalar * 64 + data.at(next) % 64 }
-  (scalar >= 128 && scalar <= 159) || (scalar >= 64976 && scalar <= 65007) ||
-    scalar % 65536 == 65534 || scalar % 65536 == 65535
+// A single forward cursor owns input-stream diagnostics across token reconsumption.
+record InputCursor { end: Nat, work: Nat, notes: Notes }
+record Scanned { token: Token, input: InputCursor }
+
+pure input_until(data: Bytes, start: Nat, end: Nat, used: Nat, options: Options): Result[InputCursor, ParseError] {
+  mut index = start
+  mut work = used
+  mut notes = Notes([], 0)
+  while index < end && index < data.length() {
+    value = data.at(index)
+    width = if value < 128 { 1 } else if value < 224 { 2 } else if value < 240 { 3 } else { 4 }
+    charged <- charge(work, width + 1, options, index)
+    work = charged
+    mut scalar = value
+    if width > 1 {
+      scalar = value % if width == 2 { 32 } else if width == 3 { 16 } else { 8 }
+      for slot in index + 1..index + width { scalar = scalar * 64 + data.at(slot) % 64 }
+    }
+    Some(code) <- (if scalar >= 32 && scalar < 127 { None() } else { comments.input_problem(scalar) }) {
+      noted <- notice(data, code, index, work, notes, options)
+      notes = noted.notes; work = noted.work
+    }
+    index += width
+  }
+  Ok(InputCursor(index, work, notes))
+}
+
+pure merge_input(left: Notes, right: Notes, limit: Nat): Notes {
+  mut issues: [references.Issue] = []
+  mut a: Nat = 0
+  mut b: Nat = 0
+  while issues.len() < limit && (a < left.issues.len() || b < right.issues.len()) {
+    if a < left.issues.len() && (b == right.issues.len() || left.issues[a].offset <= right.issues[b].offset) {
+      issues = issues.append(left.issues[a]); a += 1
+    } else { issues = issues.append(right.issues[b]); b += 1 }
+  }
+  Notes(issues, left.total + right.total)
 }
 
 pure starts(data: Bytes, offset: Nat, value: Str): Bool {
@@ -267,9 +295,6 @@ pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [reference
       if at(data, end) == 10 { end += 1 }
       piece = "\n"
     } else {
-      if value == 0 || (value < 32 && !space(value)) || value == 127 || (value >= 128 && unsupported_input(data, index)) {
-        return Error(fail(Unsupported(), index, "input character needs recovery"))
-      }
       if stop == 256 && (value == 34 || value == 39 || value == 60 || value == 61 || value == 96) {
         added <- notice(data, comments.Code.UnexpectedCharacterInUnquotedAttributeValue(), index, work, notes, options)
         work = added.work
@@ -328,9 +353,6 @@ pure name_part(data: Bytes, start: Nat, used: Nat, options: Options,
   while index < data.length() {
     value = data.at(index)
     if space(value) || value == 47 || value == 62 || (attribute && value == 61 && index != start) { break }
-    if value != 0 && (value < 32 || value >= 127) && unsupported_input(data, index) {
-      return Error(fail(Unsupported(), index, "input character needs recovery"))
-    }
     width = if value < 128 { 1 } else if value < 224 { 2 } else if value < 240 { 3 } else { 4 }
     code: Option[comments.Code] = if value == 0 { Some(comments.Code.UnexpectedNullCharacter()) }
       else if attribute && (value == 34 || value == 39 || value == 60) { Some(comments.Code.UnexpectedCharacterInAttributeName()) }
@@ -414,12 +436,12 @@ pure tag(data: Bytes, start: Nat, table: [references.entities.Entry], used: Nat,
     next_work <- charge(work, distance(index, before_space) + 1, options, index)
     work = next_work
     if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
-    if unsupported_input(data, index) { return Error(fail(Unsupported(), index, "input character needs recovery")) }
+
     if at(data, index) == 62 { return completed_tag(data, name.text, attributes, closing, false, index, work, notes, options) }
     if at(data, index) == 47 {
       index += 1
       if index == data.length() { return unfinished_tag(data, name.text, closing, work, notes, options) }
-      if unsupported_input(data, index) { return Error(fail(Unsupported(), index, "input character needs recovery")) }
+
       if at(data, index) == 62 { return completed_tag(data, name.text, attributes, closing, true, index, work, notes, options) }
       added <- notice(data, comments.Code.UnexpectedSolidusInTag(), index, work, notes, options)
       notes = added.notes
@@ -1103,7 +1125,7 @@ pure read_doctype(data: Bytes, start: Nat, used: Nat, options: Options): Result[
     charged <- charge(work, 12, options, index)
     work = charged
     byte = at(data, index)
-    if unsupported_input(data, index) { return Error(fail(Unsupported(), index, "input character needs recovery")) }
+
     width = if byte == 256 { 0 } else if byte < 128 { 1 } else if byte < 224 { 2 } else if byte < 240 { 3 } else { 4 }
     mut end = index + width
     if byte == 13 && at(data, end) == 10 { end += 1 }
@@ -1342,7 +1364,7 @@ pure malformed_open(data: Bytes, start: Nat, table: [references.entities.Entry],
   closing = next == 47
   first = start + if closing { 2 } else { 1 }
   value = at(data, first)
-  if unsupported_input(data, first) { return Error(fail(Unsupported(), first, "input character needs recovery")) }
+
   mut offset = first
   mut code: comments.Code = comments.Code.InvalidFirstCharacterOfTagName()
   mut text = "<"
@@ -1422,6 +1444,29 @@ pure script_range(data: Bytes, start: Nat, used: Nat, options: Options, fragment
   Ok(ScriptRange(index, work, index == data.length() && mode != Data()))
 }
 
+pure scan_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, group_text: Bool, leading_lf: Bool,
+  table: [references.entities.Entry], used: Nat, options: Options, input: InputCursor,
+  foreign: Bool = false, ignore_null: Bool = false, fragment_text: Bool = false): Result[Scanned, ParseError] {
+  comment = text_name == "" && starts(data, start, "<!--")
+  token <- read_token(data, start, text_name, split_space, group_text, leading_lf, table, used, options, foreign, ignore_null, fragment_text) or problem {
+    if options.strict && !comment {
+      Syntax(diagnostic) <- problem.kind {
+        input_until(data, input.end, problem.offset + 1, used, options) or earlier { return Error(earlier) }
+      }
+    }
+    return Error(problem)
+  }
+
+  mut boundary = token.end
+  // A token may diagnose the character it will reconsume as the next token.
+  for issue in token.notes.issues {
+    if issue.offset < data.length() && issue.offset >= boundary { boundary = issue.offset + 1 }
+  }
+  cursor <- if comment { Ok(InputCursor(token.end, token.work, Notes([], 0))) }
+    else { input_until(data, input.end, boundary, token.work, options) }
+  Ok(Scanned({ ..token, work: cursor.work, notes: merge_input(cursor.notes, token.notes, options.diagnostics) }, cursor))
+}
+
 pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, group_text: Bool, leading_lf: Bool,
   table: [references.entities.Entry], used: Nat, options: Options, foreign: Bool = false, ignore_null: Bool = false, fragment_text: Bool = false): Result[Token, ParseError] {
   if start == data.length() { return Ok(Token(Text(), "", "", [], false, false, true, start, used, Notes([], 0), None())) }
@@ -1452,6 +1497,10 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
     end = start + if at(data, start) == 13 && at(data, start + 1) == 10 { 2 } else { 1 }
     work <- charge(used, distance(end, start) + 1, options, start)
     return Ok(Token(Text(), "", "\n", [], false, false, false, end, work, Notes([], 0), None()))
+  }
+  if text_name == "" && !foreign && at(data, start) == 0 {
+    noted <- notice(data, comments.Code.UnexpectedNullCharacter(), start, used, Notes([], 0), options)
+    return Ok(Token(Text(), "", bytes().push(0).decode_utf8(), [], false, false, false, start + 1, noted.work, noted.notes, None()))
   }
   if text_name == "" && starts(data, start, "<!--") {
     copy_work <- charge(used, data.length() + start, options, start)
@@ -1515,7 +1564,7 @@ pure read_token(data: Bytes, start: Nat, text_name: Str, split_space: Bool, grou
   while end < data.length() {
     value = data.at(end)
     if !group_text && value == 38 { break }
-    if text_name == "" && value == 60 { break }
+    if text_name == "" && (value == 60 || (!foreign && value == 0)) { break }
     if !fragment_text && text_name != "" && text_end(data, end, end_prefix) { break }
     if split_space && white != space(value) { break }
     end += 1
@@ -2184,6 +2233,9 @@ pure table_step(nodes: [Node], stack: [Nat], open: Nat, token: Token, form: Opti
   if ending && (table_part(token.name) || token.name == "body" || token.name == "html") {
     return Ok({ ..result, discard: true, issue: Some(unexpected) })
   }
+  if token.kind == Text() && token.text == bytes().push(0).decode_utf8() && table_target(nodes[stack[distance(open, 1)]].name) {
+    return Ok({ ..result, discard: true, issue: Some(comments.Code.UnexpectedNullCharacter()) })
+  }
   if opening && token.name == "form" {
     return Ok({ ..result, ready: in_template || form == None(), discard: !in_template && form != None(), issue: Some(unexpected) })
   }
@@ -2217,6 +2269,7 @@ pure parse_input(source: Str, options: Options, fragment: Option[FragmentContext
   if data.length() > options.input_bytes { return Error(fail(InputLimit(), 0, "input byte limit")) }
   initial_work <- charge(0, data.length() + references.entities.work_cost(), options, 0)
   table = references.entities.entries()
+  mut input = InputCursor(0, initial_work, Notes([], 0))
   mut work = initial_work
   mut nodes = [Node(NoNamespace(), DocumentRoot(), "", "", [], None(), 0, 0, false)]
   mut edits = text_edits.Edits.Empty()
@@ -2309,7 +2362,7 @@ pure parse_input(source: Str, options: Options, fragment: Option[FragmentContext
       }
       solidus = None()
     }
-    input_start = index
+    mut input_start = index
     current_node = nodes[stack[distance(open, 1)]]
     adjusted_node = if open == 2 { context_node ?? current_node } else { current_node }
     current_parent_name = current_node.name
@@ -2329,11 +2382,12 @@ pure parse_input(source: Str, options: Options, fragment: Option[FragmentContext
     drop_lf = ignore_leading_lf
     ignore_leading_lf = false
     scanned <- match pending {
-      Some(saved) => Ok({ ..saved, work }),
-      None() => read_token(data, index, if plaintext { "plaintext" } else if fragment_text != "" { fragment_text } else { text_name }, split_space, group_text, drop_lf, table, work, options, foreign: current_foreign, ignore_null: ignore_foreign_null, fragment_text: fragment_text != "")
+      Some(saved) => Ok(Scanned({ ..saved, work }, { ..input, work })),
+      None() => scan_token(data, index, if plaintext { "plaintext" } else if fragment_text != "" { fragment_text } else { text_name }, split_space, group_text, drop_lf, table, work, options, input, foreign: current_foreign, ignore_null: ignore_foreign_null, fragment_text: fragment_text != "")
     }
     pending = None()
-    mut token = scanned
+    input = scanned.input
+    mut token = scanned.token
     if options.strict && token.notes.issues.len() > 0 {
       issue = token.notes.issues[0]
       charge(token.work, issue.offset + 1, options, issue.offset) or problem { return Error(problem) }
@@ -2343,13 +2397,20 @@ pure parse_input(source: Str, options: Options, fragment: Option[FragmentContext
     // and ignored tokens. A non-character token ends the run, even if ignored
     // later by tree construction. Tokenizer diagnostics precede its flush.
     if !current_foreign && phase == InBody() && token.kind == Text() && token.text != "" && !token.eof &&
-      (table_target(current_parent_name) || (current_parent_name == "colgroup" && !whitespace(token.text))) {
-      initial <- append_text(Builder([], 0, token.work), token.text, options, input_start)
+      (table_target(current_parent_name) || (current_parent_name == "colgroup" && !whitespace(token.text) && token.text != bytes().push(0).decode_utf8())) {
+      first_null = token.text == bytes().push(0).decode_utf8()
+      initial <- append_text(Builder([], 0, token.work), if first_null { "" } else { token.text }, options, input_start)
       mut builder = initial
       mut notes = token.notes
+      if first_null {
+        noted <- notice(data, comments.Code.UnexpectedNullCharacter(), input_start, builder.work, notes, options)
+        notes = noted.notes; builder = { ..builder, work: noted.work }; input_start = token.end
+      }
       mut end = token.end
       while true {
-        next <- read_token(data, end, "", false, true, false, table, builder.work, options)
+        next_scanned <- scan_token(data, end, "", false, true, false, table, builder.work, options, input)
+        input = next_scanned.input
+        next = next_scanned.token
         if options.strict && next.notes.issues.len() > 0 {
           issue = next.notes.issues[0]
           charge(next.work, issue.offset + 1, options, issue.offset) or problem { return Error(problem) }
@@ -2360,6 +2421,12 @@ pure parse_input(source: Str, options: Options, fragment: Option[FragmentContext
         if next.kind != Text() || next.eof {
           pending = Some({ ..next, notes: Notes([], 0) })
           break
+        }
+        if next.text == bytes().push(0).decode_utf8() {
+          noted <- notice(data, comments.Code.UnexpectedNullCharacter(), end, builder.work, notes, options)
+          notes = noted.notes; builder = { ..builder, work: noted.work }; end = next.end
+          if builder.size == 0 { input_start = end }
+          continue
         }
         appended <- append_text(builder, next.text, options, end)
         builder = appended
@@ -2776,8 +2843,10 @@ pure parse_input(source: Str, options: Options, fragment: Option[FragmentContext
         // Structural closures leave formatting entries pending for later reconstruction.
         parent_name = nodes[parent_index].name
         starts_block = opening && block_start(token.name)
-        if token.kind == Text() && !white && !token.eof { frameset_ok = false }
-        if opening && token.name == "frameset" {
+        if token.kind == Text() && !white && !token.eof && token.text != bytes().push(0).decode_utf8() { frameset_ok = false }
+        if token.kind == Text() && token.text == bytes().push(0).decode_utf8() {
+          tree_issue = Some(comments.Code.UnexpectedNullCharacter()); discard = true
+        } else if opening && token.name == "frameset" {
           tree_issue = Some(comments.Code.UnexpectedStartTag())
           if !frameset_ok || templates.len() > 0 || open < 3 || stack[2] != body_index {
             discard = true

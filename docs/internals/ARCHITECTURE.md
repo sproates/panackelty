@@ -3082,3 +3082,18 @@ Final projection removes the synthetic HTML root, remaps parents/depths and emit
 internal allocation and projection consume existing resource budgets. Extraction
 shares the document walker and skips owned template contents. See the
 [fragment record](../roadmap/records/html-context-fragments.md).
+
+### HTML input diagnostic cursor
+
+Each raw tokenizer read advances a bounded UTF-8 input cursor through its read
+region, including diagnostic lookahead. Pending-token reuse does not rescan.
+Input errors merge before equal-offset tokenizer errors; retention caps do not
+stop counting. Standard comment-scanner intervals keep their existing diagnostic
+ownership. Strict tokenizer failures arbitrate with preceding input errors;
+resource failures retain precedence. Input bytes are preserved, so references
+and source-coordinate normalisation remain separate concerns.
+
+HTML data-state NUL is a singleton token. It reaches insertion-mode processing
+before body/table rules discard it, retaining head/frameset/after-body transitions
+and initial-newline semantics. See the
+[input recovery record](../roadmap/records/html-input-character-recovery.md).

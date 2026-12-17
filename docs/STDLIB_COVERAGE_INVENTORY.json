@@ -1690,6 +1690,25 @@
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
+      "path": "src/stdlib/internal/crawl/async.panack",
+      "module": "stdlib/internal/crawl/async",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        {
+          "name": "run",
+          "line": 8
+        }
+      ],
+      "imports": [],
+      "directTestConsumers": [
+        "tests/fixtures/crawl_worker/src/main.panack",
+        "tests/crawl_worker_http.sh",
+        "tests/unit/vm/worker_callable.c"
+      ],
+      "assertionReview": "Typed source invocation, async sink outcomes, deadlines and cancellation are exercised by focused HTTP and sanitizer tests; this is not a measured source-coverage session.",
+      "focusedBatch": "outside current development coverage collection"
+    },
+    {
       "path": "src/stdlib/internal/worker/async.panack",
       "module": "stdlib/internal/worker/async",
       "measurement": "unmeasured",

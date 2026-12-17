@@ -36,7 +36,9 @@ checks sink acknowledgement separately from handler completion, including a sele
 synchronous file backend. No component exposes a
 source task API or a completed crawler. The [single-page invocation owner](../roadmap/records/crawl-terminal-observations.md)
 retains initial stop observations and bounded sink diagnostics for the source
-report contract; the async source bridge remains unfinished.
+report contract. The [async source bridge](../roadmap/records/crawl-source-run.md)
+connects the local crawl package to this owner, with sequential async sink callbacks,
+explicit finalisation and cancellation that quiesces a sink before releasing its item.
 
 The development launcher and direct compiler emit only v10 for standalone
 sources and resolved applications. The launcher rejects a request for v9

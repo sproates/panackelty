@@ -698,6 +698,8 @@ pure value_native_specialisations(): [NativeSpecialisation] {
 
 pure worker_native_specialisations(): [NativeSpecialisation] {
   [
+    NativeSpecialisation("worker_crawl_run_async", "worker_crawl_run_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "run")], "async_service_only", "BUILTIN_CRAWL_RUN"),
     NativeSpecialisation("worker_send_value_async", "worker_send_value_async", 2, false, true, false, true,
       [NativeOwner("internal/worker/typed.panack", "send")], "async_service_only", "BUILTIN_WORKER_SEND"),
     NativeSpecialisation("worker_receive_value_async", "worker_receive_value_async", 1, false, true, false, true,

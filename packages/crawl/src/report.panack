@@ -1,4 +1,4 @@
-// Source-facing terminal report contract. Execution remains a native adapter gate.
+// Source-facing terminal report contract for one crawl invocation.
 pub enum HandlerOutcome { Completed, Failed(Str), Trapped(Str), Cancelled }
 pub enum StopReason { NoneRequested, Requested, Deadline, LimitReached, HandlerFailure, SinkFailure }
 pub enum SinkOutcome { Finalised, FinalisationFailed(Str), Unfinished }

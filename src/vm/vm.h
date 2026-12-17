@@ -128,6 +128,8 @@ bool vm_execution_poll_http(VMExecution *execution, unsigned max_wait_ms);
 bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms);
 /* Listening is a separate opt-in. Pump dispatches at most budget child steps;
  * stop closes admission then drains. Destroy cancels synchronously. */
+/* Explicit non-inherited grant for source crawl invocation. */
+bool vm_execution_enable_crawl(VMExecution *execution);
 bool vm_execution_enable_server(VMExecution *execution);
 bool vm_execution_pump_server(VMExecution *execution, size_t budget, unsigned max_wait_ms);
 bool vm_execution_stop_server(VMExecution *execution);

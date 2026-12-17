@@ -1,0 +1,11 @@
+// Internal single-page runtime bridge. Not a stable task or crawler API.
+pub record Limits { context_bytes: Nat, item_bytes: Nat, max_nodes: Nat, max_work: Nat, timeout_ms: Nat }
+pub record Summary {
+  handler: Nat, handler_detail: Str, stop: Nat,
+  accepted: Nat, acknowledged: Nat, rejected: Nat, failed: Nat, unknown: Nat,
+  sink_failed: Bool, sink_detail: Str
+}
+pub async run[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], context: C,
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[Summary,Str] {
+  await worker_crawl_run_async(handler, context, sink, finish, limits)
+}

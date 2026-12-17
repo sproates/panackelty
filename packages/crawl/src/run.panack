@@ -1,0 +1,27 @@
+import stdlib/internal/crawl/async as native
+import stdlib/internal/worker/typed as worker
+import "report.panack" as reports
+pub import stdlib/internal/crawl/async::{Limits}
+pub import "report.panack"::{Report}
+
+// One named handler and one item at a time. Sink Error means an uncertain write.
+pub async emit[I](output: WorkerEndpoint[I], item: I): Result[Unit,Str] {
+  await worker.send(output, item)
+}
+pub async run[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], context: C,
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[Report,Str] {
+  raw <- await native.run(handler, context, sink, finish, limits)
+  handler_outcome: reports.HandlerOutcome = if raw.handler == 0 { reports.HandlerOutcome.Completed() }
+    else if raw.handler == 1 { reports.HandlerOutcome.Failed(raw.handler_detail) }
+    else if raw.handler == 2 { reports.HandlerOutcome.Trapped(raw.handler_detail) } else { reports.HandlerOutcome.Cancelled() }
+  stop: reports.StopReason = if raw.stop == 0 { reports.StopReason.NoneRequested() }
+    else if raw.stop == 1 { reports.StopReason.Requested() } else if raw.stop == 2 { reports.StopReason.Deadline() }
+    else if raw.stop == 3 { reports.StopReason.LimitReached() }
+    else if raw.stop == 4 { reports.StopReason.HandlerFailure() } else { reports.StopReason.SinkFailure() }
+  sink_outcome: reports.SinkOutcome = if raw.sink_failed { reports.SinkOutcome.FinalisationFailed(raw.sink_detail) }
+    else { reports.SinkOutcome.Finalised() }
+  report <- reports.terminal(handler_outcome, stop,
+    reports.Delivery(raw.accepted, raw.acknowledged, raw.rejected, raw.failed, raw.unknown), sink_outcome)
+    or problem { return Error("invalid native crawl accounting") }
+  Ok(report)
+}

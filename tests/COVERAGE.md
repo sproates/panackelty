@@ -1,5 +1,9 @@
 # Specification coverage
 
+The source crawl bridge adds ordinary/saved invocation, async sink outcomes,
+finalisation, deadline and admission cases. Native embedding probes check grants,
+foreign completion rejection, sink HTTP cancellation and verifier mutations.
+
 The crawl HTTP-worker gate exercises real fetching/parsing through captured typed
 routes, native transport grants, denied/late/foreign grants, child non-inheritance
 and cancellation/deadline cleanup. Source/saved output and wrong-context rejection

@@ -27,8 +27,10 @@
 #include "verify.h"
 #include "vm.h"
 #include "schema.h"
+#include "crawl_run.h"
 
 #include <stdlib.h>
+#include <time.h>
 #include <string.h>
 #ifndef __wasi__
 #include <signal.h>
@@ -76,7 +78,8 @@ struct VMExecution {
     VMExecutionStatus status;
     Value *result;
     size_t exit_status;
-    bool running, embedded;
+    bool running, embedded, crawl_enabled;
+    VMCrawlRun *crawl;
     VMHostCall host_call;
     VMServiceWait print_wait, read_wait;
     bool waiting_read, fake_fail, network_enabled, server_read_enabled;
@@ -1129,6 +1132,26 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         }
         return NULL;
     }
+    if (entry->dispatch == BUILTIN_CRAWL_RUN) {
+        if (!await_result || (execution->embedded && !execution->crawl_enabled)) {
+            vm->error = "VM trap: crawl service is unavailable";
+            return NULL;
+        }
+        const char *error = NULL;
+        execution->crawl = vm_crawl_run_create(vm, arguments, await_result,
+            !execution->embedded || execution->network_enabled,
+            !execution->embedded || execution->filesystem_enabled,
+            !execution->embedded || execution->console_enabled, &error);
+        if (!execution->crawl) {
+            Value *problem = value_data(V_STR, (const uint8_t *)error, strlen(error)), *result = NULL;
+            if (!problem || vm_schema_variant_create(await_result, 1, &problem, 1, &result) != SCHEMA_OK)
+                vm->error = "native VM out of memory";
+            release(problem);
+            return result;
+        }
+        execution->status = VM_WAITING;
+        return NULL;
+    }
     if (entry->dispatch == BUILTIN_WORKER_SEND || entry->dispatch == BUILTIN_WORKER_RECEIVE) {
         bool send = entry->dispatch == BUILTIN_WORKER_SEND;
         VMWorkerOperation operation = send ? VM_WORKER_SEND : VM_WORKER_RECEIVE;
@@ -2154,7 +2177,7 @@ VMExecution *vm_execution_create_typed_pending(VM *vm, Function *function, Value
 bool vm_execution_complete_print(VMExecution *execution, const char *error)
 {
     if (execution->running || execution->status != VM_WAITING || execution->waiting_read ||
-        execution->worker_operation || execution->server || execution->http_waiting ||
+        execution->worker_operation || execution->server || execution->crawl || execution->http_waiting ||
         execution->console_write || execution->console_read || execution->root_read ||
         execution->process || execution->sleeping || execution->state_waiting) {
         return false;
@@ -2198,6 +2221,7 @@ bool vm_execution_destroy(VMExecution *execution)
     if (execution->running) {
         return false;
     }
+    vm_crawl_run_destroy(execution->crawl);
     tcp_exchange_destroy(execution->tcp);
     http_stream_read_cancel(execution->http_read);
     http_transport_destroy(execution->http);
@@ -2258,6 +2282,14 @@ Value *execute(VM *vm, Function *function, Value **arguments)
             VMExecutionStatus status = vm_execution_advance(&execution, active ? 1024 : SIZE_MAX);
             if (status == VM_YIELDED) continue;
             if ((status == VM_COMPLETED || status == VM_EXITED) && owns_runtime && http_runtime_active(&runtime)) continue;
+            if (status == VM_WAITING && execution.crawl) {
+                vm_execution_poll_network(&execution, 0);
+                if (!active && vm_crawl_run_idle(execution.crawl)) {
+                    struct timespec pause = {0, 1000000};
+                    nanosleep(&pause, NULL);
+                }
+                continue;
+            }
             if (status == VM_WAITING && execution.http_waiting) continue;
             if (status == VM_WAITING && execution.state_waiting) {
                 if (!active) { vm->error = "VM trap: State owner has no active scheduler"; break; }
@@ -2308,6 +2340,7 @@ Value *execute(VM *vm, Function *function, Value **arguments)
         http_runtime_destroy(&runtime);
         vm->http_runtime = NULL;
     }
+    vm_crawl_run_destroy(execution.crawl);
     tcp_exchange_destroy(execution.tcp);
     http_stream_read_cancel(execution.http_read);
     http_transport_destroy(execution.http);
@@ -2630,6 +2663,21 @@ bool vm_execution_poll_filesystem(VMExecution *execution)
 
 bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms)
 {
+    if (execution->crawl) {
+        if (execution->running || execution->status != VM_WAITING) return false;
+        if (!vm_crawl_run_poll(execution->crawl)) return true;
+        const char *error = vm_crawl_run_error(execution->crawl);
+        Value *result = error ? NULL : retain(vm_crawl_run_result(execution->crawl));
+        vm_crawl_run_destroy(execution->crawl);
+        execution->crawl = NULL;
+        if (error) execution->vm->error = error;
+        else if (!result || !stack_push(&execution->frames[execution->frame_count - 1], result))
+            execution->vm->error = "native VM out of memory";
+        execution->status = execution->vm->error ? VM_TRAPPED : VM_YIELDED;
+        if (execution->vm->error) { vm_coverage_terminal(execution->vm->coverage, 2); frames_clear(execution); }
+        else coverage_complete_pending(execution);
+        return true;
+    }
     if (execution->state_waiting) {
         if (execution->running || execution->status != VM_WAITING) return false;
         if (execution->state_waiting->as.state.reservation) return true;
@@ -2702,6 +2750,13 @@ bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms)
 
 /* Server pumping is separate from socket-only TCP polling because it dispatches
  * bounded child bytecode. No nested synchronous interpreter is used. */
+bool vm_execution_enable_crawl(VMExecution *execution)
+{
+    if (!execution || execution->running || execution->status != VM_YIELDED) return false;
+    execution->crawl_enabled = true;
+    return true;
+}
+
 bool vm_execution_enable_server(VMExecution *execution)
 {
     if (execution->running || execution->status != VM_YIELDED) {

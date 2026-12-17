@@ -16,6 +16,7 @@ test('the reviewed manifest accounts for every tracked production source', () =>
   assert.deepEqual(inventory.modules.map(entry => entry.path).sort(),
     tracked.filter(file => file.startsWith('src/stdlib/')), 'Stdlib inventory differs from tracked modules');
   assert.deepEqual(validateManifest(manifest, tracked).unmeasured.map(entry => entry.path), [
+    'src/stdlib/internal/crawl/async.panack',
     'src/stdlib/internal/worker/async.panack',
     'src/stdlib/internal/worker/typed.panack',
     'src/stdlib/runtime/bytecode.panack',

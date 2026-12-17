@@ -1,3 +1,4 @@
+import crawl/run as crawl
 import crawl/report as reports
 import stdlib/internal/worker/typed as worker
 import http/client/async as http
@@ -47,6 +48,7 @@ async main(): Unit {
   if report_checks.len() != 22 { await host.exit(2) }
   for passed in report_checks { if !passed { await host.exit(2) } }
   arguments = await host.arguments()
+  if !await source_run_cases(arguments[0]) { await host.exit(3) }
   for job in jobs(arguments[0]) {
     item <- await job.call() or problem {
       reported = await console.write_error_line(problem)
@@ -155,4 +157,59 @@ pure report_contract_cases(): [Bool] {
     checks = checks.append(!reports.complete(value))
   }
   checks
+}
+
+async sink_ok(item: Item): Result[Unit,Str] { Ok(()) }
+async sink_unknown(item: Item): Result[Unit,Str] { Error("write acknowledgement lost") }
+async sink_finish(): Result[Unit,Str] { Ok(()) }
+async sink_finish_fail(): Result[Unit,Str] { Error("flush failed") }
+async crawl_spin(context: Listing, output: WorkerEndpoint[Item]): Result[Unit,Str] {
+  mut n: Nat = 0
+  while n < 1000000000 { n += 1 }
+  Ok(())
+}
+async source_run_cases(url: Str): Bool {
+  limits = crawl.Limits(65536, 65536, 128, 4096, 2000)
+  expected = "source"
+  captured_sink = async (item: Item): Result[Unit,Str] => if item.key == expected { Ok(()) } else { Error("wrong captured sink") }
+  good <- await crawl.run(@crawl_listing, Listing(url, "source"), captured_sink, @sink_finish, limits) or problem { return false }
+  if !reports.complete(good) || reports.delivery(good).acknowledged != 1 { return false }
+  uncertain <- await crawl.run(@crawl_listing, Listing(url, "uncertain"), @sink_unknown, @sink_finish, limits) or problem { return false }
+  if reports.complete(uncertain) || reports.delivery(uncertain).unknown != 1 { return false }
+  sink_stopped = reports.stop_reason(uncertain) == reports.StopReason.SinkFailure()
+  if !sink_stopped { return false }
+  finalised <- await crawl.run(@crawl_listing, Listing(url, "flush"), @sink_ok, @sink_finish_fail, limits) or problem { return false }
+  if reports.complete(finalised) || reports.delivery(finalised).acknowledged != 1 { return false }
+  flush_failed = match reports.sink(finalised) { reports.SinkOutcome.FinalisationFailed(problem) => problem == "flush failed", reports.SinkOutcome.Finalised() => false, reports.SinkOutcome.Unfinished() => false }
+  if !flush_failed { return false }
+  expired <- await crawl.run(@crawl_spin, Listing(url, "deadline"), @sink_ok, @sink_finish,
+    crawl.Limits(65536,65536,128,4096,1)) or problem { return false }
+  deadline = reports.stop_reason(expired) == reports.StopReason.Deadline()
+  if !deadline || reports.complete(expired) { return false }
+  final_deadline <- await crawl.run(@crawl_empty, Listing(url, "final deadline"), @sink_ok, @sink_finish_spin,
+    crawl.Limits(65536,65536,128,4096,10)) or problem { return false }
+  if reports.complete(final_deadline) || reports.stop_reason(final_deadline) != reports.StopReason.SinkFailure() { return false }
+  if reports.sink(final_deadline) != reports.SinkOutcome.FinalisationFailed("sink finalisation deadline expired") { return false }
+  rejected = await crawl.run(@crawl_listing, Listing(url, "limit"), @sink_ok, @sink_finish,
+    crawl.Limits(1,65536,128,4096,2000))
+  match rejected { Error(problem) => true, Ok(report) => false }
+}
+
+async crawl_cancel_emit(context: Listing, output: WorkerEndpoint[Item]): Result[Unit,Str] {
+  await crawl.emit(output, Item("cancel", context.url))
+}
+async sink_fetch(item: Item): Result[Unit,Str] {
+  text <- await title(item.text)
+  Ok(())
+}
+async source_cancel(url: Str): Result[reports.Report,Str] {
+  await crawl.run(@crawl_cancel_emit, Listing(url, "cancel"), @sink_fetch, @sink_finish,
+    crawl.Limits(65536,65536,128,4096,2000))
+}
+
+async crawl_empty(context: Listing, output: WorkerEndpoint[Item]): Result[Unit,Str] { Ok(()) }
+async sink_finish_spin(): Result[Unit,Str] {
+  mut n: Nat = 0
+  while n < 1000000000 { n += 1 }
+  Ok(())
 }

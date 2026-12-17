@@ -1,6 +1,7 @@
 # HTML navigation and selectors
 
-RM#191 / GI#789. Internal implementation, pending validation and integration.
+RM#191 / GI#789. Internal implementation; delivery takes effect on validated
+integration of [PR #869](https://github.com/sproates/panackelty/pull/869).
 
 Parsed documents and fragments can now be queried for elements and text rather
 than being limited to the original title/link extraction example. The internal
@@ -71,7 +72,10 @@ child/descendant backtracking, templates, namespaces/case, recovered trees,
 malformed selectors/trees, resource limits and repeatability after failure.
 The complete `examples/html/query_saved_page` program reads a local file and
 accepts a selector, with source and saved-bytecode output/error-path checks.
-Final validation and review evidence will be recorded before integration.
+Final validation and exact-head acceptance are recorded in
+[PR #869](https://github.com/sproates/panackelty/pull/869). The local focused
+session is retained under `build/html-query-final/coverage`; it is not a
+published whole-project coverage claim.
 
 The parser itself is unchanged. Queries add work only when invoked; independent
 compiler inputs and bootstrap artifacts remain unchanged. Public handles,

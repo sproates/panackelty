@@ -57,3 +57,5 @@ for operation in field constructor; do
   test ! -e "$work/private.bc"
 done
 printf '%s\n' 'HTML public handles: source/saved values, privacy, ownership, complete product extraction and error paths passed.'
+
+sh tests/html_recovered_preparation.sh

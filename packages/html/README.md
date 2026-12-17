@@ -44,6 +44,8 @@ The complete examples are `examples/html/extract_products` and
 `examples/html/extract_by_id` in the checkout or native archive.
 
 Resource exhaustion and unsupported parsing behaviour return explicit errors.
-Larger recovered pages can still exceed preparation limits. Package availability
+Complete extraction is tested for recovered table fragments of 512 and 1,024
+rows within the defaults; other shapes and larger inputs can still exhaust limits.
+Package availability
 does not establish complete HTML conformance or comparative acceptance against
 Beautiful Soup/Scrapy. Crawling remains separate work.

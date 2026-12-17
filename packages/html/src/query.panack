@@ -169,6 +169,19 @@ pure order_tree(nodes: [html.Node], scope: Nat, options: Options): Result[Order,
   }
   if natural { return Ok(Order([], scope, work)) }
   if nodes.len() > options.storage { return Error(fail(StorageLimit(), 0, "tree order storage limit")) }
+  if nodes.len() <= 1024 { return small_order(nodes, scope, work, options) }
+  linked <- order_links(nodes, work, options.work)
+  result <- ordered(nodes, linked.links, 0, nodes.len(), linked.work, options.work)
+  if result.next != None() { return Error(fail(InvalidTree(), 0, "excess tree order")) }
+  scanned <- charge(result.work, nodes.len(), options.work, WorkLimit())
+  mut start: Nat = 0
+  for position in 0..result.indices.len() { if result.indices[position] == scope { start = position; break } }
+  Ok(Order(result.indices, start, scanned))
+}
+// The fixed small-tree path avoids paged-structure overhead. Its quadratic
+// work is explicitly charged and bounded to at most 1,024 nodes.
+pure small_order(nodes: [html.Node], scope: Nat, used: Nat, options: Options): Result[Order, Problem] {
+  mut work = used
   mut first: Map[Nat, Nat] = map()
   mut sibling: Map[Nat, Nat] = map()
   mut remaining = nodes.len()
@@ -199,6 +212,133 @@ pure order_tree(nodes: [html.Node], scope: Nat, options: Options): Result[Order,
   }
   Ok(Order(indices, start, work))
 }
+// Recover preorder with first-child/next-sibling indices and balanced output. All
+// structures are constructor-origin and bounded by the validated node count.
+record Linked { table: slots.Table, work: Nat }
+record Cursor { next: Option[Nat], work: Nat }
+record Ordered { indices: [Nat], next: Option[Nat], work: Nat }
+record OrderLinks { first: Positions, next: Positions, width: Nat }
+record OrderLinked { links: OrderLinks, work: Nat }
+pure order_links(nodes: [html.Node], used: Nat, limit: Nat): Result[OrderLinked, Problem] {
+  mut width: Nat = 32
+  mut work = used
+  while width < nodes.len() { grown <- charge(work, 1, limit, WorkLimit()); work = grown; width *= 32 }
+  mut first = NoPositions()
+  mut next = NoPositions()
+  mut remaining = nodes.len()
+  while remaining > 1 {
+    remaining -= 1
+    parent = nodes[remaining].parent ?? 0
+    previous <- position_find(first, width, parent, work, limit)
+    work = previous.work
+    Some(value) <- previous.value {
+      changed <- position_put(next, width, remaining, value, work, limit)
+      next = changed.root
+      work = changed.work
+    }
+    changed <- position_put(first, width, parent, remaining, work, limit)
+    first = changed.root
+    work = changed.work
+  }
+  Ok(OrderLinked(OrderLinks(first, next, width), work))
+}
+pure following(nodes: [html.Node], links: OrderLinks, current: Nat, used: Nat, limit: Nat): Result[Cursor, Problem] {
+  child <- position_find(links.first, links.width, current, used, limit)
+  if child.value != None() { return Ok(Cursor(child.value, child.work)) }
+  mut index = current
+  mut work = child.work
+  while index > 0 {
+    sibling <- position_find(links.next, links.width, index, work, limit)
+    work = sibling.work
+    if sibling.value != None() { return Ok(Cursor(sibling.value, work)) }
+    index = nodes[index].parent ?? 0
+  }
+  Ok(Cursor(None(), work))
+}
+pure ordered(nodes: [html.Node], links: OrderLinks, current: Nat, count: Nat, used: Nat, limit: Nat): Result[Ordered, Problem] {
+  entered <- charge(used, 1, limit, WorkLimit())
+  if count == 1 {
+    cursor <- following(nodes, links, current, entered, limit)
+    return Ok(Ordered([current], cursor.next, cursor.work))
+  }
+  half = count.divide(2)
+  left <- ordered(nodes, links, current, half, entered, limit)
+  next = match left.next { Some(value) => value, None() => { return Error(fail(InvalidTree(), current, "incomplete tree order")) } }
+  right <- ordered(nodes, links, next, (count / 1 - half).nat(), left.work, limit)
+  copied <- charge(right.work, count * 3, limit, WorkLimit())
+  Ok(Ordered(left.indices.concat(right.indices), right.next, copied))
+}
+
+// Original-to-canonical indices use bounded 32-way pages, not a growing map.
+enum Positions { NoPositions, PositionPage(Map[Nat, Nat]), PositionBranch(Map[Nat, Positions]) }
+record Positioned { root: Positions, work: Nat }
+record Position { value: Nat, work: Nat }
+pure position_put(root: Positions, width: Nat, index: Nat, value: Nat, used: Nat, limit: Nat): Result[Positioned, Problem] {
+  entered <- charge(used, 2, limit, WorkLimit())
+  if width == 32 {
+    values: Map[Nat, Nat] = match root { PositionPage(items) => items, NoPositions() => map(), PositionBranch(items) => { return Error(fail(InvalidTree(), index, "invalid position page")) } }
+    copied <- charge(entered, 10 * (values.len() + 1), limit, WorkLimit())
+    return Ok(Positioned(PositionPage(values.put(index, value)), copied))
+  }
+  children: Map[Nat, Positions] = match root { PositionBranch(items) => items, NoPositions() => map(), PositionPage(items) => { return Error(fail(InvalidTree(), index, "invalid position branch")) } }
+  searched <- charge(entered, 2 * children.len(), limit, WorkLimit())
+  half = width.divide(32)
+  key = index.divide(half)
+  previous = if children.has(key) { children.get(key) } else { NoPositions() }
+  child <- position_put(previous, half, index % half, value, searched, limit)
+  copied <- charge(child.work, 10 * (children.len() + 1), limit, WorkLimit())
+  Ok(Positioned(PositionBranch(children.put(key, child.root)), copied))
+}
+record FoundPosition { value: Option[Nat], work: Nat }
+pure position_find(root: Positions, width: Nat, index: Nat, used: Nat, limit: Nat): Result[FoundPosition, Problem] {
+  entered <- charge(used, 2, limit, WorkLimit())
+  match root {
+    PositionPage(items) => {
+      searched <- charge(entered, 2 * items.len(), limit, WorkLimit())
+      if width != 32 { return Error(fail(InvalidTree(), index, "invalid position page")) }
+      Ok(FoundPosition(if items.has(index) { Some(items.get(index)) } else { None() }, searched))
+    },
+    PositionBranch(items) => {
+      searched <- charge(entered, 2 * items.len(), limit, WorkLimit())
+      half = width.divide(32)
+      if half == 0 { return Error(fail(InvalidTree(), index, "invalid position branch")) }
+      if !items.has(index.divide(half)) { return Ok(FoundPosition(None(), searched)) }
+      position_find(items.get(index.divide(half)), half, index % half, searched, limit)
+    },
+    NoPositions() => Ok(FoundPosition(None(), entered))
+  }
+}
+pure position_get(root: Positions, width: Nat, index: Nat, used: Nat, limit: Nat): Result[Position, Problem] {
+  found <- position_find(root, width, index, used, limit)
+  match found.value {
+    Some(value) => Ok(Position(value, found.work)),
+    None() => Error(fail(InvalidTree(), index, "parent missing from canonical order"))
+  }
+}
+record Canonical { nodes: [html.Node], positions: Positions, work: Nat }
+pure canonical_nodes(nodes: [html.Node], order: Order, begin: Nat, count: Nat, positions: Positions, width: Nat, used: Nat, limit: Nat): Result[Canonical, Problem] {
+  entered <- charge(used, 1, limit, WorkLimit())
+  if count == 1 {
+    index = order.indices[begin]
+    node = nodes[index]
+    mut work = entered
+    mut parent: Option[Nat] = None()
+    Some(original) <- node.parent {
+      found <- position_get(positions, width, original, work, limit)
+      parent = Some(found.value)
+      work = found.work
+    }
+    mapped <- position_put(positions, width, index, begin, work, limit)
+    return Ok(Canonical([{ ..node, parent }], mapped.root, mapped.work))
+  }
+  half = count.divide(2)
+  left <- canonical_nodes(nodes, order, begin, half, positions, width, entered, limit)
+  right <- canonical_nodes(nodes, order, begin + half, (count / 1 - half).nat(), left.positions, width, left.work, limit)
+  copied <- charge(right.work, count * 3, limit, WorkLimit())
+  Ok(Canonical(left.nodes.concat(right.nodes), right.positions, copied))
+}
+
+
 record Matched { value: Bool, work: Nat }
 pure equal_name(actual: Str, wanted: Str, insensitive: Bool): Bool {
   if !insensitive { return actual == wanted }
@@ -417,25 +557,41 @@ pub pure prepare(nodes: [html.Node], options: Options, mode: html.DocumentMode =
   mut work = order.work
   mut canonical = nodes
   if order.indices.len() > 0 {
-    canonical = []
-    mut positions: Map[Nat, Nat] = map()
-    for position in 0..nodes.len() {
-      index = node_at(order, position)
-      copied <- charge(work, 10 * (positions.len() + 1) + canonical.len() + 1, options.work, WorkLimit())
-      work = copied
-      node = nodes[index]
-      parent = match node.parent {
-        Some(value) => {
-          if !positions.has(value) { return Error(fail(InvalidTree(), index, "parent missing from canonical order")) }
-          Some(positions.get(value))
-        },
-        None() => None()
+    if nodes.len() <= 1024 {
+      canonical = []
+      mut positions: Map[Nat, Nat] = map()
+      for position in 0..nodes.len() {
+        index = node_at(order, position)
+        copied <- charge(work, 10 * (positions.len() + 1) + canonical.len() + 1, options.work, WorkLimit())
+        work = copied
+        node = nodes[index]
+        parent = match node.parent {
+          Some(value) => {
+            if !positions.has(value) { return Error(fail(InvalidTree(), index, "parent missing from canonical order")) }
+            Some(positions.get(value))
+          },
+          None() => None()
+        }
+        canonical = canonical.append({ ..node, parent })
+        positions = positions.put(index, position)
       }
-      canonical = canonical.append({ ..node, parent })
-      positions = positions.put(index, position)
+    } else {
+      mut width: Nat = 32
+      while width < nodes.len() {
+        grown <- charge(work, 1, options.work, WorkLimit()); work = grown
+        width *= 32
+      }
+      result <- canonical_nodes(nodes, order, 0, nodes.len(), NoPositions(), width, work, options.work)
+      canonical = result.nodes
+      work = result.work
     }
   }
+  linked <- link_tree(canonical, work, options)
+  Ok(Prepared(PreparedTree(canonical, linked.table, mode), linked.work))
+}
 
+pure link_tree(canonical: [html.Node], used: Nat, options: Options): Result[Linked, Problem] {
+  mut work = used
   mut links = slots.empty()
   for index in 0..canonical.len() {
     added <- slots.append(links, slots.detached(), work, options.work, options.storage) or problem {
@@ -464,7 +620,7 @@ pub pure prepare(nodes: [html.Node], options: Options, mode: html.DocumentMode =
       work = changed.work
     }
   }
-  Ok(Prepared(PreparedTree(canonical, links, mode), work))
+  Ok(Linked(links, work))
 }
 
 pure preparation_error(problem: slots.Problem, index: Nat): Problem {

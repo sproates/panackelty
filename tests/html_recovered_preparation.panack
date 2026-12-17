@@ -1,0 +1,124 @@
+import project/packages/html/src/html as html
+import project/packages/html/src/document as parser
+import project/packages/html/src/query as query
+pub import stdlib/testing as testing
+import stdlib/host as host
+
+pure one_less(value: Nat): Nat { if value > 0 { value - 1 } else { 0 } }
+
+pure context(name: Str = "tbody"): html.FragmentContext {
+  html.FragmentContext(html.Namespace.Html(), name, [], html.DocumentMode.NoQuirks(), false)
+}
+pure source(count: Nat, templates: Bool = false): Str {
+  mut value = ""
+  for index in 0..count {
+    value += "<tr>outside<td data-row='${index}'><b>${index}</b>"
+    if templates { value += "<template><i>hidden</i></template>" }
+  }
+  value
+}
+pure large_pages(): Bool {
+  for count in [512, 1024] {
+    document <- html.parse_fragment(source(count), context()) or problem { return false }
+    cells <- document.select("td") or problem { return false }
+    if cells.len() != count { return false }
+    for index in 0..count {
+      value <- cells[index].text() or problem { return false }
+      if value != "${index}" || cells[index].attribute("data-row") != Some("${index}") { return false }
+      Some(parent) <- cells[index].parent() {
+        Some(row) <- parent.as_element() { if row.name() != "tr" { return false } } or { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+pure template_case(count: Nat): Bool {
+  document <- html.parse_fragment(source(count, true), context()) or problem { return false }
+  cells <- document.select("td") or problem { return false }
+  hidden <- document.select("i") or problem { return false }
+  if cells.len() != count || hidden.len() != 0 { return false }
+  for index in 0..cells.len() {
+    value <- cells[index].text() or problem { return false }
+    if value != "${index}" { return false }
+    children <- cells[index].element_children() or problem { return false }
+    if children.len() != 2 || children[1].name() != "template" { return false }
+    Some(content) <- children[1].template_content() {
+      text <- content.text() or problem { return false }
+      if text != "hidden" || content.as_node().parent() != None() { return false }
+    } or { return false }
+  }
+  true
+}
+pure bounds_case(count: Nat): Bool {
+  raw <- parser.parse_fragment(source(count, true), context(), html.options()) or problem { return false }
+  if count == 129 && raw.nodes.len() <= 1024 { return false }
+  result <- query.prepare(raw.nodes, query.defaults(), raw.mode) or problem { return false }
+  exact = { ..query.defaults(), work: result.work, storage: raw.nodes.len() }
+  repeated <- query.prepare(raw.nodes, exact, raw.mode) or problem { return false }
+  if repeated != result || result.work == 0 || raw.nodes.len() == 0 { return false }
+  Error(work) <- query.prepare(raw.nodes, { ..exact, work: one_less(result.work) }, raw.mode) {
+    if work.code != query.Code.WorkLimit() { return false }
+  } or { return false }
+  Error(storage) <- query.prepare(raw.nodes, { ..exact, storage: one_less(raw.nodes.len()) }, raw.mode) {
+    if storage.code != query.Code.StorageLimit() { return false }
+  } or { return false }
+  total = raw.work + result.work
+  public <- html.parse_fragment(source(count, true), context(), { ..html.options(), work: total }) or problem { return false }
+  Error(problem) <- html.parse_fragment(source(count, true), context(), { ..html.options(), work: one_less(total) }) {
+    return problem.kind == html.Problem.WorkLimit()
+  }
+  false
+}
+pure template_order(): Bool { template_case(33) && template_case(129) }
+pure exact_bounds(): Bool { bounds_case(33) && bounds_case(129) }
+
+// Breadth-first synthetic arenas have an independent, simple preorder oracle.
+pure breadth_first(): Bool {
+  sample <- parser.parse_fragment("<section><p>x</p></section>", context("div"), html.options()) or problem { return false }
+  for count in [2, 10, 11, 31, 32, 33, 341, 342] {
+    mut nodes = [sample.nodes[0]]
+    for index in 0..count { nodes = nodes.append({ ..sample.nodes[1], name: "section${index}" }) }
+    for index in 0..count { nodes = nodes.append({ ..sample.nodes[2], parent: Some(index + 1), name: "p${index}" }) }
+    for index in 0..count { nodes = nodes.append({ ..sample.nodes[3], parent: Some(count + index + 1), text: "text${index}" }) }
+    prepared <- query.prepare(nodes, query.defaults()) or problem { return false }
+    if prepared.tree.nodes.len() != count * 3 + 1 { return false }
+    for index in 0..count {
+      base = index * 3 + 1
+      section = prepared.tree.nodes[base]
+      paragraph = prepared.tree.nodes[base + 1]
+      text = prepared.tree.nodes[base + 2]
+      if section.name != "section${index}" || section.parent != Some(0) ||
+        paragraph.name != "p${index}" || paragraph.parent != Some(base) ||
+        text.text != "text${index}" || text.parent != Some(base + 1) { return false }
+    }
+    selected <- query.select(nodes, 0, "*", query.defaults()) or problem { return false }
+    if selected.indices.len() != count * 2 { return false }
+    for index in 0..count {
+      if selected.indices[index * 2] != index + 1 || selected.indices[index * 2 + 1] != count + index + 1 { return false }
+    }
+  }
+  true
+}
+pure deep_order(): Bool {
+  sample <- parser.parse_fragment("<section><p>x</p></section>", context("div"), html.options()) or problem { return false }
+  mut nodes = [sample.nodes[0], sample.nodes[1], { ..sample.nodes[1], name: "aside" }]
+  for index in 0..1100 {
+    parent = if index == 0 { 1 } else { index + 2 }
+    nodes = nodes.append({ ..sample.nodes[2], parent: Some(parent), depth: index + 2 })
+  }
+  prepared <- query.prepare(nodes, { ..query.defaults(), work: html.options().work }) or problem { return false }
+  if prepared.tree.nodes.len() != 1103 || prepared.tree.nodes[1102].name != "aside" || prepared.tree.nodes[1102].parent != Some(0) { return false }
+  for index in 0..1100 {
+    node = prepared.tree.nodes[index + 2]
+    if node.name != "p" || node.depth != index + 2 || node.parent != Some(index + 1) { return false }
+  }
+  true
+}
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("large recovered pages extract complete rows within defaults", large_pages(), "recovered capacity"),
+   testing.expect("reordered template contents retain isolation and ownership", template_order(), "templates"),
+   testing.expect("recovered preparation obeys exact work and storage limits", exact_bounds(), "limits"),
+   testing.expect("paged canonical order matches independent breadth-first oracle", breadth_first(), "canonical order"),
+   testing.expect("deep reordered arenas avoid document-depth recursion", deep_order(), "deep order")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

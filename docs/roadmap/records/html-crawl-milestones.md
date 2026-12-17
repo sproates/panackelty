@@ -11,7 +11,7 @@ comparative acceptance remain unfinished.
 
 | Area | Delivered capability | Remaining work |
 | --- | --- | --- |
-| Architecture and foundations | Separate parser/crawler design; accepted general concurrency foundation; bounded internal node arena and ordered tree repair; opaque public representation | Public packaging; validate the design through complete applications |
+| Architecture and foundations | Separate parser/crawler design; accepted general concurrency foundation; bounded internal node arena and ordered tree repair; opaque public representation | Validate the design through complete applications |
 | Document parsing | Named/numeric references, attributes, text/script modes, doctypes/document modes, implied wrappers, scoped end recovery, formatting/adoption, tables/fostering, forms, selects, ruby, noscript, inert processing instructions, frameset documents, context-aware fragments and input-character recovery | Broader corpus/conformance acceptance |
 | Template contents | Separately owned fragments, nested/table recovery, form/formatting isolation and extraction exclusion; [parser evidence](html-template-content.md) and opaque fragment views in the [handles batch](html-public-handles.md) | DOM patching; no shadow-root instantiation |
 | Embedded SVG and MathML | Namespaces, integration points, foreign end/start recovery, adjusted names/attributes and CDATA; delivered on validated merge of [PR #863](https://github.com/sproates/panackelty/pull/863) | General conformance and comparative acceptance; no release claim until published |
@@ -30,8 +30,9 @@ interpolation. The package batch moves the canonical component into `packages/ht
 exports `html/document` and validates installed consumers. Crawling remains undelivered; checkout APIs do not imply public-package
 or crawler acceptance.
 
-The [package record](html-package.md) records the current
-batch and evidence. Earlier implemented behaviour is documented in the
+The current batch is [recovered-page preparation](html-recovered-preparation.md),
+closing the default-budget rejection of larger recovered table fragments.
+The [package record](html-package.md) retains installed-consumer evidence. Earlier implemented behaviour is documented in the
 [component contract](../../../packages/html/src/README.md), including links to its delivery
 records. [GI#789](https://github.com/sproates/panackelty/issues/789) remains open.
 The existing large-foster work-budget breach and comparative performance

@@ -3127,7 +3127,10 @@ Handles share the prepared tree; diagnostics remain outside element equality.
 Selectors and text reuse prepared order without repeated whole-tree validation.
 Balanced concatenation constructs result arrays with explicit copy-work and peak
 storage allowances. The [delivery record](../roadmap/records/html-public-handles.md)
-documents ownership tests and the bounded quadratic recovered-order fallback.
+documents ownership tests. [Recovered-page preparation](../roadmap/records/html-recovered-preparation.md)
+uses paged adjacency and original-to-canonical indices with balanced output
+assembly above 1,024 nodes, retaining a bounded flat-map fast path for smaller
+trees. Nominal order values avoid repeated scalar-array argument validation.
 
 ### Internal HTML query engine
 

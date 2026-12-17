@@ -133,6 +133,12 @@ and 0/100 whole-area acceptance remain unchanged; no release allocation is impli
 
 ## Nightly reliability
 
+The [Ubuntu dependency isolation repair](roadmap/records/ci-ubuntu-dependency-isolation.md)
+addresses a separate, confirmed Linux setup failure: an unrelated runner package
+feed returned HTTP 403 before fuzzing began. All Linux dependency setup now uses
+isolated signed Ubuntu sources, fresh indexes and bounded acquisition retries.
+
+
 The [nightly investigation](roadmap/records/nightly-launch-resilience.md) separates
 four intermittent macOS launch failures from one transient installer HTTP 500.
 [PR #824](https://github.com/sproates/panackelty/pull/824) adds bounded download

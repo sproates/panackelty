@@ -23,11 +23,15 @@ jobs:
       - run: node --test tests/source_coverage/reader.test.cjs tests/source_coverage/cache.test.cjs tests/source_coverage/hosted.test.cjs tests/source_coverage/manifest.test.cjs tests/source_coverage/policy.test.cjs tests/source_coverage/route.test.cjs tests/source_coverage/release_gate.test.cjs
 
   workflow_validation:
-    name: Workflow configuration validation
+    name: Workflow configuration validation (${{ matrix.runner }})
     needs: changes
     if: needs.changes.result == 'success' && needs.changes.outputs.route == 'workflow' && !cancelled()
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Validate workflow YAML syntax and structure
@@ -36,6 +40,17 @@ jobs:
         run: sh tests/unit/harness/layout.sh
       - name: Run CI routing contracts
         run: node --test tests/source_coverage/route.test.cjs
+      - name: Test isolated dependency installer contracts
+        run: bash tests/ci_apt.sh
+      - name: Verify Ubuntu installation with an unrelated feed outage
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          broken=/etc/apt/sources.list.d/panack-ci-outage-test.list
+          trap 'sudo rm -f "$broken"' EXIT
+          printf 'deb https://127.0.0.1:9/unavailable unused main\n' | sudo tee "$broken" > /dev/null
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+          dpkg-query -W libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Test artifact network diagnostics
         run: node --test .github/actions/artifact-network/index.test.cjs
 
@@ -105,10 +120,10 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux' && needs.changes.result == 'success' && needs.changes.outputs.route == 'full' && !cancelled()
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
       - name: Validate and package with an isolated command environment
         if: needs.changes.result == 'success' && needs.changes.outputs.route == 'full' && !cancelled()
@@ -191,9 +206,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Run bounded compiler and runtime smoke
         run: make check-no-interpreter CI_SUITE=next-smoke
 
@@ -217,10 +232,10 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
       - name: Run project checks
         if: contains(fromJSON('["compiler", "runtime"]'), matrix.suite)

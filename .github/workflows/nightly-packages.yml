@@ -84,10 +84,10 @@ jobs:
         run: sh .nightly-ci/scripts/nightly_source.sh verify "$EXPECTED_SOURCE" >> "$GITHUB_OUTPUT"
 
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash .nightly-ci/scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
       - name: Run isolated validation suite
         run: make check-no-interpreter CI_SUITE=${{ matrix.suite }}
@@ -203,10 +203,10 @@ jobs:
         run: sh .nightly-ci/scripts/nightly_source.sh verify "$EXPECTED_SOURCE" >> "$GITHUB_OUTPUT"
 
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash .nightly-ci/scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
       - name: Run compiler, runtime and bootstrap suites
         if: contains(fromJSON('["compiler", "runtime", "bootstrap"]'), matrix.suite)

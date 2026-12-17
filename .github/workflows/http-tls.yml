@@ -60,10 +60,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build native fixture runner
         run: make native package-tool build/vm/http_fixture
       - name: Exercise TLS source and bytecode contracts

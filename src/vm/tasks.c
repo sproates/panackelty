@@ -39,6 +39,12 @@ struct VMTasks {
 /* This experiment, including session creation, belongs to one owning thread.
  * Exhaustion fails closed; addresses are never used as durable identities. */
 static uint64_t last_session;
+static uint64_t last_worker_owner;
+
+uint64_t vm_worker_owner_identity(void)
+{
+    return last_worker_owner == UINT64_MAX ? 0 : ++last_worker_owner;
+}
 
 static const Task *lookup(const VMTasks *tasks, VMTaskId id)
 {

@@ -1,5 +1,7 @@
 # Next release status
 
+RM#191 / GI#789: [source emission acknowledgement](roadmap/records/crawl-source-emission.md) connects typed source sends to explicit sink outcomes, with invocation-bound authority, completion-pressure handling and cancellation accounting. Real HTTP handlers emit sequential records through the adapter. Delivery takes effect on validated integration into `next`; public one-page crawl composition remains ahead.
+
 RM#191 / GI#789: [bounded item delivery](roadmap/records/crawl-item-delivery.md) adds typed snapshot ownership, explicit sink acknowledgement and failure outcomes, cancellation accounting and separate finalisation. The real-HTTP extraction fixture delivers records after worker teardown. Delivery takes effect on validated integration into `next`; public emission and the complete one-page adapter remain ahead.
 
 RM#191 / GI#789: [owned-worker HTTP integration](roadmap/records/crawl-http-worker-gate.md) adds an explicit native transport grant and exercises typed source routes against a real local HTTP server. Delivery takes effect on validated integration into `next`; acknowledged item delivery and the public crawl adapter remain ahead.

@@ -1,3 +1,4 @@
+import stdlib/internal/worker/typed as worker
 import http/client/async as http
 import html/document as html
 import stdlib/encoding/utf8 as utf8
@@ -50,4 +51,12 @@ async main(): Unit {
     await console.write_line("${item.key}:${item.text}") or problem { await host.exit(1) }
   }
   ()
+}
+
+// The native crawl owner completes this send only after sink acknowledgement.
+async emit_titles(url: Str, output: WorkerEndpoint[Item]): Result[Nat, Str] {
+  text <- await title(url)
+  await worker.send(output, Item("first", text)) or return
+  await worker.send(output, Item("second", text)) or return
+  Ok(2)
 }

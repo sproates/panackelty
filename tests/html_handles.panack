@@ -1,0 +1,257 @@
+import project/src/html/html as html
+import project/src/html/document as parser
+import project/src/html/query as query
+pub import stdlib/testing as testing
+import stdlib/host as host
+
+pure context(name: Str = "div"): html.FragmentContext {
+  html.FragmentContext(html.Namespace.Html(), name, [], html.DocumentMode.NoQuirks(), false)
+}
+
+pure fragment(source: Str): Result[html.Fragment, html.ParseError] {
+  html.parse_fragment(source, context())
+}
+
+pure retained(): Result[html.Element, Str] {
+  document <- html.parse("<!doctype html><p id=kept>retained</p>") or problem { return Error(problem.detail) }
+  result <- document.select_first("#kept") or problem { return Error(problem.render()) }
+  match result { Some(element) => Ok(element), None() => Error("missing element") }
+}
+
+pure lifetime(): Bool {
+  element <- retained() or problem { return false }
+  value <- element.text() or problem { return false }
+  value == "retained" && element.name() == "p" && element.attribute("id") == Some("kept")
+}
+
+pure equality(): Bool {
+  first <- fragment("<p>x</p><p>x</p>") or problem { return false }
+  second <- fragment("<p>x</p><p>x</p>") or problem { return false }
+  a <- first.select("p") or problem { return false }
+  b <- second.select("p") or problem { return false }
+  first == second && a.len() == 2 && a == b && a[0] != a[1] &&
+    a[0].as_node().as_element() == Some(a[0]) && a[0].as_node() != a[1].as_node()
+}
+
+pure mixed_nodes(): Bool {
+  parsed <- fragment("<p>one</p> \n<!--note--><p>two</p>") or problem { return false }
+  all <- parsed.children() or problem { return false }
+  elements <- parsed.element_children() or problem { return false }
+  if all.len() != 4 || elements.len() != 2 { return false }
+  all[0].as_element() == Some(elements[0]) && all[1].value() == Some(" \n") &&
+    all[2].value() == Some("note") && all[1].as_element() == None() &&
+    elements[0].next_sibling() == Some(all[1]) && all[1].previous_sibling() == Some(all[0]) &&
+    elements[1].previous_sibling() == Some(all[2]) && elements[1].next_sibling() == None() &&
+    all[0].parent() == Some(parsed.as_node()) && parsed.as_node().parent() == None()
+}
+
+pure templates(): Bool {
+  parsed <- fragment("<template id=t><p>inside</p><template><b>nested</b></template></template><p>outside</p>") or problem { return false }
+  holders <- parsed.select("template") or problem { return false }
+  visible <- parsed.select("p") or problem { return false }
+  if holders.len() != 1 || visible.len() != 1 { return false }
+  mut content: Option[html.Fragment] = holders[0].template_content()
+  Some(view) <- content {
+    children <- holders[0].children() or problem { return false }
+    inside <- view.select("p") or problem { return false }
+    value <- view.text() or problem { return false }
+    return children == [] && inside.len() == 1 && value == "inside" &&
+      view.diagnostics() == None() && view.as_node().parent() == None() &&
+      view.as_node().previous_sibling() == None() && view.as_node().next_sibling() == None() &&
+      holders[0].template_content() == Some(view) && parsed.diagnostics() != None()
+  }
+  false
+}
+
+pure scoped(): Bool {
+  parsed <- fragment("<main><section><p>x</p></section><p>outside</p></main>") or problem { return false }
+  sections <- parsed.select("section") or problem { return false }
+  if sections.len() != 1 { return false }
+  inside <- sections[0].select("section > p") or problem { return false }
+  outside <- sections[0].select("main p, section") or problem { return false }
+  empty <- parsed.select_first("missing") or problem { return false }
+  inside.len() == 1 && outside == [] && empty == None()
+}
+
+pure attributes(): Bool {
+  parsed <- fragment("<svg><a href='' xlink:href='other'></a></svg><p title=''></p>") or problem { return false }
+  elements <- parsed.select("a") or problem { return false }
+  if elements.len() != 1 { return false }
+  element = elements[0]
+  element.namespace() == html.Namespace.Svg() && element.attribute("href") == Some("") &&
+    element.attribute("missing") == None() && element.attribute_ns(html.Namespace.XLink(), "href") == Some("other")
+}
+
+pure recovery(): Bool {
+  parsed <- html.parse("<!doctype html><head></head> <title>x</title>") or problem { return false }
+  heads <- parsed.select("head") or problem { return false }
+  titles <- parsed.select("title") or problem { return false }
+  if heads.len() != 1 || titles.len() != 1 { return false }
+  children <- heads[0].element_children() or problem { return false }
+  title <- heads[0].text() or problem { return false }
+  titles == children && title == "x" && titles[0].parent() == Some(heads[0].as_node())
+}
+
+pure budgets(): Bool {
+  parsed <- fragment("<p>x</p><p>y</p>") or problem { return false }
+  Error(result) <- parsed.select("p", { ..html.query_options(), results: 1 }) {
+    if result.code != html.Code.ResultLimit() { return false }
+  } or { return false }
+  Error(work) <- parsed.select("p", { ..html.query_options(), work: 0 }) {
+    if work.code != html.Code.WorkLimit() { return false }
+  } or { return false }
+  Error(output) <- parsed.text({ ..html.query_options(), output_bytes: 1 }) {
+    if output.code != html.Code.OutputLimit() { return false }
+  } or { return false }
+  Error(syntax) <- parsed.select_first("p, :bad") {
+    if syntax.code != html.Code.Syntax() { return false }
+  } or { return false }
+  again <- parsed.select("p") or problem { return false }
+  again.len() == 2
+}
+
+pure preparation_budget(): Bool {
+  configuration = html.options()
+  raw <- parser.parse_fragment("<p>x</p>", context(), configuration) or problem { return false }
+  prepared <- query.prepare(raw.nodes, { ..query.defaults(), storage: configuration.nodes }) or problem { return false }
+  exact <- html.parse_fragment("<p>x</p>", context(), { ..configuration, work: raw.work + prepared.work }) or problem { return false }
+  total = raw.work + prepared.work
+  short_work = if total > 0 { total - 1 } else { 0 }
+  Error(short) <- html.parse_fragment("<p>x</p>", context(), { ..configuration, work: short_work }) {
+    return short.kind == html.Problem.WorkLimit() && exact.diagnostics() != None()
+  }
+  false
+}
+
+pure independent_query_cost(): Bool {
+  small <- fragment("<p>x</p>") or problem { return false }
+  large <- fragment("<p>x</p><div>unrelated</div><div>unrelated</div><div>unrelated</div>") or problem { return false }
+  a <- small.select("p") or problem { return false }
+  b <- large.select("p") or problem { return false }
+  if a.len() != 1 || b.len() != 1 { return false }
+  limits = { ..html.query_options(), work: 8 }
+  first <- a[0].text(limits) or problem { return false }
+  second <- b[0].text(limits) or problem { return false }
+  first == "x" && second == "x"
+}
+
+pure diagnostic_equality(): Bool {
+  source = "<p>x</p>"
+  a <- html.parse(source, { ..html.options(), diagnostics: 0 }) or problem { return false }
+  b <- html.parse(source) or problem { return false }
+  aa <- a.select("p") or problem { return false }
+  bb <- b.select("p") or problem { return false }
+  a != b && aa == bb && a.mode() == html.DocumentMode.Quirks() && a.doctype() == None()
+}
+
+pure large_preparation(): Bool {
+  root = parser.Node(html.Namespace.NoNamespace(), html.Kind.FragmentRoot(), "", "", [], None(), 0, 0, false)
+  mut ids: [Nat] = []
+  for index in 0..7000 { ids = ids.append(index) }
+  nodes = [root].concat(ids.map(pure (index: Nat): parser.Node =>
+    parser.Node(html.Namespace.Html(), html.Kind.Element(), "br", "", [], Some(0), 1, index, false)))
+  prepared <- query.prepare(nodes, { ..query.defaults(), work: html.options().work }) or problem { return false }
+  // The discarded implementation exceeded 73.5 million units for link arrays
+  // alone. Paged preparation must stay comfortably within the existing budget.
+  prepared.work < 32000000 && prepared.tree.nodes.len() == 7001
+}
+
+pure practical_page(): Bool {
+  mut source = "<!doctype html><main>"
+  for index in 0..256 { source += "<article><h2>Title</h2><p>Body</p></article>" }
+  source += "</main>"
+  document <- html.parse(source) or problem { return false }
+  articles <- document.select("article") or problem { return false }
+  if articles.len() != 256 { return false }
+  for article in articles {
+    children <- article.element_children() or problem { return false }
+    if children.len() != 2 { return false }
+  }
+  true
+}
+
+pure fostered_order(): Bool {
+  parsed <- html.parse_fragment("<tr>hello<td><b>x</b><template><b>hidden</b></template>", context("tbody")) or problem { return false }
+  cells <- parsed.select("td") or problem { return false }
+  if cells.len() != 1 { return false }
+  value <- cells[0].text() or problem { return false }
+  children <- cells[0].element_children() or problem { return false }
+  value == "x" && children.len() == 2 && children[0].name() == "b" && children[1].name() == "template"
+}
+
+pure diagnostic_surface(): Bool {
+  parsed <- html.parse("<p>x</p>") or problem { return false }
+  notes = parsed.diagnostics()
+  if notes.issues.len() == 0 { return false }
+  position: html.Position = { offset: 0, line: 1, column: 1 }
+  notes.issues[0].code == html.DiagnosticCode.MissingDoctype() && position.offset == 0 &&
+    html.QueryError(html.Code.ResultLimit(), 7, "result limit").render() == "Query: result limit"
+}
+
+pure exact_handle_bounds(): Bool {
+  source = "<p>a</p><p>b</p><p>c</p>"
+  raw <- parser.parse_fragment(source, context(), html.options()) or problem { return false }
+  prepared <- query.prepare(raw.nodes, query.defaults()) or problem { return false }
+  selected <- query.prepared_select(prepared.tree, 0, "p", query.defaults(), false) or problem { return false }
+  parsed <- fragment(source) or problem { return false }
+  work = selected.work + 14
+  limits = { ..html.query_options(), work, storage: 9, results: 3 }
+  exact <- parsed.select("p", limits) or problem { return false }
+  short_work = if work > 0 { work - 1 } else { 0 }
+  Error(short) <- parsed.select("p", { ..limits, work: short_work }) {
+    if short.code != html.Code.WorkLimit() { return false }
+  } or { return false }
+  Error(storage) <- parsed.select("p", { ..limits, storage: 8 }) {
+    if storage.code != html.Code.StorageLimit() { return false }
+  } or { return false }
+  child_result <- query.prepared_children(prepared.tree, 0, query.defaults(), false) or problem { return false }
+  child_work = child_result.work + 14
+  children <- parsed.children({ ..limits, work: child_work }) or problem { return false }
+  child_short = if child_work > 0 { child_work - 1 } else { 0 }
+  Error(short) <- parsed.children({ ..limits, work: child_short }) {
+    return short.code == html.Code.WorkLimit() && exact.len() == 3 && children.len() == 3
+  }
+  false
+}
+
+pure multiple_templates(): Bool {
+  parsed <- fragment("<template><b>a</b><template><b>nested</b></template></template><template><b>a</b></template>") or problem { return false }
+  holders <- parsed.select("template") or problem { return false }
+  if holders.len() != 2 { return false }
+  Some(first) <- holders[0].template_content() {
+    Some(second) <- holders[1].template_content() {
+      nested <- first.select("template") or problem { return false }
+      if nested.len() != 1 { return false }
+      Some(inner) <- nested[0].template_content() {
+        value <- inner.text() or problem { return false }
+        return first != second && inner != first && value == "nested" && inner.as_node().parent() == None()
+      }
+    }
+  }
+  false
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("retained elements outlive document scope", lifetime(), "retention"),
+   testing.expect("canonical value equality and conversions", equality(), "equality"),
+   testing.expect("mixed-node navigation and element children", mixed_nodes(), "navigation"),
+   testing.expect("template fragments isolate diagnostics and navigation", templates(), "templates"),
+   testing.expect("queries respect scope and empty results", scoped(), "scope"),
+   testing.expect("namespaced attributes preserve absent and empty", attributes(), "attributes"),
+   testing.expect("recovered trees use canonical navigation", recovery(), "recovery"),
+   testing.expect("independent query budgets and syntax errors", budgets(), "budgets"),
+   testing.expect("preparation shares exact parse budget", preparation_budget(), "preparation"),
+   testing.expect("small subtree query does not revalidate whole tree", independent_query_cost(), "prepared cost"),
+   testing.expect("diagnostics do not affect element equality", diagnostic_equality(), "diagnostics"),
+   testing.expect("paged preparation handles seven thousand nodes", large_preparation(), "preparation scaling"),
+   testing.expect("practical extraction page fits defaults", practical_page(), "practical page"),
+   testing.expect("fostered table order remains navigable", fostered_order(), "fostered order"),
+   testing.expect("public diagnostic types and accurate rendering", diagnostic_surface(), "diagnostic surface"),
+   testing.expect("handle arrays obey exact work and storage bounds", exact_handle_bounds(), "handle bounds"),
+   testing.expect("multiple and nested template roots stay distinct", multiple_templates(), "template identity")]
+}
+
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}

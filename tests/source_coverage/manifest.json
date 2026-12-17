@@ -276,6 +276,10 @@
       "reason": "Internal HTML reference and diagnostic support is exercised by source and saved-bytecode assertions outside the measured corpus; no percentage is claimed."
     },
     {
+      "path": "src/html/html.panack",
+      "reason": "Opaque HTML values are covered by the focused HTML session and ownership acceptance; not part of the published full-project collection."
+    },
+    {
       "path": "src/html/query.panack",
       "reason": "Internal HTML queries are covered by the focused HTML session; not part of the published full-project collection."
     },

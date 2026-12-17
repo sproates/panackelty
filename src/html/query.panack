@@ -1,11 +1,16 @@
 // Internal queries over the parser's indexed tree, not the eventual public handles.
 pub import "document.panack" as html
+pub import "topology_slots.panack" as slots
 
 pub record Options { selector_bytes: Nat, complexity: Nat, compile_work: Nat, work: Nat, storage: Nat, results: Nat, output_bytes: Nat }
 pub enum Code { Syntax, SelectorLimit, ComplexityLimit, CompileLimit, WorkLimit, StorageLimit, ResultLimit, OutputLimit, InvalidTree, InvalidScope }
 pub record Problem { code: Code, offset: Nat, detail: Str }
 pub record Selection { indices: [Nat], compile_work: Nat, work: Nat }
 pub record Text { value: Str, work: Nat }
+// Constructor-origin prepared data is shared by the opaque facade. It is not
+// itself a public handle, and the facade never accepts it from callers.
+pub record PreparedTree { nodes: [html.Node], links: slots.Table, mode: html.DocumentMode }
+pub record Prepared { tree: PreparedTree, work: Nat }
 pub pure defaults(): Options { Options(4096, 256, 1048576, 16777216, 65536, 16384, 1048576) }
 pure fail(code: Code, offset: Nat, detail: Str): Problem { Problem(code, offset, detail) }
 pure charge(used: Nat, amount: Nat, limit: Nat, code: Code): Result[Nat, Problem] {
@@ -302,6 +307,10 @@ pure find_tag(nodes: [html.Node], scope: Nat, name: Str, options: Options, first
 
 pure execute(nodes: [html.Node], scope: Nat, plan: Plan, options: Options, first: Bool): Result[Selection, Problem] {
   order <- order_tree(nodes, scope, options)
+  execute_order(nodes, scope, plan, options, first, order)
+}
+
+pure execute_order(nodes: [html.Node], scope: Nat, plan: Plan, options: Options, first: Bool, order: Order): Result[Selection, Problem] {
   mut work = order.work
   mut indices: [Nat] = []
   mut position = order.start + 1
@@ -364,6 +373,10 @@ pub pure template_content(nodes: [html.Node], scope: Nat, options: Options): Res
 }
 pub pure text(nodes: [html.Node], scope: Nat, options: Options): Result[Text, Problem] {
   order <- order_tree(nodes, scope, options)
+  text_order(nodes, scope, options, order)
+}
+
+pure text_order(nodes: [html.Node], scope: Nat, options: Options, order: Order): Result[Text, Problem] {
   mut work = order.work
   mut value = ""
   mut size: Nat = 0
@@ -388,6 +401,138 @@ pub pure text(nodes: [html.Node], scope: Nat, options: Options): Result[Text, Pr
 }
 
 pub enum Direction { Parent, PreviousSibling, NextSibling }
+
+// Canonical indices and all navigation links are derived once, within the
+// caller's remaining parse budget. Counters deliberately stay outside the tree.
+pub pure prepare(nodes: [html.Node], options: Options, mode: html.DocumentMode = html.DocumentMode.NoQuirks()): Result[Prepared, Problem] {
+  order <- order_tree(nodes, 0, options)
+  if nodes.len() > options.storage { return Error(fail(StorageLimit(), 0, "prepared tree storage limit")) }
+  mut work = order.work
+  mut canonical = nodes
+  if order.indices.len() > 0 {
+    canonical = []
+    mut positions: Map[Nat, Nat] = map()
+    for position in 0..nodes.len() {
+      index = node_at(order, position)
+      copied <- charge(work, 10 * (positions.len() + 1) + canonical.len() + 1, options.work, WorkLimit())
+      work = copied
+      node = nodes[index]
+      parent = match node.parent {
+        Some(value) => {
+          if !positions.has(value) { return Error(fail(InvalidTree(), index, "parent missing from canonical order")) }
+          Some(positions.get(value))
+        },
+        None() => None()
+      }
+      canonical = canonical.append({ ..node, parent })
+      positions = positions.put(index, position)
+    }
+  }
+
+  mut links = slots.empty()
+  for index in 0..canonical.len() {
+    added <- slots.append(links, slots.detached(), work, options.work, options.storage) or problem {
+      return Error(preparation_error(problem, index))
+    }
+    links = added.table
+    work = added.work
+    node = canonical[index]
+    if node.kind == html.Kind.TemplateContent() { continue }
+    Some(parent) <- node.parent {
+      owner <- slots.read(links, parent, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+      child = slots.Links(Some(parent), None(), None(), owner.links.last, None())
+      inserted <- slots.write(links, index, child, owner.work, options.work) or problem { return Error(preparation_error(problem, index)) }
+      links = inserted.table
+      work = inserted.work
+      Some(previous) <- owner.links.last {
+        sibling <- slots.read(links, previous, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+        changed <- slots.write(links, previous, { ..sibling.links, next: Some(index) }, sibling.work, options.work) or problem { return Error(preparation_error(problem, index)) }
+        links = changed.table
+        work = changed.work
+      }
+      changed <- slots.write(links, parent, { ..owner.links, first: Some(owner.links.first ?? index), last: Some(index) }, work, options.work) or problem {
+        return Error(preparation_error(problem, index))
+      }
+      links = changed.table
+      work = changed.work
+    }
+  }
+  Ok(Prepared(PreparedTree(canonical, links, mode), work))
+}
+
+pure preparation_error(problem: slots.Problem, index: Nat): Problem {
+  code = match problem {
+    slots.Problem.WorkLimit() => WorkLimit(),
+    slots.Problem.NodeLimit() => StorageLimit(),
+    slots.Problem.DepthLimit() => InvalidTree(),
+    slots.Problem.Invalid() => InvalidTree()
+  }
+  fail(code, index, "prepared navigation limit or invalid link")
+}
+
+// Scalar navigation is bounded by the paged table depth, never by a subtree
+// scan. A forged development table is rejected without an unchecked lookup.
+pub pure navigation(tree: PreparedTree, index: Nat): Option[slots.Links] {
+  if index >= tree.nodes.len() { return None() }
+  match slots.read(tree.links, index, 0, 128 * (tree.nodes.len() + 1)) {
+    Ok(read) => Some(read.links),
+    Error(problem) => None()
+  }
+}
+
+pub pure template_index(tree: PreparedTree, index: Nat): Option[Nat] {
+  child = index + 1
+  if child < tree.nodes.len() && tree.nodes[child].parent == Some(index) && tree.nodes[child].kind == html.Kind.TemplateContent() {
+    Some(child)
+  } else { None() }
+}
+
+pure prepared_scope(tree: PreparedTree, scope: Nat): Result[Unit, Problem] {
+  if scope >= tree.nodes.len() || tree.links.count != tree.nodes.len() {
+    Error(fail(InvalidScope(), scope, "scope outside prepared tree"))
+  } else { Ok(()) }
+}
+
+pub pure prepared_select(tree: PreparedTree, scope: Nat, selector: Str, options: Options, first: Bool): Result[Selection, Problem] {
+  plan <- compile(selector, options)
+  prepared_scope(tree, scope) or return
+  execute_order(tree.nodes, scope, plan, options, first, Order([], scope, 0))
+}
+
+pub pure prepared_text(tree: PreparedTree, scope: Nat, options: Options): Result[Text, Problem] {
+  prepared_scope(tree, scope) or return
+  text_order(tree.nodes, scope, options, Order([], scope, 0))
+}
+
+pub pure prepared_children(tree: PreparedTree, scope: Nat, options: Options, elements: Bool): Result[Selection, Problem] {
+  prepared_scope(tree, scope) or return
+  root <- slots.read(tree.links, scope, 0, options.work) or problem { return Error(preparation_error(problem, scope)) }
+  mut next = root.links.first
+  mut indices: [Nat] = []
+  mut work = root.work
+  mut visited: Nat = 0
+  while next != None() {
+    index = next ?? tree.nodes.len()
+    if index >= tree.nodes.len() || visited >= tree.nodes.len() {
+      return Error(fail(InvalidTree(), scope, "invalid prepared child link"))
+    }
+    step <- charge(work, 1, options.work, WorkLimit())
+    work = step
+    visited += 1
+    if !elements || tree.nodes[index].kind == html.Kind.Element() {
+      if indices.len() >= options.results { return Error(fail(ResultLimit(), index, "child result limit")) }
+      if indices.len() >= options.storage { return Error(fail(StorageLimit(), index, "child storage limit")) }
+      copied <- charge(work, indices.len() + 1, options.work, WorkLimit())
+      work = copied
+      indices = indices.append(index)
+    }
+    read <- slots.read(tree.links, index, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+    work = read.work
+    next = read.links.next
+  }
+  Ok(Selection(indices, 0, work))
+}
+
 pub pure relative(nodes: [html.Node], scope: Nat, direction: Direction, options: Options): Result[Selection, Problem] {
   initial <- check_tree(nodes, scope, options)
   mut work = initial

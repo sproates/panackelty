@@ -1,5 +1,7 @@
 # Specification coverage
 
+The linked-page gate adds URL resolution/identity and frontier bound assertions, a 512-URL duplicate/drain workload, cyclic source/saved traversal, explicit capacity stop, later-page partial output, redirect refusal and relocated package resolution.
+
 The source crawl bridge adds ordinary/saved invocation, async sink outcomes,
 finalisation, deadline and admission cases. Native embedding probes check grants,
 foreign completion rejection, sink HTTP cancellation and verifier mutations.

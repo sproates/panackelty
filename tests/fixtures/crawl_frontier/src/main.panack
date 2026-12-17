@@ -1,0 +1,208 @@
+import http/url as urls
+import crawl/frontier as frontier
+import stdlib/host/async as host
+
+record Case { reference: Str, expected: Str }
+
+pure check(condition: Bool, detail: Str): Result[Unit, Str] {
+  if condition { Ok(()) } else { Error(detail) }
+}
+
+pure resolution(): Result[Unit, Str] {
+  base <- urls.parse("http://a/b/c/d;p?q")
+  cases: [Case] = [
+    { reference: "g", expected: "http://a/b/c/g" },
+    { reference: "./g", expected: "http://a/b/c/g" },
+    { reference: "g/", expected: "http://a/b/c/g/" },
+    { reference: "/g", expected: "http://a/g" },
+    { reference: "//g", expected: "http://g/" },
+    { reference: "?y", expected: "http://a/b/c/d;p?y" },
+    { reference: "g?y", expected: "http://a/b/c/g?y" },
+    { reference: "#s", expected: "http://a/b/c/d;p?q#s" },
+    { reference: "g#s", expected: "http://a/b/c/g#s" },
+    { reference: "g?y#s", expected: "http://a/b/c/g?y#s" },
+    { reference: ";x", expected: "http://a/b/c/;x" },
+    { reference: "g;x", expected: "http://a/b/c/g;x" },
+    { reference: "g;x?y#s", expected: "http://a/b/c/g;x?y#s" },
+    { reference: "", expected: "http://a/b/c/d;p?q" },
+    { reference: ".", expected: "http://a/b/c/" },
+    { reference: "./", expected: "http://a/b/c/" },
+    { reference: "..", expected: "http://a/b/" },
+    { reference: "../", expected: "http://a/b/" },
+    { reference: "../g", expected: "http://a/b/g" },
+    { reference: "../..", expected: "http://a/" },
+    { reference: "../../", expected: "http://a/" },
+    { reference: "../../g", expected: "http://a/g" },
+    { reference: "../../../g", expected: "http://a/g" },
+    { reference: "../../../../g", expected: "http://a/g" },
+    { reference: "/./g", expected: "http://a/g" },
+    { reference: "/../g", expected: "http://a/g" },
+    { reference: "g.", expected: "http://a/b/c/g." },
+    { reference: ".g", expected: "http://a/b/c/.g" },
+    { reference: "g..", expected: "http://a/b/c/g.." },
+    { reference: "..g", expected: "http://a/b/c/..g" },
+    { reference: "./../g", expected: "http://a/b/g" },
+    { reference: "./g/.", expected: "http://a/b/c/g/" },
+    { reference: "g/./h", expected: "http://a/b/c/g/h" },
+    { reference: "g/../h", expected: "http://a/b/c/h" },
+    { reference: "g;x=1/./y", expected: "http://a/b/c/g;x=1/y" },
+    { reference: "g;x=1/../y", expected: "http://a/b/c/y" },
+    { reference: "g?y/./x", expected: "http://a/b/c/g?y/./x" },
+    { reference: "g?y/../x", expected: "http://a/b/c/g?y/../x" },
+    { reference: "g#s/./x", expected: "http://a/b/c/g#s/./x" },
+    { reference: "g#s/../x", expected: "http://a/b/c/g#s/../x" },
+    { reference: "?", expected: "http://a/b/c/d;p?" },
+    { reference: "#", expected: "http://a/b/c/d;p?q#" },
+    { reference: "g//h", expected: "http://a/b/c/g//h" },
+    { reference: "%2e/%2F", expected: "http://a/b/c/%2e/%2F" },
+    { reference: "HTTPS://Example.COM:443/a/../b", expected: "https://example.com/b" },
+    { reference: "http://EXAMPLE.com:8080", expected: "http://example.com:8080/" }
+  ]
+  for item in cases {
+    actual <- urls.resolve(base, item.reference)
+    check(urls.render(actual) == item.expected, "resolution: ${item.reference}: ${urls.render(actual)}") or return
+    roundtrip <- urls.parse(urls.render(actual))
+    check(roundtrip == actual, "round trip: ${item.reference}") or return
+  }
+  for invalid in ["ftp://a/", "http:g", "https:/g", "http://user@a/", "http://[::1]/",
+      "http:///a", "http://a:0/", "http://a:65536/", "http://a:abc/", "http://a/has space",
+      "http://a/λ", "http://a/\\b", "http://a/%", "http://a/%0g", "http://a/#x#y", "http://a/\n"] {
+    match urls.parse(invalid) {
+      Error(problem) => (), Ok(value) => { return Error("accepted invalid URL: ${invalid}") }
+    }
+  }
+  for invalid in ["1:abc", "%", "foo bar", "#x#y", "\\path"] {
+    match urls.resolve(base, invalid) {
+      Error(problem) => (), Ok(value) => { return Error("accepted invalid reference: ${invalid}") }
+    }
+  }
+  mut boundary = "http://a/"
+  while boundary.len() < 8192 { boundary += "x" }
+  exact <- urls.parse(boundary)
+  check(urls.render(exact).len() == 8192, "exact URL bound") or return
+  long_base <- urls.parse(boundary + "")
+  match urls.resolve(long_base, "?q") {
+    Error(problem) => (), Ok(value) => { return Error("oversized resolved URL accepted") }
+  }
+  match urls.parse(boundary + "x") {
+    Error(problem) => (), Ok(value) => { return Error("oversized URL accepted") }
+  }
+  Ok(())
+}
+
+pure admission(): Result[Unit, Str] {
+  seed = "HTTP://Example.COM:80/a#start"
+  base <- urls.parse(seed)
+  initial <- frontier.create(seed, frontier.Limits(8, 4096, 2))
+  check(frontier.admitted(initial) == 1 && frontier.pending(initial) == 1, "seed admission") or return
+  first = match frontier.take(initial) { Some(value) => value, None() => { return Error("no seed") } }
+  check(first.request.original == seed && first.request.depth == 0 && first.request.url == base,
+    "seed provenance") or return
+  check(frontier.pending(first.frontier) == 0 && frontier.admitted(first.frontier) == 1,
+    "dispatch retains ledger") or return
+  duplicate = frontier.admit(first.frontier, base, "#another", 1)
+  check(duplicate.outcome == frontier.Outcome.Duplicate(match urls.resolve(base, "#another") {
+    Ok(value) => value, Error(problem) => { return Error(problem) }
+  }), "fragment deduplication") or return
+  check(duplicate.frontier == first.frontier, "duplicate changed retained state") or return
+  mut current = first.frontier
+  for reference in ["/b", "/b/", "/%62", "/b?x=1&y=2", "/b?y=2&x=1", "/b?"] {
+    added = frontier.admit(current, base, reference, 1)
+    match added.outcome {
+      frontier.Outcome.Admitted(request) => (),
+      frontier.Outcome.Duplicate(url) => { return Error("conflated distinct URL") },
+      frontier.Outcome.OutOfScope(url) => { return Error("scope") },
+      frontier.Outcome.DepthLimit(url) => { return Error("depth") },
+      frontier.Outcome.Invalid(problem) => { return Error(problem) },
+      frontier.Outcome.CapacityLimit() => { return Error("capacity") },
+      frontier.Outcome.Closed() => { return Error("closed") }
+    }
+    current = added.frontier
+  }
+  check(frontier.admitted(current) == 7 && frontier.pending(current) == 6, "distinct keys") or return
+  second = match frontier.take(current) { Some(value) => value, None() => { return Error("missing next") } }
+  check(urls.fetch_address(second.request.url) == "http://example.com/b", "FIFO order") or return
+  outside <- urls.parse("https://example.com/a")
+  check(frontier.admit(current, base, urls.render(outside), 1).outcome == frontier.Outcome.OutOfScope(outside), "scheme scope") or return
+  port <- urls.parse("http://example.com:8080/a")
+  check(frontier.admit(current, base, urls.render(port), 1).outcome == frontier.Outcome.OutOfScope(port), "port scope") or return
+  deep <- urls.resolve(base, "/deep")
+  check(frontier.admit(current, base, "/deep", 3).outcome == frontier.Outcome.DepthLimit(deep), "depth bound") or return
+  invalid = frontier.admit(current, base, "%", 1)
+  match invalid.outcome {
+    frontier.Outcome.Invalid(problem) => (),
+    frontier.Outcome.Admitted(request) => { return Error("invalid admitted") },
+    frontier.Outcome.Duplicate(url) => { return Error("invalid duplicate") },
+    frontier.Outcome.OutOfScope(url) => { return Error("invalid scope") },
+    frontier.Outcome.DepthLimit(url) => { return Error("invalid depth") },
+    frontier.Outcome.CapacityLimit() => { return Error("invalid capacity") },
+    frontier.Outcome.Closed() => { return Error("invalid closed") }
+  }
+  stopped = frontier.close(current)
+  check(frontier.closed(stopped) && frontier.take(stopped) == None() &&
+    frontier.pending(stopped) == frontier.pending(current), "explicit close") or return
+  check(frontier.admit(stopped, base, "/later", 1).outcome == frontier.Outcome.Closed(),
+    "explicit close admission") or return
+  tiny <- frontier.create(seed, frontier.Limits(1, 4096, 2))
+  full = frontier.admit(tiny, base, "/b", 1)
+  check(full.outcome == frontier.Outcome.CapacityLimit() && frontier.closed(full.frontier), "request cap") or return
+  check(frontier.take(full.frontier) == None() && frontier.pending(full.frontier) == 1, "closed dispatch") or return
+  check(frontier.admit(full.frontier, base, "/c", 1).outcome == frontier.Outcome.Closed(), "closed admission") or return
+  exact_bytes = frontier.retained_bytes(initial)
+  exact <- frontier.create(seed, frontier.Limits(8, exact_bytes, 2))
+  check(frontier.retained_bytes(exact) == exact_bytes, "byte accounting") or return
+  check(frontier.admit(exact, base, "/b", 1).outcome == frontier.Outcome.CapacityLimit(), "byte cap") or return
+  for limits in [frontier.Limits(0, 4096, 2), frontier.Limits(4097, 4096, 2),
+      frontier.Limits(2, 0, 2), frontier.Limits(2, 16777217, 2), frontier.Limits(2, 4096, 1025),
+      frontier.Limits(2, 1, 2)] {
+    match frontier.create(seed, limits) {
+      Error(problem) => (), Ok(value) => { return Error("invalid limits accepted") }
+    }
+  }
+  Ok(())
+}
+
+pure workload(): Result[Unit, Str] {
+  base <- urls.parse("https://example.com/catalogue/")
+  initial <- frontier.create(urls.render(base), frontier.Limits(513, 1048576, 1))
+  mut current = initial
+  for i in 0..512 {
+    added = frontier.admit(current, base, "product/${i}?size=large&colour=blue", 1)
+    check(frontier.admitted(added.frontier) == i + 2, "workload admission") or return
+    current = added.frontier
+  }
+  before = frontier.retained_bytes(current)
+  for i in 0..512 {
+    duplicate = frontier.admit(current, base, "product/${i}?size=large&colour=blue#details", 1)
+    check(!frontier.closed(duplicate.frontier) && frontier.retained_bytes(duplicate.frontier) == before,
+      "duplicate at full capacity") or return
+    current = duplicate.frontier
+  }
+  mut taken: Nat = 0
+  mut running = true
+  while running {
+    Some(dispatch) <- frontier.take(current) {
+      current = dispatch.frontier
+      taken += 1
+    } or { running = false }
+  }
+  check(taken == 513 && frontier.pending(current) == 0 && frontier.retained_bytes(current) == before,
+    "workload drain retains ledger")
+}
+
+async main(): Unit {
+  resolution() or problem {
+    await host.stderr(problem) or failure { await host.exit(2) }
+    await host.exit(1)
+  }
+  admission() or problem {
+    await host.stderr(problem) or failure { await host.exit(2) }
+    await host.exit(1)
+  }
+  workload() or problem {
+    await host.stderr(problem) or failure { await host.exit(2) }
+    await host.exit(1)
+  }
+  await host.stdout("URL and frontier contracts passed") or problem { await host.exit(2) }
+  ()
+}

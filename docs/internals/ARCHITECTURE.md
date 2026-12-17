@@ -1,5 +1,7 @@
 # Panackelty architecture
 
+`http/url` provides pure HTTP reference resolution. The local `crawl/frontier` package owns immutable same-origin admission and fetch-key retention; `examples/html/crawl_site` composes that frontier with one existing owned `crawl/run` invocation per page. Parsing, admission and execution remain separate. See the [delivery record](../roadmap/records/crawl-frontier-links.md).
+
 The internal HTML tree retains processing instructions as a distinct node kind,
 with target and literal data in the existing name/text fields. Tokenisation owns
 validation, comment fallback and EOF recovery; insertion uses the supported

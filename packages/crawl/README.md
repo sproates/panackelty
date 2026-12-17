@@ -3,7 +3,8 @@
 `crawl/run` runs one typed asynchronous handler with an acknowledged item sink
 and explicit sink finalisation. `crawl/report` exposes its opaque report. This
 local path dependency is available in the checkout; it is not published or bundled
-in native distributions. Multi-page crawling, URL policy and retries remain ahead.
+in native distributions. A pure frontier and sequential multi-page example are
+available below; parallel scheduling, broader URL policy and retries remain ahead.
 
 ```text
 import crawl/run as crawl
@@ -78,3 +79,43 @@ one terminal disposition. It rejects missing or excess accounting without
 inventing an outcome. This pure helper validates arithmetic supplied by its
 caller; `run` supplies observations from the native owner. Admission refusals are
 not counted as accepted items.
+
+## Bounded multi-page traversal
+
+The local `crawl/frontier` module supplies pure, same-origin FIFO admission for a
+single fixed route/context. See the complete [crawl_site example](../../examples/html/crawl_site/README.md).
+The example uses the existing owned extraction worker and acknowledged sink for
+each page. It is sequential; parallel scheduling, retries and heterogeneous routes
+remain future work.
+
+`create(seed, Limits(requests, bytes, depth))` returns `Result[Frontier, Str]` and
+admits the seed at depth zero. `take(frontier)` returns `Option[Dispatch]`, with
+both the request and the advanced frontier. Always retain the returned frontier.
+`admit(frontier, base, reference, depth)` returns an `Admission` containing the
+new frontier and an explicit outcome: `Admitted`, `Duplicate`, `OutOfScope`,
+`DepthLimit`, `Invalid`, `CapacityLimit` or `Closed`. Resolution uses `http/url`.
+The caller supplies the fetched page's URL and the child's depth. HTML `<base>`
+and redirects require explicit policy; there are no network effects here.
+
+Same-origin means equal normalised scheme, host and port. Duplicate identity is
+the fragment-free fetch address. All admitted keys remain remembered for the
+whole traversal, including dispatched requests. Each request retains its original
+reference and resolved URL, including the fragment. This is fetch deduplication
+for a fixed route, not the future route/context processing identity.
+
+Limits allow 1–4,096 admitted requests, 1–16,777,216 retained text bytes and
+0–1,024 depth. The byte charge includes the scope string, rendered URLs, original
+references and fetch keys. Request count bounds collection entries; byte accounting
+is logical retained text, not total VM heap usage. Queue records remain retained
+after dispatch, so their text remains charged. Resolution has its own 8,192-byte
+input/output bound. Caller-retained old snapshots and returned outcomes are outside
+these limits. The pure API is a value transformation, not a linear capability or
+protection against a caller replaying a snapshot or supplying an incorrect depth.
+
+Capacity exhaustion closes admission and prevents further dispatch; queued work
+remains visible through `pending`. Explicit `close` has the same stop behaviour.
+Other refusal outcomes leave the frontier unchanged. `admitted`, `pending`,
+`retained_bytes` and `closed` expose progress without exposing internal fields.
+Scope controls admission of scheduled targets, not arbitrary HTTP calls made by
+a handler. A drained frontier does not establish website coverage or completeness
+of extraction.

@@ -17,5 +17,5 @@ byte/scalar coordinate are checked against the upstream error. Strict mode must
 report the same first error with diagnostic retention disabled. Both source and
 verified saved-v10 execution run the adapter; the `--wrong` control must fail
 exactly one selected case. Focused document tests cover the broader opening
-matrix, including EOF, unsupported processing instructions, malformed end openings, case-sensitive
+matrix, including EOF, processing-instruction recovery, malformed end openings, case-sensitive
 CDATA, NUL/newline handling, insertion contexts and resource limits.

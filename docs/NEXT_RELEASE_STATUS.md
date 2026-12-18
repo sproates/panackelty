@@ -1,6 +1,13 @@
 # Next release status
 
-The [nested-section handbook example](roadmap/records/html-nested-sections.md) uses the public HTML API and JSON encoder to preserve parent/child ownership, ignore inert/foreign subtrees and validate all records before output. It adds a complete application with explicit limits and error paths; delivery takes effect on validated integration. The remaining functional acceptance work is conformance, sustained crawling and comparative correctness/usability.
+The [supported-conformance audit](roadmap/records/html-supported-conformance.md)
+consolidates parser and tokenizer evidence, corrects stale restrictions and adds
+174 previously unselected trees without parser changes. On validated integration,
+925 of 928 unique locally pinned tree cases are selected; three historical
+instruction expectations are explicit exclusions. Sustained crawl/lifetime and
+comparative correctness/usability remain the functional acceptance gates.
+
+The [nested-section handbook example](roadmap/records/html-nested-sections.md) uses the public HTML API and JSON encoder to preserve parent/child ownership, ignore inert/foreign subtrees and validate all records before output. PR #908 delivered the complete application with explicit limits and error paths.
 
 The [HTML/crawl functional-completion plan](roadmap/records/html-functional-completion.md) prioritises complete applications, supported-conformance evidence and sustained crawl acceptance. Dedicated performance tuning is paused; existing gains and the unmet Beautiful Soup target remain recorded. PR #907 delivered exact JSON encoding, catalogue JSON Lines and detailed failure reporting. No release allocation is implied.
 

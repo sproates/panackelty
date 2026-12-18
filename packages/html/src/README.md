@@ -1,14 +1,19 @@
-# Internal HTML parsing
+# HTML implementation and limits
 
-This component is under development for RM#191 / GI#789. It isn't an installed
-`html` package, a general document parser or a stable public API. It has no crawler or
-network dependency. The [implementation record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-tokenizer-foundation.md)
-tracks evidence and remaining scope.
+This component implements the development `panackelty.html` package for RM#191 /
+GI#789. The [package guide](../README.md) and [public API](../../../docs/reference/html.md)
+describe its opaque document/fragment values, selectors and navigation. The
+records and scanners described here are implementation details, not package exports.
+Parsing has no crawler or network dependency. Development packaging is complete;
+release publication and comparative acceptance remain separate work. The
+[conformance audit](../../../docs/roadmap/records/html-supported-conformance.md)
+defines the evidence and its limits.
 
 ## Focused validation
 
-With the native compiler and VM already built and current, run one complete cycle
-from the repository root:
+With the native compiler and VM already built and current, choose the focused
+launcher for the changed behaviour from the sections below. Reuse valid evidence
+for unchanged code. When a complete HTML cycle is justified, run from the repository root:
 
 ```sh
 make -f tests/html_check.mk -j4 OUTPUT=build/html-check-NEW
@@ -35,8 +40,8 @@ compilation policy. See the [validation record](https://github.com/sproates/pana
 the comment token, original-input span, bounded diagnostics and work used. Its
 end offset identifies the unconsumed suffix. Non-comment starts are rejected;
 trailing input isn't tokenised or validated by this entry point. The document
-subset below adds tags, text and extraction; general tokenisation and tree
-construction remain unfinished.
+parser below adds tags, text, recovery and extraction. A comment-scanner result
+alone says nothing about whole-document conformance.
 
 The cursor reads valid UTF-8 from `Str`, normalises CRLF and lone CR to LF, and
 keeps original byte offsets plus one-based scalar line/columns. Recovery follows
@@ -69,9 +74,9 @@ pinned corpus and an intentionally incorrect oracle. The unit runner is
 
 `document.panack` now joins tokenisation, an immutable indexed tree and bounded
 extraction. Run the [saved-page example](https://github.com/sproates/panackelty/blob/next/examples/html/extract_saved_page/README.md)
-or `sh tests/html_document.sh`. This is a development subset, not the general
-HTML profile or the eventual public handle API. `Document`/`Node` are internal
-value records; they do not solve the public representation/opacity design gate.
+or `sh tests/html_document.sh`. `Document`/`Node` in this internal module are
+value records. The public facade described below supplies opaque handles;
+applications should use the package API rather than these internal records.
 
 Doctype tokenisation supports names, PUBLIC/SYSTEM identifiers, malformed and
 truncated declarations, with literal identifier text and ASCII name folding.
@@ -152,7 +157,7 @@ mode reports the opening error before scanning comment data, even with no retain
 diagnostics. The [opening corpus](https://github.com/sproates/panackelty/blob/next/tests/fixtures/html_open/README.md) records
 the selected upstream cases. Text-element modes bypass this recovery path.
 Processing instructions (`<?...>`) use the separate states described below.
-Unimplemented input-stream errors at
+Input-stream diagnostics at
 the consumed tag-name character precede opening syntax errors in both modes.
 
 EOF in a recognised tag name, attribute or self-closing state reports `EofInTag`
@@ -201,8 +206,9 @@ limits, diagnostics, Unicode, document structure, extraction and explicit failur
 The reference corpus checks every table entry in text and attribute contexts
 through source and saved v10, with an intentionally wrong oracle. These are not
 a general tree-construction conformance result. A separate [text-mode corpus](https://github.com/sproates/panackelty/blob/next/tests/fixtures/html_text/README.md)
-records accepted and inapplicable states. Selectors, public handles, broader
-conformance and comparative acceptance remain outstanding.
+records accepted and inapplicable states. Selectors and public handles are
+implemented below; broader conformance and comparative acceptance are bounded
+by the current audit and completion plan.
 
 Structural end tags for the supported containers, pre/listing and ul/ol now
 search HTML scope. An absent target diagnoses without changing the stack; a
@@ -545,7 +551,8 @@ Run the complete example from the checkout:
 PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/extract_fragment/main.panack tests/fixtures/html_document/fragment.html tr
 ```
 
-The fragment API remains internal and is not installed as a public stdlib module.
+The public package exposes `html/document.parse_fragment`; the context and
+records in this section describe its internal implementation.
 Run `sh tests/html_fragments.sh` for focused checks. See the
 [delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-context-fragments.md).
 
@@ -585,8 +592,8 @@ error, even when an earlier selector group matches. Independent deterministic
 limits bound parsing, matching, storage, results and text. The
 [contract and delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-navigation-selectors.md)
 defines grammar, case rules, scopes and costs. These indexed development records
-remain editable internal values. The opaque facade below validates them once;
-public packaging remains open.
+remain editable internal values. The opaque facade below validates them once
+and is exported by the development package.
 
 ```sh
 PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./bin/panack examples/html/query_saved_page/main.panack tests/fixtures/html_document/query.html 'nav > a[href], .notice'

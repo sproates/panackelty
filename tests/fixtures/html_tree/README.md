@@ -126,3 +126,17 @@ belong to the document template adapter. All 148 selected fragment trees are
 compared in full; historical diagnostic vocabulary is not used as an oracle.
 The launcher verifies hashes and source/saved-v10 equality. A deliberately
 changed first expected tree must produce exactly one mismatch in each mode.
+
+## Complete tests2/tests6 tree coverage
+
+`html_extended_corpus.panack` selects all 63 cases in `tests2.dat` and all 52 in
+`tests6.dat`, using the hashes above. Together these contain 102 document cases
+and 13 fragments. Both scripting modes run, for 230 comparisons per execution;
+there are no scripting directives in these pinned files. The 17 document cases
+already selected by the frameset adapter overlap this coverage.
+
+The adapter includes doctype public/system identifiers in complete-tree
+comparisons and uses each fragment's supplied context. `html_tree.sh` verifies
+hashes, source/saved-v10 equality and rejection of a deliberately wrong expected
+tree. Historical diagnostic strings are not asserted. See the
+[wider conformance record](../../../docs/roadmap/records/html-wider-conformance.md).

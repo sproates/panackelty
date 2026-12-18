@@ -1,5 +1,10 @@
 # Next release status
 
+[Wider parser conformance](roadmap/records/html-wider-conformance.md) adds all 115
+tests2/tests6 cases in both scripting modes, including 13 fragments and doctype
+identifier comparisons, on validated integration. No parser implementation changes
+were needed for these cases. Wider corpus and comparative acceptance remain open.
+
 RM#191 / GI#789, current on 18 December 2026: public HTML parsing/querying and
 development packaging, live extraction, a bounded same-origin frontier and rolling
 concurrent crawling are delivered on `next`. [Typed routes and processing identity](roadmap/records/crawl-routes-identity.md)

@@ -1,5 +1,7 @@
 # Next release status
 
+The [HTML performance recovery plan](roadmap/records/html-performance-plan.md) now governs the next work: bounded cost attribution before further production fixes, an explicit target/scope decision, and limited implementation batches. Numerical acceptance targets remain unagreed; performance is not accepted.
+
 [Direct navigation construction](roadmap/records/html-direct-navigation-build.md) removes the empty-slot rewrite during public document preparation. The change reduces preparation work without increasing limits; raw parsing remains the larger performance target. Delivery takes effect on validated integration, with overall performance acceptance still open.
 
 [Larger extraction workloads](roadmap/records/html-extraction-scale.md) now provide exact-output and memory/timing evidence for 128–1,024 cards. All records pass under default budgets, but parsing/preparation dominates a substantial throughput gap against the external backends. Performance is not accepted; the next bounded task targets that cost before concurrent crawl scaling.

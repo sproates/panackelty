@@ -1,3 +1,5 @@
+RM#191 / GI#789: the [performance recovery plan](docs/roadmap/records/html-performance-plan.md) replaces open-ended optimisation with a bounded diagnosis, an owner decision on numerical targets and scope, at most two implementation batches, and final extraction/crawl acceptance. Existing gains remain evidence, not performance acceptance.
+
 RM#191 / GI#789: [direct navigation construction](docs/roadmap/records/html-direct-navigation-build.md) removes a redundant rewrite for each prepared child, preserving validated parent order, template isolation and bounded operations. Independent page-growth navigation checks and paired extraction measurements accompany the change. Overall performance acceptance remains open.
 
 RM#191 / GI#789: [larger extraction workloads](docs/roadmap/records/html-extraction-scale.md) check all fields from 128–1,024 cards under unchanged public limits. Exact records pass, but the bounded comparison exposes a substantial throughput gap concentrated in public parsing/preparation. Performance acceptance remains open; targeted parsing analysis precedes larger concurrent crawl measurements.

@@ -1,18 +1,24 @@
 # Next release status
 
+The [comparative correctness/usability assessment](roadmap/records/html-comparative-acceptance.md)
+supplies the final functional-completion evidence on validated integration:
+30 handbook outcomes, four preserved responses and six complete crawl scenarios,
+with independent oracles and explicit backend/policy differences. Review findings
+are addressed. Performance remains unaccepted; no new tuning batch or release
+allocation/publication is selected by this checkpoint.
+
 The [crawl lifetime acceptance](roadmap/records/crawl-lifetime-acceptance.md)
 passes repeated concurrent crawling, retained/released output checkpoints,
 deterministic failures and recovery in one process. Source and saved v10 each
 complete 296 application fetches with exact records and reports. Raw RSS readings
-are recorded without claiming leak proof or performance acceptance. On validated
-integration, comparative correctness/usability is the remaining functional gate.
+are recorded without claiming leak proof or performance acceptance. PR #910
+delivered this bounded functional acceptance.
 
 The [supported-conformance audit](roadmap/records/html-supported-conformance.md)
 consolidates parser and tokenizer evidence, corrects stale restrictions and adds
-174 previously unselected trees without parser changes. On validated integration,
+174 previously unselected trees without parser changes. PR #909 delivered the audit:
 925 of 928 unique locally pinned tree cases are selected; three historical
-instruction expectations are explicit exclusions. Sustained crawl/lifetime and
-comparative correctness/usability remain the functional acceptance gates.
+instruction expectations are explicit exclusions.
 
 The [nested-section handbook example](roadmap/records/html-nested-sections.md) uses the public HTML API and JSON encoder to preserve parent/child ownership, ignore inert/foreign subtrees and validate all records before output. PR #908 delivered the complete application with explicit limits and error paths.
 

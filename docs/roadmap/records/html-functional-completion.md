@@ -1,7 +1,9 @@
 # HTML and crawl functional completion
 
-RM#191 / GI#789, 18 December 2026. Current priority: complete usable applications
-and establish the supported contract. Dedicated performance optimisation is paused.
+RM#191 / GI#789, 18 December 2026. The five-row functional checkpoint is complete
+through PR #911. The owner subsequently authorised the one-hour
+[performance feasibility pass](html-performance-feasibility.md). Production
+optimisation remains paused pending an explicit architecture/scope decision.
 
 ## Priority and acceptance
 
@@ -25,7 +27,7 @@ performance batch, repeated benchmark matrix or compiler side quest.
 | Nested-section extraction: delivered in PR #908 | [Complete handbook application](html-nested-sections.md), with explicit ownership and JSON Lines | Public API only; independent expected records, inert/root/field edge cases, byte/count/depth boundaries and no-output failures |
 | Supported conformance audit: delivered in PR #909 | [Consolidated contract and inventory](html-supported-conformance.md); 174 previously unselected trees pass without parser changes | Maintained source/saved checks and wrong-oracle controls; 925 of 928 unique pinned tree cases selected, with three versioned expectation exclusions; explicit tokenizer and contract boundaries |
 | Sustained functional crawl acceptance: delivered in PR #910 | [Repeated crawl and lifetime workload](crawl-lifetime-acceptance.md) | Eight 32-page runs, deterministic failure/cap outcomes and a recovery run in one process; exact records, retained/released checkpoints and independent HTTP counts; no speed target prerequisite |
-| Comparative usability and correctness: evidence complete on validated integration | [Task-level comparison and usability assessment](html-comparative-acceptance.md) | Thirty handbook outcomes, four preserved pages and six complete crawl scenarios; exact backend differences, failure exits/partial output and API/code burden are explicit |
+| Comparative usability and correctness: delivered in PR #911 | [Task-level comparison and usability assessment](html-comparative-acceptance.md) | Thirty handbook outcomes, four preserved pages and six complete crawl scenarios; exact backend differences, failure exits/partial output and API/code burden are explicit |
 | Release and publication | Development integration is not a released package | Owner-selected release, installed consumer acceptance and public references; keep separate from implementation completion |
 
 The functional-completion checkpoint is reached when the first five rows have
@@ -43,16 +45,17 @@ them. Do not expand a vague milestone label into an unlimited compatibility goal
 
 ## Functional-completion checkpoint
 
-The first four rows are integrated; the comparative batch supplies the final
-functional evidence on validated integration. The selected applications work and
+All five functional rows are integrated; PR #911 supplies the final comparative
+evidence. The selected applications work and
 their output/failure policies are comparable, with an explicit html.parser
 recovery difference and unmatched resource/redirect contracts. This is not broad
 superiority, complete HTML conformance or performance acceptance.
 
 The [comparative assessment](html-comparative-acceptance.md#functional-checkpoint-and-performance-decision)
 records the still-unmet speed target and a bounded proposal for any owner-selected
-follow-up. No further performance batch or release/publication is selected by
-completing this checkpoint. Keep RM#191 / GI#789 open for those decisions.
+follow-up. The owner subsequently selected the bounded feasibility pass linked
+above. That pass does not authorise production changes or release/publication.
+Keep RM#191 / GI#789 open for those decisions.
 
 ## Completed export batch (PR #907)
 

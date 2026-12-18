@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Performance feasibility after functional completion](records/html-performance-feasibility.md)
 - [Comparative correctness and usability](records/html-comparative-acceptance.md)
 - [Sustained crawl and lifetime acceptance](records/crawl-lifetime-acceptance.md)
 - [Supported HTML conformance and evidence](records/html-supported-conformance.md)

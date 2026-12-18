@@ -11,6 +11,54 @@ pub record Read { links: Links, work: Nat }
 pub record Written { table: Table, work: Nat }
 record Changed { root: Slots, work: Nat }
 
+// Construction-only store: indices may arrive in postorder, but each slot must
+// be supplied exactly once before the table becomes readable navigation.
+pub record Construction { root: Slots, width: Nat, count: Nat, filled: Nat }
+pub record Constructed { value: Construction, work: Nat }
+
+pub pure construction(count: Nat, used: Nat, limit: Nat, max_nodes: Nat): Result[Constructed, Problem] {
+  if count > max_nodes { return Error(NodeLimit()) }
+  initial <- charge(used, 0, limit)
+  mut width: Nat = 32
+  mut work = initial
+  while width < count {
+    next_work <- charge(work, 1, limit); work = next_work
+    width *= 32
+  }
+  Ok(Constructed(Construction(Slots.Empty(), width, count, 0), work))
+}
+
+pure insert_once(root: Slots, width: Nat, index: Nat, links: Links, used: Nat, limit: Nat): Result[Changed, Problem] {
+  entered <- charge(used, 2, limit)
+  if width == 32 {
+    items: Map[Nat, Links] = match root { Page(values) => values, Empty() => map(), Branch(children) => { return Error(Invalid()) } }
+    searched <- charge(entered, items.len(), limit)
+    if items.has(index) { return Error(Invalid()) }
+    copied <- charge(searched, 10 * (items.len() + 1), limit)
+    return Ok(Changed(Page(items.put(index, links)), copied))
+  }
+  half = width.divide(32)
+  if half == 0 || width % 32 != 0 { return Error(Invalid()) }
+  children: Map[Nat, Slots] = match root { Branch(items) => items, Empty() => map(), Page(value) => { return Error(Invalid()) } }
+  searched <- charge(entered, 2 * children.len(), limit)
+  key = index.divide(half)
+  previous = if children.has(key) { children.get(key) } else { Empty() }
+  child <- insert_once(previous, half, index % half, links, searched, limit)
+  copied <- charge(child.work, 10 * (children.len() + 1), limit)
+  Ok(Changed(Branch(children.put(key, child.root)), copied))
+}
+
+pub pure construct(value: Construction, index: Nat, links: Links, used: Nat, limit: Nat): Result[Constructed, Problem] {
+  if value.width < 32 || value.count > value.width || index >= value.count || value.filled >= value.count { return Error(Invalid()) }
+  changed <- insert_once(value.root, value.width, index, links, used, limit)
+  Ok(Constructed({ ..value, root: changed.root, filled: value.filled + 1 }, changed.work))
+}
+
+pub pure finish(value: Construction): Result[Table, Problem] {
+  if value.filled != value.count || value.width < 32 || value.count > value.width { return Error(Invalid()) }
+  Ok(Table(value.root, value.width, value.count))
+}
+
 pub pure empty(): Table { Table(Slots.Empty(), 32, 0) }
 pub pure detached(): Links { Links(None(), None(), None(), None(), None()) }
 

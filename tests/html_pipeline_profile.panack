@@ -1,0 +1,120 @@
+// Bounded public-API extraction profile. Generation is outside the timed region.
+import project/packages/html/src/html as html
+import stdlib/time as time
+import stdlib/host as host
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import project/packages/http/src/url as urls
+
+pure padding(index: Nat): Str {
+  mut value = ""
+  for slot in 0..861 { value += "x" }
+  if index < 72 { value += "x" }
+  value
+}
+pure fixture(count: Nat, long_text: Bool): Str {
+  mut source = "<!doctype html><html><head><title>Catalogue</title></head><body><main>"
+  for index in 0..count {
+    source += "<article data-id=\"${index}\"><h2>Café &amp; tea ${index}${if long_text { padding(index) } else { "" }}</h2><a href=\"/product/${index}\">Details</a><p class=\"price\">£12.50</p></article>"
+  }
+  source + "</main></body></html>"
+}
+pure extract(document: html.Document): Result[[[Str]],Str] {
+  cards <- document.select("article") or problem { return Error(problem.render()) }
+  mut rows: [[Str]] = []
+  for card in cards {
+    title <- card.select_first("h2") or problem { return Error(problem.render()) }
+    link <- card.select_first("a[href]") or problem { return Error(problem.render()) }
+    price <- card.select_first(".price") or problem { return Error(problem.render()) }
+    heading = match title { Some(element) => element, None() => { return Error("missing title") } }
+    anchor = match link { Some(element) => element, None() => { return Error("missing link") } }
+    amount = match price { Some(element) => element, None() => { return Error("missing price") } }
+    name <- heading.text() or problem { return Error(problem.render()) }
+    value <- amount.text() or problem { return Error(problem.render()) }
+    rows = rows.append([card.attribute("data-id") ?? "", name, anchor.attribute("href") ?? "", value])
+  }
+  Ok(rows)
+}
+record Page { name: Str, address: Str, heading: Str, link: Str, expected: [Str] }
+pure pages(): [Page] {
+  [Page("python-appetite", "https://docs.python.org/3/tutorial/appetite.html", "h1", "link[rel=\"next\"]",
+    ["1. Whetting Your Appetite — Python 3.15.3 documentation", "1. Whetting Your Appetite¶", "interpreter.html", "https://docs.python.org/3/tutorial/interpreter.html"]),
+   Page("python-interpreter", "https://docs.python.org/3/tutorial/interpreter.html", "h1", "link[rel=\"next\"]",
+    ["2. Using the Python Interpreter — Python 3.15.3 documentation", "2. Using the Python Interpreter¶", "introduction.html", "https://docs.python.org/3/tutorial/introduction.html"]),
+   Page("w3c-uri", "https://www.w3.org/Provider/Style/URI.html", "h1", "a[href=\"Structure.html\"]",
+    ["Hypertext Style: Cool URIs don't change.", "Cool URIs don't change", "Structure.html", "https://www.w3.org/Provider/Style/Structure.html"]),
+   Page("rfc2606", "https://www.rfc-editor.org/rfc/rfc2606.html", ".h1", "a[href=\"./rfc1034\"]",
+    ["<absent>", "Reserved Top Level DNS Names", "./rfc1034", "https://www.rfc-editor.org/rfc/rfc1034"])]
+}
+pure page_text(document: html.Document, selector: Str): Result[Str,Str] {
+  found <- document.select_first(selector) or problem { return Error(problem.render()) }
+  Some(element) <- found { value <- element.text() or problem { return Error(problem.render()) }; return Ok(value) }
+  Ok("<absent>")
+}
+pure page_extract(document: html.Document, page: Page): Result[[[Str]],Str] {
+  title <- page_text(document, "title")
+  heading <- page_text(document, page.heading)
+  found <- document.select_first(page.link) or problem { return Error(problem.render()) }
+  Some(link) <- found {
+    href = link.attribute("href") ?? ""
+    base <- urls.parse(page.address)
+    target <- urls.resolve(base, href)
+    return Ok([[title, heading, href, urls.fetch_address(target)]])
+  }
+  Error("missing link")
+}
+record Timing { parse_ns: Int, query_ns: Int, total_ns: Int }
+// Frame teardown releases document/rows after the timestamp and before the next sample.
+sample_once(source: Str, expected: [[Str]], selected: Option[Page]): Result[Timing,Str] {
+  start <- time.now() or problem { return Error("clock unavailable") }
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  parsed <- time.now() or problem { return Error("clock unavailable") }
+  rows <- match selected { Some(page) => page_extract(document, page), None() => extract(document) }
+  end <- time.now() or problem { return Error("clock unavailable") }
+  if rows != expected { return Error("extraction oracle mismatch") }
+  parse_ns = parsed.difference(start).as_nanoseconds()
+  query_ns = end.difference(parsed).as_nanoseconds()
+  total_ns = end.difference(start).as_nanoseconds()
+  Ok(Timing(parse_ns, query_ns, total_ns))
+}
+run(): Result[Unit,Str] {
+  args = host.arguments()
+  if args.len() < 1 || args.len() > 2 { return Error("Usage: html_pipeline_profile CASE [--wrong|--html]") }
+  if args.len() == 2 && args[1] != "--wrong" && args[1] != "--html" { return Error("unexpected option") }
+  name = args[0]
+  mut count: Nat = 0
+  for candidate in [128, 512, 1024] { if name == "${candidate}" { count = candidate } }
+  long_text = name == "long"
+  if long_text { count = 128 }
+  mut selected: Option[Page] = None()
+  for page in pages() { if page.name == name { selected = Some(page) } }
+  if count == 0 && selected == None() { return Error("unknown case") }
+  mut source = ""
+  mut expected: [[Str]] = []
+  if count > 0 {
+    source = fixture(count, long_text)
+    if long_text && source.encode_utf8().length() != 125785 { return Error("long input size mismatch") }
+    for index in 0..count {
+      expected = expected.append(["${index}", "Café & tea ${index}${if long_text { padding(index) } else { "" }}", "/product/${index}", "£12.50"])
+    }
+  } else {
+    path <- paths.from_text("tests/fixtures/html_real_sites/pages/${name}.html") or problem { return Error("invalid fixture path") }
+    bytes <- files.read(path, 262144) or problem { return Error(problem.render()) }
+    decoded <- utf8.decode(bytes) or problem { return Error("invalid UTF-8") }
+    source = decoded
+    expected = match selected { Some(page) => [page.expected], None() => [] }
+  }
+  if args.len() == 2 && args[1] == "--html" { print(source); return Ok(()) }
+  if args.len() == 2 && args[1] == "--wrong" { expected = expected.append(["wrong"]) }
+  print("case,sample,parse_ns,query_ns,total_ns")
+  for sample in 0..4 {
+    measured <- sample_once(source, expected, selected)
+    parse_ns = measured.parse_ns
+    query_ns = measured.query_ns
+    total_ns = measured.total_ns
+    print("${name},${sample},${parse_ns},${query_ns},${total_ns}")
+  }
+  Ok(())
+}
+main(): Unit { run() or problem { host.stderr(problem); host.exit(1) }; () }

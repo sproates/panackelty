@@ -88,6 +88,9 @@ not a strict lifecycle comparison: Python drops the local document before its
 timestamp, lxml may reclaim immediately, Beautiful Soup cycles can survive until
 the explicit collection before the next sample, and Panackelty stamps before
 releasing its current document. Input loading/decoding is outside timing. The
+later pipeline harness review also established that loop locals can survive into
+the next sample and be released on overwrite. Historical figures therefore do not
+guarantee exclusion of prior-document cleanup. The
 snapshot has no CR bytes, so Python newline handling does not alter it. These
 differences must be resolved in acceptance, not concealed by precise speed ratios.
 

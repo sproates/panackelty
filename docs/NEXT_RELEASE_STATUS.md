@@ -1,13 +1,22 @@
 # Next release status
 
+**HTML parser and crawler: first version accepted by the owner on 18 December
+2026.** The [acceptance decision](roadmap/records/html-functional-completion.md#first-version-acceptance)
+credits the completed functional programme and accepts this version with its
+recorded performance limits. The Beautiful Soup speed target remains unmet;
+further optimisation is deferred and does not block first-version acceptance.
+Release allocation, installed-consumer release acceptance and publication remain
+separate. No release or website publication is authorised by this decision.
+
 The owner-authorised [bounded performance feasibility pass](roadmap/records/html-performance-feasibility.md)
 has completed its fixed-workload experiment. Ordinary complete extraction has a
 1,549 ms median; costs remain spread across parsing, preparation and extraction.
 The recommendation is no further small HTML-library batch as a credible route to
 the agreed target. Independent review is approved and its feedback addressed;
 the record takes effect on validated integration. Performance
-acceptance and an architecture/release-scope decision remain open; no production
-change or further performance batch is authorised by this pass.
+target attainment remains open; the later first-version acceptance above removes
+further architecture/performance work as an implementation-acceptance prerequisite.
+No production change or further performance batch is authorised by this pass.
 
 The [comparative correctness/usability assessment](roadmap/records/html-comparative-acceptance.md)
 supplies the final functional-completion evidence on validated integration:

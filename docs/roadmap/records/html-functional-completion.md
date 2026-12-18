@@ -1,11 +1,32 @@
 # HTML and crawl functional completion
 
-RM#191 / GI#789, 18 December 2026. The five-row functional checkpoint is complete
-through PR #911. The owner subsequently authorised the one-hour
-[performance feasibility pass](html-performance-feasibility.md). Production
-optimisation remains paused pending an explicit architecture/scope decision.
+RM#191 / GI#789, 18 December 2026. **First version accepted by the owner.**
+The five-row functional checkpoint is complete through PR #911, followed by the
+reviewed [performance feasibility pass](html-performance-feasibility.md) in PR #912.
 
-## Priority and acceptance
+## First-version acceptance
+
+Owner decision, 18 December 2026: accept the first version of the HTML parser and
+crawler on the completed functional evidence and recorded supported scope.
+This completes first-version implementation and functional acceptance. Further
+performance investigation or an architecture change is not a prerequisite for
+that acceptance and is not automatically started.
+
+The known performance limitation is retained: the latest fixed 1,024-card workload
+takes about 1.55 seconds for complete extraction. The earlier matched comparison
+was about 45.8 times Beautiful Soup/lxml, against the still-unmet target of at most
+twice. The latest run did not refresh the external comparison. Accepting this
+version with that limitation does not claim competitive speed, full HTML5/CSS
+conformance, general superiority over Beautiful Soup/Scrapy or production-soak
+evidence. Future optimisation is deferred until separately prioritised.
+
+Release allocation, installed-consumer release acceptance and publication remain
+separate. This decision does not publish a release or authorise website changes.
+Keep RM#191 / GI#789 open for that release follow-through, clearly distinguishing
+it from the now-accepted first-version implementation. The evidence below remains
+the acceptance record; no new product tests are needed to record this decision.
+
+## Earlier functional-completion priority
 
 The owner wants a complete working system without an indefinite optimisation
 cycle. Preserve the reviewed pipeline gains and eight-workload baseline. Performance
@@ -55,7 +76,8 @@ The [comparative assessment](html-comparative-acceptance.md#functional-checkpoin
 records the still-unmet speed target and a bounded proposal for any owner-selected
 follow-up. The owner subsequently selected the bounded feasibility pass linked
 above. That pass does not authorise production changes or release/publication.
-Keep RM#191 / GI#789 open for those decisions.
+The subsequent first-version acceptance above resolves the implementation
+decision; RM#191 / GI#789 remains open for release follow-through.
 
 ## Completed export batch (PR #907)
 

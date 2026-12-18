@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Sustained crawl and lifetime acceptance](records/crawl-lifetime-acceptance.md)
 - [Supported HTML conformance and evidence](records/html-supported-conformance.md)
 - [Nested-section extraction](records/html-nested-sections.md)
 - [HTML and crawl functional completion](records/html-functional-completion.md)

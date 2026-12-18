@@ -23,8 +23,8 @@ performance batch, repeated benchmark matrix or compiler side quest.
 | --- | --- | --- |
 | Structured export and failure reporting — delivered in PR #907 | JSON Lines and actionable failures now complement CSV/text | Public bounded exact JSON encoding; JSON Lines application output; actionable failure reports; source/saved output, escaping, limit and partial-output checks |
 | Nested-section extraction: delivered in PR #908 | [Complete handbook application](html-nested-sections.md), with explicit ownership and JSON Lines | Public API only; independent expected records, inert/root/field edge cases, byte/count/depth boundaries and no-output failures |
-| Supported conformance audit: current batch | [Consolidated contract and inventory](html-supported-conformance.md); 174 previously unselected trees pass without parser changes | Maintained source/saved checks and wrong-oracle controls; 925 of 928 unique pinned tree cases selected, with three versioned expectation exclusions; explicit tokenizer and contract boundaries |
-| Sustained functional crawl acceptance | Existing finite fixtures prove scheduling and policy, but not a longer bounded application lifecycle | Fixed page/item budgets and concurrency; exact records, failure/stop/finalisation outcomes, retained-output policy and memory observation; no speed target prerequisite |
+| Supported conformance audit: delivered in PR #909 | [Consolidated contract and inventory](html-supported-conformance.md); 174 previously unselected trees pass without parser changes | Maintained source/saved checks and wrong-oracle controls; 925 of 928 unique pinned tree cases selected, with three versioned expectation exclusions; explicit tokenizer and contract boundaries |
+| Sustained functional crawl acceptance: current batch | [Repeated crawl and lifetime workload](crawl-lifetime-acceptance.md) | Eight 32-page runs, deterministic failure/cap outcomes and a recovery run in one process; exact records, retained/released checkpoints and independent HTTP counts; no speed target prerequisite |
 | Comparative usability and correctness | Timing alone cannot establish comparability with Beautiful Soup/Scrapy | Compare complete extraction/crawl tasks, expected outputs, code/API burden and failure behaviour, stating each backend's differences |
 | Release and publication | Development integration is not a released package | Owner-selected release, installed consumer acceptance and public references; keep separate from implementation completion |
 
@@ -41,13 +41,13 @@ browser DOM mutation and shadow-root instantiation are not implied requirements
 for this completion batch. Record a demonstrated application need before adding
 them. Do not expand a vague milestone label into an unlimited compatibility goal.
 
-## Current batch: supported conformance audit
+## Current batch: sustained crawl and lifetime acceptance
 
-The first two completion rows are integrated. Consolidate the supported parser
-contract and corpus selections, maintain the 174 newly selected tree cases,
-correct stale restrictions, obtain independent review and address findings.
-After validated integration, the remaining functional rows are sustained
-crawl/lifetime acceptance and comparative correctness/usability.
+The first three completion rows are integrated. Exercise repeated public-API
+crawling in one process, retain and release extracted records, verify failure and
+finalisation accounting and observe memory at acknowledged checkpoints. Obtain
+independent review and address findings. After validated integration,
+comparative correctness/usability remains the final functional row.
 Release/publication remains separate, and dedicated performance tuning stays paused.
 
 ## Completed export batch (PR #907)

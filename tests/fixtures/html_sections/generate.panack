@@ -1,0 +1,102 @@
+// Deterministic application fixtures and independently specified ASCII JSON rows.
+import stdlib/host as host
+import stdlib/filesystem as files
+import stdlib/path as paths
+
+pure repeat(text: Str, count: Nat): Str {
+  mut remaining = count
+  mut block = text
+  mut output = ""
+  while remaining > 0 {
+    if remaining % 2 == 1 { output += block }
+    remaining = remaining.divide(2)
+    if remaining > 0 { block += block }
+  }
+  output
+}
+pure wrap(body: Str): Str { "<!doctype html><main id=handbook>"+body+"</main>" }
+pure section(body: Str): Str { "<section><h2>S</h2>"+body+"</section>" }
+pure row(paragraph: Str): Str {
+  "{\"id\":null,\"path\":[\"S\"],\"paragraphs\":[\""+paragraph+"\"]}\n"
+}
+write(directory: Str, name: Str, data: Str): Unit {
+  path <- paths.from_text(directory+"/"+name) or problem { host.stderr("fixture path"); host.exit(1) }
+  written <- files.write(path,data.encode_utf8()) or problem { host.stderr(problem.render()); host.exit(1) }
+  ()
+}
+// Two quote-heavy paragraphs reach an exact JSON byte size while staying well
+// below the input cap and each field cap. No production encoder builds this oracle.
+pure sized_record(size: Nat): [Str] {
+  prefix = "{\"id\":null,\"path\":[\"S\"],\"paragraphs\":[\""+repeat("\\\"",4096)+"\",\""
+  suffix = "\"]}"
+  extra = (size / 1 - prefix.len() - suffix.len()).nat()
+  count = extra.divide(2)
+  pad = if extra % 2 == 1 { "a" } else { "" }
+  body = section("<p>"+repeat("\"",4096)+"</p><p>"+repeat("\"",count)+pad+"</p>")
+  [body,prefix+repeat("\\\"",count)+pad+suffix+"\n"]
+}
+main(): Unit {
+  directory = host.arguments()[0]
+  valid = section("<p>ok</p>")
+  write(directory,"missing-root.html","<section><h2>S</h2></section>")
+  write(directory,"wrong-root.html","<div id=handbook>"+valid+"</div>")
+  write(directory,"duplicate-root.html",wrap(valid)+wrap(valid))
+  write(directory,"empty.html",wrap("<p>Only an introduction.</p>"))
+  write(directory,"missing-title.html",wrap("<section><section><h2>Child</h2></section></section>"))
+  write(directory,"ambiguous-title.html",wrap("<section><h2>A</h2><div><h3>B</h3></div></section>"))
+  write(directory,"blank-title.html",wrap("<section><h2> \t\n</h2></section>"))
+  write(directory,"late-error.html",wrap(valid+"<section><p>Missing title</p></section>"))
+  write(directory,"nested-heading.html",wrap("<section><h2>Outer<div><h3>Inner</h3></div></h2></section>"))
+  write(directory,"nested-paragraph.html",wrap("<section><h2>Outer<div><p>Inner</p></div></h2></section>"))
+  write(directory,"field-section.html",wrap("<section><h2>Outer<div><section><h3>Inner</h3></section></div></h2></section>"))
+  inert = "<noscript>"+wrap(valid)+"</noscript><svg><foreignObject>"+wrap(valid)+"</foreignObject></svg><template>"+wrap(valid)+"</template>"
+  write(directory,"inert-root.html","<!doctype html><body>"+inert)
+  write(directory,"root-decoys.html","<!doctype html><body>"+inert+wrap(valid))
+  write(directory,"root-decoys.jsonl",row("ok"))
+  write(directory,"ignored-introduction.html",wrap("<h1>"+repeat("i",5000)+"</h1>"+valid))
+  write(directory,"ignored-introduction.jsonl",row("ok"))
+  for count in [64,65] {
+    write(directory,"sections-${count}.html",wrap(repeat(section("<p>x</p>"),count)))
+    if count == 64 { write(directory,"sections-64.jsonl",repeat(row("x"),count)) }
+  }
+  for levels in [16,17] {
+    mut body = ""
+    mut expected = ""
+    mut path = ""
+    for level in 0..levels {
+      body += "<section><h2>S</h2>"
+      path += if level == 0 { "\"S\"" } else { ",\"S\"" }
+      expected += "{\"id\":null,\"path\":[${path}],\"paragraphs\":[]}\n"
+    }
+    body += repeat("</section>",levels)
+    write(directory,"levels-${levels}.html",wrap(body))
+    if levels == 16 { write(directory,"levels-16.jsonl",expected) }
+  }
+  for size in [4096,4097] {
+    value = repeat("a",size)
+    write(directory,"field-${size}.html",wrap(section("<p>"+value+"</p>")))
+    if size == 4096 { write(directory,"field-4096.jsonl",row(value)) }
+  }
+  write(directory,"unicode-field.html",wrap(section("<p>"+repeat("é",2048)+"</p>")))
+  write(directory,"unicode-field.jsonl",row(repeat("é",2048)))
+  write(directory,"unicode-over.html",wrap(section("<p>"+repeat("é",2048)+"x</p>")))
+  for size in [16384,16385] {
+    pair = sized_record(size)
+    write(directory,"record-${size}.html",wrap(pair[0]))
+    if size == 16384 { write(directory,"record-16384.jsonl",pair[1]) }
+  }
+  ordinary = sized_record(16383)
+  larger = sized_record(16384)
+  write(directory,"output-65536.html",wrap(repeat(ordinary[0],4)))
+  write(directory,"output-65536.jsonl",repeat(ordinary[1],4))
+  write(directory,"output-65537.html",wrap(repeat(ordinary[0],3)+larger[0]))
+  input = wrap(valid)
+  for size in [65536,65537] {
+    padding = (size / 1 - input.encode_utf8().length()).nat()
+    write(directory,"input-${size}.html",input+repeat(" ",padding))
+    if size == 65536 { write(directory,"input-65536.jsonl",row("ok")) }
+  }
+  write(directory,"nodes-over.html",wrap(valid+repeat("<span></span>",4096)))
+  write(directory,"depth-over.html",wrap(repeat("<div>",70)+valid+repeat("</div>",70)))
+  ()
+}

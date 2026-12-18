@@ -42,6 +42,8 @@ for the public contract (also installed as `API.md`) and `src/README.md` for
 implementation limits.
 The complete examples are `examples/html/extract_products` and
 `examples/html/extract_by_id` in the checkout or native archive.
+The [nested-section example](../../examples/html/extract_sections/README.md) adds
+explicit ownership, inert-content policy and JSON Lines export.
 
 Resource exhaustion and unsupported parsing behaviour return explicit errors.
 Complete extraction is tested for recovered table fragments of 512 and 1,024

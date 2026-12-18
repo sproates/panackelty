@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Nested-section extraction](records/html-nested-sections.md)
 - [HTML and crawl functional completion](records/html-functional-completion.md)
 - [First bounded HTML pipeline batch](records/html-pipeline-batch.md)
 - [HTML pipeline improvement proposal](records/html-pipeline-design.md)

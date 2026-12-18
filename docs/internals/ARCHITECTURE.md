@@ -3178,3 +3178,16 @@ loop checks each destination before selecting its prepared robots/pacing policy.
 `InScope` redirects retain the existing deadline and redirect/retry ledgers.
 These source policies do not change registry ownership or the bytecode bridge.
 See [origin scope](../roadmap/records/crawl-scope-policy.md).
+
+## Registered crawl captures
+
+Route registration snapshots immutable callable captures into the same bounded
+byte budget as pending request contexts. Each value retains its snapshot reservation;
+failed registration releases partial copies without consuming a route slot.
+The callable retains its resolved schema environment, allowing generic factory
+results without changing bytecode or native signatures. Registered page invocation
+uses the existing typed callable worker entry point. Worker frames retain captures
+and schema environments independently of registry closure; immutable capture data
+is shared across pages, while each page context still gets its own bounded copy.
+State, nested callables and resource handles are rejected recursively, including
+empty capability containers. See the [delivery record](../roadmap/records/crawl-route-captures.md).

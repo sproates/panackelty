@@ -83,6 +83,12 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- Pending the release containing the crawl package: the website maintainer should
+  document [registered immutable route captures](crawl-route-captures.md), shared
+  capture/context byte accounting, rejected capability captures and the catalogue
+  selector example. Publish with the matching package release, not alpha.16; the
+  core delivery owner retains this handover. No article changes are authorised.
+
 - Pending the release containing HTML: the website maintainer should document
   the local `panackelty.html` dependency, `html/document` import and installed
   package location, using the [package acceptance record](html-package.md).

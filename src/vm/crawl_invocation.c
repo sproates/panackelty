@@ -15,7 +15,7 @@ struct VMCrawlInvocation {
     char sink_error[VM_CRAWL_DIAGNOSTIC_BYTES + 1];
 };
 
-VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
+static VMCrawlInvocation *create(const VM *vm, Function *handler, Value *callable,
     const Value *context, VMCrawlInvocationLimits limits, const char **error)
 {
     if (!error) return NULL;
@@ -25,12 +25,21 @@ VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
     Program *program = vm->program;
     size_t index = 0;
     while (index < program->count && &program->functions[index] != handler) index++;
-    if (index == program->count || index > UINT32_MAX || !handler->is_async || handler->param_count != 2)
+    size_t captures = callable ? callable->as.named.count : 0;
+    if (index == program->count || index > UINT32_MAX || !handler->is_async || handler->param_count != captures + 2)
         return NULL;
-    VMSchemaCall *call = NULL;
-    if (vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call) != SCHEMA_OK)
+    VMSchemaCall *call = callable ? callable->as.named.schema_call : NULL;
+    if (call) {
+        if (!vm_schema_call_retain(call)) return NULL;
+        for (size_t i = 0; i < captures; i++) {
+            if (!vm_schema_snapshot_eligible(vm_schema_call_parameter(call, i))) {
+                vm_schema_call_release(call);
+                return NULL;
+            }
+        }
+    } else if (captures || vm_schema_call_create(program->schema_owner, (uint32_t)index, NULL, 0, &call) != SCHEMA_OK)
         return NULL;
-    VMSchemaHandle *endpoint = vm_schema_call_parameter(call, 1);
+    VMSchemaHandle *endpoint = vm_schema_call_parameter(call, captures + 1);
     if (vm_schema_handle_kind(endpoint) != SCHEMA_ENDPOINT || vm_schema_handle_arity(endpoint) != 1 ||
         !typed_worker_result_contract(vm_schema_call_result(call), endpoint, true)) {
         vm_schema_call_release(call);
@@ -43,7 +52,7 @@ VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
     invocation->contexts = vm_snapshot_budget_create(limits.context_bytes, limits.max_nodes, limits.max_work);
     if (!invocation->contexts) { *error = "crawl context budget unavailable"; goto fail; }
     VMSnapshotStatus copied = vm_snapshot_create(invocation->contexts,
-        vm_schema_call_parameter(call, 0), context, &snapshot);
+        vm_schema_call_parameter(call, captures), context, &snapshot);
     if (copied != SNAPSHOT_OK) {
         *error = copied == SNAPSHOT_INVALID ? "invalid crawl context" :
             copied == SNAPSHOT_NO_MEMORY ? "crawl context allocation failed" : "crawl context limit";
@@ -58,7 +67,9 @@ VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
     output = vm_crawl_emitter_prepare(invocation->output);
     if (!output) { *error = "crawl output capability unavailable"; goto fail; }
     Value *arguments[] = {snapshot, output};
-    invocation->task = vm_worker_group_add(invocation->group, handler, arguments, limits.deadline, error);
+    invocation->task = callable
+        ? vm_worker_group_add_callable(invocation->group, callable, arguments, 2, limits.deadline, error)
+        : vm_worker_group_add(invocation->group, handler, arguments, limits.deadline, error);
     if (!invocation->task.slot) goto fail;
     if (!vm_crawl_emitter_bind(invocation->output, output, invocation->task) ||
         !vm_worker_group_expect_completion(invocation->group, invocation->task) ||
@@ -86,6 +97,19 @@ fail:
     vm_schema_call_release(call);
     free(invocation);
     return NULL;
+}
+
+VMCrawlInvocation *vm_crawl_invocation_create(const VM *vm, Function *handler,
+    const Value *context, VMCrawlInvocationLimits limits, const char **error)
+{
+    return create(vm, handler, NULL, context, limits, error);
+}
+
+VMCrawlInvocation *vm_crawl_invocation_create_callable(const VM *vm, Value *callable,
+    const Value *context, VMCrawlInvocationLimits limits, const char **error)
+{
+    VMCallable resolved = vm_resolve_callable(vm, callable, 2);
+    return create(vm, resolved.function, resolved.closure, context, limits, error);
 }
 
 bool vm_crawl_invocation_start(VMCrawlInvocation *invocation)

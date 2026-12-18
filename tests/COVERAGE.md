@@ -1,5 +1,12 @@
 # Specification coverage
 
+Registered route capture tests cover records/arrays, escaped generic factories,
+named-handler coexistence, concurrent dispatch, cancellation, State and nested
+callable rejection, shared byte limits and partial-copy rollback. A native probe
+mutates the original capture and destroys the registry before running its page,
+checking snapshot isolation and frame-owned lifetime. The catalogue example
+uses captured selectors in both source and verified saved-bytecode execution.
+
 Concurrent crawling adds a two-request HTTP rendezvous, serial-sink and one-finalisation checks, ordered reports, 1/16-context boundaries, partial-admission rollback, completed-peer preservation, deadline/uncertain-write cases, typed signature negatives, verifier mutations and two-request cancellation with descriptor balance.
 
 The linked-page gate adds URL resolution/identity and frontier bound assertions, a 512-URL duplicate/drain workload, cyclic source/saved traversal, explicit capacity stop, later-page partial output, redirect refusal and relocated package resolution.

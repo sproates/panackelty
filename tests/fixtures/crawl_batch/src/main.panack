@@ -1,6 +1,8 @@
 import "routes.panack" as routed
 import crawl/run as crawl
 import "scopes.panack" as scoped
+import "captures.panack" as captured
+import stdlib/internal/crawl/async as native
 import crawl/report as reports
 import http/client/async as http
 import stdlib/state/async as state
@@ -42,6 +44,7 @@ async finish(): Result[Unit, Str] { Ok(()) }
 async bad_finish(): Result[Unit, Str] { Error("flush failed") }
 
 async checks(base: Str): Result[Unit, Str] {
+  await captured.checks(base) or problem { return Error("captures: ${problem}") }
   await scoped.checks(base) or problem { return Error("scope: ${problem}") }
   await routed.retry_checks(base) or problem { return Error("retry_checks: ${problem}") }
   await routed.site_checks(base) or problem { return Error("site_checks: ${problem}") }
@@ -362,3 +365,7 @@ async registry_nat_shape(): Result[crawl.Registry[Nat],Str] { Error("type witnes
 async registry_str_shape(): Result[crawl.Registry[Str],Str] { Error("type witness") }
 async registry_status_shape(): Result[crawl.RegistryStatus,Str] { Error("type witness") }
 pure registry_limits(): crawl.RegistryLimits { crawl.RegistryLimits(1,1,8192,1024,128,4096) }
+
+pure capture_snapshot_handler(value: Str): AsyncFn[Unit, WorkerEndpoint[Nat], Result[Unit, Str]] { captured.snapshot_handler(value) }
+async capture_route_shape(): Result[native.Route[Unit, Nat], Str] { await captured.route_shape() }
+async capture_admission_shape(): Result[native.Admission, Str] { await captured.admission_shape() }

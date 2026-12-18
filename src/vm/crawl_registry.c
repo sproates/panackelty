@@ -7,7 +7,7 @@
 #include <string.h>
 #include <stdio.h>
 
-typedef struct { Value *handler; Function *function; VMSchemaHandle *context; } Route;
+typedef struct { Value *handler; VMSchemaHandle *context; } Route;
 typedef struct { char *key; size_t key_size, route; uint64_t hash; Value *context; } Request;
 struct VMCrawlRegistry {
     Value *anchor;
@@ -110,6 +110,34 @@ static Value *create(VM *vm,Value *limits,VMSchemaHandle *type)
     r->next=vm->crawl_registries; vm->crawl_registries=r;
     return out;
 }
+/* Only immutable data crosses the route boundary. Each capture is snapshotted
+ * under the shared retained-byte budget and per-value node/work limits. Calls
+ * retain their resolved type environment, never the registering stack frame. */
+static VMSnapshotStatus snapshot_handler(VMSnapshotBudget *budget, Value *handler, Value **out)
+{
+    *out = NULL;
+    size_t count = handler->as.named.count;
+    VMSchemaCall *call = handler->as.named.schema_call;
+    if (!call) { *out = retain(handler); return SNAPSHOT_OK; }
+    if (count > VM_SCHEMA_MAX_ARITY) return SNAPSHOT_INVALID;
+    for (size_t i = 0; i < count; i++)
+        if (!vm_schema_snapshot_eligible(vm_schema_call_parameter(call, i))) return SNAPSHOT_INVALID;
+    Value *captures[VM_SCHEMA_MAX_ARITY] = {0};
+    VMSnapshotStatus status = SNAPSHOT_OK;
+    for (size_t i = 0; i < count && status == SNAPSHOT_OK; i++)
+        status = vm_snapshot_create(budget, vm_schema_call_parameter(call, i),
+                                    handler->as.named.values[i], &captures[i]);
+    if (status == SNAPSHOT_OK) {
+        VMSchemaStatus created = vm_schema_closure_create(value_schema(handler), call,
+            handler->as.named.name, captures, count, out);
+        if (created != SCHEMA_OK)
+            status = created == SCHEMA_NO_MEMORY ? SNAPSHOT_NO_MEMORY :
+                     created == SCHEMA_LIMIT ? SNAPSHOT_LIMIT : SNAPSHOT_INVALID;
+    }
+    for (size_t i = 0; i < count; i++) release(captures[i]);
+    return status;
+}
+
 static Value *register_route(VM *vm,Value **a,VMSchemaHandle *type)
 {
     VMCrawlRegistry *r=lookup(vm,a[0]);
@@ -117,17 +145,22 @@ static Value *register_route(VM *vm,Value **a,VMSchemaHandle *type)
     if(r->route_count==r->route_limit) return failure(type,"crawl route limit reached");
     VMCallable handler=vm_resolve_callable(vm,a[1],2);
     VMSchemaHandle *h=value_schema(a[1]);
-    if(!handler.function || !handler.closure || handler.closure->as.named.count || handler.closure->as.named.schema_call)
-        return failure(type,"crawl routes require named non-generic handlers");
+    if(!handler.function || !handler.closure)
+        return failure(type,"invalid crawl route callable");
     VMSchemaHandle *context=vm_schema_handle_argument(h,0), *endpoint=vm_schema_handle_argument(h,1);
     bool same=false;
     if(vm_schema_handle_equal(r->item,vm_schema_handle_argument(endpoint,0),&same)!=SCHEMA_OK || !same || !vm_schema_snapshot_eligible(context))
         return failure(type,"crawl context or item type is not transport eligible");
-    if(!vm_schema_handle_retain(context)) return NULL;
+    Value *owned = NULL;
+    VMSnapshotStatus copied = snapshot_handler(r->contexts, handler.closure, &owned);
+    if (copied == SNAPSHOT_NO_MEMORY) return NULL;
+    if (copied != SNAPSHOT_OK) return failure(type, copied == SNAPSHOT_INVALID ?
+        "crawl route capture is not transport eligible" : "crawl route capture limit reached");
+    if(!vm_schema_handle_retain(context)) { release(owned); return NULL; }
     Value *fields[]={retain(a[0]),value_size(r->route_count)};
     Value *out=result_value(type,record(vm_schema_handle_argument(type,0),fields,2),true);
-    if(!out) { vm_schema_handle_release(context); return NULL; }
-    r->routes[r->route_count++]=(Route){retain(a[1]),handler.function,context};
+    if(!out) { release(owned); vm_schema_handle_release(context); return NULL; }
+    r->routes[r->route_count++]=(Route){owned,context};
     return out;
 }
 static Value *admission(VMSchemaHandle *type,bool accepted,size_t id)
@@ -203,11 +236,11 @@ VMCrawlRegistry *vm_crawl_registry_claim(const VM *vm,Value *registry,size_t req
     if(!r->route_count || requests<r->request_limit) { *error="schedule must cover registry request bound and at least one route"; vm_crawl_registry_close(r); return NULL; }
     r->frozen=true; return r;
 }
-bool vm_crawl_registry_take(VMCrawlRegistry *r,Function **handler,Value **context)
+bool vm_crawl_registry_take(VMCrawlRegistry *r,Value **handler,Value **context)
 {
     if(!r || r->closed || !r->frozen || r->head==r->count) return false;
     Request *request=&r->requests[r->head];
-    *handler=r->routes[request->route].function; *context=retain(request->context);
+    *handler=retain(r->routes[request->route].handler); *context=retain(request->context);
     return true;
 }
 

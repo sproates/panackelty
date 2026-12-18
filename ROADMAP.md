@@ -1,3 +1,5 @@
+RM#191 / GI#789: [direct route captures](docs/roadmap/records/crawl-route-captures.md) let registered handlers retain bounded immutable configuration, including generic factory results. Delivery takes effect on validated integration into `next`. Practical/comparative acceptance remains open.
+
 RM#191 / GI#789: [explicit origin scope](docs/roadmap/records/crawl-scope-policy.md) adds multi-origin allowlists, destination-specific site policies and bounded in-scope redirects. Independent review findings are addressed and focused validation passed. Delivery takes effect on validated integration into `next`. Direct route captures and practical/comparative acceptance remain ahead.
 
 RM#191 / GI#789: [bounded GET retries](docs/roadmap/records/crawl-retry-handling.md) add opt-in transient recovery, capped backoff and Retry-After handling within the original deadline. Independent review findings are addressed and focused validation passed. Delivery takes effect on validated integration into `next`. Broader scope policy and practical/comparative acceptance remain ahead.

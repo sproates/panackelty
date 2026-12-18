@@ -77,3 +77,23 @@ failure. It checks exact expected records, actual overlapping requests, multilin
 CSV and failure outcomes in source and saved bytecode. A gated later failure\nchecks that a previously written row is retained. The optional
 [external comparison](../../../tests/comparisons/README.md) exercises the same
 product records with Beautiful Soup and Scrapy.
+
+## JSON Lines and failures
+
+Use `--jsonl` in place of `--csv` to write one JSON object per product:
+
+```sh
+./bin/panack run --project examples/html/crawl_catalogue/panack.json --jsonl http://localhost:8080/catalogue
+```
+
+Each object contains `category`, `name` and `price` in that order. Prices remain
+extracted text, including currency symbols. The standard JSON encoder escapes
+quotes, backslashes and control characters; embedded newlines stay inside a
+single physical JSON Lines record. Output order remains unspecified.
+
+CSV and JSON Lines put the final summary and diagnostics on stderr. An incomplete
+crawl reports page failure reasons with the requested URL, cancellation/traps,
+stop reasons, delivery failures or unknown effects, and scheduler/finalisation
+problems. Page numbers follow admission order. Redirected page failures are labelled
+with the original request URL. Earlier successfully written records remain present;
+the process exits unsuccessfully. This does not make output writes transactional.

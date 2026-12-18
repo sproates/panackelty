@@ -196,6 +196,7 @@ unit-runtime-native: disassembly-check $(BUILD_DIR)/experiments/runtime-provenan
 unit-runtime-probes:
 	@$(PROBES) tests/runner/stdlib_unit.panack \
 		tests/runner/json_unit.panack \
+		tests/runner/json_encode_unit.panack \
 		tests/runner/html_tokenizer_unit.panack \
 		tests/runner/html_document_unit.panack \
 		tests/runner/stdlib_error_contracts_unit.panack \

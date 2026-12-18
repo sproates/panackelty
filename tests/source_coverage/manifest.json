@@ -313,7 +313,7 @@
     },
     {
       "path": "src/stdlib/json.panack",
-      "reason": "Public JSON parsing has focused source/bytecode, pinned corpus and installed-tool assertions outside the current measured corpus; no coverage percentage is claimed."
+      "reason": "Public JSON parsing and encoding have focused source/bytecode, pinned corpus and installed-tool assertions outside the current measured corpus; no coverage percentage is claimed."
     }
   ],
   "units": [

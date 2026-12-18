@@ -1,0 +1,85 @@
+import stdlib/json as json
+import stdlib/testing as testing
+import stdlib/host as host
+
+pure check(name: Str, passed: Bool): testing.TestResult { testing.expect(name,passed,"JSON encoding contract mismatch") }
+pure encoded(value: json.Value, expected: Str, options: json.EncodeOptions = json.encode_defaults()): Bool {
+  json.encode(value,options) == Ok(expected)
+}
+pure rejected(value: json.Value, kind: json.ErrorKind, options: json.EncodeOptions = json.encode_defaults()): Bool {
+  Error(problem) <- json.encode(value,options) { return problem.kind == kind && problem.output_offset <= options.output_bytes }
+  false
+}
+pure roundtrip(value: json.Value): Bool {
+  Ok(text) <- json.encode(value) { return json.parse(text) == Ok(value) }
+  false
+}
+pure controls(): Bool {
+  mut data = bytes()
+  for index in 0..32 { data = data.push(index) }
+  value = json.Value.String(data.decode_utf8()+"\"\\/é🍪")
+  Ok(text) <- json.encode(value) {
+    return text.starts_with_at("\"\\u0000\\u0001",0) && json.parse(text) == Ok(value) && text.len() == 201
+  }
+  false
+}
+pure depth_boundary(): Bool {
+  mut value = json.Value.Null()
+  for level in 0..128 { value = json.Value.Array([value]) }
+  Ok(text) <- json.encode(value,{ ..json.encode_defaults(), depth:128 }) {
+    return text.len() == 260 && rejected(json.Value.Array([value]),json.ErrorKind.NestingLimit(),{ ..json.encode_defaults(), depth:128 })
+  }
+  false
+}
+pure unicode_runs(): Bool {
+  mut text = ""
+  for index in 0..512 { text += "é🍪/ordinary\\n" }
+  value = json.Value.String(text)
+  Ok(encoded_text) <- json.encode(value) {
+    size = encoded_text.encode_utf8().length()
+    return json.parse(encoded_text) == Ok(value) &&
+      json.encode(value,{ ..json.encode_defaults(), output_bytes:size }) == Ok(encoded_text) &&
+      rejected(value,json.ErrorKind.OutputLimit(),{ ..json.encode_defaults(), output_bytes:(size / 1 - 1).nat() })
+  }
+  false
+}
+main(): Unit {
+  array = json.Value.Array([json.Value.Boolean(true),json.Value.Boolean(false),json.Value.Null()])
+  object = json.Value.Object([json.Member("z",json.Value.Number(1/2)),json.Member("a",json.Value.String("line\n\"\\é"))])
+  cases = [
+    check("long Unicode and escaped runs",unicode_runs()),
+    check("null",encoded(json.Value.Null(),"null")),
+    check("array",encoded(array,"[true,false,null]")),
+    check("ordered escaped object",encoded(object,"{\"z\":0.5,\"a\":\"line\\u000a\\\"\\\\é\"}")),
+    check("nested roundtrip",roundtrip(json.Value.Array([object,array]))),
+    check("empty array",encoded(json.Value.Array([]),"[]")),
+    check("empty object",encoded(json.Value.Object([]),"{}")),
+    check("all controls and Unicode",controls()),
+    check("zero",encoded(json.Value.Number(0/1),"0")),
+    check("integer",encoded(json.Value.Number(-123/1),"-123")),
+    check("negative fraction",encoded(json.Value.Number(-1/8),"-0.125")),
+    check("two and five factors",encoded(json.Value.Number(17/40),"0.425")),
+    check("reduced rational",encoded(json.Value.Number(6/3),"2")),
+    check("recurring fraction",rejected(json.Value.Number(1/3),json.ErrorKind.NonFiniteDecimal())),
+    check("negative recurring",rejected(json.Value.Number(-1/7),json.ErrorKind.NonFiniteDecimal())),
+    check("number components exact",encoded(json.Value.Number(1/2),"0.5",{ ..json.encode_defaults(), number_digits:2 })),
+    check("number components short",rejected(json.Value.Number(1/2),json.ErrorKind.NumberLimit(),{ ..json.encode_defaults(), number_digits:1 })),
+    check("decimal expansion limit",rejected(json.Value.Number(1/128),json.ErrorKind.NumberLimit(),{ ..json.encode_defaults(), number_digits:4 })),
+    check("output exact",encoded(json.Value.String("é"),"\"é\"",{ ..json.encode_defaults(), output_bytes:4 })),
+    check("output short",rejected(json.Value.String("é"),json.ErrorKind.OutputLimit(),{ ..json.encode_defaults(), output_bytes:3 })),
+    check("empty output budget",rejected(json.Value.Null(),json.ErrorKind.OutputLimit(),{ ..json.encode_defaults(), output_bytes:0 })),
+    check("numeric output short",rejected(json.Value.Number(1/8),json.ErrorKind.OutputLimit(),{ ..json.encode_defaults(), output_bytes:4 })),
+    check("values exact",encoded(array,"[true,false,null]",{ ..json.encode_defaults(), values:4 })),
+    check("values short",rejected(array,json.ErrorKind.ValueLimit(),{ ..json.encode_defaults(), values:3 })),
+    check("root depth zero",encoded(json.Value.Array([]),"[]",{ ..json.encode_defaults(), depth:0 })),
+    check("child depth rejected",rejected(array,json.ErrorKind.NestingLimit(),{ ..json.encode_defaults(), depth:0 })),
+    check("depth 128 boundary",depth_boundary()),
+    check("depth invalid",rejected(array,json.ErrorKind.InvalidOptions(),{ ..json.encode_defaults(), depth:129 })),
+    check("values invalid",rejected(array,json.ErrorKind.InvalidOptions(),{ ..json.encode_defaults(), values:0 })),
+    check("digits invalid",rejected(array,json.ErrorKind.InvalidOptions(),{ ..json.encode_defaults(), number_digits:0 })),
+    check("duplicate names",rejected(json.Value.Object([json.Member("x",json.Value.Null()),json.Member("x",json.Value.Null())]),json.ErrorKind.DuplicateKey())),
+    check("object keys are not values",encoded(json.Value.Object([json.Member("x",json.Value.Null())]),"{\"x\":null}",{ ..json.encode_defaults(), values:2 }))
+  ]
+  if testing.report(cases) > 0 { host.exit(1) }
+  ()
+}

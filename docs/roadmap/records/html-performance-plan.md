@@ -105,7 +105,10 @@ controlled contrast, not an inference from those counters alone.
 
 The [pipeline improvement proposal](html-pipeline-design.md) now supplies the
 architecture, numerical target options, lifecycle/crawl contracts and effort caps.
-They remain proposals pending owner agreement; no implementation batch has started.
+The owner authorised a two-hour first implementation batch on 18 December 2026,
+superseding the proposed six-hour cap and four-hour reserve. The
+[batch record](html-pipeline-batch.md) tracks implementation, evidence and review.
+No second batch is automatically authorised.
 
 **Deliverable:** a short owner decision with evidence and a concrete proposed
 batch, reviewed independently before implementation.
@@ -201,7 +204,7 @@ count of attempted fixes.
 | --- | ---: | ---: |
 | Active diagnosis time | 20 minutes through report/review | 100 minutes, but no experiment slots remain |
 | Diagnostic experiments | 3; see the diagnosis record | 0 |
-| Implementation batches | 0 | At most 2 after the scope/target decision |
+| Implementation batches | 1 completed; 30 active minutes charged within the two-hour cap | No automatic second batch |
 | Final acceptance batch | 0 | 1 |
 
 PR #900/#901 are baseline evidence and are not counted as new experiments under

@@ -267,6 +267,37 @@ pure text_part(data: Bytes, start: Nat, stop: Nat, until: Nat, table: [reference
   while index < until {
     value = data.at(index)
     if value == stop || (stop == 256 && (space(value) || value == 62)) { break }
+    // Ordinary text is decoded and appended once per run. Charge each scanned
+    // character before advancing, so a long run cannot bypass the work limit.
+    mut run_end = index
+    mut run_size: Nat = 0
+    while run_end < until {
+      current = data.at(run_end)
+      if current == stop || current == 13 || (current == 0 && recover_null) ||
+        (current == 38 && decode_references) ||
+        (stop == 256 && (space(current) || current == 62 || current == 34 ||
+          current == 39 || current == 60 || current == 61 || current == 96)) { break }
+      width = if current < 128 { 1 } else if current < 224 { 2 } else if current < 240 { 3 } else { 4 }
+      scanned <- charge(work, width, options, run_end)
+      work = scanned
+      if builder.size + run_size + width > options.output_bytes {
+        return Error(fail(OutputLimit(), run_end, "text output limit"))
+      }
+      run_end += width
+      run_size += width
+    }
+    if run_end > index {
+      size = run_size
+      if builder.size + size > options.output_bytes { return Error(fail(OutputLimit(), index, "text output limit")) }
+      // Reserve copying before making the slice; append_text charges this same
+      // byte count as part of constructing the resulting builder.
+      charge(work, size, options, index) or return
+      updated <- append_text({ ..builder, work }, data.slice(index, run_end).decode_utf8(), options, index)
+      builder = updated
+      work = updated.work
+      index = run_end
+      continue
+    }
     mut piece = ""
     mut end = index + 1
     if value == 0 && recover_null {

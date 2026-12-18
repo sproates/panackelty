@@ -341,7 +341,8 @@ pure canonical_nodes(nodes: [html.Node], order: Order, begin: Nat, count: Nat, p
 
 record Matched { value: Bool, work: Nat }
 pure equal_name(actual: Str, wanted: Str, insensitive: Bool): Bool {
-  if !insensitive { return actual == wanted }
+  if actual == wanted { return true }
+  if !insensitive { return false }
   a = actual.encode_utf8(); b = wanted.encode_utf8()
   if a.length() != b.length() { return false }
   for index in 0..a.length() {
@@ -402,6 +403,8 @@ record State { node: Nat, part: Nat }
 pure chain(nodes: [html.Node], candidate: Nat, scope: Nat, parts: [Part], used: Nat, options: Options): Result[Matched, Problem] {
   length = parts.len()
   if length == 0 { return Ok(Matched(false, used)) }
+  // A single compound has no ancestor search or pending-state allocation.
+  if length == 1 { return compound(nodes[candidate], parts[0].tests, used, options) }
   mut pending = [State(candidate, preceding(length))]
   mut cursor: Nat = 0
   mut work = used
@@ -590,41 +593,48 @@ pub pure prepare(nodes: [html.Node], options: Options, mode: html.DocumentMode =
   Ok(Prepared(PreparedTree(canonical, linked.table, mode), linked.work))
 }
 
+enum PendingLinks { NoLinks, OpenLinks(Nat, Option[Nat], Option[Nat], Option[Nat], PendingLinks) }
+
+// Finalise complete records in postorder using a persistent linked stack. Each
+// node is opened/closed once, without document-depth calls or array-stack copies.
 pure link_tree(canonical: [html.Node], used: Nat, options: Options): Result[Linked, Problem] {
-  mut work = used
-  mut links = slots.empty()
-  for index in 0..canonical.len() {
-    node = canonical[index]
-    if node.kind != html.Kind.TemplateContent() {
-      Some(parent) <- node.parent {
-        owner <- slots.read(links, parent, work, options.work) or problem { return Error(preparation_error(problem, index)) }
-        child = slots.Links(Some(parent), None(), None(), owner.links.last, None())
-        // The canonical parent precedes its child. Append the final child links
-        // directly instead of appending an empty slot and immediately rewriting it.
-        inserted <- slots.append(links, child, owner.work, options.work, options.storage) or problem { return Error(preparation_error(problem, index)) }
-        links = inserted.table
-        work = inserted.work
-        Some(previous) <- owner.links.last {
-          sibling <- slots.read(links, previous, work, options.work) or problem { return Error(preparation_error(problem, index)) }
-          changed <- slots.write(links, previous, { ..sibling.links, next: Some(index) }, sibling.work, options.work) or problem { return Error(preparation_error(problem, index)) }
-          links = changed.table
-          work = changed.work
+  initial <- slots.construction(canonical.len(), used, options.work, options.storage) or problem { return Error(preparation_error(problem, 0)) }
+  mut building = initial.value
+  mut work = initial.work
+  mut cursor: Nat = 1
+  mut pending = OpenLinks(0, None(), None(), None(), NoLinks())
+  while true {
+    match pending {
+      NoLinks() => { break },
+      OpenLinks(index, previous, first, last, remaining) => {
+        step <- charge(work, 8, options.work, WorkLimit()); work = step
+        if cursor < canonical.len() && canonical[cursor].parent == Some(index) {
+          pending = OpenLinks(cursor, last, None(), None(), pending)
+          cursor += 1
+          continue
         }
-        changed <- slots.write(links, parent, { ..owner.links, first: Some(owner.links.first ?? index), last: Some(index) }, work, options.work) or problem {
-          return Error(preparation_error(problem, index))
+        node = canonical[index]
+        detached = node.kind == html.Kind.TemplateContent() || node.parent == None()
+        next = if !detached && cursor < canonical.len() && canonical[cursor].parent == node.parent && canonical[cursor].kind != html.Kind.TemplateContent() {
+          Some(cursor)
+        } else { None() }
+        links = slots.Links(if detached { None() } else { node.parent }, first, last,
+          if detached { None() } else { previous }, next)
+        stored <- slots.construct(building, index, links, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+        building = stored.value
+        work = stored.work
+        pending = remaining
+        if node.kind != html.Kind.TemplateContent() {
+          OpenLinks(parent, before, first_child, last_child, tail) <- remaining {
+            pending = OpenLinks(parent, before, Some(first_child ?? index), Some(index), tail)
+          }
         }
-        links = changed.table
-        work = changed.work
-        continue
       }
     }
-    added <- slots.append(links, slots.detached(), work, options.work, options.storage) or problem {
-      return Error(preparation_error(problem, index))
-    }
-    links = added.table
-    work = added.work
   }
-  Ok(Linked(links, work))
+  if cursor != canonical.len() { return Error(fail(InvalidTree(), cursor, "incomplete canonical traversal")) }
+  table <- slots.finish(building) or problem { return Error(preparation_error(problem, 0)) }
+  Ok(Linked(table, work))
 }
 
 pure preparation_error(problem: slots.Problem, index: Nat): Problem {

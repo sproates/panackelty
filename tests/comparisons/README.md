@@ -64,3 +64,13 @@ This makes no network requests. It compares four preserved production responses
 against the hand-written real-site TSV using all three Beautiful Soup backends
 and Parsel/lxml. See the [acceptance record](../../docs/roadmap/records/html-real-site-acceptance.md)
 for the separate native live crawl evidence and its limits.
+
+The optional `html_pipeline.py` comparison uses generated catalogue/long-text
+inputs from `tests/html_pipeline_profile.panack` and the four pinned real pages.
+For example, compile that profile, run `128 --html` to save a catalogue input,
+then run `html_pipeline.py html.parser 128 FILE`. Real-page cases need no FILE.
+Each process checks one warm-up and three timed samples. Documents and rows stay
+alive through the timestamp in all backends; cleanup is outside latency timing.
+`--wrong` must fail the oracle. This is not lifecycle or crawler acceptance.
+The frozen workload/decision rules are in the
+[pipeline design](../../docs/roadmap/records/html-pipeline-design.md).

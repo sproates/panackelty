@@ -186,7 +186,9 @@ pure indexed_work(): Bool {
     }
     source += ">"
     // The input cursor visits each ASCII byte once, charging width + one.
-    expected_work = (if duplicate { 86490 } else { 51348 }) + 2 * source.encode_utf8().length()
+    // One run replaces each value's character builder: "value" costs 11
+    // instead of 37 builder/finish units; "discard" costs 15 instead of 51.
+    expected_work = (if duplicate { 84506 } else { 50516 }) + 2 * source.encode_utf8().length()
     options = { ..structure.options(), diagnostics: 0, work: expected_work }
     parsed <- html.parse(source, options) or problem { return false }
     if parsed.work != expected_work || parsed.nodes.len() != 6 || parsed.nodes[5].attributes.len() != 32 ||

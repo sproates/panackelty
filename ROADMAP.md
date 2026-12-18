@@ -1,4 +1,4 @@
-RM#191 / GI#789: the [bounded performance diagnosis](docs/roadmap/records/html-performance-diagnosis.md) is complete. The [recovery plan](docs/roadmap/records/html-performance-plan.md) now has a [pipeline design with proposed targets and effort caps](docs/roadmap/records/html-pipeline-design.md), awaiting the owner decision before implementation; complete-pipeline cost, not another isolated helper, is the focus. Performance remains unaccepted.
+RM#191 / GI#789: the [first bounded pipeline batch](docs/roadmap/records/html-pipeline-batch.md) delivers measured parser/preparation/query improvements, with review feedback addressed. The Beautiful Soup target remains missed; another batch requires an explicit decision. Lifecycle/crawl acceptance and release publication remain open.
 
 RM#191 / GI#789: [direct navigation construction](docs/roadmap/records/html-direct-navigation-build.md) removes a redundant rewrite for each prepared child, preserving validated parent order, template isolation and bounded operations. Independent page-growth navigation checks and paired extraction measurements accompany the change. Overall performance acceptance remains open.
 

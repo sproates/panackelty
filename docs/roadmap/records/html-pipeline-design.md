@@ -1,21 +1,20 @@
 # HTML pipeline improvement proposal
 
 RM#191 / GI#789, 18 December 2026. Phase 2 of the
-[performance recovery plan](html-performance-plan.md). **Proposed, awaiting owner
-agreement.** This records the design, targets and effort limit before implementation.
+[performance recovery plan](html-performance-plan.md). **First two-hour batch authorised and completed.** The
+[batch record](html-pipeline-batch.md) contains results, review and the target miss.
 The [bounded diagnosis](html-performance-diagnosis.md) is complete; no additional
 performance experiment or production change is part of this design task.
 
-## Decision proposed
+## Owner decision and targets
 
-Approve one library pipeline batch, capped at six active engineering hours,
-including harness changes, focused checks, review and corrections. Reserve a
-second batch of at most four hours only for a subsequent explicit decision.
-Cap final crawler/lifecycle acceptance at two hours. Hosted queue time is recorded
-separately; local testing and investigation count. These allowances persist across
-turns. Stop earlier if the design cannot preserve a contract or the target becomes
-implausible within this scope. Ten implementation hours is a ceiling, not a promise
-that two batches will be necessary or sufficient.
+Owner decision, 18 December 2026: authorise one substantial library pipeline batch
+capped at **two active engineering hours**, including implementation, local checks,
+review and corrections. Stop with measured gains and remaining gaps; there is no
+automatic extension or second batch. Hosted queue time is recorded separately.
+The earlier six-hour first batch and four-hour reserve are superseded. Final
+acceptance retains its separate two-hour ceiling and only starts after the
+standalone target or an explicit owner trade-off decision.
 
 Recommend complete extraction within **2 times each Beautiful Soup backend** on
 every frozen workload, with each backend reported separately. Equivalently, the
@@ -28,7 +27,7 @@ This is ambitious. Historical observations imply roughly 33-fold improvement on
 the 1,024-card case and 160-fold on W3C to reach twice the fastest Beautiful Soup
 time. Those ratios are illustrative because the old lifecycle boundaries differ.
 The design identifies removable work across all stages but does not establish that
-library changes alone can deliver those factors. The six-hour batch buys a bounded
+library changes alone can deliver those factors. The two-hour batch buys a bounded
 attempt with a clear stop, not a forecast of success.
 
 An alternative, requiring explicit agreement, is 2 times html5lib for HTML5-oriented
@@ -153,6 +152,9 @@ implementation, then verify the rows and release both. In Python, return/hold th
 document as well as the rows so reference-count cleanup cannot slip inside one
 backend's interval. Run explicit cyclic collection after release outside this
 latency interval. Lifecycle cost is measured separately below.
+In Panackelty, place each sample in its own function returning only durations;
+frame teardown must release its document and rows before the next sample. Merely
+declaring loop-local bindings does not establish that boundary.
 
 Run baseline/candidate/candidate/baseline, with one checked warm-up and three
 measured samples per process, six measured samples per cohort. External backends
@@ -265,28 +267,24 @@ outside the timed crawl, but worker startup after admission is included.
 
 | First batch allocation | Maximum active time |
 | --- | ---: |
-| Builder invariants, harness/lifecycle alignment and baseline preparation | 1 hour |
-| Run-based text and arithmetic changes | 1.5 hours |
-| Bulk preparation and bounded query improvements | 2 hours |
-| Focused correctness, final standalone matrix, independent review/corrections | 1.5 hours |
-| Total | 6 hours |
+| Scope/invariants, baseline and harness preparation | 15 minutes |
+| Highest-impact coherent library changes | 60 minutes |
+| Focused checks, measurement, independent review and corrections | 45 minutes |
+| Total | 2 hours |
 
-Use these as a time cap, not pressure to omit checks. Record time at each checkpoint;
-if validation/review needs the remainder, reduce implementation scope and report
-incompleteness. Stop at the one-hour checkpoint if the representation, accounting
-or harness cannot be made concrete. No fresh exploratory benchmark is permitted
-before that approved implementation work; the three diagnosis slots remain used.
+Started 18 December 2026 at 12:10:15 CET. Record actual effort at completion.
+The first 15-minute checkpoint fixes the implementable subset; unsuccessful
+representation work counts. Prioritise ordinary text runs and simple-selector
+execution, adding bulk preparation only if its bounded representation and tests
+fit the remaining allowance. Preserve all correctness checks for retained changes.
+Report deferred pipeline work explicitly instead of claiming the design complete.
 
-A first-batch target miss ends at an owner decision even if improvements are large.
-Present exact remaining stage costs and whether a second batch can plausibly close
-the gap. The optional four-hour batch requires explicit scope and hypothesis before
-starting; it cannot automatically become a compiler/VM investigation. Final
-acceptance has a separate two-hour active cap. At either cap, preserve evidence,
-state unfinished checks and stop. Queue waits never justify extra implementation.
-
-The bulk-builder representation and its invariants are first-hour deliverables,
-not a claim of an already validated algorithm. Unsuccessful representation work
-counts against the six-hour cap just like successful code.
+A first-batch target miss ends at an owner decision even if gains are large.
+Retain the complete target and measurement contract above; if the full comparison
+cannot finish inside the cap, publish bounded paired evidence and mark acceptance
+incomplete. No automatic extension, second batch or compiler/VM investigation.
+No fresh diagnosis slot is created: all three remain consumed. The current batch
+is implementation and validation of the reviewed hypotheses.
 
 Validate changed text/recovery paths, strict/permissive errors and offsets, work
 and output exact/one-short boundaries, deep/wide/32-slot/1,024-slot navigation,
@@ -306,8 +304,7 @@ and the deterministic crawler fixture. The review confirmed the effort stops and
 the distinction between measured evidence and unproven implementation hypotheses.
 No implementation or new benchmark was performed during design.
 
-Pending: owner choice of recommended or alternative latency target; the complete
-memory/lifecycle/crawl contract above; six-hour first batch, conditional four-hour
-second batch and two-hour final acceptance cap. Approval of this design document's
-publication is not implementation or performance acceptance. Release scope,
-broader conformance and website publication remain separately tracked.
+The owner authorised the two-hour batch on 18 December 2026. The recommended
+targets guide this attempt; a useful improvement does not itself constitute
+performance acceptance. No further batch is authorised. Release scope, broader
+conformance and website publication remain separately tracked.

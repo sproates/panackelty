@@ -22,3 +22,12 @@ if "$panack" run "$work/corpus.bc" --wrong > "$work/wrong.out"; then
 fi
 grep -qx 'HTML text corpus: 14 accepted, 0 explicit unsupported, 10 inapplicable states, failures: 1' "$work/wrong.out"
 cat "$work/source.out"
+
+# Run batching and prepared navigation have independent boundary/budget oracles.
+"$panack" tests/html_pipeline.panack > "$work/pipeline-source.out" || { cat "$work/pipeline-source.out"; exit 1; }
+grep -qx 'tests: 5, failures: 0' "$work/pipeline-source.out"
+"$panack" compile tests/html_pipeline.panack -o "$work/pipeline.bc" > /dev/null
+"$vm" check "$work/pipeline.bc" > /dev/null
+"$panack" run "$work/pipeline.bc" > "$work/pipeline-saved.out"
+cmp "$work/pipeline-source.out" "$work/pipeline-saved.out"
+cat "$work/pipeline-source.out"

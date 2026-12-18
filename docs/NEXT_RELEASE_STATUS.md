@@ -1,5 +1,13 @@
 # Next release status
 
+**HTML/crawl documentation remains a delivery task.** The owner requires
+[repository and website documentation](roadmap/records/html-crawl-documentation.md)
+of comparable quality to the stdlib and HTTP references: complete API entries,
+worked playbooks, checked examples and matching full website content. The audit
+finds a compressed HTML reference, crawler contracts dispersed in its README,
+and missing website pages. Documentation must be authored and reviewed before
+release publication; this is not merely publishing existing finished pages.
+
 **HTML parser and crawler: first version accepted by the owner on 18 December
 2026.** The [acceptance decision](roadmap/records/html-functional-completion.md#first-version-acceptance)
 credits the completed functional programme and accepts this version with its

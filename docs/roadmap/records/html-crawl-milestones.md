@@ -10,8 +10,10 @@ delivery records; they are not a current estimate of completion.
 completes first-version implementation and functional acceptance with the known
 performance limits retained. The comparative speed target remains unmet; further
 optimisation is deferred until separately prioritised. RM#191 / GI#789 stays open
-for release allocation, installed-consumer release acceptance and publication,
-not additional first-version implementation. No publication is authorised here.
+for [repository and website documentation](html-crawl-documentation.md), release
+allocation, installed-consumer release acceptance and publication, not additional
+first-version implementation. Documentation must meet the stdlib/HTTP quality bar;
+the audit confirms content authoring remains. No publication is authorised here.
 
 [Sustained functional acceptance](crawl-lifetime-acceptance.md) now supplies
 eight repeated concurrent crawls, exact failure/cap outcomes and a recovery crawl
@@ -38,6 +40,7 @@ published release.
 | Area | Delivered capability | Remaining work |
 | --- | --- | --- |
 | Architecture and foundations | Separate parser/crawler design, general concurrency, bounded tree representation and opaque handles; complete applications supply functional evidence | First version accepted; release follow-through remains |
+| User documentation | Initial HTML reference, crawler package contracts and tested applications | Complete references and parser/crawler playbooks in the repo and website; coverage, examples, navigation and rendered-preview acceptance |
 | Document parsing | Named/numeric references, attributes, text/script modes, doctypes/document modes, implied wrappers, scoped end recovery, formatting/adoption, tables/fostering, forms, selects, ruby, noscript, inert processing instructions, frameset documents, context-aware fragments and input-character recovery ; [document-tree audit](html-tree-conformance.md) selects 109 applicable trees, explaining three historical instruction exclusions; [wider coverage](html-wider-conformance.md) adds complete tests2/tests6 selection (115 cases, both scripting modes, including 13 fragments) on validated integration | Wider upstream coverage is outside the bounded checkpoint |
 | Template contents | Separately owned fragments, nested/table recovery, form/formatting isolation and extraction exclusion; [parser evidence](html-template-content.md) and opaque fragment views in the [handles batch](html-public-handles.md) | No shadow-root instantiation or DOM mutation claim; those are outside current completion scope |
 | Embedded SVG and MathML | Namespaces, integration points, foreign end/start recovery, adjusted names/attributes and CDATA; delivered on validated merge of [PR #863](https://github.com/sproates/panackelty/pull/863) | General conformance is not claimed; release publication remains separate |

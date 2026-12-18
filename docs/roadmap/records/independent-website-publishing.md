@@ -83,6 +83,18 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- Owner requirement, 18 December 2026: HTML and crawler documentation must match
+  the existing stdlib/HTTP quality bar in both the repository and website. The
+  [audited documentation delivery plan](html-crawl-documentation.md) defines
+  complete reference entries, public-surface coverage, worked playbooks, checked
+  examples, source/snapshot consistency and phone/desktop preview acceptance.
+  Core RM#191 / GI#789 owns source-content completion; the website maintainer
+  owns rendering, navigation and publication through the
+  [website roadmap](https://github.com/sproates/panackelty-website/blob/main/ROADMAP.md).
+  Prepare content before release; publish only with the owner-selected release
+  and normal website approval. Existing HTML/crawl bullets below are detailed
+  content inputs to this delivery, not substitutes for a full user reference.
+
 - Pending the release containing the crawl package: the website maintainer should
   document [registered immutable route captures](crawl-route-captures.md), shared
   capture/context byte accounting, rejected capability captures and the catalogue

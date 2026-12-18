@@ -81,5 +81,9 @@ script passed syntax checks and its full saved-mode matrix was rerun successfull
 completed source evidence was retained rather than recompiling the same programme
 for every unchanged case again. Delivery takes effect on validated integration.
 
+The 81 source-coverage integrity tests pass after refreshing the policy hash
+for the JSON explanation update. Independent review confirmed that measured
+scope, exclusions and assertion sessions are unchanged.
+
 No compiler, VM, bytecode or parser-recovery change is part of this batch. No
 performance target is declared met, and no new timing comparison was run.

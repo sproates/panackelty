@@ -1,0 +1,9 @@
+// Experimental v10 native-owner adapter. The owner binds T when it creates a queue.
+// No source endpoint constructor. Send acknowledges queue commitment only.
+pub async send[T](endpoint: WorkerEndpoint[T], data: T): Result[Unit, Str] {
+  await worker_send_value_async(endpoint, data)
+}
+
+pub async receive[T](endpoint: WorkerEndpoint[T]): Result[T, Str] {
+  await worker_receive_value_async(endpoint)
+}

@@ -47,11 +47,35 @@ jobs:
           path: pin-payload/expected.txt
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - id: download_v6
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: pins-v6
           path: downloaded-v6
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      # Artifact lookup can briefly report not found after successful upload.
+      # Retry only the read; exhaustion and the final byte comparison still fail.
+      - name: Wait before retrying v6 artifact lookup
+        if: steps.download_v6.outcome == 'failure'
+        run: sleep 3
+      - id: retry_download_v6
+        if: steps.download_v6.outcome == 'failure'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: pins-v6
+          path: downloaded-v6
+      - id: download_v7
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pins-v7
+          path: downloaded-v7
+      - name: Wait before retrying v7 artifact lookup
+        if: steps.download_v7.outcome == 'failure'
+        run: sleep 3
+      - id: retry_download_v7
+        if: steps.download_v7.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: pins-v7
           path: downloaded-v7

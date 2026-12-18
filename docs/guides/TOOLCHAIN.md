@@ -4,6 +4,12 @@
 
 Panack source files use the `.panack` extension. Compiled programs use `.bc`.
 
+On the development branch, `panack compile` produces only v10.
+The same writer handles source execution, checks and source maps.
+Remove any old `PANACKELTY_EXPERIMENTAL_TYPED=0` setting before using the
+development launcher. The VM can still run saved v9 and v10 files.
+The published alpha.16 toolchain still emits v9.
+
 ```sh
 # Type-check without producing bytecode
 panack check hello.panack
@@ -63,7 +69,7 @@ panack locate hello-mapped.bc --source hello.panack --source-map hello.pmap --fu
 
 Use fresh output filenames. Lookup recompiles the exact source closure and
 accepts the pair only if both artifact and map match; stale or missing evidence
-returns `source-map: unavailable`. Execution and bytecode v9 are unchanged.
+returns `source-map: unavailable`. The map is separate from the executable.
 Sidecars contain complete source text, including imports and comments. Read the
 [trust, privacy and compatibility contract](SOURCE_MAPS.md) before sharing
 one. Automatic source-aware runtime errors remain future work.

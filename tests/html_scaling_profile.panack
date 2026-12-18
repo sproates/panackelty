@@ -1,0 +1,44 @@
+import project/packages/html/src/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 0, false)
+  print("context,count,sample,parse_ns,work")
+  for count in [32, 128, 512] {
+    for context in ["unique", "duplicate", "text"] {
+      mut source = "<!doctype html><body>"
+      mut expected = ""
+      if context == "text" {
+        source += "<ul>"
+        for index in 0..count { source += "&#32;"; expected += " " }
+        source += "</ul>"
+      } else {
+        source += "<p"
+        for index in 0..count { source += " data-long-attribute-${index}=value" }
+        if context == "duplicate" {
+          for index in 0..count { source += " DATA-LONG-ATTRIBUTE-${index}=discard" }
+        }
+        source += ">"
+      }
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        if context == "text" {
+          if parsed.nodes.len() != 7 || parsed.nodes[6].text != expected || parsed.nodes[6].parent != Some(5) || parsed.diagnostic_count != 0 { return Error("Text mismatch") }
+        } else {
+          if parsed.nodes.len() != 6 || parsed.nodes[5].attributes.len() != count || parsed.diagnostic_count != (if context == "duplicate" { count } else { 0 }) { return Error("Attribute count mismatch") }
+          for index in 0..count {
+            item = parsed.nodes[5].attributes[index]
+            if item.name != "data-long-attribute-${index}" || item.value != "value" { return Error("Attribute mismatch") }
+          }
+        }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${context},${count},${sample},${elapsed},${parsed.work}")
+      }
+    }
+  }
+  Ok(())
+}
+main(): Unit { run() or problem { host.stderr(problem); host.exit(1) }; () }

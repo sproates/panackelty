@@ -565,6 +565,28 @@ static void hc_free_strings(char **items)
     }
 }
 
+/* Failure-only diagnostics are separate from HostError and captured streams.
+ * Never record paths, argv or environment values. The parent writes the trace;
+ * the post-fork child uses only the existing async-signal-safe launch calls. */
+static void hc_process_launch_trace(int stage, int error, pid_t child)
+{
+    const char *path = getenv("PANACK_PROCESS_LAUNCH_TRACE");
+    if (!path || !*path) return;
+    const char *names[] = {"unknown", "setpgid", "chdir", "stdin", "stdout", "stderr", "execve"};
+    if (stage < 1 || stage > 6) stage = 0;
+    char line[160];
+    int length = snprintf(line, sizeof(line), "process-launch pid=%ld child=%ld stage=%s errno=%d\n",
+                          (long)getpid(), (long)child, names[stage], error);
+    int fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
+    if (fd < 0) return;
+    struct stat info;
+    if (!fstat(fd, &info) && S_ISREG(info.st_mode) && length > 0 && (size_t)length < sizeof(line)) {
+        ssize_t written;
+        do { written = write(fd, line, (size_t)length); } while (written < 0 && errno == EINTR);
+    }
+    close(fd);
+}
+
 static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated,
                          const atomic_bool *cancelled, const char *coverage_ticket)
 {
@@ -710,18 +732,22 @@ static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated
         goto finish;
     }
     if (child == 0) {
-        int child_error = 0;
+        struct { int error, stage; } child_error = {0, 1};
         /* Parent and child both establish the group before exec. Darwin can
          * report EPERM for overlapping identical assignments. Accept only
          * that error, and only after verifying the required postcondition. */
         int group_error = setpgid(0, 0) < 0 ? errno : 0;
         if (group_error == EPERM && getpgrp() == getpid()) group_error = 0;
         if (group_error) {
-            child_error = group_error;
-        } else if (chdir((char *)a[3]->as.bytes.data) ||
-            dup2(pipes[0][0], STDIN_FILENO) < 0 || dup2(pipes[1][1], STDOUT_FILENO) < 0 ||
-            dup2(pipes[2][1], STDERR_FILENO) < 0) {
-            child_error = errno;
+            child_error.error = group_error;
+        } else if (chdir((char *)a[3]->as.bytes.data)) {
+            child_error.error = errno; child_error.stage = 2;
+        } else if (dup2(pipes[0][0], STDIN_FILENO) < 0) {
+            child_error.error = errno; child_error.stage = 3;
+        } else if (dup2(pipes[1][1], STDOUT_FILENO) < 0) {
+            child_error.error = errno; child_error.stage = 4;
+        } else if (dup2(pipes[2][1], STDERR_FILENO) < 0) {
+            child_error.error = errno; child_error.stage = 5;
         }
         for (size_t i = 0; i < 4; i++) {
             for (size_t j = 0; j < 2; j++) {
@@ -730,11 +756,13 @@ static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated
                 }
             }
         }
-        if (!child_error) {
+        if (!child_error.error) {
             execve(argv[0], argv, env);
-            child_error = errno;
+            child_error.error = errno; child_error.stage = 6;
         }
-        ssize_t ignored = write(pipes[3][1], &child_error, sizeof(child_error));
+        ssize_t ignored;
+        do { ignored = write(pipes[3][1], &child_error, sizeof(child_error)); }
+        while (ignored < 0 && errno == EINTR);
         (void)ignored;
         _exit(127);
     }
@@ -830,11 +858,14 @@ static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated
                         goto finish;
                     }
                 } else if (i == 3) {
-                    if ((size_t)n != sizeof(int)) {
+                    struct { int error, stage; } child_error;
+                    if ((size_t)n != sizeof(child_error)) {
                         problem = "io_error";
                         goto finish;
                     }
-                    memcpy(&error, chunk, sizeof(error));
+                    memcpy(&child_error, chunk, sizeof(child_error));
+                    error = child_error.error;
+                    hc_process_launch_trace(child_error.stage, error, child);
                     problem = "launch_failed";
                     goto finish;
                 } else {
@@ -1144,4 +1175,23 @@ Value *host_capability_call(VM *vm, const char *name, Value **a)
                  : !strcmp(name, "fs_remove_file")    ? unlink(path)
                                                       : rmdir(path);
     return result ? hc_error(name, NULL, errno) : hc_unit();
+}
+
+/* Typed synchronous temp creation owns its path until checked publication. This
+ * cleanup performs no allocation and must remain usable after allocation failure. */
+void host_temporary_discard(const char *operation, const Value *result)
+{
+    if (!result) return;
+    bool directory = operation && !strcmp(operation, "fs_temp_directory");
+    if ((!directory && (!operation || strcmp(operation, "fs_temp_file"))) || !result ||
+        result->kind != V_VARIANT || result->as.named.count != 1 ||
+        !result->as.named.name || strcmp(result->as.named.name, "Ok")) return;
+    const Value *path = result->as.named.values[0];
+    if (!path || path->kind != V_PATH || memchr(path->as.bytes.data, 0, path->as.bytes.length)) return;
+    const char *name = (const char *)path->as.bytes.data;
+    int error = directory ? rmdir(name) : unlink(name);
+    if (error && errno != ENOENT) {
+        int native_error = errno;
+        fprintf(stderr, "Panack could not remove temporary path '%s' after failed typed publication: %s (errno %d). Remove this path when it is no longer needed.\n", name, strerror(native_error), native_error);
+    }
 }

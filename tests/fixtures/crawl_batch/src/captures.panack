@@ -1,0 +1,162 @@
+import crawl/run as crawl
+import crawl/report as reports
+import stdlib/state/async as state
+import stdlib/time/async as time
+pub import stdlib/internal/crawl/async as native
+
+record Config { label: Str, values: [Nat] }
+
+async discard(item: Nat): Result[Unit, Str] { Ok(()) }
+async finish(): Result[Unit, Str] { Ok(()) }
+async idle(request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] { Ok(()) }
+
+// The creating frame has gone before the registered route starts.
+pure configured[T](value: T): AsyncFn[crawl.Request[Unit], WorkerEndpoint[T], Result[Unit, Str]] {
+  async (request, output): Result[Unit, Str] => { await crawl.emit(output, value) }
+}
+
+pub async checks(base: Str): Result[Unit, Str] {
+  root <- crawl.urls.parse(base)
+  policy = crawl.FetchPolicy(2000, 4096, 4096, crawl.RedirectPolicy.Refuse(), None(), crawl.RetryPolicy.Never())
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(4, 16, 131072, 65536, 1024, 16384))
+  settings = Config("captured λ", [3, 7])
+  handler = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    if settings.label != "captured λ" { return Error("captured record lost") }
+    response <- await crawl.fetch(request)
+    if response.status != 200 { return Error("captured handler HTTP failed") }
+    for value in settings.values { await crawl.emit(output, value) or return }
+    Ok(())
+  }
+  route <- await crawl.route(registry, handler)
+  escaped <- await crawl.route(registry, configured[Nat](11))
+  named <- await crawl.route(registry, @idle)
+  for index in 0..4 {
+    accepted <- await crawl.submit(route, root, "/page", (), "${index}", policy)
+    if !accepted.accepted { return Error("capture submission lost") }
+  }
+  extra <- await crawl.submit(escaped, root, "/page", (), "escape", policy)
+  empty <- await crawl.submit(named, root, "/page", (), "named", policy)
+  total = await state.create[Nat](0)
+  sink = async (item: Nat): Result[Unit, Str] => {
+    sum = await state.update(total, pure (n: Nat): Nat => n + item)
+    Ok(())
+  }
+  result <- await crawl.run_routes(registry, sink, @finish, crawl.ScheduleLimits(
+    crawl.Limits(65536, 65536, 1024, 16384, 3000), 3, 16, 5000))
+  if !reports.schedule_complete(result.schedule) || result.registry.dispatched != 6 || await state.read(total) != 51 {
+    return Error("captured route output or lifecycle failed")
+  }
+  await rejected_captures(root, policy) or return
+  await retained_budget(root, policy) or return
+  await cancellation(root, policy) or return
+  Ok(())
+}
+
+async rejected_captures(root: crawl.urls.Url, policy: crawl.FetchPolicy): Result[Unit, Str] {
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(1, 1, 8192, 8192, 128, 4096))
+  cell = await state.create[Nat](0)
+  shared = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await crawl.emit(output, await state.read(cell))
+  }
+  match await crawl.route(registry, shared) {
+    Ok(value) => { return Error("State capture accepted") }, Error(problem) => {}
+  }
+  hidden: [State[Nat]] = []
+  nested = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await crawl.emit(output, hidden.len())
+  }
+  match await crawl.route(registry, nested) {
+    Ok(value) => { return Error("empty container hid State capture") }, Error(problem) => {}
+  }
+  callbacks: [PureFn[Nat, Nat]] = []
+  callback = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await crawl.emit(output, callbacks.len())
+  }
+  match await crawl.route(registry, callback) {
+    Ok(value) => { return Error("callable capture accepted") }, Error(problem) => {}
+  }
+  mut huge = "x"
+  for index in 0..15 { huge += huge }
+  immutable = huge
+  oversized = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await crawl.emit(output, immutable.len())
+  }
+  match await crawl.route(registry, oversized) {
+    Ok(value) => { return Error("capture byte limit ignored") }, Error(problem) => {
+      if problem != "crawl route capture limit reached" { return Error(problem) }
+    }
+  }
+  // Each field fits alone; a later failed copy must release earlier reservations.
+  mut half = "x"
+  for index in 0..12 { half += half }
+  left = half
+  right = half
+  partial = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await crawl.emit(output, left.len() + right.len())
+  }
+  match await crawl.route(registry, partial) {
+    Ok(value) => { return Error("aggregate capture limit ignored") }, Error(problem) => {
+      if problem != "crawl route capture limit reached" { return Error(problem) }
+    }
+  }
+  status <- await crawl.registry_status(registry)
+  if status.registered != 0 { return Error("failed capture consumed route slot") }
+  recovered = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await crawl.emit(output, left.len())
+  }
+  valid <- await crawl.route(registry, recovered)
+  admitted <- await crawl.submit(valid, root, "/page", (), "after failures", policy)
+  result <- await crawl.run_routes(registry, @discard, @finish, crawl.ScheduleLimits(
+    crawl.Limits(8192, 8192, 128, 4096, 2000), 1, 1, 2000))
+  if !reports.schedule_complete(result.schedule) { return Error("capture failure left reservation") }
+  Ok(())
+}
+
+async retained_budget(root: crawl.urls.Url, policy: crawl.FetchPolicy): Result[Unit, Str] {
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(2, 1, 8192, 8192, 1024, 16384))
+  // Two individually fitting capture strings cannot bypass the shared byte cap.
+  mut growing = "x"
+  for index in 0..12 { growing += growing }
+  text = growing
+  handler = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await crawl.emit(output, text.len())
+  }
+  first <- await crawl.route(registry, handler)
+  match await crawl.route(registry, handler) {
+    Ok(value) => { return Error("capture retention ignored registry byte budget") }, Error(problem) => {}
+  }
+  accepted <- await crawl.submit(first, root, "/page", (), "retained", policy)
+  result <- await crawl.run_routes(registry, @discard, @finish, crawl.ScheduleLimits(
+    crawl.Limits(8192, 8192, 1024, 16384, 2000), 1, 1, 2000))
+  if !reports.schedule_complete(result.schedule) { return Error("retained capture snapshot failed") }
+  Ok(())
+}
+
+async cancellation(root: crawl.urls.Url, policy: crawl.FetchPolicy): Result[Unit, Str] {
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(1, 2, 65536, 8192, 1024, 16384))
+  text = "captured until cancellation"
+  handler = async (request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] => {
+    await time.sleep(time.milliseconds(500)) or problem { return Error("timer") }
+    await crawl.emit(output, text.len())
+  }
+  route <- await crawl.route(registry, handler)
+  for index in 0..2 {
+    admitted <- await crawl.submit(route, root, "/page", (), "${index}", policy)
+  }
+  result <- await crawl.run_routes(registry, @discard, @finish, crawl.ScheduleLimits(
+    crawl.Limits(65536, 8192, 1024, 16384, 100), 2, 2, 1000))
+  if reports.schedule_complete(result.schedule) || !result.registry.closed { return Error("captured cancellation ignored") }
+  for report in reports.pages(result.schedule) {
+    if reports.complete(report) { return Error("cancelled capture emitted") }
+  }
+  Ok(())
+}
+
+pub pure snapshot_handler(value: Str): AsyncFn[Unit, WorkerEndpoint[Nat], Result[Unit, Str]] {
+  async (context, output): Result[Unit, Str] => {
+    if value != "original" { return Error("capture was not isolated") }
+    await crawl.emit(output, 7)
+  }
+}
+pub async route_shape(): Result[native.Route[Unit, Nat], Str] { Error("shape") }
+pub async admission_shape(): Result[native.Admission, Str] { Error("shape") }

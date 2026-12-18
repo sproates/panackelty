@@ -1,10 +1,84 @@
 # Self-hosting status and milestone history
 
+The compiler seed includes the restricted typed `worker_crawl_batch_async` bridge and array-of-summary result checking. It retains bytecode v10; the seed refresh verifies compiler fixed points and standard-library source/artifact/output parity.
+
+The development launcher, [bootstrap seed](../../bootstrap/README.md),
+compiler stages and packaged compiler use v10. The direct driver defaults
+to v10 and retains explicit v9 output for compatibility tests. Compiler coverage uses the v10 seed.
+
+The [opaque record implementation](../roadmap/records/opaque-record-implementation.md)
+refreshes the v10 seed for module-private representation, cache metadata and
+typed schema emission. Fresh stages 2–4 and their standard-library artifacts
+matched byte for byte. Opaque values use the optional `OPQ1` v10 extension;
+unchanged transparent programs retain their existing wire layout.
+
+## Earlier seed history
+
+The [module cache](../roadmap/records/typed-module-cache.md) refreshes
+the v9 seed. Reuse applies to v10 output from either compiler.
+The default format and VM are unchanged.
+
+The [example compatibility work](../roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
+refreshes the v9 seed. Both compiler formats produced matching v10 output
+for all 61 example entry points. Default output remains v9.
+
+The [typed writer change](../roadmap/records/typed-function-ordering.md)
+refreshes the v9 seed with stable ordering by emitted function name.
+The v10 compiler reproduced itself byte for byte. The default output
+format remains v9.
+
+The [native lookup change](../roadmap/records/native-value-lookup.md)
+refreshes the v9 seed to skip construction of the value family
+for unrelated names. The VM registry and bytecode format are unchanged.
+
+The [shared string table](../roadmap/records/shared-cache-texts.md)
+refreshes the v9 seed for the generated cache decoder. The cache
+and bytecode formats are unchanged.
+
+The [cached assembly update](../roadmap/records/balanced-cached-assembly.md)
+refreshes the v9 seed after moving balanced joins to the codec and
+changing the cached writer's sort. Stages 2–4 matched. The development
+v10 compiler reproduced both compiler encodings. The wire format stays
+unchanged.
+
+The source-worker endpoint development checkpoint refreshes the v9 compiler seed
+for the opaque type, trusted wrappers and resource restrictions, including\nargument-aware recursive generic traversal after review. Regeneration
+reached the compiler fixed point and reproduced the standard-library artifact;
+there is no bytecode wire-format change. Full checkpoint validation is recorded
+in the [implementation record](../roadmap/records/source-worker-endpoints.md).
+
 The published alpha.16 toolchain is self-hosted. Its compiler, standard-library
 redesign, closures and State support are released; see
 [alpha.16 acceptance](../releases/ALPHA16_RELEASE_ACCEPTANCE.md).
 For the current bootstrap procedure, use [bootstrap/README.md](../../bootstrap/README.md).
 For ongoing work, use the [live next-release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).
+
+The 10 December 2026 development checkpoint emits the full compiler as a verified
+v10 artifact. That saved compiler passes selected source, compile and bytecode
+functional cases and now compiles its full source under the normal runtime.
+The verified 1,601,911-byte output is byte-identical to the ordinary v9 candidate,
+with SHA-256 `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+Shared nominal handles, proven array summaries and a 256 MiB retained
+allowance remove the initial retention and token-array obstacles. This is execution
+equivalence evidence, not the completed multi-stage bootstrap transition or a seed
+replacement.
+The default writer still emits v9; the [typed execution record](../roadmap/records/typed-artifact-execution-contract.md)
+tracks the remaining transition and acceptance work.
+
+The 12 December integration adds the opt-in writer to the normal compiler driver,
+including standalone and manifest applications and format-separated whole-artifact
+caching. The launcher now supports verified native v10 disassembly of source and
+saved artifacts; opt-in typed source maps and locate now use exact local replay. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+tracks the production-source fixed point and seed validation separately from the
+earlier isolated proof. The seed format and default writer remain v9.
+
+The typed source-map replay checkpoint refreshes the v9 seed to
+a5e96feaa24fbc1707dcbb797eda93e30a431f1e583822e1dc197dc2c9f3fb16.
+Three successive v10 compiler builds also agree at
+a72df122ddf9052c9bc6c7617854e5632bed7453d143e5c2553d5116b411ad93.
+Optional origin capture preserves emitted bytes. The subsequent typed sidecar
+and locate integration retains exact replay with a distinct v10 profile. The default writer remains v9; the stable installation
+has not changed.
 
 The milestones below preserve evidence from earlier stages. Their seed hashes,
 timings and statements such as “integration pending” describe those checkpoints,

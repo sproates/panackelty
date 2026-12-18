@@ -6,15 +6,15 @@ const {regular,readPlan,readSession,observations}=require('../../scripts/source_
 const checkout=path.resolve(__dirname,'../..'),work=fs.mkdtempSync(path.join(os.tmpdir(),'source-parity-'));
 const testCompiler=process.env.PANACK_TEST_COMPILER;
 const run=(args,env)=>{
-  const childEnv=testCompiler?{...process.env,...env,PANACKELTY_COMPILER_PATH:testCompiler}:env;
+  const childEnv=testCompiler?{...process.env,...env,PANACKELTY_VM_PATH:path.join(checkout,'panack-vm'),PANACKELTY_EXPERIMENTAL_TYPED:'1',PANACKELTY_COMPILER_PATH:testCompiler}:env;
   const executable=testCompiler?'./panack-vm':'./bin/panack';
-  const command=testCompiler?(args[0]==='coverage-session'?args:['run',testCompiler,...args]):args;
+  const command=testCompiler?(args[0]==='coverage-session'||args[0]==='run'?args:['run',testCompiler,...args]):args;
   return execFileSync(executable,command,{cwd:checkout,env:childEnv,encoding:'utf8',timeout:180000,maxBuffer:16*1024*1024});
 };
 const entry='tests/source_coverage/golden.panack',prefix=path.join(work,'golden'),tool=path.join(work,'export.bc');
 run(['compile','tests/source_coverage/export.panack','-o',tool],{...process.env,PANACKELTY_BOOTSTRAP_ROOT:checkout});
 run(['run',tool,entry,prefix],{...process.env,PANACKELTY_BOOTSTRAP_ROOT:checkout});
-const compilerIdentity=testCompiler||path.join(checkout,'bootstrap/compiler-v9.bc');
+const compilerIdentity=testCompiler||path.join(checkout,'bootstrap/compiler-v10.bc');
 const p=readPlan(prefix,entry,checkout,regular(compilerIdentity)),seen=new Set();
 for(const value of ['true','false']) {
   const directory=path.join(work,value);
@@ -34,7 +34,7 @@ for(const value of ['true','false']) {
   const suffix = core.items.find(item => item.kind === 'function' && item.detail === '$owned$Str$ends_with');
   assert.equal(suffix.state, 'observed', 'core method must have a source association');
   assert.equal(suffix.attempted, 1n, 'core method must count its actual execution');
-  const text=run(['coverage-aggregate','--source',entry,prefix+'.inv','--session',directory]);
+  const text=run(['coverage-aggregate','--source',entry,prefix+'.inv','--session',directory],{...process.env,PANACKELTY_BOOTSTRAP_ROOT:checkout});
   const rows=new Map(text.trimEnd().split('\n').filter(row=>row.includes('\t')).map(row=>{const columns=row.split('\t');return [columns[0]+'\t'+columns[1],columns];}));
   let compared=0;
   for(const source of observed) for(const i of source.items) {

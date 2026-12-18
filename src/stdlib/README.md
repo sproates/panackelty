@@ -1,5 +1,17 @@
 # Panackelty standard library
 
+`stdlib/json` provides pure JSON parsing with exact rational numbers, ordered
+object members, Unicode handling, structured errors and explicit limits. See
+the [development JSON reference](../../docs/reference/json.md). JSON encoding and
+typed record decoding remain separate work; no published release is implied.
+
+The development-only `internal/worker/async` module exposes byte send/receive
+operations for native-owned workers. `WorkerEndpoint` values can only be supplied
+by the native owner; ordinary source programs cannot construct an owner or start
+workers. Queue commitment is not sink acknowledgement. See the
+[implementation record](../../docs/roadmap/records/source-worker-endpoints.md)
+for lifecycle, resource restrictions and acceptance limits.
+
 Every source program receives the core `Option[T]` and `Result[T,E]` types,
 their constructors, and standard text and collection methods. Other library
 APIs are explicit modules. Import a module with a short alias and call a concise
@@ -330,7 +342,9 @@ members and trailer checks are retained.
 Async operations perform one bounded CPU step, then yield. They use OpenSSL/zlib
 on the VM owner thread. Cancellation does not undo a completed step. Handles
 belong to their invocation, copies alias, and finish/close invalidate aliases.
-Legacy `digest` and `gzip` modules remain for existing package-tool callers.
+The compiler cache and package checksums use the checked SHA-256 module.
+Legacy `digest` remains for compatibility; package-tool gzip callers still use
+the legacy `gzip` module.
 
 ### Checked UTF-8 and value methods (alpha.16)
 

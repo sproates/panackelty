@@ -69,7 +69,7 @@ workspace=$temporary/workspace
 mkdir -p "$workspace"
 cd "$workspace"
 
-printf 'panack %s (bytecode 9)\n' "$release_version" >version.expected
+printf 'panack %s (bytecode 10)\n' "$release_version" >version.expected
 run_clean --version >version.stdout 2>version.stderr || \
   fail "--version failed"
 cmp version.expected version.stdout || fail "--version output differs"
@@ -360,8 +360,10 @@ for example in http_server http_contextual_server; do
   done
 done
 
+sh "$root/tests/html_package.sh" "$temporary/relocated/toolchain" "$root"
+
 sh "$root/tests/functional/cases/cli_commands/package_relocation.sh" \
-  "$temporary/relocated/toolchain/share/panackelty/compiler-v9.bc" \
+  "$temporary/relocated/toolchain/share/panackelty/compiler-v10.bc" \
   "$release_version" \
   "$temporary/relocated/toolchain/share/panackelty/stdlib" \
   "$temporary/relocated/toolchain/libexec/panackelty/panack-vm" \

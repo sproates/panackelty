@@ -1,0 +1,243 @@
+{
+  "scope": "Focused native HTML assertions; excludes upstream corpus executions and published suite baseline",
+  "baseline": "37814a3b76597b6a780e664210f2f5962fe323a5",
+  "assertions": 298,
+  "compiler": "19acde9db389b00e3f4c2223271e1e5884055bb1dcbcad62e34df08fad65466d",
+  "vm": "7d83d83e2958cfd63f450e2a70b7a3641c5c120e06eeb35e2bbabf7b36bc679c",
+  "metrics": {
+    "lines": {
+      "total": 3385,
+      "covered": 3364,
+      "unavailable": 2,
+      "zero": 19,
+      "percent": null,
+      "lower": 99.37961595273265,
+      "upper": 99.43870014771049
+    },
+    "functions": {
+      "total": 76,
+      "covered": 75,
+      "unavailable": 1,
+      "zero": 0,
+      "percent": null,
+      "lower": 98.6842105263158,
+      "upper": 100
+    },
+    "branches": {
+      "total": 1520,
+      "covered": 1448,
+      "unavailable": 0,
+      "zero": 72,
+      "percent": 95.26315789473684,
+      "lower": 95.26315789473684,
+      "upper": 95.26315789473684
+    }
+  },
+  "artifacts": {
+    "html.bc": "7dadaa86a6e121d3cbfb024dcf705e1dfa85904f355ef1a1cd2aa87ba6254e4b",
+    "html.inv": "53d8f477f0baacc0fa6fea5f6e9d171894d33a6f8558706d34db7f36c4105f48",
+    "coverage.tsv": "42c2244a7832aab0da73c9c3bce323fae8efac97341158ce36561c2fd92f2862",
+    "session/raw-0": "5bdaf9345e9d90cdcc152319676459383ed3f37b9a5d3c9d22a14fa41efe7823",
+    "session/registry": "652fc2caca0cb997d5e2bca78f115ca5cb78328840846880df976067e330f044"
+  },
+  "files": [
+    {
+      "path": "src/html/comment.panack",
+      "hash": "876d08d2d5c9beaef0761ae6ebe86c8e7ab54336c3c43e2176fa4a6bcaba6897",
+      "metrics": {
+        "lines": {
+          "total": 134,
+          "covered": 131,
+          "unavailable": 0,
+          "zero": 3,
+          "percent": 97.76119402985074,
+          "lower": 97.76119402985074,
+          "upper": 97.76119402985074
+        },
+        "functions": {
+          "total": 8,
+          "covered": 8,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": 100,
+          "lower": 100,
+          "upper": 100
+        },
+        "branches": {
+          "total": 142,
+          "covered": 131,
+          "unavailable": 0,
+          "zero": 11,
+          "percent": 92.25352112676056,
+          "lower": 92.25352112676056,
+          "upper": 92.25352112676056
+        }
+      }
+    },
+    {
+      "path": "src/html/diagnostics.panack",
+      "hash": "8db4fc9dd8c24f9b74514cc743d07ff4b8204fe046fdcf3a121fd274e124c545",
+      "metrics": {
+        "lines": {
+          "total": 0,
+          "covered": 0,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": null,
+          "lower": null,
+          "upper": null
+        },
+        "functions": {
+          "total": 0,
+          "covered": 0,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": null,
+          "lower": null,
+          "upper": null
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": null,
+          "lower": null,
+          "upper": null
+        }
+      }
+    },
+    {
+      "path": "src/html/document.panack",
+      "hash": "bfdcc5a0db6388f5b923acbcc3aa8515757d34149bc0b2f979495791d2124896",
+      "metrics": {
+        "lines": {
+          "total": 871,
+          "covered": 854,
+          "unavailable": 2,
+          "zero": 15,
+          "percent": null,
+          "lower": 98.04822043628013,
+          "upper": 98.27784156142366
+        },
+        "functions": {
+          "total": 54,
+          "covered": 53,
+          "unavailable": 1,
+          "zero": 0,
+          "percent": null,
+          "lower": 98.14814814814815,
+          "upper": 100
+        },
+        "branches": {
+          "total": 1222,
+          "covered": 1165,
+          "unavailable": 0,
+          "zero": 57,
+          "percent": 95.3355155482815,
+          "lower": 95.3355155482815,
+          "upper": 95.3355155482815
+        }
+      }
+    },
+    {
+      "path": "src/html/entities.panack",
+      "hash": "6662fe8752c9b0e750a417e56b98d23dc8feaf8c9ed2ca7679f0d46e75c1c3b6",
+      "metrics": {
+        "lines": {
+          "total": 2233,
+          "covered": 2233,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": 100,
+          "lower": 100,
+          "upper": 100
+        },
+        "functions": {
+          "total": 2,
+          "covered": 2,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": 100,
+          "lower": 100,
+          "upper": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": null,
+          "lower": null,
+          "upper": null
+        }
+      }
+    },
+    {
+      "path": "src/html/references.panack",
+      "hash": "dab177f7d9fd3cd7e2b9d730f5725eaf7a5832fd497f60c22485f0a2b8af1d6d",
+      "metrics": {
+        "lines": {
+          "total": 117,
+          "covered": 116,
+          "unavailable": 0,
+          "zero": 1,
+          "percent": 99.14529914529915,
+          "lower": 99.14529914529915,
+          "upper": 99.14529914529915
+        },
+        "functions": {
+          "total": 10,
+          "covered": 10,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": 100,
+          "lower": 100,
+          "upper": 100
+        },
+        "branches": {
+          "total": 130,
+          "covered": 126,
+          "unavailable": 0,
+          "zero": 4,
+          "percent": 96.92307692307692,
+          "lower": 96.92307692307692,
+          "upper": 96.92307692307692
+        }
+      }
+    },
+    {
+      "path": "src/html/text_edits.panack",
+      "hash": "66f6501e2b2e3c5bfe9fff0980e01836c5bd0cd88938d6efe1283602d5463411",
+      "metrics": {
+        "lines": {
+          "total": 30,
+          "covered": 30,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": 100,
+          "lower": 100,
+          "upper": 100
+        },
+        "functions": {
+          "total": 2,
+          "covered": 2,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": 100,
+          "lower": 100,
+          "upper": 100
+        },
+        "branches": {
+          "total": 26,
+          "covered": 26,
+          "unavailable": 0,
+          "zero": 0,
+          "percent": 100,
+          "lower": 100,
+          "upper": 100
+        }
+      }
+    }
+  ]
+}

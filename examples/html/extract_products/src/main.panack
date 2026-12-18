@@ -1,0 +1,61 @@
+// Run from the checkout until the html package is published.
+import html/document as html
+import stdlib/host as host
+import stdlib/path as paths
+import stdlib/filesystem as files
+import stdlib/encoding/utf8 as utf8
+
+record Product { name: Str, price: Str, address: Str }
+
+pure required(card: html.Element, selector: Str): Result[html.Element, Str] {
+  selected <- card.select_first(selector) or problem { return Error(problem.render()) }
+  match selected {
+    Some(element) => Ok(element),
+    None() => Error("Product card is missing field: "+ selector)
+  }
+}
+
+pure products(source: Str): Result[[Product], Str] {
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  containers <- document.select("#products") or problem { return Error(problem.render()) }
+  if containers.len() != 1 { return Error("Expected one products container") }
+  cards <- containers[0].element_children() or problem { return Error(problem.render()) }
+  mut result: [Product] = []
+  for card in cards {
+    title <- required(card, "h2")
+    price <- required(card, ".price")
+    link <- required(card, "a[href]")
+    name <- title.text() or problem { return Error(problem.render()) }
+    amount <- price.text() or problem { return Error(problem.render()) }
+    Some(address) <- link.attribute("href") {
+      result = result.append({ name, price: amount, address })
+    } or { return Error("Product link is missing its address") }
+  }
+  Ok(result)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 1 {
+    host.stderr("Usage: extract_products FILE")
+    host.exit(2)
+  }
+  path <- paths.from_text(arguments[0]) or problem {
+    host.stderr("Invalid input path")
+    host.exit(2)
+  }
+  data <- files.read(path, 1048576) or problem {
+    host.stderr(problem.render())
+    host.exit(1)
+  }
+  source <- utf8.decode(data) or problem {
+    host.stderr("Input must be UTF-8")
+    host.exit(1)
+  }
+  records <- products(source) or problem {
+    host.stderr(problem)
+    host.exit(1)
+  }
+  for product in records { print("${product.name}|${product.price}|${product.address}") }
+  ()
+}

@@ -1,6 +1,6 @@
 # VM contract corpus
 
-These version-8 hexadecimal artifacts were captured from the original tests at
+The historical hexadecimal artifacts were captured from the original tests at
 `9677518` before retirement. All 38 original selected methods passed during
 capture. The compile-time nonterminating Decimal safeguard retired with stage-0;
 compiler/stdlib loading now uses fixed artifact expectations; the other 36 methods expand into 145 native
@@ -75,9 +75,9 @@ Decimal multiplication, calls, frames, branching, collections and Unicode.
   all five original commands and exact results run through the C arithmetic probe.
 - The three `NativeFaultTests` methods: unchanged C allocation/syscall sweeps,
   all-operand decoder/mutation corpus, and execute/trap ownership fixtures now
-  run from Panackelty with the original 30-second bounds. Ownership artifacts
-  still require INTERPOLATE, UNARY, CALL_VALUE, ITER_NEXT, MAKE_RECORD and
-  MAKE_VARIANT in their disassembly. Decode-only artifacts are never executed.
+  run from Panackelty with the original 30-second bounds. Typed ownership artifacts
+  require INTERPOLATE, UNARY, CALL_VALUE, ITER_NEXT, TYPED_RECORD and
+  TYPED_VARIANT in their native disassembly. Decode-only artifacts are never executed.
 
 `ownership_execute.panack` and `ownership_trap.panack` preserve the original
 source behind their reviewed bytecode fixtures. The operand corpus retains all
@@ -95,3 +95,16 @@ Live Python VM, seeded arithmetic, registry and artifact oracles are retired.
 and artifact bytes under ordinary, sanitizer and coverage builds. See
 `../../ORACLE_REPLACEMENT.md` for the case audit. The final implementation and
 harness removal is recorded in `../../PYTHON_REMOVAL.md`.
+
+## Native v10 corpus
+
+All executable artifacts now use v10. Historical case names remain stable.
+The migration preserved 120 exact status/stdout/stderr observations. The other
+22 retain their rejection or runtime-trap status and empty output, with the
+explicit typed diagnostics recorded in `v10-migration.json`. Malformed typed
+callables and effect violations remain distinct. Host operands that fail the
+typed boundary report the current typed native-result trap.
+
+The operand mutation corpus uses typed records and variants. Its decoder
+truncation, byte-mutation and allocation-failure sweeps remain active. No native
+execution path accepts v9, including nested programs.

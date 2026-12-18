@@ -2,6 +2,7 @@
 # Network acceptance of the optional installer against the actual published release.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+node --test "$root/tests/installer_retry.test.cjs"
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-installer-release.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM

@@ -10,7 +10,16 @@ case "$suite" in
 esac
 root=$(pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-native-environment.XXXXXX")
-trap 'rm -rf "$work"' 0
+finish() {
+    result=$?
+    if [ "$result" != 0 ] && [ -s "$work/process-launch.log" ]; then
+        echo 'Process launch failures (expected negative tests may also appear):' >&2
+        cat "$work/process-launch.log" >&2 || :
+    fi
+    rm -rf "$work"
+    exit "$result"
+}
+trap finish 0
 trap 'exit 1' HUP INT TERM
 mkdir "$work/bin"
 for utility in sh bash git make cc gcc clang node as ld ar ranlib xcrun xcodebuild curl-config openssl security \
@@ -39,6 +48,8 @@ for utility in sh bash git make cc gcc clang node as ld ar ranlib xcrun xcodebui
 done
 PATH=$work/bin
 export PATH
+PANACK_PROCESS_LAUNCH_TRACE=$work/process-launch.log
+export PANACK_PROCESS_LAUNCH_TRACE
 unset PYTHONPATH PYTHONHOME VIRTUAL_ENV CONDA_PREFIX
 language=py
 language=${language}thon

@@ -1,5 +1,1033 @@
 # Specification coverage
 
+The [crawl lifetime gate](crawl_lifetime.sh) runs eight 32-page concurrent crawls,
+deterministic handler/sink/finalisation/request-limit outcomes and a fresh recovery
+crawl in one process. It checks exact retained records, delivery/frontier counts,
+closed registries, one finaliser, HTTP request totals and overlap. Source/saved
+transcripts agree; acknowledged checkpoints record held/released RSS without
+treating resident allocator storage as proof of live memory or a leak.
+
+Prepared navigation now has an independent oracle for every parent, child and sibling link across 32-slot and 1,024-slot table growth. The [recovered-preparation suite](html_recovered_preparation.sh) retains template isolation, recovered/deep ordering, exact work and storage boundary checks alongside the new case.
+
+The opt-in [extraction scale profile](html_extraction_scale.sh) checks every ordered four-field record for 128, 512 and 1,024 generated cards through the public HTML API with unchanged limits. Saved-v10 checks include a deliberately wrong oracle. Optional Beautiful Soup/Parsel comparisons and whole-process RSS are evidence, not normal CI timing gates or general conformance claims.
+
+The [real-site gate](html_real_sites.sh) checks four pinned production response
+bodies from three origins. Hand-written title/heading/href/absolute-URL records,
+input caps and a deliberately wrong expected record run in source and saved v10.
+Normal runs are offline; the fixture's explicit capture mode supplies separate
+bounded native HTTPS/robots/pacing/discovered-link evidence. Optional external
+parser comparison is recorded separately and does not establish full DOM equality.
+
+The [catalogue application gate](crawl_acceptance.sh) checks typed pagination,
+cyclic/repeated links, redirected starts, exact CSV records, robots exclusion,
+retry recovery, actual request overlap, Unicode/quoted/multiline fields, missing
+fields and invalid UTF-8 in source and saved v10. A causally gated later failure
+checks retention of a row already written to stdout. Template decoys precede
+visible fields so exclusion is observable. External Beautiful Soup/Scrapy
+comparison is optional and does not add normal CI dependencies.
+
+The wider tree adapter checks all 115 cases in pinned `tests2.dat`/`tests6.dat`
+(102 documents and 13 fragments), in both scripting modes. These include 17
+previously selected frameset documents. Full-tree comparison now retains doctype
+public/system identifiers, with independent serializer controls for empty, missing
+and wrong values. Source and verified saved-v10 checks exercise deliberately
+wrong document and fragment expectations. Historical diagnostic strings are not
+compared. See the [wider conformance record](../docs/roadmap/records/html-wider-conformance.md).
+
+The pinned document-tree corpus selects 109/112 complete trees. The three
+exclusions are historical processing-instruction expectations, covered by the
+separate 124-tree current corpus. New stray `image`/`plaintext` end-tag checks
+exercise strict mode, diagnostic caps/spans, early document phases and two
+complete body/table closing-tag sweeps.
+
+The fostered-table profile now enforces the unchanged 16,777,216-unit allowance
+at 512 rows, complete-tree parity, exact-budget success and one-short failure.
+Topology tests independently account for eight ancestor inspections and 48 output
+copy units in the six-node remapping sample, alongside malformed/detached forest
+and reordered-ID checks.
+
+Registered route capture tests cover records/arrays, escaped generic factories,
+named-handler coexistence, concurrent dispatch, cancellation, State and nested
+callable rejection, shared byte limits and partial-copy rollback. A native probe
+mutates the original capture and destroys the registry before running its page,
+checking snapshot isolation and frame-owned lifetime. The catalogue example
+uses captured selectors in both source and verified saved-bytecode execution.
+
+Concurrent crawling adds a two-request HTTP rendezvous, serial-sink and one-finalisation checks, ordered reports, 1/16-context boundaries, partial-admission rollback, completed-peer preservation, deadline/uncertain-write cases, typed signature negatives, verifier mutations and two-request cancellation with descriptor balance.
+
+The linked-page gate adds URL resolution/identity and frontier bound assertions, a 512-URL duplicate/drain workload, cyclic source/saved traversal, explicit capacity stop, later-page partial output, redirect refusal and relocated package resolution.
+
+The source crawl bridge adds ordinary/saved invocation, async sink outcomes,
+finalisation, deadline and admission cases. Native embedding probes check grants,
+foreign completion rejection, sink HTTP cancellation and verifier mutations.
+
+The crawl HTTP-worker gate exercises real fetching/parsing through captured typed
+routes, native transport grants, denied/late/foreign grants, child non-inheritance
+and cancellation/deadline cleanup. Source/saved output and wrong-context rejection
+are covered by the focused launcher. The single-page invocation cases also check
+first-stop preservation, exact handler result admission, copied UTF-8 sink
+diagnostics, and finalisation failure after successful delivery or earlier failure.
+
+Live HTML extraction adds a complete source workflow and fourteen verified
+saved-v10 HTTP scenarios using a local Panackelty server, including empty
+selections, exact UTF-8 output boundaries and bounded failures.
+
+Recovered-page preparation adds five groups for complete 512/1,024-row
+extraction, template isolation, exact work/storage boundaries and independent
+breadth-first-to-preorder oracles at strategy boundaries, plus a deeply reordered
+arena that avoids document-depth assembly recursion.
+
+HTML package acceptance checks installed inventory, local dependency locks,
+source and verified saved-bytecode extraction, unexported-module rejection and
+opaque-field/constructor rejection outside the checkout. The archive smoke
+suite owns relocation acceptance; existing component assertions remain intact.
+
+Opaque-record coverage checks owner access and external rejection through aliases,
+re-exports, contextual literals, updates and destructuring. It also checks public
+guard validation without leaking field access into caller code, compiler-cache
+invalidation, library/explanation/source-map tooling, generic conversions and
+source/saved-bytecode behaviour. Native fixtures cover malformed `OPQ1` metadata,
+nested display redaction, retained snapshots and hidden-field snapshot eligibility.
+See the [implementation record](../docs/roadmap/records/opaque-record-implementation.md).
+
+Select/option recovery adds eight groups for complete trees, ordinary children,
+omitted endings, nested/input recovery, separators, scope and resource limits.
+The focused native runner contains 369 assertions; 66/112 pinned trees are now
+selected (46 exclusions). Full-field option profiles and complete extraction
+transcripts run in source and saved v10, with wrong-oracle controls. See the
+[select/option record](../docs/roadmap/records/html-select-option-recovery.md).
+
+Form/input recovery adds seven groups for pointer identity, scope, retained
+descendants, table forms, hidden matching, formatting and resource boundaries.
+The focused native runner now contains 361 assertions. The pinned tree selection
+remains 63/112 (49 exclusions); complete extraction and retained source/saved
+controls accompany the slice. The [form/input record](../docs/roadmap/records/html-form-input-recovery.md)
+links the focused native evidence without changing published coverage policy.
+
+Foster recovery adds six groups for complete trees, text merging, ordered
+insertion, formatting/adoption, nested tables, lexical diagnostics, provenance
+and resource bounds. The focused native runner contains 354 assertions and the
+pinned selection is 63/112 (49 exclusions). Complete extraction and full-node
+source/saved profile oracles accompany the slice. See the
+[foster-recovery record](../docs/roadmap/records/html-foster-recovery.md).
+
+Structured tables add eight groups covering captions, columns, sections, rows,
+cells, omitted wrappers, nested contexts, formatting isolation and resource
+boundaries. Source/saved tests include five-link extraction and complete-node
+profiles with wrong-oracle controls. That checkpoint contained 348 native
+assertions and selected 55/112 trees with 57 exclusions. See the
+[table delivery record](../docs/roadmap/records/html-table-structure.md).
+
+The preceding formatting-marker slice added seven groups for applet/marquee/object and buttons, with
+complete nested trees, scope barriers, adoption interactions, strict resource
+precedence and a mutation-sensitive failure offset. That checkpoint contained
+340 native assertions and selected 47/112 trees (65 exclusions). See the
+[marker delivery record](../docs/roadmap/records/html-formatting-markers.md).
+
+Adoption recovery adds six groups for complete subtree moves, fourteen formatting
+names, nested-anchor/nobr ordering, inner-loop eviction, bookmarks, repeated and
+eight-pass recovery, text edits, source provenance and resource limits. The pinned
+tree selection grows to 41/112, with 71 exclusions. The focused native runner
+contains 333 assertions. See the [adoption record](../docs/roadmap/records/html-adoption-recovery.md)
+for final validation and scope; marker contexts remain open.
+
+Formatting reconstruction adds ten groups covering the supported-name pair
+matrix, all ordinary inline closure families, structural recovery, clone resource
+limits, equivalent attribute sets, original provenance and extraction. Complete
+source/saved profiles exercise 32/128/512 repairs with a wrong-text oracle.
+Upstream tree cases 53 and 58 expand the pinned selection to 22 of 112; the 90
+remaining cases are excluded. The focused native runner has 327 assertions.
+Full adoption and marker contexts are not claimed. See the
+[F1 delivery record](../docs/roadmap/records/html-formatting-reconstruction.md).
+
+Ordered tree repair adds ten source/saved groups and complete-output profile
+controls at 32/128/512 nodes. These cover activation of noncontiguous parents,
+subtree and child moves, sibling order, detached allocation, reciprocal forest
+checks, remapped parent/depth output, source provenance and extraction. Exhaustive
+insufficient insert budgets and late compound failure check atomic results.
+The focused native runner now has 317 assertions. The unchanged ten HTML parser
+suites reuse the `2d5fe0b3` evidence retained in the prior topology delivery;
+parser production code has not changed. See the
+[repair record](../docs/roadmap/records/html-tree-repair.md) for current validation.
+
+Ordered-text tests cover arbitrary update order against an independent map oracle,
+explicit UTF-8 work charges and linear 8/16/32-document work growth. The old parser
+fails exactly the new scaling assertion. The structural suite now has 22 groups;
+the new internal text-edit module is included in focused production coverage.
+
+Deferred text tests cover multiple pending nodes, element barriers, late body
+coalescing across a root comment, exact node/output capacity, final work-budget
+failure and strict EOF precedence. The earlier deferred-update slice added five groups.
+
+Indexed-attribute regressions check all 32 first-match positions, exact baseline
+work budgets, ordered first values, unequal-length Unicode names and complete
+work-limit errors during duplicate comparison in strict and permissive modes.
+The attribute suite now has 22 groups; the optional scaling profile verifies
+long-name attributes and split whitespace outside the timer.
+
+The structural suite adds an exact text-parent/coalescing tree and a deterministic
+16/32/64-section work-scaling check. The original fourteen structural groups pass after
+bounding sibling scans at the parent; the same suite against the baseline fails
+exactly the scaling assertion. The optional saved-page profile also measures
+recovery-heavy inputs and verifies their tree and diagnostic count outside timing.
+
+The [end-tag suite](html_end_tags.sh) adds ten generated groups for scoped
+structural endings, ignored absent targets, implied p/li endings, original
+diagnostic order/positions, strict/capped recovery, EOF and resource boundaries.
+The pinned tree adapter now selects sixteen cases, including six original EOF
+trees; its wrong-oracle control remains required. A saved-page recovery fixture
+keeps two links and reports three diagnostics.
+
+The [page-structure matrix](html_page_structure.sh) adds six generated assertion
+groups covering eighteen semantic containers, nine body void names, horizontal
+rules, pre/listing initial tokens, exact tree parentage, independent resource
+limits and explicit unsupported repair. Source and verified saved bytecode must
+agree. The semantic saved-page fixture extracts five links through containers,
+void elements and preformatted markup.
+
+Attribute recovery adds twenty focused groups for complete ordered attributes,
+duplicate retention, malformed names/values, end-tag emission, strict/capped
+diagnostics, original positions and temporary/work/count limits. The
+[attribute corpus](html_attributes.sh) checks 266 accepted and 24 explicitly
+unsupported upstream cases, accounts for 1,316 excluded cases, and requires a
+wrong oracle to fail in source and verified saved v10. Saved-page extraction
+keeps the first duplicate href and reports all four fixture diagnostics.
+See the [delivery record](../docs/roadmap/records/html-attribute-recovery.md).
+
+Tag-opening recovery adds invalid starts, EOF-before-name, ignored empty end tags
+and bogus comments with strict/capped diagnostics, original positions and bounded
+assembly. The [opening corpus](html_open.sh) checks four upstream cases and
+explicitly excludes 65 cases concerning other states, with a wrong-oracle control.
+
+Script-data coverage adds ordinary, escaped and double-escaped boundaries, inert
+content, tree contexts, strict/capped NUL and EOF diagnostics, positions and limits.
+The [script corpus](html_script.sh) accounts for 19 accepted, three explicitly
+unsupported and 18 inapplicable cases, in source and saved v10 with a wrong oracle.
+
+The text-element slice adds title/textarea/style/xmp mode boundaries, leading-LF
+handling, NUL/EOF recovery, strict diagnostics, original offsets and exact limits.
+[Text-mode corpus checks](html_text.sh) use pinned upstream data and a Panackelty
+JSON adapter: eleven accepted, one explicitly unsupported and twelve classified
+inapplicable states, with a deliberate wrong expectation required to fail.
+
+The [JSON checks](json.sh) run 88 focused assertions, all 318 pinned JSONTestSuite
+cases and a file-inspection program in source and verified v10. They assert exact
+values, Unicode, duplicates, source offsets, limits and independent calls. The
+[corpus policy](fixtures/json/README.md) records every implementation-defined
+outcome and the stricter duplicate-key policy. An intentionally wrong expectation
+must fail exactly once. [Relocated installation checks](json_installed.sh) pass
+the same focused tests and example outside the source checkout. This is parsing
+coverage, not acceptance of JSON encoding or typed decoding. The new module and
+HTML generator support remain unmeasured in the source-coverage collection;
+all 86 report-integrity checks pass after inventory updates.
+
+The [HTML document tests](html_document.sh) exercise 148 focused contracts plus
+the saved-page extractor in source and verified v10. They cover explicit and omitted structure,
+attributes, references, RCDATA, tree relationships, limits, extraction and rejection
+of unfinished HTML constructions. The [reference corpus](html_references.sh) additionally checks all 2,231 pinned
+names in text and attribute contexts (4,462 assertions per execution mode) and
+requires a deliberately wrong expected value to fail. Numeric recovery, legacy
+attribute exceptions, quirks mode and strict diagnostic order have focused tests.
+The project fixtures are not upstream tree-corpus
+conformance. The new sources remain explicitly unmeasured in coverage collection.
+The preceding 55-test batch passed full local validation in 1,137 seconds at
+`5b4fc884`. The expanded batch passes focused local validation and all applicable hosted
+checks at `b1f630df`, with 86 coverage-integrity tests passing. Its broad local
+run was stopped; no full-suite result is claimed.
+
+The internal [HTML tokenizer checks](html_tokenizer.sh) run 40 focused contracts
+and 198 pinned upstream comment cases through source and saved-v10 CLI execution.
+They cover comment recovery, original UTF-8/scalar positions, strict error order,
+diagnostic truncation, resource limits and oracle sensitivity. The
+[fixture record](fixtures/html_tokenizer/README.md) distinguishes the 183 cases
+with diagnostic expectations and the explicit coordinate conversion. This isn't
+full HTML tokenisation or tree-construction coverage. Full local `make check`
+passed in 1,149 seconds. The HTML sources are explicitly unmeasured in the source
+coverage manifest; all 81 report-integrity checks pass after that inventory update.
+
+The [installer transport regression](installer_retry.test.cjs) exercises the
+actual download function against a local HTTP/2 TLS peer with real curl. It
+checks transient recovery, permanent-error rejection, bounded exhaustion and
+replacement of failed response bodies. The installer harness separately covers
+integrity checks and preservation of the installed toolchain after failures.
+
+The [seed refresh tests](seed_refresh.sh) reject a legacy stage even when
+the verifier accepts it. The [probe harness](unit/harness/probes.sh) checks
+that changing output format invalidates a cached compilation. The
+[nested compiler test](coverage_compiler_session.sh) registers the
+checked-in v10 compiler with its source inventory. It checks execution
+counts for both compiler entry points and the unused aggregation command.
+The [baseline collector](../scripts/source_coverage_baseline.cjs) checks
+the plan against the v10 seed and requires the instrumented compiler
+to reproduce the checked-in v10 seed.
+
+The [launcher tests](unit/harness/typed_writer.sh) inspect the generated
+version bytes, reject v9 rollback and invalid selections and check
+that a numeric digest handle cannot close a typed context. The HTTP
+listing test checks native v10 instructions for reachable operations
+and compares the full listings from the launcher and direct compiler.
+The native HTTP package test constructs typed writer and connection handles
+from the verified function signatures. State tests check generic payloads
+through direct calls, relays, closures and edits to a cached helper’s caller.
+The source and saved-program fixtures cover imported guard predicates,
+the async test reader and unqualified constructor names in v10 output.
+
+The [cached assembly tests](../docs/roadmap/records/balanced-cached-assembly.md)
+check the header without records, out-of-order inputs, transitive core
+dependencies and unused records. Unequal payload lengths exercise both
+even and odd partitions. Existing fixtures compare cached and fresh
+output byte for byte.
+
+Typed variant matching tests exercise consecutive arms with a subject
+that owns the last reference to its type. They cover foreign owners,
+a different declaration, wrong value kind, invalid expression and arm
+indices, equivalent generic applications with distinct expressions,
+budget closure and complete release of schema charges. Checked variants
+and snapshot copies keep the name and local index together. Tests match
+a copied second variant against both the first and second arms.
+
+The native result classifier tests pin all six operation IDs and reject
+null, empty, truncated, single-byte substituted and extended names.
+Typed native execution also tests malformed result identities, ownership
+and allocation rollback. Schema call tests cover generic ownership and
+partial parameter and result construction.
+
+Structural checks cover the exact work counter at each step of scalar
+set and nominal map validation, including early mismatch, missing stamps,
+null entries, odd lengths and limits reached during handle comparison.
+
+Nominal handle tests distinguish an empty record from an uninhabited
+enum and exercise a sparse enum after dropping the caller's owner reference.
+They check snapshot eligibility and matching after budget closure and
+verify the final budget balance.
+
+The schema call tests exercise dense tables, missing IDs and sparse tables.
+A valid ID that indexes a different contract must resolve to the correct
+slot and enforce that slot's generic arity. See the
+[lookup comparison](../docs/roadmap/records/typed-call-cost.md#product-comparison).
+
+Packed named-value tests cover independent name copies, differently sized and
+UTF-8 field names, repeated children, nested lifetime, empty records/variants,
+ordinary closure cleanup and impossible counts. Fault tests require exactly one
+allocation, unchanged child references/live allocations on failure, balanced
+cleanup and overflow rejection before allocation. Existing typed/untyped
+constructor sweeps pass. The console-read fault sweep now verifies actual
+allocation coverage rather than a historical minimum allocation count; recovery
+and leak assertions remain. Full canonical validation passes in 1050 seconds;
+see the [packed-storage record](../docs/roadmap/records/packed-named-value-storage.md).
+
+Empty-array member checks are compared with explicit public resolution and
+runtime validation across core, nominal and nested element contracts, missing
+and live handles, tight budgets, null/mismatching/populated values and work-limit
+boundaries. Allocation-fault tests require eligible checks to allocate nothing
+and preserve ownership/budget state. Mutations disabling that path or changing
+its work charge are rejected. Full canonical validation passes in 1217 seconds;
+see the [specialisation record](../docs/roadmap/records/empty-array-member-specialisation.md).
+
+The typed-origin fixture checks [unique functions in emitted name order](../docs/roadmap/records/typed-function-ordering.md),
+mapped/unmapped artifact equality, complete ordered
+PC coverage against native disassembly and nearest source spans across imported
+modules, generic widening, closures, matches, loops, early exits, callbacks and
+awaited calls. Generated epilogues are labelled; saved execution survives source
+removal. The subsequent public typed map tests add exact replay, forward/reverse
+lookup, imports, Unicode, generic bodies, closures, ambiguous selectors, stale
+sources/artifacts/maps and inspection failure without publication. Parser tests
+reject incomplete, duplicate and non-dense listings and invalid UTF-8; native
+stdin inspection checks listing equality and invalid/oversized input rejection.
+Both updated compiler fixed points, origin/parser probes and all six launcher
+groups pass under v9 and v10. Canonical make check passes in 1157 seconds; see the
+[replay validation record](VALIDATION_PROFILE.md#gi789-typed-source-map-replay-12-december-2026).
+The earlier origin-capture checkpoint includes a parent-overwrites-child negative control,
+compiler fixed points and canonical make check (1199 seconds) pass. See the [validation record](VALIDATION_PROFILE.md#gi789-typed-source-origin-capture-12-december-2026).
+
+The production typed-writer harness covers rejection of a digest-valid v9 cache entry, cold/warm and
+edited builds, invalid input without publication, resolved local dependencies,
+exact source/saved output and typed source-map replay through the panack launcher. The added sixth group checks typed source/saved disassembly equality,
+source-free inspection, composite/generic schema operands, no execution, invalid
+input and v9 rejection, and temporary-file cleanup. The native renderer unit
+checks all 37 opcodes, each constant kind, control/NUL escaping and output failure.
+All six launcher groups pass with both v9- and v10-hosted compilers. The renderer
+also passes ASan/UBSan; a deliberate constant-truncation mutation fails its test.
+Canonical make check passes in 1207 seconds for this disassembly change.
+The edited-build group also covers transitive invalidation, reuse of one
+sibling, newly reachable code, shifted type indices, a truncated snapshot
+and rejection of an invalid pure caller. Each successful edited artifact
+must match a fresh build byte for byte. See the [integration record](VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+for both fixed points, the refreshed v9 seed and full-suite validation (1158s).
+Indexed and typed compiler watchdog phases retain deadlines, with real-stall,
+recovery and phase-mapping mutation coverage. Anonymous interpolation lexing now
+remains within its enclosing parser's allowance, with no deadline renewal and
+checks for unmatched events and missing identities outside parsing.
+
+The [selected synchronous worker file backend](../docs/roadmap/records/worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
+adds ten source-free real-file scenarios to the eighteen controlled application
+cases. Normal and supported ASan/UBSan checks pass. Physical file contents,
+exclusive creation, negative Ack, finalisation, cancellation boundaries and
+stream closure are checked independently of the owner ledger. Truncation and
+readback-bypass mutations are rejected. Canonical make check passes in 1173 seconds.
+This establishes the selected synchronous contract, not fsync durability, atomic
+batch publication, crash recovery or asynchronous host cancellation.
+
+The [fixed typed workload comparison](VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
+retains twenty successful fresh-process cells with exact oracle outputs and
+worker accounting. All four measurement branches also pass untimed normal and
+supported ASan/UBSan checks. This validates the reported fixed-batch evidence,
+not performance acceptance, per-record latency, copy-cost attribution or multicore
+execution. Original zero-cell guard failures and the serial-alias fixture mistake
+are retained.
+
+The isolated [cooperative order preflight](VALIDATION_PROFILE.md#gi789-typed-cooperative-order-preflight-11-december-2026)
+now passes W1/W2/W4 exact outputs, 1024 unique operation outcomes and 512 unique
+lease releases per mode, plus held-output-lease cancellation. Normal and supported
+ASan/UBSan runs agree. Successful results remain valid after service/group
+teardown; retained charge is checked before destruction. Cancellation directly
+checks zero queue charges before destruction. The original four-wait-record
+failure is retained; the reviewed eight-record assessment capacity passes.
+These are untimed assessment results, not canonical registration or performance
+acceptance.
+
+The isolated [typed order preflight](VALIDATION_PROFILE.md#gi789-typed-order-capacity-preflight-11-december-2026)
+checks exact/one-short snapshot work bounds, all 256 pure and serial results
+against an independent oracle, two invalid-discount paths and 256 retained
+snapshot charges returning to zero. Normal and supported ASan/UBSan runs pass.
+This is retained assessment evidence, not a newly registered canonical test;
+the later cooperative checkpoint above covers W1/W2/W4 and cancellation.
+The fixed comparison above now supplies wall/CPU/RSS evidence;
+the separate [instrumented latency observation](VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026)
+is complete. The original capacity rejection and source-proof failure are
+preserved alongside their reviewed dispositions.
+
+The [composite acceptance reconciliation](../docs/roadmap/records/worker-composite-acceptance-reconciliation.md)
+adds shared scalars in plain/refined fields in both orders, valid and invalid
+guards, exact shared-copy charge and unchanged quota on rejection. Existing five
+source-admission modes now use a small prefix with a 1 MiB hidden backing suffix;
+they distinguish live sender-frame and independent peer ownership from adapter
+retention. Real State and derived-array holders retain a copied child in both
+release orders, keeping its reservation until the final holder is released.
+Focused normal and supported ASan/UBSan checks pass, as does canonical make
+check in 1149.5 seconds. A saved-v10 probe identified over-rejection of resource-bearing phantom arguments.
+The correction now tests 49 nominal instantiations, the highest parameter bit,
+regular/expanding recursion and parameter swapping, plus saved-v10 phantom queue
+round trips. Normal and sanitizer checks pass; canonical make check passes in 1228 seconds.
+The unchanged baseline fails the new regression as expected. See the
+[validation record](VALIDATION_PROFILE.md#gi789-stored-parameter-eligibility-correction-12-december-2026).
+
+The [application-completion fixture](../docs/roadmap/records/worker-application-completion-acceptance.md)
+adds eighteen saved-v10 schedules composing typed Response, Output and Ack
+records with the native owner. It checks exact ASCII normalisation, full data
+and completion-ring pressure, same-generation delivery retry, per-operation
+transport dispositions, lease release, rejected/duplicate acknowledgements,
+known and unknown sink outcomes, cancellation, finalisation failure and shared
+deadline expiry. Explicit fake-host barriers prevent cleanup from treating a
+late completion as proof of quiescence. A negative Ack deliberately retains its
+snapshot through Error(ack.message); its charge is checked separately and the
+error remains valid after service destruction. Registered normal and supported
+ASan/UBSan VM checks pass, as does canonical make check in 1170.5 seconds. The
+[validation record](VALIDATION_PROFILE.md#gi789-typed-application-completion-fixture-11-december-2026)
+also retains the source mutation that fails the premature-progress assertion. This is bounded
+correctness coverage, not UTF-8, real durability, backend quiescence, throughput
+or multicore acceptance.
+
+The task-owner polling regression uses a supported State reservation wait to
+exercise the same-time, zero-budget READY transition. It checks repeated polls,
+return to WAITING while the reservation is held, exact completion after release,
+and cancellation from WAITING and READY. Cancellation must preserve the separate
+owner's reservation; terminal counts and reference ownership are checked after
+cleanup. This closes the polling/count assertion gap, not real-network task
+integration. VMTasks has no supported network capability grant; adding one
+requires a separate design decision. Normal and supported sanitizer native suites
+pass, and an isolated mutation fails the intended new assertion. Canonical make
+check passes in 1153.8 seconds; results are recorded in the
+[validation profile](VALIDATION_PROFILE.md#gi789-state-poll-readiness-regression-11-december-2026).
+
+READY-root counting has regressions for failed initial admission and capacity
+rejection, root/descendant separation, repeated wait/wake cycles, two independent
+roots receiving success/error completions together, deadlines after delivery,
+normal completion and cancellation from READY, WAITING and terminal states.
+Final normal and supported ASan/UBSan native suites pass. All 48 fixed pipeline
+observations preserve exact output and lifecycle accounting. At that trial the
+polling transition was source-reviewed without a dedicated count regression;
+the supported State-poll case above now supplies that coverage. No real-network
+task fixture is claimed. Canonical full validation for that trial passes, including unit, bootstrap,
+functional, release-smoke and quick-start checks. The
+[trial record](VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+retains mixed serial/four-worker timings and the small RSS increases.
+
+The settlement guard has regressions for repeated clean zero-budget pumps, late
+success, completion at a deadline and a lower-index failing child cancelling a
+higher-index sibling already visited by the reverse traversal. Parent settlement,
+repeated cancellation and stale completion rejection remain checked. The package
+inventory includes the internal typed-worker module; removing that expected entry
+reproduces the earlier archive-list failure. The typed worker native registry
+expectations now explicitly include both operations, exact generated ABI rows,
+metadata and internal adapter owners. All 764 native-contract compiler assertions
+pass, including the existing rejected-owner and hidden-source checks.
+
+The terminal-outcome collection guard has native regressions for JOINING versus
+settled terminal states, successful/error zero-budget delivery, normal/trap/exit
+outcomes, deadline and explicit cancellation, repeated cancellation, later
+admission and exactly-once group outcomes across stop. Existing sibling-failure
+and event-pressure checks remain enabled. Full normal and supported ASan/UBSan
+native suites pass. The combined 72-cell comparison preserves exact outputs and
+complete transfer accounting in every observation. The first full check failed
+on stale package and registry expectations, now corrected. Final combined
+make check passes, including unit, bootstrap, functional, release-smoke and
+quick-start coverage. The
+[performance record](VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+keeps the adverse serial control, small RSS differences and broader acceptance
+limits explicit.
+
+The [worker execution attribution controls](VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+pass 25 separate fixed runs through direct, resumable, queue-free group and two
+pipeline observation modes, all with the same saved artifact and exact outputs.
+Lifecycle/ownership and cancellation preflights pass. These evidence-only controls
+identify task/group execution as the next performance target; they do not change
+runtime behaviour or default coverage, establish additive cost shares, or satisfy
+the outstanding performance acceptance gate.
+
+The [cooperative byte pipeline assessment](VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+checks a fixed 256-record source workload through serial and one/two/four-handler
+native-owned execution. All 16 measured runs preserve exact outputs; worker runs
+check 1,024 transfers, 512 lease releases, expected task completion and zero queue
+usage. Untimed literal-transform, invalid-UTF-8 and held-lease cancellation/drain
+controls pass after independent review. These standalone evidence fixtures add
+no default test target and establish no v10/composite performance, per-record
+latency, public owner API or multicore scaling acceptance. The measured execution
+cost remains unresolved; runtime and existing tests are unchanged.
+
+Signature lookup regressions cover both indexed body lookup and the public
+record-emission path: positions, empty/missing lookups, duplicate identities,
+module/package identity and independently constructed equal strings. Eight new
+checks cover ordered traversal, collision order, rebuilt same-length sets and
+derived contexts, including use after their creator returns. Six further checks
+cover alias identity and generic substitution. The module-bindings suite passes
+4,071 assertions; its 38 lookup-related assertions include 12 unchanged emission
+checks. The exact isolated saved-v10 fixture passes 32 of those assertions; six
+alias/substitution checks run only in the broader suite. Compiler contracts and
+intrinsic contracts pass 467 and 14 assertions. Candidate self-compilation and
+typed-writer parity preserve exact compiler bytes. The
+[performance record](VALIDATION_PROFILE.md#gi789-shared-body-signature-index-11-december-2026)
+retains measurement limits and pending full-programme acceptance.
+
+Terminal equality regressions cover exact scalar and byte comparisons, empty
+named/sequence values, resource identity, mixed and shared children, and ordered
+array/set/map comparisons. Depth-boundary fault tests at 31/32/33/64/65 frames
+check exact growth attempts, early and deepest mismatches, rollback and identity
+shortcuts. Existing 30,000-deep values and worker-endpoint tests remain.
+
+Call-environment regressions cover 64 generic arguments and 64 parameters,
+including first/last aliases, invalid final arguments, public resolver validation
+and output clearing, closed-budget error precedence, partial parameter/result
+allocation failure, rollback and retry. Existing exact-budget and depth rollback
+cases remain in the same schema suite.
+
+Schema work and resolution regressions check identical-handle and root-scalar work charges,
+including exact-limit and overflow behaviour. Shallow resolution cases cover
+duplicate expression IDs, distinct expressions sharing handles, eight/nine-argument
+boundaries, foreign/closed owners, depth and exact quotas, and allocation failures
+before later binder errors. Existing guarded/nested resolution cases remain.
+
+Verifier-derived direct-call indices are covered for CALL, AWAIT_CALL, TYPED_CALL
+and TYPED_AWAIT_CALL at first/last function-table entries. Native schema tests
+reject out-of-range or mismatched indices and foreign, null or one-past cached
+function pointers before signature access, preserving schema-budget cleanup.
+They also check unpublished-cache fallback, argument mismatch, re-verification,
+failed-verification flags and builtin result-schema/user-index transitions.
+
+Typed frame lookup is covered by native schema tests for first/last table members,
+foreign functions with matching, unknown or null names, unsorted unverified tables
+and null-name membership fallback. Direct generic and async entry retain their
+contracts and restore the schema budget. Existing typed closure and callable
+suites cover indirect entry; admission rejection coverage remains unchanged.
+
+The [frame storage tests](../docs/roadmap/records/frame-storage.md)
+grow an operand stack past 16 and 32 slots with indexed and named locals.
+They check subsequent loads, operand order and reference counts. The
+indexed frame allocation sweep forces failures at both growth points
+with live references on the stack and in locals. It grows a
+[reused block](../docs/roadmap/records/live-call-frame-setup.md). Sibling calls
+check allocation and reference counts with and without a yield.
+Another callee skips a store to check that reused locals start unbound.
+
+The [idle call tests](../docs/roadmap/records/scoped-call-reuse.md)
+exercise sparse contract reuse, wrong arity, collision eviction, live
+references, nested scope rejection, a second owner at the exact budget
+limit and closure with idle calls. Synchronous and asynchronous typed
+execution tests stop immediately after a callee returns and check that
+the idle charge is gone before cancelling the caller.
+
+Live nongeneric call-contract sharing is covered by native schema tests for sparse
+function IDs, distinct owners/functions, unchanged generic calls, validation before
+reuse, closed-budget rejection, overlapping references and owner-first teardown.
+Every quota shortfall through complete construction is checked, including reuse
+at a fully charged budget. Allocation preflight sweeps parameter/result failures,
+retries on the same owner, verifies allocation-free live hits and restores the
+owner-only charge after final release. Existing aggregate-work limits and their
+assertions remain unchanged.
+
+Constructor operand ownership is covered by the native fault suite for typed and
+legacy records and variants at arities 0, 1, 8, 9 and 16. Successful cases check
+member order, field names, schema stamps and retained references. Nonzero arities
+also exercise runtime stack underflow. Every reached allocation failure must
+restore the allocator baseline and schema budget, across both the fixed local
+buffer and heap fallback. The focused `test_faults constructors` selection runs
+the same 36 cases included in the default suite.
+
+Typed outbound HTTP coverage uses `typed_http_transport_contracts.cjs` to check
+all ten native signatures independently of compiler emission. Cases distinguish
+legacy Nat tokens from opaque streams, Nat timeouts from Duration, blocking
+operations from async operations, and canonical Result payloads and identities.
+Legacy call bypasses, wrong host tags/arity/binders and invalid operand schemas
+reject without opening a connection.
+
+`typed_http_transport.cjs` compiles the real public client and stream adapters,
+removes their source and executes saved programs against an independent local
+peer. Cases cover complete exchanges, sync/async streams, legacy body folding
+with a generic callback, EOF, close aliases, invalid port/timeout and response
+limits. Effect and type negatives retain the blocking/async, pure/impure and
+resource-capture boundaries.
+
+Native stream contracts distinguish foreign Programs from foreign invocation
+tables using live handles, reject raw/legacy crossings, preserve escaped metadata
+after teardown and exclude streams from captures and snapshots. Quota failure
+during open leaves the next slot number unchanged. Backend read leases and an
+actual opcode35 execution are cancelled while pending. Allocation sweeps cover
+checked handle/result construction, slot publication and suspended execution
+cleanup, including checked read-error completion. Pending leases also finish
+safely after their invocation ends.
+
+Typed routed HTTP coverage uses independent `typed_http_contracts.cjs` vectors
+for all 24 host operations, canonical Option/Result wrappers, invariant host
+arguments, caller binders, callback relationships, effects and operand bounds.
+These format checks open no sockets. `typed_http.cjs` loads the real HTTP package
+through resolved manifest identities, then removes source before saved execution.
+Loopback fixtures cover ordinary captured handlers, generic contextual State,
+headers, body reads, fallback, callback errors, setup failures and server aliases
+after close/destroy. An Expect:100-continue request with a truncated body checks
+the native Bytes result and public Unit adapter without invoking the route.
+Source negatives reject recursively widened host arguments and resource capture;
+an unrelated numeric field may still widen beside an unchanged host contract.
+Imported blocking operations remain forbidden in async callers, and HTTP
+mutation remains forbidden in pure callers after cross-module effect checking.
+
+Native HTTP contracts check raw, foreign and legacy ownership rejection,
+expired request aliases, route registration, hidden-host snapshot exclusion,
+quota rollback and metadata lifetime after Program release. Source cancellation
+requires observed listener, pending client and shutdown states. Native allocation
+sweeps cover host creation, accepted requests and checked worker frames; detached
+diagnostic logging must finish before allocation baselines are compared.
+
+Typed TCP bridge coverage uses independent `typed_tcp_contracts.cjs` metadata
+vectors for all five operations, caller-bound generic context and readiness
+contracts. Negative cases cover callback effects, invariant context agreement,
+canonical Result and TCP record identities, field shapes, binder scope, native
+aliases, legacy await bypasses, operand bounds and truncation. These format checks
+open no sockets. `typed_tcp.cjs` covers public Duration/TcpError adapters, generic
+contexts and saved execution after source removal. Loopback cases exercise bounded
+and streaming workers, chunk reads, exchange, continuous service readiness and
+summary results. Callback-error cases preserve exact worker/readiness error strings
+through native wrappers and public error conversion.
+
+Native contracts check fresh completion reconstruction, wrong/foreign/raw callback
+rejection, registration failure, cancellation, repeated completion and escaped
+result ownership. Source execution uses single-instruction scheduling and cancels
+at caller yields and live listener waits. Allocation-failure sweeps include retained
+contracts and completion construction.
+
+Typed compiler-capacity checks in `typed_core_enums.cjs` accept 2,048 binders,
+reject 2,049 with counted diagnostics, and separate dependency discovery from
+the remaining body-emission depth limit. Native schema and allocation tests cover
+the final generic binder, decoder boundaries, exact metadata quotas and rollback.
+Shared-workspace tests alternate large and small owners with snapshot, arithmetic,
+equality and failed-resolution operations between calls. The final declaration
+index exercises the derived guard bitmap.
+
+Resolver fast-path coverage retains owner/binder/closed-budget rejection and
+substituted depth limits. A shared-budget regression resolves forward guard
+dependencies, then forces arithmetic scratch to overwrite an unresolved parameter
+slot before a compound resolution fails. It requires NULL output, exact budget
+restoration and a successful retry, covering cleanup of only the completed
+resolution prefix. Native fault cases retain partial-parent allocation rollback
+and failed leaf allocation checks. No schema budget or validation bound is relaxed.
+
+HTTP operation classification checks all 34 fixed operation IDs and rejects
+NULL, empty/short strings, unrelated builtins, case/prefix/suffix near matches,
+backend aliases and unknown HTTP helpers. These run within the native HTTP
+contracts; an early namespace check must not change exact-name admission.
+
+Direct typed-call cleanup coverage resolves an owned Array[Nat] handle before
+a later generic expression fails, then requires exact budget restoration and a
+successful retry. Both synchronous and awaited direct calls also exercise a
+count above the bound, a missing generic vector and zero generic arguments.
+The regression is part of the existing native closure contracts. Nullable
+metadata cleanup retains the ownership, snapshot and fault coverage above;
+there is no program-version shortcut for releasing actual resources.
+
+The [direct compiler helper](compile_direct.cjs) clears the format override and
+checks the v10 header. Where the driver and the writer probe compile the same
+source, the tests compare the bytes before running the saved programs. Both
+paths share the typed writer. Fixed outputs, independent metadata vectors and
+native assertions check the results. Rejected compilations must leave no file.
+
+The compact Value header is covered by rerunning native module contracts, all
+6,828 native allocation-failure cases and snapshot normal/fault tests, normally
+and under ASan/UBSan. Source-free large-array and retained nominal-tree v10
+cases also pass in both configurations; public CLI collections and stdlib
+outputs match their fixtures. This reuses substantive ownership, quota and
+rollback coverage without adding a test that merely asserts field order.
+
+`typed_boolean_chains.cjs` checks 80-operand AND/OR chains through source-free
+v10 execution, exact side-effect order, skipped operands and early returns,
+including loop exits with pending outer operands. Mixed and right-nested depth
+limits remain negative cases. Short-chain artifacts were compared byte-for-byte
+with the preceding writer during this change.
+
+`typed_compiler_digest.cjs` checks the real compilation-cache and package checksum
+callers against independently calculated SHA-256 values for empty, split and
+multi-chunk input. Saved v10 programs exercise consumed aliases, explicit close,
+unchanged diagnostic text and sticky errors after source removal.
+`typed_cache_intrinsics.cjs` exercises the generated decoder for all 37 intrinsic
+tags, fixed wire values, invalid tags, truncated words and preserved reader state
+through source-free v10 execution. The compiler cache integration harness also
+checks reuse, corruption fallback and input changes with the rebuilt candidate.
+
+`typed_retention.cjs` retains 262,143 distinct variants in a shallow tree, traverses
+them and repeats the operation through source-free v10 execution, including
+ASan/UBSan runs. Native schema tests cover owner-local nominal and all 13 core-type sharing, exact-budget
+cache hits, independent generic handles, invalid and foreign warm-cache requests,
+closed budgets, escaped values and iterative child release. Fault preflights check
+partial-parent rollback, allocation-free reuse and fresh allocation after the final
+release; full normal and sanitizer sweeps check every reached allocation failure.
+Core cases include duplicate expression IDs, one-byte-short rejection, hits after
+budget closure, owner lifetime and all-target release/recreation. The aggregate
+nominal-member and phantom-identity work-limit fixtures use distinct composite
+arguments so shared core identity cannot remove their intended traversal; their
+original limits, acceptance/rejection and rollback assertions remain.
+The smaller compiler retention reproducer passes. Collection validation retains
+its independent 65,536-visit bound.
+
+The [scalar array checks](../docs/roadmap/records/scalar-array-validation.md) in
+`structural_value_contracts` exercise a mismatch on the last allowed
+element and work exhaustion immediately before and after that position.
+
+`typed_large_arrays.cjs` covers source-free v10 execution with 70,000 distinct
+records, repeated checked calls, shared append prefixes, concatenation, large
+aliased arrays and enum variants. Native tests check constructor-proven uniform
+nominal summaries without accepting late mismatches, foreign owners, raw records
+or mixed kinds. Generic arrays and guards retain their traversal controls. A large
+aliased snapshot regression requires copied values to pass runtime revalidation;
+copying must preserve the summary as well as the data and nominal stamps.
+
+Typed nested-invocation coverage combines `typed_nested_invocation.cjs`,
+independent `typed_nested_invocation_contracts.cjs` metadata vectors and native
+lifetime fixtures. It checks ordinary Bytes/Array[Str]/Void contracts, source-free
+driver and probe parent and child combinations, argument and environment forwarding,
+discarded child results, child errors and process exit. Resumable rejection stays
+explicit, including when an embedder supplies a host adapter.
+Native allocation-failure sweeps cover child decoding, verification, execution,
+schema ownership and cleanup of unclosed SHA-256 and gzip resources. Both nested
+entry points are exercised, including recovery of the parent VM after a trap.
+
+Typed compiler-helper coverage combines `typed_compiler_helpers.cjs`, independent
+metadata vectors in `typed_compiler_helpers_contracts.cjs` and native execution
+fixtures. It covers five pure lexical-path helpers and eight ordinary file, path,
+output and exit services, saved source-free v10 behaviour, file and encoding
+errors, generic output and effect restrictions. Native checks cover host-adapter
+admission, exact result contracts, suspended print acknowledgement and cancellation,
+and terminal exit without a returned value. The output fixture checks the canonical
+record name and field value exactly.
+Allocation-failure sweeps cover pending output, terminal exit and synchronous
+read/write calls, checking file contents and cleanup at each allocation site.
+
+Typed Void coverage combines `typed_void.cjs`, independent bytecode vectors in
+`typed_void_contracts.cjs` and native schema/execution fixtures. It checks exact
+Void versus Unit identity, empty and statement-only returns, direct and indirect
+calls, inferred generic returns including async completion, and stack cleanup
+through branches and loops. Empty and dormant inferred types remain valid; actual
+Void data is rejected at argument and storage boundaries. Allocation-failure tests cover admission and
+completion without changing the existing one-slot return convention.
+An exact statement instruction-count check and the existing HTTP work limit
+cover unnecessary completion instructions on ordinary statement paths.
+
+The typed invocation vectors also check async exit and pure UTF-8 decoding,
+including incorrect operand, effect and result metadata. Saved v10
+programmes exercise exit boundaries, malformed UTF-8 and decimal output in
+`typed_nested_invocation.cjs`. The HTTP fixture verifies that exit stops an
+active listener owner with the requested status. The map and native-result
+tests distinguish user functions and callable references from native calls.
+
+Typed invocation-service coverage combines `typed_invocation_services.cjs`,
+independent bytecode vectors in `typed_invocation_services_contracts.cjs` and
+native invocation fixtures. It checks eleven time, environment, argument and
+async-output operations, canonical ClockError/Option/Result identities, saved
+v10 behaviour, missing versus empty environment values, invocation grants,
+delayed timer publication and cancellation. Allocation and metadata-budget
+failures exercise the retained completion contract.
+
+Typed filesystem staging coverage combines `typed_filesystem_staging.cjs`
+source parity and independent `typed_filesystem_staging_contracts.cjs` metadata
+vectors with native lifecycle and allocation-failure tests. All fourteen operations
+retain canonical error results, DirectoryStage identity and effect restrictions.
+Tests use owned temporary directories for publish/discard, alias expiry and
+cancellation. Native cases check worker/VM ownership boundaries, unaccepted
+creation cleanup and retained filesystem effects after acknowledgement failure.
+
+Typed CPU-resource coverage combines `typed_cpu_resources.cjs` source parity,
+independent `typed_cpu_resources_contracts.cjs` metadata vectors and native
+ownership/failure tests. Contracts cover all fourteen resource operations,
+opaque family separation, canonical GzipChunk fields and effect restrictions.
+Source cases compare synchronous and asynchronous v10 execution, public error conversion
+and one-shot SHA-256. Native tests cover stale and foreign aliases, failed
+publication, lost acknowledgements and allocation cleanup.
+
+Typed console/process coverage combines `typed_console_process.cjs` source
+execution, independent `typed_console_process_contracts.cjs` metadata vectors
+and the native `console-process-contracts` harness. The wire suite checks all
+eight signatures and every operand, exact Option/HostError/legacy ProcessOutput
+identities and field shapes, effects and invalid result contracts. Source cases
+use controlled local input and a fixture child process, compare driver and probe
+execution, and exercise public error and termination conversion. Native cases
+cover input acceptance, checked result ownership, capability separation,
+cancellation and backend quiescence. Allocation-failure sweeps exercise result
+reconstruction and pending-operation cleanup.
+
+Typed filesystem coverage combines `typed_filesystem.cjs` saved-source execution,
+independent `typed_filesystem_contracts.cjs` metadata vectors and the native
+`filesystem-contracts` harness. The wire suite checks all 30 stateless native
+signatures, ordinary/async effects, exact canonical record and enum identities,
+field names and types, malformed operands and v9 rejection. Source fixtures compare driver and probe execution in isolated temporary
+directories and retain public filesystem error conversion.
+Native checks cover fresh result reconstruction, retained completion contracts,
+capability restrictions, cancellation and temporary-result ownership. Allocation
+failure coverage includes checked completion construction.
+
+`typed_destructuring.cjs` compares existing record parameter destructuring with
+direct compiler execution and ordinary/explained identity checking. Cases include
+renamed and empty patterns, generic fields captured by closures, collection
+callbacks, imports, single argument evaluation and async State calls. Invalid
+fields, non-record patterns and duplicate bindings retain existing rejection.
+
+Typed decimal guards add `typed_decimal_guards.cjs` direct compiler parity checks for
+exact arithmetic, scale and signed zero, canonical validation errors, generic
+callbacks and State. Existing mixed-number, division/remainder validation and
+source proof restrictions remain explicit negative cases. Independent
+`typed_decimal_guard_contracts.cjs` vectors use a fixed-point BigInt oracle,
+comparison boundaries, malformed and unused metadata, maximum literal size and
+lazy work-limit cases. The native `decimal-guard-contracts` harness checks bounded
+arithmetic, allocation-free admission, retained metadata and State/snapshot
+ownership; allocation-failure sweeps exercise the same decimal metadata path.
+
+Typed arithmetic guard coverage adds independent
+`typed_arithmetic_guard_contracts.cjs` vectors for exact addition, subtraction,
+multiplication, fractional division, positive-divisor Euclidean remainder and all
+six comparisons. Cases distinguish Nat underflow from signed subtraction,
+including a Nat representation admitted by an Int contract. Boolean short-circuit
+cases skip both invalid subtraction and work-exhausting repeated squaring.
+Metadata cases reject wrong operand kinds, non-Boolean roots, invalid literals,
+reserved operands, forward/self references and unreachable nodes, including when
+the guard is unused. State admission rechecks the arithmetic predicate.
+`typed_arithmetic_guards.cjs` exercises canonical validation diagnostics, imported
+guards, callbacks, synchronous/asynchronous State and composite worker payloads.
+Source and wire cases preserve ordinary Nat/Int equality, rational promotion and
+signed zero, while keeping legacy comparison-node semantics. A source regression
+records an existing mathematical-proof limitation: ordered bounds can prove an
+Int value equal numerically to a Nat literal even though ordinary equality is
+false. Typed runtime admission rejects that unsatisfied guard; this batch does
+not change the source solver.
+
+The native `arithmetic-guard-contracts` harness checks exact arithmetic against
+the existing bigint operations, scratch/work limits, lazy evaluation and retained
+metadata after budget closure. It distinguishes false predicates, invalid
+arithmetic and resource limits. Allocation-failure sweeps cover metadata creation,
+State/snapshot integration and allocation-free predicate checks.
+
+Typed domain guards are covered by `typed_domain_guards.cjs`, independent
+`typed_domain_guard_contracts.cjs` vectors and the native `domain-guard-contracts`
+harness. Source fixtures combine Unicode string requirements, Array/Map/Set
+cardinality, guarded collection operations, Nat/Int/Dec/Rat record relationships,
+record replacement, nested State and worker transport. Ordinary/explained checking
+retains its existing results; the typed path adds explicit guarded receiver and
+constructor conversions. Unproved requirements and hidden mutable widening reject.
+
+Independent wire checks cover scalar versus byte counts, White_Space and C0/C1
+boundaries, map replacement/set deduplication, concrete generic field types,
+guarded nominal members, exact decimal/rational ordering and underlying composite
+widening. Hidden base chains and enclosing collections accept depth 32 and reject
+33. Native cases cover structural-only exclusions, foreign or unstamped records,
+hidden State in empty collections and unused variants, failed conversions and
+State commits, retained base handles after budget closure, and shared scratch
+reuse between rational comparisons and schema operations. Fixed-storage rational
+products are checked against ordinary exact multiplication, including carry,
+capacity and work-limit cases. Allocation-failure sweeps cover the combined
+base-graph, conversion, snapshot and State paths.
+
+Typed numeric guard coverage combines `typed_guards.cjs` source fixtures with
+independent `typed_guard_contracts.cjs` saved-artifact vectors and the native
+`guard-contracts` harness. The bounded Nat/Int profile covers literal comparisons,
+Boolean combinations, transparent scalar conversion, structured validation,
+generic/container use and State. Independent vectors cover every comparison
+boundary, signed values, maximum literal/node sizes, multiple guard-table offsets,
+literal storage beyond the name budget and malformed metadata. Native checks
+cover shared work limits, exact owner quotas, failed State commits, snapshot
+rejection and metadata retained beyond the Program. Allocation-failure sweeps
+exercise owner construction, callbacks, State and snapshots. Standalone Rat
+guard bases remain unsupported by the source language.
+
+Typed State fixtures in `typed_state.cjs` use the canonical synchronous and
+asynchronous library APIs, generic captured aliases, immutable read widening and
+updates. Rejection fixtures cover direct, nominal, collection, branch and recursive
+payload widening; a recursive fixed-cell positive preserves unrelated numeric
+conversion. Independent `typed_state_contracts.cjs` vectors check descriptor
+shape, creation, effects, callback contracts, payload mismatches and v9 rejection.
+Typed State remains a development checkpoint; raw-v9 compatibility is unchanged.
+
+Typed Array.map/reduce coverage lives in `typed_collection_callbacks.cjs`.
+The source-free fixtures exercise checked callback invocation and conversion,
+empty inputs, evaluation order and nested operations. The native
+`collection-callbacks` mode checks budget-one execution and escaped result lifetime;
+`typed-collection-artifact` combines allocation-failure checks with cancellation
+at every instruction boundary and exact live-allocation baselines. Both modes run
+on selected compiler-produced fixtures through `typed-execution-check`.
+
+The opt-in v10 captured-closure checkpoint adds `typed_closures.cjs` source-free
+execution fixtures for nested and returned captures, enclosing generic and phantom
+arguments, imported dependencies, callable captures, effect weakening, distinct
+lexical owners, loop snapshots and worker suspension. Independent
+`typed_closure_contracts.cjs` vectors exercise opcode 32 metadata, generic scope,
+capture types, effects, truncation and v9 rejection. The native `closure-contracts`
+mode and default allocation-failure suite cover retained environments, native
+entry, conversion, limits, accounting and escaped lifetimes.
+
+The in-progress native schema module is exercised by `test_modules schemas` and
+`test_faults schemas`, also included in the corresponding default native runs.
+Coverage includes copied metadata ownership, regular declaration recursion, generic
+binder scopes, foreign environments, phantom argument distinctions, closed-handle
+substitution, depth/work limits, exact/exhausted budgets and retained handles after
+Program/host teardown. Allocation injection covers budget, owner and partial handle
+resolution. Schema-section decoding has independent literal byte vectors, every
+truncated prefix, invalid tags/UTF-8/NUL/references, trailing bytes, count/name/text
+limits, exact quota, retained owners, closed budgets and allocation-failure sweeps.
+Review regressions distinguish long-name truncation from text-limit exhaustion,
+reject embedded NUL after a nonempty prefix, preserve distinct manifest name/version
+fields after input teardown and assert zero allocation attempts for impossible
+table counts within the configured limits. Independent mutations of all four
+behaviours are detected by these regressions.
+Function-contract checks cover copied ownership, parameter/result references,
+nested binder scopes, separate declaration/function binders, canonical function
+ordering, limits, exact quota and allocation rollback. Structural verifier tests
+check function existence, ordinary arity, pure/async effects and rejection of typed
+execution with derived verification flags cleared. These are metadata tests, not
+typed call or return execution coverage.
+Function-contract review regressions use sparse executable indexes with an
+incompatible intervening function, isolate index and binder bounds from ordering
+and scope failures, and require structural mismatch diagnostics and cleared derived
+state through the main verifier itself.
+Combined schema/function decoding uses independent byte vectors with a sparse,
+generic async signature, copied inputs, closed-handle resolution and structural
+signature matching. Tests reject every truncated prefix of either section, trailing
+bytes, invalid effects, references and scopes, and exhausted/closed budgets. Fault
+injection covers both added contract allocations and malformed schema rollback;
+fixed-width count/length preflight is checked before any allocation attempt.
+Combined-reader review tests decode multiple independent contracts with pure and
+impure effects, an executable index above 255 and a nonzero parameter slice.
+They check copied fields and executable signatures, sweep allocation failures for
+malformed contract effects, and distinguish exact count limits from one beyond
+without allocating scratch storage.
+Hidden call-environment tests cover sparse lookup, generic and nongeneric contracts,
+maximum/unused generic arguments, foreign and missing arguments, copied handle
+references, parameter/result substitution, retained calls and escaped handles after
+Program/host teardown. Quota and depth failures roll back partial parameter resolution;
+allocation injection covers call construction and every resolved handle allocation.
+Review regressions distinguish generic slots using `(U, T) -> U`, isolate the call's
+own budget charge from handle allocations, and reject an exhausted initial budget
+before any allocation attempt. Mutations of copying, getters and accounting are caught.
+Frame-entry tests reject schema-bearing programs through synchronous, resumable,
+pending, async and named/closure callable entry APIs even when the caller bypasses
+verification. A v9 control executes successfully before and after rejection.
+Collection-schema tests cover Array/Map/Set/Range byte vectors, nested generic
+substitution, key/value order, distinction from nominal records, foreign/mixed
+binders, exact depth bounds and allocation rollback. Retained collection handles
+survive owner/host teardown; these checks do not validate actual collection values.
+These checks do not establish full artifact decoding, typed execution, guard handling
+or composite queue coverage; those remain part of the open batch.
+Review regressions independently reject foreign parameters nested in nominal
+applications, applications mixing binders and duplicate field names. The duplicate
+case first accepts the otherwise identical valid declaration. Mutation checks
+confirm that removing the corresponding validation is detected. The browser-runtime
+bundle target verifies inclusion of the new module and its header dependencies.
+
+The [historical worker payload experiment](experiments/worker_payload/README.md)
+is retired. Its descriptor pin was an external trust assumption, and its v9
+wrappers were forgeable. Those prototypes are not current transport coverage.
+Production snapshot tests cover exact retained-allocation accounting, shared
+nodes, escaped aliases, hidden backing storage, cycles, limits and fault rollback.
+Typed conversion tests cover phantom widening, equality and preserved aliases.
+Typed worker tests cover schema admission, invocation lifetime, source-free
+execution and rejection of invalid contracts. The historical record maps these
+checks and retains the earlier erasure/false-metadata findings as design evidence.
+
+Source worker endpoints are exercised by `worker_source.c`, the native allocation
+fault sweep and `worker_endpoints.sh`. These cover compiled typed handlers that
+suspend on byte queues, explicit recovery after permission revocation, bounded
+rejection under event/bridge pressure, ownership and stale-handle checks, admission
+exclusion, partial setup cleanup and source resource restrictions. See the
+[implementation checkpoint](../docs/roadmap/records/source-worker-endpoints.md)
+for evidence and the remaining crawler/sink acceptance boundaries.
+Review regressions cover competing rejection delivery, teardown before first poll
+and with queued wakes, repeated/recursive generic resource restrictions, and fatal
+send-copy/result/completion allocation failures with balanced ownership.
+The byte and typed worker adapters are explicitly unmeasured in the
+[manifest](source_coverage/manifest.json). Native embedding executions
+are outside the collection corpus. The manifest regression checks the
+[stdlib inventory](../docs/STDLIB_COVERAGE_INVENTORY.json) against all
+73 tracked library modules.
+
+For PR #808 the measured inventory grew from 114 to 119 files.
+It includes format selection, typed writing, constants and map inspection.
+The bounded default-format corpus executed format selection but recorded
+no hits in the four typed-only files. Their focused tests remain separate.
+The local development report passed integrity checks with 80 sessions and
+123 executions. All 88 coverage regressions passed. This is inventory
+evidence only. No new report was published.
+
+Context-bound worker admission is covered by `worker_callable.c` and
+`worker_dispatch.sh`: captured async suspension, cancellation before/after queued
+completion, deadlines, token expiry, retained-value release and admission failures;
+plus source/saved-bytecode parity, wrong-context rejection and native execution
+of two differently typed bound handlers from that artifact after source removal.
+The compiled handlers do not yet use source queue capabilities. See the
+[checkpoint](../docs/roadmap/records/contextual-worker-dispatch.md).
+Null-element argument tests also force partial captured-frame construction to
+fail, check balanced references and reuse the same one-slot group. The
+`coverage-session` suite verifies separate closed trap/completion records for
+the rejected and successful admissions.
+
+Native invocation-authority contracts cover active cross-worker/service rejection,
+per-queue permission narrowing, revocation on both sides of commitment, typed
+receive cancellation, terminal/deadline expiry, bounded capacity and 200 worker
+reuse generations. They run under `worker-execution` with the service contracts.
+These exercise trusted native operation IDs, not an exposed source capability.
+
+`worker_service` native contracts cover binary and empty typed results, event-ring
+pressure, copied-value lifetime after lease release, automatic shared-queue
+cancellation barriers, independent sink draining after producer stop/deadline,
+typed close/abort errors, queued-result cancellation, discard correlation and
+destruction with pending accounting. They run with `worker-execution` and in the
+normal native suite. They do not establish application-record dispatch, invocation
+permissions, sink acknowledgement or real HTTP cancellation.
+
+The native `worker_execution` contracts cover owned-worker terminal outcomes and
+bounded byte-message lifecycle/accounting, plus queue-to-Void-wait bridging under
+event-ring pressure, cancellation on both sides of commitment, retained receive
+leases, terminal errors and repeated generation reuse; see the
+[implementation record](../docs/roadmap/records/owned-worker-implementation.md).
+They do not establish source-level scheduling, typed crawler dispatch, real HTTP
+integration or sink finalisation. The focused entry point is
+`build/vm/test_modules worker-execution` and the normal native suite includes it.
+Shared-queue barrier regressions cover explicit stop and deadline expiry for both
+pending sends and receives before a second bridge submits a transfer. They test
+the required native service ordering, not automatic cancellation notification.
+
 Complete-example acceptance runs both HTTP State handler styles through source
 and saved bytecode, covering absent/valid/invalid port input, startup and request
 clock failures, concurrent counts, uncounted routes and occupied listen ports.
@@ -1964,6 +2992,16 @@ source-execution coverage percentages for the new async adapters.
 
 ### Process-group launch race regression
 
+The [failure-stage checks](experiments/process_launch/check.sh) inject errors at
+group setup, directory setup, each stream redirection and execution. They verify
+the diagnostic stage and errno while preserving `launch_failed`, captured stderr
+and failure status. Missing executables and unusable, symlinked or FIFO trace
+destinations are covered. Successful launches do not create a trace. The
+[nightly investigation](../docs/roadmap/records/nightly-launch-resilience.md)
+retains the evidence: recurring macOS errors remain unexplained by the earlier
+postcondition fix. The manual stress probe is supplementary, not proof that the
+intermittent fault is absent.
+
 The native fault suite deterministically exercises a child process-group assignment
 that reports EPERM after establishing the requested group. Launch continues only
 when that postcondition is true; EPERM with the wrong group and EIO with the correct
@@ -2822,3 +3860,690 @@ access. Native contracts cover exponent extremes, large values, verifier arity a
 untrusted operands. Fault injection checks allocation cleanup for decimal carry,
 padding and rational division. Both new stdlib modules are included in measured
 source scope; the assertion batch adds the same complete-program transcript.
+
+Native variant schema contracts (`unit/vm/schema_variants.c`) cover distinct
+Option/Result payload positions, recursive Tree payloads, empty enums, copied names,
+foreign binder rejection, exact text/arity/quota limits and retained payload handles.
+Literal three-section fixtures cover decoding and every truncated section prefix;
+allocation-failure sweeps include malformed variant, function and base sections,
+with no published owner or surviving budget charge on rejection.
+
+Native record-field schema tests cover permuted declaration/binder positions, a
+nonzero field slice, distinct generic fields, recursive collection fields, empty
+records, closed budgets, retained member lifetimes and partial quota rollback.
+Allocation-failure sweeps also exercise member resolution. These tests validate
+expected member contracts, not actual stored values.
+
+Retained call-result checks in `unit/vm/schema.c` cover independent result ownership,
+exact-budget reuse, equal-structure/different-expression misses, closed budgets,
+generic collection rejection and guard predicates. `unit/vm/native_faults.c`
+checks allocation-free warm reuse with injection armed, and allocation failure
+and retry on a different expression. Existing construction rollback checks remain.
+Full normal native-unit and native-fault suites pass, with 7,142 injected allocation
+failures checked; focused ASan/UBSan schema selections also pass. Additional isolated
+saturation/output-alias checks and their reproduction sources are recorded in the
+[performance report](VALIDATION_PROFILE.md#gi789-retained-call-result-schemas-11-december-2026);
+they do not add a public test API. This development checkpoint does not replace
+the pending full programme validation.
+
+Closed-root sharing tests cover exact expression identity, owner separation,
+generic-dependent isolation, closed roots used as generic children, forward guard
+bases, preserved guard rejection, bitmap word boundaries and owner quota charges.
+Fault injection checks cold construction rollback, allocation-free live hits,
+uncached graph children, last-reference invalidation and retry. Existing
+comparison-work fixtures use distinct equivalent roots to retain their original
+limit assertions; the repeated-root identity assertion now checks sharing.
+Full normal and ASan/UBSan native suites pass, with 7,052 allocation failures in
+each default fault sweep. Isolated tests cover saturated replacement release
+orders and all three zero-reference paths. The
+[sharing record](VALIDATION_PROFILE.md#gi789-closed-compound-root-sharing-11-december-2026)
+retains those fixtures and distinguishes diagnostic counts from performance
+acceptance. Canonical full-programme validation remains pending.
+
+The isolated scalar trial adds structural-check coverage across the core/value-kind
+matrix, all core contracts against Void, closed-budget read-only checks, null
+output and additional work-limit/overflow boundaries. The trial was rejected
+on performance evidence; these assertions pass on the restored runtime in
+normal and ASan/UBSan focused schema suites. See the
+[trial and restoration record](VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026).
+
+The bounded representative assessment refreshes five existing normal worker
+correctness selections against the retained runtime and a current typed writer.
+Scheduling, typed/ordinary endpoint dispatch, source restrictions, snapshots,
+queue ownership and cancellation/drain assertions pass. These are existing
+coverage checks, not new tests or worker performance measurements; representative
+throughput, latency and scaling remain unmeasured. See the
+[assessment record](VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026).
+
+Native scalar schema checks exercise all twelve core contracts against every VM
+value kind, rejecting nominal and collection handles even when numeric target IDs
+coincide. Real Nat/Int values preserve representation-sensitive inequality and
+reference counts through acceptance. Retained handles remain readable after budget
+closure without changing the schema charge. Composite/value-entry checks remain
+outside this predicate's coverage.
+
+Structural collection schema checks cover nested Array/Map/Set contents, independent
+map key/value mismatches, nested scalar mismatch, unsupported empty nominal element
+schemas, exact work exhaustion and retained schemas after budget closure. Repeated
+aliases count as visits. These read-only checks do not certify nominal identity or
+snapshot backing-storage accounting.
+
+Nominal member-input checks cover distinct generic instantiations, ordered scalar
+and array members, wrong counts/categories/variants, unsupported stored nominal
+values, closed budgets and a work limit shared across members. Allocation failure
+sweeps check temporary field-contract cleanup. Success does not certify existing
+record identity or guarded construction.
+
+`make typed-execution-check` compiles the opt-in Panackelty writer, emits a v10
+artifact, deletes its source and executes nested checked records through direct
+calls/returns/field extraction. The native probe rejects an untyped lookalike and
+a separately loaded universe, verifies retained child identity after Program
+teardown, and rejects every truncated artifact prefix. Independent contract-byte
+mutations exercise wrong argument/return contracts; an allocation sweep covers
+loading, verification, construction, calls and escaped-value cleanup. This is the
+source writer's restricted record profile, not full typed transport acceptance.
+
+The same target runs independent v10 generic-call vectors. A factory constructs
+a phantom-generic record through a forwarding function, then a two-parameter
+generic identity function accepts the nested nominal type. Tests cover exact hidden
+arity, caller/declaration binder scope, wrong phantom results and stored members,
+missing native-entry environments, ordinary-call exclusion, v9 rejection and
+one-instruction resumable execution. Every truncated prefix and every allocation
+failure is exercised through the native probes. This establishes native generic
+execution independently of compiler emission.
+
+`tests/typed_source_generics.cjs` compiles generic source through checked module
+signatures/bodies and verifies identical artifacts for inferred and explicit type
+arguments. The same saved-execution, retained-identity, truncation and allocation
+probes run after deleting the source. Additional cases cover generic locals,
+explicit returns, nested stored types, two independent type parameters, contextual
+record construction, Nat/Int representation compatibility, nominal widening and
+narrowing rejection, effect errors, generic main rejection and the 64/65-parameter and
+32/33-type-level boundaries. These checks do not establish the default-writer or
+bootstrap transition, broader conversion support or composite queue acceptance.
+
+Native schema checks also exercise the aggregate construction-work limit across
+nominal members. Each comparison fits alone, thirty repeated fields/payloads fit
+together, and the thirty-first exhausts the shared allowance. Rejection preserves
+charges and references and publishes no record; record and variant input checks
+use the same allowance as structural members.
+
+`tests/typed_conversions.cjs` compiles and executes widening at local, argument,
+record-field, tail-return and explicit-return boundaries, including generic frame
+substitution. Native assertions distinguish original/target phantom and nested
+identities while preserving scalar aliases, rendering and equality. Record keys
+retain their uncached lookup path; numeric keys retain indexed lookup and Nat/Int
+representation distinctions. Allocation-failure sweeps cover each saved fixture.
+Independent opcode26 mutations check v9 exclusion, bad indexes, foreign binders,
+static narrowing, unreachable incompatible conversions and wrong actual source
+identity. Direct native cases check exact quota/closed budgets, aggregate work
+exhaustion after partial DAG conversion and 32/33-level stored-value depth, with
+unchanged source references and charges after rejection. This does not establish
+typed collection transport, mutable conversion or the full snapshot budget.
+
+`tests/typed_collections.cjs` compiles array literals, generic passage, element and
+whole-array widening, nested/empty arrays and indexing, then executes saved artifacts
+after source deletion. Native assertions check original/converted child identities,
+numeric representation, equality and extracted children surviving Program teardown.
+Allocation sweeps cover those saved programs. Schema tests cover Array/Map/Set
+conversion, nominal key lookup, empty values, untyped lookalike rejection, reverse
+conversion, shared-work exhaustion and closed-budget cleanup. Map/set source
+operations are covered separately below; variant conversion and snapshot admission
+remain outside this profile.
+
+`tests/typed_map_set.cjs` covers source map/set construction and owned methods with
+checked record keys and values. Saved execution verifies widening, persistent
+replacement, duplicate set insertion, membership, extraction and Program-independent
+child lifetime. Allocation injection covers construction and each operation. Wire
+mutations reject an unapproved pure native call and wrong arity; permitted calls
+with wrong collection kinds or wrong nominal results fail at runtime. Invalid source
+key/value types and other native operations reject before emission. These operations
+preserve structural values and cannot manufacture a nominal stamp or invoke a callback.
+Native-name collision regressions require an explicit writer rejection for local
+`map_get` and `map_has` declarations. Missing-key saved lookup retains its native trap.
+
+`tests/typed_variants.cjs` covers declared generic enums, empty and multi-payload
+constructors, immutable widening and exact-identity matching. Native assertions
+check source/target identity, numeric sharing, payload extraction and retained
+lifetime. Nested matches in arrays, arguments, subjects and arms return asserted
+values after source deletion; allocation sweeps cover each fixture. Independent
+wire mutations reject bad enum/variant indexes, arity, jump targets and v9 opcodes.
+Native variant tests cover header quota, closed budgets and recursive Tree payloads
+through arrays, including conversion-depth failure with unchanged charges/references.
+Declared enum early-return arms now have a positive saved-execution regression;
+ordinary v9 semantics and the default compiler are unchanged.
+
+`tests/typed_core_enums.cjs` pins the writer's intrinsic Option/Result declarations
+to the actual core library and exercises all four constructors, generic conversion,
+nested matching, mixed/all-returning arms, and `<-` propagation with implicit or
+explicit error returns. Native assertions check core metadata, unchanged numeric
+representation, alias and payload lifetime, and isolation between loaded universes.
+Each saved fixture is run with allocation-failure injection. Wrong payload/return
+types, reserved core-name declarations and unsupported core methods reject. The
+254/255 user-declaration boundary checks that both core declarations count towards
+the existing 256-declaration limit.
+An Error payload widening from Box[Nat] to Box[Int] checks the nested target identity;
+an all-returning match in a call argument retains its explicit subset rejection.
+
+Typed conditional execution now covers both branch outcomes, nested conditionals
+and matches, mixed and all-returning branches, no-else and empty statements,
+generic results and nominal widening. Saved artifacts run after source removal;
+native result checks and allocation-failure sweeps exercise early return with an
+already allocated argument on the stack. Wrong condition, branch and return types
+remain rejected. The existing checker also rejects a match subject whose type is
+only no-completion. These cases run in `tests/typed_core_enums.cjs`.
+
+Typed operator coverage (`tests/typed_operators.cjs`) exercises exact arithmetic,
+unary operators, comparisons, equality, inferred Range passage, all Boolean
+short-circuit outcomes, skipped and evaluated assignments/returns, compound
+assignment and generic local rebinding. Invalid types, immutable assignment and
+shadowing remain rejected. The core-enum fixture also checks nominal assignment
+widening with native schema assertions. Saved execution and allocation-failure
+sweeps cover these cases; retained operator semantics are not redefined. Saved
+mutations test invalid operator codes, jumps and runtime operand types. Native
+mutations after decoding independently test verifier bounds in untaken branches.
+
+Typed ordinary loop coverage (`tests/typed_loops.cjs`) exercises zero/multiple
+iterations, reversed ranges, arrays, Bytes through native entry, generic items,
+iterable evaluation once, repeated conditions, nested exits and returning bodies.
+Combined outer-call and unfinished inner-operand cases expose missing cleanup for
+break/continue; matches, arrays, calls and binary operands exercise offset and
+stack propagation. Nominal array extraction preserves child identity. Independent
+saved mutations reject invalid iterator targets and wrong iterator locals. Source
+checks reject exits outside loops, immutable iteration variables and invalid
+conditions/iterables.
+
+Typed pattern-loop coverage (`tests/typed_pattern_loops.cjs`) exercises repeated
+subjects, mismatch handlers once, handler bypass on break/return, Option/Result
+and multi-variant/multi-payload declared enums. Subject and handler exits preserve
+the enclosing loop scope; pending outer and inner operands make stack cleanup
+observable. Generic and nominal payload tests retain exact schema and value
+identity. Void-result ordinary matches and conditional pattern statements also
+run as saved artifacts. Invalid handler exits, error binders and immutable payload
+assignment are rejected. Native probes and allocation-failure sweeps accompany
+the saved source-independent execution cases.
+
+Typed interpolation coverage (`tests/typed_interpolation.cjs`) checks Nat, Int,
+Dec, Rat, Bool and Str rendering, with Unit through native entry. Saved artifacts
+exercise Unicode, repeated/adjacent placeholders, calls, matches, ordered mutation,
+returns and loop exits with pending operands. Native probes assert results and
+allocation-failure sweeps exercise assembly cleanup. Source and wire tests reject
+NUL literal parts, while string operands preserve NUL values. Independent wire
+mutations cover overlong text, invalid UTF-8, truncation and empty tables; native
+mutations after decoding check zero/overflow counts and missing tables.
+
+### Typed core method execution
+
+`typed_core_methods.cjs` executes saved artifacts after source removal for the
+callback-free owned core registry: Unicode text, UTF-8 bytes, array updates,
+collection lengths and numeric projections. Native entry supplies Instant/Duration
+values. Generic append/concat checks retain nominal aliases via the collection
+probe; ordered operands and terminal children are covered. Invalid bounds,
+encoding, parsing, projections and division retain runtime traps. Independent
+wire edits check disallowed native calls, wrong arity and wrong operand kinds.
+Compiler/native allowlists are pinned against the canonical registry. Successful
+main paths run through allocation-failure sweeps. No worker transport acceptance
+is implied by these opt-in saved-execution tests.
+
+### Typed source core methods
+
+`typed_core_source.cjs` compiles the actual core library with generic array and
+Option/Result methods, Unicode string predicates, byte length and Duration
+projections. It removes both source files before execution. Native probes check
+nominal aliases and time arguments; allocation sweeps cover successful programs.
+Tests distinguish user/core function names, transitive and recursive core calls,
+unused callback pruning and reached-operation rejection. Core imports and invalid
+bodies reject. The original enum-only writer remains covered by the existing
+typed suite. This is explicit core input, not general module-loader acceptance.
+
+### Typed scalar native helpers
+
+Core-source cases cover byte slice boundaries, invalid ranges, ordered operands
+and terminal exits. Native entry probes exercise Path inspection (including
+non-UTF-8 display) and Duration arithmetic plus both ratio outcomes. Independent
+wire edits check wrong operand kinds and continued exclusion of nominal-returning
+helpers. Registry assertions pin all six helpers to pure scalar contracts.
+Byte-slice main paths participate in allocation sweeps; Path/Duration native-entry
+paths run in the native probe and sanitizer checks. No filesystem I/O is added.
+
+### Typed native nominal results
+
+`typed_native_results.cjs` verifies saved execution of the first four approved adapters,
+with native-entry inputs covering both Result outcomes and Option alternatives.
+The native probe asserts exact stamped error constructors, escaped result lifetime,
+rejection of stamped/unexpected/wrong-payload raw values, and cached-index checks.
+Independent, structurally valid metadata mutations cover foreign package identity,
+swapped generic payload slots and incorrect concrete success/error types, alongside
+name mutations. The writer is checked for discarded native results and reserved
+name collisions. `typed-native-artifact` allocation sweeps include input creation,
+verification, every success/error adapter branch and cleanup. V9 remains covered by
+the existing native/bytecode regression suites.
+
+`tests/typed_modules.cjs` covers loader-resolved typed module inputs: namespace
+and selective imports, re-exports, generic records/methods, distinct same-named
+nominals, native-spelling imported functions, imported core methods and supported
+stdlib calls. Missing/cyclic/private imports and invalid unused bodies reject.
+A test-only package-input adapter exercises two versions of the same package
+and same module/type name; an independent wire reader checks exact manifest
+metadata and cross-version calls reject. Unused unsupported functions are pruned;
+reached ones reject. Repeated compilation is deterministic. Sources are removed
+before native saved execution, checked Answer inspection and allocation sweeps.
+
+`tests/typed_constructors.cjs` covers Unit literals, generic fields and Result
+payloads, early Unit returns and loop exits, persistent empty Bytes, lexical current
+paths, text/native Path construction, exact empty/NUL errors and non-UTF-8 native
+round trips. Imported Duration factories exercise exact and fractional nanoseconds.
+Wrong constructor argument types/arity reject. Every positive artifact runs after
+source removal with checked Answer inspection and allocation-failure sweeps.
+The native result probe checks both constructor adapters against all PathError
+variants and rejects already-stamped results. Numeric assertions preserve the
+existing representation-sensitive Nat/Int equality contract.
+
+### Native composite snapshot prerequisite
+
+`make snapshot-check` covers all 12 scalar kinds, logical arrays/maps/sets, checked
+records/variants, physical sharing, exact known charges and one-byte-short rejection.
+Escaped fields retain the full charge after root release; owned Bool/Unit copies
+release normally. Hidden array suffixes are omitted. Snapshot lookup caches stay
+absent while ordinary containers still cache. Cycles, unsupported resources, odd
+map layouts, node/work limits and inconsistent schemas reject. A three-node graph
+with 16000 repeated elements succeeds; 17000 exhausts the shared schema-work limit
+during copying and restores payload/schema charges and source reference counts.
+Fault injection checks 56 allocation sites across record, variant, map, Rat, Range
+and Unit snapshots. `typed_snapshots.cjs` adds saved-program values and retained
+members surviving Program teardown and release of external accounting-owner
+ownership. The reservation keeps that owner and its workspace alive. Range endpoints and
+rendering are preserved; its existing identity-sensitive equality is unchanged.
+Native typed queue tests cover capacity and retained-payload bounds independently,
+foreign schema owners, unchanged ticket identity after rejection, waiting receivers,
+pending cancellation, close/drain, abort dispositions and already-received leases.
+Fault injection exercises 25 queue creation/admission allocation sites in addition
+to the 56 snapshot sites. Saved-program queue probes retain received members past
+lease release, source/Program teardown and queue destruction. Native module,
+ASan/UBSan and 2659 native allocation-failure cases pass. Bytecode validation passed
+in 82 seconds (the historical 15-second advisory remains). Source adapter admission,
+endpoint authority and sink acknowledgement remain outside this checkpoint.
+
+### Native typed worker-service integration
+
+Native service contracts cover mixed byte/typed configuration, task-bound grants,
+wrong-mode and duplicate submission rejection, source endpoint refusal, a stopped
+producer reconciled before another group receives, committed effects after token
+expiry, exact committed/cancelled send outcomes, abort/discard draining and aliases
+surviving service destruction. Schema/quota rejections compete with successful
+wakes under a one-event ring, with exactly-once outcomes and no rejected payload
+charge. Native readiness errors trap the waiting task; source Result semantics are
+not enabled by this owner-facing API. The
+allocation sweep covers 39 service setup/snapshot admission sites, including partial
+construction cleanup and unchanged source references; the native fault total is
+2698. These are native owner/lease contracts, not typed source completion coverage.
+
+### Typed received-lease handler admission
+
+Saved artifacts pass records, nested collections and scalar fields through a mixed
+native service into verified single-parameter handlers, including generic helper
+calls. The service and source value are destroyed before handler execution; a
+returned field remains valid after group and Program teardown. Rejections cover
+wrong parameter types, wrong arity, generic entries without type arguments, unverified programs,
+foreign function pointers/artifact universes,
+discarded/released leases and empty arrays with mismatched declared element types.
+Deadline cancellation releases frame-held quota. Three saved-artifact allocation
+sweeps each cover nine non-generic and five generic admission sites and reject each
+admission failure without leaking references or consuming the first worker slot,
+then retry and execute successfully. This is native owner dispatch; source async
+completion is not enabled. Generic handlers additionally run with explicit closed
+type arguments, rejecting missing, extra, wrong and foreign environments. Both
+entry modes retain their checked frame environment independently of the caller
+and run through allocation-failure/retry sweeps. An independent phantom type
+argument loses its caller-owned handle before execution, and a generic deadline
+case releases its caller-owned environment before cancellation.
+
+Native modules, snapshot contracts, 2698 existing native allocation-failure cases,
+the saved-handler sweeps and ASan/UBSan pass. Bytecode validation passed in 76
+seconds with the historical 15-second advisory. Final bootstrap/full integration
+and representative workload acceptance remain batch-end work.
+
+### Native typed endpoint descriptors
+
+Literal wire tests cover endpoint tag/target/arity, truncated sections and invalid
+argument references. Native contracts cover exact and foreign schema identity,
+unstamped endpoint rejection, closed budgets, retained metadata after owner release,
+snapshot refusal and byte-source rejection before request registration. Service
+contracts reject wrong payload types, byte queues, non-endpoint types and expired
+invocations. Allocation sweeps cover metadata resolution and stamped value creation.
+Executable typed profiles, compiler emission and async Result completions remain
+separate acceptance work.
+
+A full v10 Program verifies before an unused endpoint descriptor is added, then
+rejects with verified_typed cleared. Native and sanitizer contracts pass, including
+2703 allocation failures; bytecode validation passed in 75 seconds with its
+historical 15-second advisory. Final bootstrap/full integration remains pending.
+
+## HTML structure and source coverage (15 December 2026)
+
+`tests/html_tree.sh` adds complete-tree acceptance to the existing HTML corpora.
+Its twenty-two focused groups include a full node/provenance snapshot, deliberately
+corrupted trees, generated sibling and nested trees, independent byte/node/depth
+and numeric-scanner work limits, complete list/attribute and late-head trees,
+truncated closing tags across five text modes, reference boundary matrices, NUL
+recovery and exact unsupported-input locations. Both source and verified saved
+v10 execution run the checks. The pinned upstream tree adapter selects sixteen of
+112 original cases and rejects a deliberately changed expected tree. See the
+[fixture scope](fixtures/html_tree/README.md) for exclusions and limitations.
+
+`tests/html_source_coverage.sh NEW_OUTPUT_DIRECTORY` collects the focused
+comment/document/structure/attribute/page/end-tag assertions using Panackelty's native inventory,
+session and aggregate commands. It does not collect upstream corpus executions.
+The six production HTML modules have an assertion-backed local measurement,
+not coverage of the entire HTML suite: 68/69 functions and 1,285/1,352 branch
+outcomes, with two unavailable lines. The unavailable function is the un-emitted
+compiler-generated `$default$text_part$8` wrapper. Test modules and entity-generation tooling
+are outside these production metrics. The published measured scope remains
+unchanged because its existing disassembly session reports an observation gap;
+see the [current measurement](../docs/roadmap/records/html-ordered-text-coverage.json)
+and [earlier measurement record](../docs/roadmap/records/html-coverage-depth.md).
+All existing coverage sessions and integrity gates are retained.
+
+### Paragraph and list recovery
+
+RM#191 / GI#789 adds 23 end-tag groups, including ordinary-descendant closure,
+new-item special-element boundaries, nested list scope, stray paragraph insertion,
+source provenance, diagnostic caps/order, exact work/node bounds and synthetic
+depth/output limits with strict precedence. The retained tree corpus now selects
+18 cases and explicitly excludes 94; its mutated oracle must still fail.
+The [delivery record](../docs/roadmap/records/html-paragraph-list-recovery.md)
+links fresh six-module native evidence: 261 assertions, 68/69 functions (one
+un-emitted generated wrapper), 1,319/1,388 branch outcomes and 3,320/3,340 lines
+(18 zero, two unavailable). This focused collection is separate from published
+overall coverage and does not close GI#833. Deep-scope profiles additionally
+verify complete parent/text outcomes outside the timer in source and saved v10.
+
+### Body-ending and admitted ordinary-end recovery
+
+RM#191 / GI#789 adds retained body/html stacks, trailing-mode text/reference/comment
+checks, repeated diagnostic ordering, ordinary special barriers and the reviewed
+AfterHead rejection. All 37 end groups pass in source and saved v10. Three script
+corpus cases move from explicit unsupported to asserted recovery: 22 accepted,
+18 inapplicable; the wrong oracle still fails exactly once. The new saved-page
+fixture extracts two links across a misplaced body ending.
+[Focused evidence](../docs/roadmap/records/html-body-end-coverage.json) records
+275 native assertions, 71/72 functions (one unavailable generated wrapper),
+1,375/1,448 branch outcomes and 3,337/3,359 lines (20 zero, two unavailable).
+This does not change published whole-project coverage or close GI#833. Source and
+saved-bytecode depth controls agree on all 27 new samples through depth 128.
+
+### Heading and definition-list recovery
+
+RM#191 / GI#789 extends the end-tag matrix to 52 groups, including every heading
+pair, dd/dt transitions, different start/end barriers, cross-family implied
+endings, strict/capped diagnostics and exact work/node limits. The pinned tree
+corpus now selects 20 of 112 cases; its two added heading cases retain the
+upstream complete-tree oracle. The glossary example checks links after heading
+recovery and omitted definition endings. Source/saved family depth controls agree
+on all 27 samples through depth 128.
+[Focused evidence](../docs/roadmap/records/html-heading-definition-coverage.json)
+records 290 native assertions, 73/74 functions (one unavailable generated wrapper),
+1,399/1,472 branch outcomes and 3,345/3,367 lines (20 zero, two unavailable).
+This focused collection does not update published whole-project coverage or
+close GI#833.
+
+### Ordinary inline elements and dialog search recovery
+
+RM#191 / GI#789 expands the end-tag suite to 60 groups. Five generated groups
+cover all twenty ordinary-inline names, attributes/text, nesting, recovery,
+strict/capped diagnostics, resource bounds and explicit unsupported contexts.
+Three dialog regressions distinguish special search barriers from container
+start/end rules. Existing paragraph and structural dialog matrices remain.
+The trip-notes fixture checks complete extraction through nested inline nodes.
+Family depth controls now include abbr/time/progress alongside headings and
+definitions, for 54 samples through depth 128.
+[Focused evidence](../docs/roadmap/records/html-inline-coverage.json) records
+298 native assertions, 75/76 functions (one unavailable generated wrapper),
+1,448/1,520 branch outcomes and 3,364/3,385 lines (19 zero, two unavailable).
+This collection does not update published coverage or close GI#833.
+
+### Extraction tree-order correction checkpoint
+
+The structural suite adds non-contiguous late-content trees with complete-tree
+and complete-extraction expectations, exact/lower extraction budgets, a wide
+fallback case that must reject a small linear work allowance, invalid parent and
+depth metadata, and empty extraction. The example corpus adds `tree-order.html`
+with a complete transcript. There are 25 structural groups and 301 native HTML
+assertions; final acceptance evidence is recorded in the
+[checkpoint](../docs/roadmap/records/html-extraction-tree-order.md).
+
+### Ordered topology storage candidate
+
+Six additional groups cover persistent slot snapshots, both sides of 32/1,024
+capacity boundaries, exact/one-short work budgets with independent totals,
+invalid lookup paths and logical allocation limits. `tests/html_topology.sh`
+checks source/verified saved-bytecode parity, complete benchmark-result oracles,
+mutated checksums and invalid counts. The HTML native entry now has 307 assertions.
+The [seven-module report](../docs/roadmap/records/html-topology-coverage.json) records
+84/85 functions (one unavailable), 1,531/1,613 branches and 3,480/3,503 lines
+(21 zero, two unavailable). This remains separate from published measured scope.
+The ten existing HTML suites reuse the unchanged `2d5fe0b3` evidence; the new
+storage candidate is not imported by existing parser production code.
+
+The HTML body-element suite adds ten groups for media/fallback containers,
+menu/dir scope, ruby annotations, implied closures, parent contexts and resource
+limits. Pinned tree coverage selects 68/112 cases, with 44 exclusions. Complete
+extraction includes `body-families.html`; the source/saved runner and focused
+native registration include the new groups. See the [delivery record](../docs/roadmap/records/html-body-element-recovery.md).
+
+The generic-element/text-mode batch adds seven groups for arbitrary HTML names,
+ordinary recovery, inert raw text, persistent plaintext, special-family gates,
+positions and resource bounds. Pinned coverage now selects 70/112 trees and
+14 text cases (ten inapplicable initial states). Complete extraction includes
+`generic-text.html`; the focused native registration totals 386 assertions.
+See the [delivery record](../docs/roadmap/records/html-generic-elements-text-modes.md).
+
+Head/document and special-tag recovery adds ten groups for early-end insertion
+modes, metadata and aliases, ignored special tags, diagnostic ordering, retained
+head provenance and exact resource limits. Existing negative early-end matrices
+now assert recovery under permissive/strict/capped policies. Pinned trees select
+89/112 cases, with 23 exclusions; the focused native registration totals 396
+assertions. Complete extraction includes `head-recovery.html`. See the
+[delivery record](../docs/roadmap/records/html-head-special-tag-recovery.md).
+
+Wrapper/solidus recovery adds ten groups and brings native registration to 406
+assertions. Tests cover duplicate wrapper phases, stable identities, first-value
+retention, active formatting/topology, table delegation, ignored flags and
+post-tree diagnostics. Independent work accounting compares early/late matches
+across 128 attributes; node and retained-output boundaries are asserted directly.
+Pinned trees select 90/112 cases. The attribute matrix accepts 270 cases, with
+20 explicit unsupported and 1,316 exclusions; complete extraction adds
+`wrapper-recovery.html`. See the [delivery record](../docs/roadmap/records/html-wrapper-attribute-recovery.md).
+
+HTML doctype recovery adds nine focused groups and a separate adapter for 824
+pinned doctype inputs: 772 supported and 52 explicit input-character exclusions.
+The focused registration becomes 415 assertions. Tests cover literal optional
+identifiers, recovery/EOF states, current document-mode boundaries, strict/capped
+diagnostics, table placement, provenance and independent resource boundaries.
+Source/saved execution, an extraction fixture and a one-case wrong oracle are
+registered through `tests/html_document.sh`. See the [doctype record](../docs/roadmap/records/html-doctype-recovery.md).
+
+HTML noscript adds eleven focused groups (426 total native registrations), all
+18 pinned scripting-disabled document trees, a wrong-tree sensitivity control and
+a complete fallback-link extraction fixture. Focused assertions cover both
+policies, head fallback, body reconstruction/scope, table continuation, raw-text
+end diagnostics, original positions and independent resource bounds. Existing
+options constructors explicitly select scripting disabled. See the [noscript
+record](../docs/roadmap/records/html-noscript-recovery.md).
+
+Processing instructions add eleven focused groups (437 native assertions in the
+HTML collection), 122 pinned WPT trees and two explicit template exclusions.
+Tests cover inert distinct nodes, malformed target/comment recovery, EOF discard,
+document/table placement, raw text, extraction, strict/capped diagnostics,
+positions, character boundaries and combined transient/retained output limits.
+The complete example adds instruction-containing saved-page extraction. See the
+[delivery record](../docs/roadmap/records/html-processing-instructions.md).
+
+## Embedded SVG and MathML
+
+Foreign content adds 15 focused groups, bringing the native HTML collection to
+452 assertions. Namespace metadata, adjusted names/attributes, HTML integration,
+CDATA, start/end recovery, NUL handling, inert content, extraction and exact
+resource limits are covered. Invalid namespace declarations are checked in strict
+and permissive modes, with diagnostic caps, tokenizer ordering and exact/work-minus-one
+budgets. Three pinned upstream files add 66 complete trees and two checked frameset
+exclusions. The saved-page mixed-namespace fixture checks complete extraction output.
+See the [delivery record](../docs/roadmap/records/html-foreign-content.md) for final
+validation and remaining scope; these checks do not establish general conformance.
+
+### HTML template contents
+
+The template batch registers 13 focused groups and 465 native HTML assertions.
+It covers owned content fragments, nested/form/formatting isolation, table modes,
+column whitespace, EOF recovery, strict diagnostic precedence, namespaces and
+page extraction before and after foster/adoption reordering. Exact work, node,
+depth, output and attribute limits have one-under failure controls.
+
+The unchanged pinned template fixture contributes 110 complete tree comparisons;
+one frameset gate and one fragment case are not counted as passing trees. The
+processing-instruction corpus now includes all 124 trees. The saved-page fixture
+checks the complete visible title/link output despite nested hidden contents.
+Source and verified saved-v10 execution, wrong-oracle controls and the retained
+HTML suites are integration gates. See the
+[delivery record](../docs/roadmap/records/html-template-content.md) for evidence.
+
+### HTML validation compilation reuse
+
+The 16 HTML suite launchers retain their complete assertion and invocation sets
+while enabling fresh private compilation caches. `tests/html_check.mk` runs each
+parent suite once in a parallel focused cycle, including native coverage. The
+runner contract checks unique groups, failure propagation, output isolation and
+paths containing spaces. Source/import mutations and wrong-oracle executions
+remain in the existing suites; only compilation work may be reused. See the
+[validation record](../docs/roadmap/records/html-validation-reuse.md).
+
+## Frameset documents
+
+Twelve focused groups in `tests/html_framesets.panack` cover nested framesets,
+void frames, inert fallback, implied-body replacement and its disqualifiers,
+trailing placement/reconstruction, extraction, strict recovery and diagnostics,
+foreign NUL provenance, per-scalar source offsets and cumulative allocation
+bounds. The native HTML collection registers 477 assertions.
+
+`tests/html_framesets.sh` verifies all pinned fixture hashes and checks 82 full
+trees in source and verified saved v10, including deliberately wrong oracles.
+The existing foreign and template corpora expand to 68 and 111 trees respectively.
+The complete extraction example adds `framesets.html`. The combined HTML runner
+includes this suite through its document parent; it must not be invoked again
+as a separate final-cycle dependency. These are bounded component checks, not
+whole-project or full HTML conformance acceptance. See the
+[delivery record](../docs/roadmap/records/html-frameset-documents.md).
+
+## Context-aware HTML fragments
+
+Fifteen focused groups cover ordinary and text contexts, tables and foster
+fallback, templates/form pointers, SVG/MathML integration, scripting policy,
+source offsets, strict recovery and cumulative resource boundaries. Exact and
+one-short output/attribute checks include non-empty UTF-8 context attributes.
+The native collection now contains 492 assertions.
+
+The fragment adapter compares 148 complete pinned trees: all 81 innerHTML cases,
+all 66 foreign fragment cases and template case 109. Source and verified saved
+v10 execution must agree; a changed expected tree must fail in both modes.
+The complete fragment extraction example covers a row snippet, invalid context,
+invalid UTF-8, missing input and usage errors. The document launcher owns the
+fragment suite, so the combined runner executes each of its 18 suites once.
+See the [delivery record](../docs/roadmap/records/html-context-fragments.md).
+
+## HTML input-character recovery
+
+Eleven focused groups add all control/noncharacter scalar ranges, context matrices,
+UTF-8/CRLF spans, caps, strict precedence, table lookahead, comment ownership,
+discarded tokens and exact/one-short work limits. Complete trees exercise NUL in
+head, initial, pre, table, frameset and after-body modes. Existing text/noscript
+and instruction tests now assert recovery rather than `Unsupported`.
+
+Pinned attribute acceptance expands from 270 to 290 cases and doctype acceptance
+from 772 to 824, with zero input-character exclusions in either selected corpus.
+The original outputs, diagnostics, strict modes, cap checks and negative controls
+are retained. The new extraction fixture checks literal recovery in source and
+saved v10. The combined cycle has 19 HTML suites and 503 native assertions.
+See the [record](../docs/roadmap/records/html-input-character-recovery.md).
+
+## Literal HTML selector identifiers
+
+Seventeen groups add 44 ported WPT serialization cases, independent Unicode
+boundary and numeric-decoding expectations, 784 generated round trips, delimiter
+isolation, malformed escapes, byte offsets, composition/prefix edges and exact
+work/storage limits. The focused collection now has 556 assertions. Source and
+saved-bytecode acceptance cover the complete dynamic-ID example and error paths;
+a deliberately wrong serialization oracle must fail. The pinned source, explicit
+deviations and licence are in `tests/fixtures/html_identifiers`.
+
+## Public HTML handles
+
+Seventeen assertion groups cover retained opaque values, equality, navigation,
+templates, namespaces, recovered order, diagnostics, independent query limits and
+exact/one-short construction budgets. The native HTML collection now has 539
+assertions. Source and verified saved-bytecode acceptance also reject external
+field access/construction and exercise complete product extraction/error paths.
+Native allocation tests prove shared trees, last-handle release, detached strings
+and bounded snapshot reservation cleanup. See the
+[delivery record](../docs/roadmap/records/html-public-handles.md).
+
+## HTML navigation and selectors
+
+The focused query suite adds 19 groups covering the documented selector subset,
+ordered deduplication, descendant backtracking, bounded scopes, template isolation,
+Unicode/namespace/case rules, literal tag lookup, text/sibling navigation, exact
+resource boundaries and caller-edited tree rejection. Noncontiguous creation-order
+fragment and late-head cases verify original result indices and tree order.
+The saved-page query example checks output and errors in source and verified
+saved v10. Registration brings the focused session to 522 native assertions
+across 20 HTML suites. Review and final validation evidence is recorded in the
+[navigation record](../docs/roadmap/records/html-navigation-selectors.md).
+
+## Crawl redirect policy
+
+The focused `tests/crawl_batch.sh` gate covers explicit refusal and same-origin
+GET redirects, status handling, relative targets and final-URL discovery,
+requested/final provenance, case-insensitive and ambiguous Location headers,
+cycles, hop/policy bounds, processing-key separation, and independent admission
+of original and final URLs. A successful delayed-chain control plus final-endpoint
+arrival counts make the chain deadline check sensitive to per-hop timeout renewal.
+Oversized intermediate headers/body and deadline cancellation leave their next
+destination untouched. Source and verified saved bytecode execute the same
+assertions and a moved catalogue with relative product links. Existing native
+lifecycle and descriptor-balance probes remain in the gate. This is focused crawl
+acceptance, not whole-project or comparative scraping acceptance.
+
+## Robots policy and shared pacing
+
+The crawl gate adds pure rules tests for merged exact agents and wildcard
+fallback, empty groups, invalid agent lines, long nonmatching agents, path
+specificity, escaped reserved/Unicode octets, wildcards and end anchors. A
+near-limit Unicode unknown record runs under a worker deadline, and a 4,096-rule
+prepared policy crosses both registry and page snapshots.
+
+Real HTTP tests check User-Agent receipt and injection rejection, five robots
+redirects across authorities, missing versus unavailable files, preparation
+spacing deadlines, denied initial/redirect targets, concurrent same-origin
+spacing and cancellation of a waiting page. Native gate tests cover independent
+origins, conflicting intervals, capacity, outside-run rejection and closure before
+ordinary/routed finalisation. Bytecode mutations change pacing argument/result
+types, arity and opcode. Normal and sanitizer lifecycle/descriptor checks execute
+the same owned scheduler. These are focused programme checks, not comparative
+scraper acceptance or complete robots/parser conformance.
+
+## Bounded crawl GET retries
+
+The crawl batch adds real HTTP recovery/exhaustion and non-retryable status cases,
+retry-policy identity and validation, whole-chain counts across redirects,
+Retry-After limits/invalid/duplicate/date cases, robots and pacing composition,
+and cancellation during backoff. Source and verified bytecode exercise the same
+assertions. The focused gate passed, including real connection failure, exact backoff/cap,
+cumulative-deadline, oversized-response and negative compiler cases. See the [delivery record](../docs/roadmap/records/crawl-retry-handling.md).
+
+## Explicit crawl origin scope
+
+The focused crawl gate adds canonical allowlists, origin limits, submission and
+fetch exclusion, destination robots/identity/pacing, cross-origin retry and cycle
+checks, and multi-origin catalogue extraction. The final gate passed, including
+64-origin admission under the native key limit, exact excluded-discovery counts
+in source/saved catalogue runs, existing native lifecycle checks and negative
+compilation cases. See the [scope record](../docs/roadmap/records/crawl-scope-policy.md).

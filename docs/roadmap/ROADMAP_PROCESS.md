@@ -169,6 +169,12 @@ agreed release. See the file's maintenance rules for the reporting fast path.
 
 ## Programme tracking
 
+RM#191 / GI#789 uses the [HTML/crawl milestone register](records/html-crawl-milestones.md)
+following the 16 December reporting correction. Report delivered capabilities,
+current integration state, remaining functional areas and acceptance gates. Its
+historical weighted estimates are not current progress reports; the weighted-table
+requirement below does not apply to this programme.
+
 For a release, the current summary and release weight baseline live in
 [NEXT_RELEASE_STATUS.md](../NEXT_RELEASE_STATUS.md).
 

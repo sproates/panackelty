@@ -1,0 +1,6 @@
+Title: Fostered tables
+A -> [/outer]
+C -> [/outer]
+B -> [/cell]
+D -> [/outer]
+Diagnostics: 3

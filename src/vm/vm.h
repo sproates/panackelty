@@ -6,6 +6,7 @@
 #include "coverage.h"
 #include "coverage_session.h"
 #include "value.h"
+#include "schema.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -30,14 +31,26 @@ typedef struct VM {
     struct VMGzipStreams *gzip_streams;
     struct VMHttpStreams *http_streams;
     struct VMDigests *digests;
+    /* Numeric compatibility handles never index an opaque typed table. */
+    struct VMFilesystemStages *numeric_stages;
+    struct VMGzipStreams *numeric_gzip;
+    struct VMDigests *numeric_digests;
+    struct VMCrawlPacing *crawl_pacing; /* Borrowed from the enclosing crawl run. */
+    struct VMCrawlRegistry *crawl_registries;
+    bool crawl_registries_borrowed;
+    struct VMCrawlRegistry *crawl_active_registry;
     struct VM *resource_parent; /* Synchronous nested execution only. */
     struct VMHttpRuntime *http_runtime; /* Borrowed from the root invocation. */
     VMCoverageRun *coverage_run; /* Optional registered execution; owned by caller. */
     VMCoverage *coverage; /* Optional, borrowed, single-execution collector. */
 } VM;
 
+void vm_numeric_resources_destroy(VM *vm);
+
 /* Borrowed callable descriptor. A host retaining it must retain closure too;
- * the verified program continues to own function. Named calls have no closure. */
+ * the verified program continues to own function. Legacy named calls have no
+ * closure. Typed values require a same-owner callable stamp; captured values
+ * also retain the instantiated body contract and generic environment. */
 typedef struct { Function *function; Value *closure; } VMCallable;
 bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity);
 VMCallable vm_resolve_callable(const VM *vm, Value *value, size_t arity);
@@ -70,6 +83,18 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget);
  * registers a wait; false supplies a static error. No synchronous CLI change.
  */
 typedef bool (*VMServiceWait)(void *context, Value *value, const char **error);
+
+/* Internal worker operations, separate from legacy fake reads/Void waits.
+ * Callback borrows both values; native owner identity is never supplied by source. */
+typedef enum { VM_WORKER_NONE, VM_WORKER_SEND, VM_WORKER_RECEIVE } VMWorkerOperation;
+
+typedef bool (*VMWorkerWait)(void *, VMWorkerOperation, Value *, Value *, const char **);
+bool vm_execution_enable_worker(VMExecution *, VMWorkerWait, void *);
+bool vm_execution_complete_worker(VMExecution *, VMWorkerOperation, Value *);
+/* Closed generic environment for native synchronous typed worker entry. Borrowed
+ * handles are retained by the checked frame; async/source completion is separate. */
+VMExecution *vm_execution_create_typed_pending(VM *, Function *, Value **,
+    VMSchemaHandle *const *, size_t, VMServiceWait, void *, const char **);
 VMExecution *vm_execution_create_pending(VM *vm, Function *fn, Value **arguments, VMServiceWait wait,
                                          void *context, const char **error);
 /* Deliver a Void acknowledgement or static failure on the owning thread, outside
@@ -107,6 +132,8 @@ bool vm_execution_poll_http(VMExecution *execution, unsigned max_wait_ms);
 bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms);
 /* Listening is a separate opt-in. Pump dispatches at most budget child steps;
  * stop closes admission then drains. Destroy cancels synchronously. */
+/* Explicit non-inherited grant for source crawl invocation. */
+bool vm_execution_enable_crawl(VMExecution *execution);
 bool vm_execution_enable_server(VMExecution *execution);
 bool vm_execution_pump_server(VMExecution *execution, size_t budget, unsigned max_wait_ms);
 bool vm_execution_stop_server(VMExecution *execution);

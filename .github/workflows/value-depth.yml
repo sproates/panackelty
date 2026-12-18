@@ -19,10 +19,10 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Install native dependencies
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Check deep values with address and undefined-behaviour sanitizers
         env:
           UBSAN_OPTIONS: halt_on_error=1

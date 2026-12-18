@@ -1,0 +1,41 @@
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+pure describe(value: json.Value): Str {
+  match value {
+    json.Value.Null() => "null",
+    json.Value.Boolean(flag) => "${flag}",
+    json.Value.Number(number) => "${number}",
+    json.Value.String(text) => text,
+    json.Value.Array(items) => "array with ${items.len()} values",
+    json.Value.Object(members) => "object with ${members.len()} members"
+  }
+}
+
+run(name: Str): Result[Unit, Str] {
+  path <- paths.from_text(name) or problem { return Error("Invalid input path") }
+  data <- files.read(path, 1048576) or problem { return Error(problem.render()) }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  value <- json.parse(source) or problem { return Error(problem.render()) }
+  json.Value.Object(members) <- value {
+    for member in members { print("${member.name}: ${describe(member.value)}") }
+    return Ok(())
+  }
+  Error("Expected an object for this inspection example")
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 1 {
+    host.stderr("Usage: inspect FILE")
+    host.exit(2)
+  }
+  run(arguments[0]) or problem {
+    host.stderr(problem)
+    host.exit(1)
+  }
+  ()
+}

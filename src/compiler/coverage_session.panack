@@ -5,10 +5,10 @@ import stdlib/bytes as byte_buffer
 import stdlib/environment as std_environment
 import stdlib/filesystem/legacy as std_filesystem
 pub import project/src/compiler/coverage::{CoverageData}
-import project/src/compiler/coverage::{CoverageCell, CoverageFunction, coverage_number, coverage_prefix, decode_coverage_at, render_coverage, coverage_mapped_project}
-import project/src/compiler/loader::{LoadedProject, load_project_for_inventory}
-import project/src/compiler/emitter::{BytecodeProgram, SourceMappedProgram}
-import project/src/bytecode/codec::{encode_u32, serialize_bytecode, sort_functions}
+import project/src/compiler/coverage::{CoverageProgram, CoverageCell, CoverageFunction, coverage_number, coverage_prefix, decode_coverage_at, render_coverage, coverage_mapped_project}
+import project/src/compiler/loader::{LoadedProject, load_coverage_project}
+import project/src/compiler/emitter::{BytecodeProgram}
+import project/src/bytecode/codec::{encode_u32, sort_functions}
 import project/src/compiler/source_inventory::{serialize_source_inventory}
 import project/src/compiler/source_maps::{source_map_read, source_map_join, source_map_blob, source_map_matches, source_snapshots_unchanged}
 
@@ -17,7 +17,7 @@ import project/src/compiler/source_maps::{source_map_read, source_map_join, sour
 
 record CoverageRoot {
   project: LoadedProject,
-  mapped: SourceMappedProgram,
+  mapped: CoverageProgram,
   artifact: Bytes,
   inventory: Bytes,
   root: Str,
@@ -110,7 +110,7 @@ coverage_session_read(directory: Str, roots: [CoverageRoot]): CoverageSessionRes
   mut totals: [CoverageData] = []
 
   for root in roots {
-    totals = totals.append(coverage_zero(root.mapped.bytecode))
+    totals = totals.append(coverage_zero(root.mapped.layout))
   }
   mut executions: Nat = 0
   match source_map_read(directory + "/registry", 134217728) {
@@ -228,7 +228,7 @@ coverage_session_read(directory: Str, roots: [CoverageRoot]): CoverageSessionRes
                 raw,
                 root.artifact,
                 root.inventory,
-                root.mapped.bytecode,
+                root.mapped.layout,
                 offset + 8
               )
               valid = observed.valid
@@ -311,11 +311,11 @@ pub run_coverage_aggregate(values: [Str]): Nat {
           entry: Str = path_support.resolve(sources[index])
           root: Str = path_support.parent(entry)
           stdlib: Str = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
-          project: LoadedProject = load_project_for_inventory(entry)
+          project: LoadedProject = load_coverage_project(entry)
           match coverage_mapped_project(project, entry, root, stdlib) {
             Error(errors) => { valid = false },
             Ok(mapped) => {
-              artifact: Bytes = serialize_bytecode(mapped.bytecode)
+              artifact: Bytes = mapped.artifact
               inner: Bytes = serialize_source_inventory(
                 project,
                 artifact,
@@ -335,7 +335,7 @@ pub run_coverage_aggregate(values: [Str]): Nat {
                 valid = valid && prior.artifact != artifact
               }
               roots = roots.append(CoverageRoot(project, mapped, artifact, inventory, root, stdlib))
-              totals = totals.append(coverage_zero(mapped.bytecode))
+              totals = totals.append(coverage_zero(mapped.layout))
             }
           }
         }

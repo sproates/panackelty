@@ -1,9 +1,862 @@
+RM#191 / GI#789: **first-version parser/crawler implementation and functional acceptance are complete**, accepted by the owner on 18 December 2026. The [acceptance decision](docs/roadmap/records/html-functional-completion.md#first-version-acceptance) retains the supported contract and known performance limits. The Beautiful Soup target remains unmet; further optimisation is deferred. **High-quality repository and website documentation remains to be delivered**, following the [stdlib/HTTP quality bar and audited plan](docs/roadmap/records/html-crawl-documentation.md). Documentation, release allocation, installed-consumer release acceptance and publication remain tracked under the open programme issue. No release or website publication is authorised.
+
+RM#191 / GI#789: the owner-authorised [bounded performance feasibility pass](docs/roadmap/records/html-performance-feasibility.md) records one fixed-workload experiment and a recommendation against another small HTML-only batch as a credible route to the agreed target. Independent review is approved and feedback addressed; PR #912 delivered the record. Production code is unchanged. The subsequent first-version acceptance above resolves the implementation decision while retaining the unmet target; no further batch is started.
+
+RM#191 / GI#789: the [comparative correctness/usability assessment](docs/roadmap/records/html-comparative-acceptance.md) completes the five-row functional checkpoint through PR #911. Thirty handbook outcomes, four preserved pages and six crawl scenarios retain independent oracles and explicit backend/policy differences. All review feedback is addressed. No general superiority or performance acceptance is claimed. RM#191 / GI#789 stays open.
+
+RM#191 / GI#789: [functional completion](docs/roadmap/records/html-functional-completion.md) now takes priority over dedicated performance tuning. Structured export and actionable crawl failures are delivered in PR #907. Nested-section extraction is the next application; the bounded conformance audit, sustained functional crawl acceptance and comparative usability/correctness follow. Performance remains unaccepted and will be revisited at that checkpoint; publication remains a separate release decision.
+
+RM#191 / GI#789: the [first bounded pipeline batch](docs/roadmap/records/html-pipeline-batch.md) delivers measured parser/preparation/query improvements, with review feedback addressed. The Beautiful Soup target remains missed; another batch requires an explicit decision. Lifecycle/crawl acceptance and release publication remain open.
+
+RM#191 / GI#789: [direct navigation construction](docs/roadmap/records/html-direct-navigation-build.md) removes a redundant rewrite for each prepared child, preserving validated parent order, template isolation and bounded operations. Independent page-growth navigation checks and paired extraction measurements accompany the change. Overall performance acceptance remains open.
+
+RM#191 / GI#789: [larger extraction workloads](docs/roadmap/records/html-extraction-scale.md) check all fields from 128–1,024 cards under unchanged public limits. Exact records pass, but the bounded comparison exposes a substantial throughput gap concentrated in public parsing/preparation. Performance acceptance remains open; the completed diagnosis and first pipeline batch are retained; functional crawl acceptance now proceeds independently of the speed target.
+
+RM#191 / GI#789: [real-site acceptance](docs/roadmap/records/html-real-site-acceptance.md) adds four pinned production responses from three origins, one discovered next-page fetch, exact offline extraction/URL checks and independent parser comparisons. Delivery takes effect on validated integration; wider conformance, larger-workload comparison and release acceptance remain open.
+
+RM#191 / GI#789: [practical catalogue acceptance](docs/roadmap/records/crawl-practical-acceptance.md) adds pagination and CSV export, checked against a reproducible local shop with exact records, overlap, robots, retries and failure outcomes. Delivery takes effect on validated integration; broader comparative and release acceptance remain open.
+
+RM#191 / GI#789: [wider tree conformance](docs/roadmap/records/html-wider-conformance.md) checks all 115 cases in tests2/tests6, including 13 fragments, in both scripting modes. The comparison now includes retained doctype identifiers. Delivery takes effect on validated integration; wider corpus and practical/comparative acceptance remain open.
+
+RM#191 / GI#789: [document-tree conformance audit](docs/roadmap/records/html-tree-conformance.md) accounts for all 22 former exclusions: 17 already pass, two stray-end sweeps are fixed, and three use historical instruction expectations. On validated integration, 109 of 112 trees are selected with only those three explained version exclusions. Wider conformance and practical/comparative acceptance remain open.
+
+RM#191 / GI#789: [the recorded fostered-table budget breach](docs/roadmap/records/html-foster-budget.md) is resolved on validated integration. Preorder ancestor lookup removes an unnecessary growing map; the 512-row fixture fits the unchanged allowance, with full-tree and exact-limit regressions. Broader conformance and comparative acceptance remain open.
+
+RM#191 / GI#789: [direct route captures](docs/roadmap/records/crawl-route-captures.md) let registered handlers retain bounded immutable configuration, including generic factory results. Delivery takes effect on validated integration into `next`. Practical/comparative acceptance remains open.
+
+RM#191 / GI#789: [explicit origin scope](docs/roadmap/records/crawl-scope-policy.md) adds multi-origin allowlists, destination-specific site policies and bounded in-scope redirects. Independent review findings are addressed and focused validation passed. Delivery takes effect on validated integration into `next`. Direct route captures and practical/comparative acceptance remain ahead.
+
+RM#191 / GI#789: [bounded GET retries](docs/roadmap/records/crawl-retry-handling.md) add opt-in transient recovery, capped backoff and Retry-After handling within the original deadline. Independent review findings are addressed and focused validation passed. Delivery takes effect on validated integration into `next`. Broader scope policy and practical/comparative acceptance remain ahead.
+
+RM#191 / GI#789: [robots rules and per-origin pacing](docs/roadmap/records/crawl-robots-pacing.md) add prepared site policies, coordinated request starts and explicit skipped-fetch outcomes. Independent review findings are addressed. Delivery takes effect on validated integration into `next`; retries, broader scope policy and comparative acceptance remain ahead.
+
 # Roadmap
 
 **Alpha.17 documentation decision, 4 December:** the completed ER01–ER14 ergonomics
 programme and exact decimal formatting ship in alpha.17. The website update belongs
 to that release and covers the whole programme, not only formatting. See the
 [scope and publication requirements](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026).
+
+RM#191 / GI#789: [concurrent crawling in bounded groups](docs/roadmap/records/crawl-concurrent-groups.md) adds 1–16 overlapping page invocations, one serial sink and one finalisation callback. The linked-site example defaults to four pages. Reports preserve context order and prior outcomes on failure; rolling replacement and whole-run policy remain ahead. Delivery takes effect on validated integration into `next`.
+
+RM#191 / GI#789: [bounded linked-page traversal](docs/roadmap/records/crawl-frontier-links.md) adds HTTP URL resolution, same-origin FIFO admission, persistent duplicate detection and a working sequential source crawl example. Capacity stops retain visible pending work. Concurrent scheduling and whole-run policy/reporting remain ahead. Delivery takes effect on validated integration into `next`.
+
+RM#191 / GI#789: [typed source crawl invocation](docs/roadmap/records/crawl-source-run.md) adds the local `crawl/run` entry point, acknowledged async sinks, explicit finalisation and an opaque report. Source/saved HTTP execution and cancellation exercise the bridge. Delivery takes effect on validated integration into `next`; multi-page frontier, URL policy, retries and comparative acceptance remain ahead.
+
+RM#191 / GI#789: [native terminal observations](docs/roadmap/records/crawl-terminal-observations.md) retain the first observed stop reason and a bounded copied sink diagnostic. Real HTTP report projections read owner facts, including failure after acknowledgement and preservation of earlier stops. Delivery takes effect on validated integration into `next`; the source async bridge remains ahead.
+
+RM#191 / GI#789: [source report contract](docs/roadmap/records/crawl-report-contract.md) adds an opaque single-page report with separate handler, stop, delivery and sink outcomes. Source/saved assertions and real HTTP projections check the contract. Delivery takes effect on validated integration into `next`; the typed async execution bridge and source run entry point remain ahead.
+
+RM#191 / GI#789: [single-page invocation ownership](docs/roadmap/records/crawl-invocation-owner.md) composes bounded typed context admission, HTTP-capable worker execution, acknowledged output, cancellation and guarded teardown. Two real-HTTP routes exercise different context types. Delivery takes effect on validated integration into `next`; the source package entry point and full crawler remain ahead.
+
+RM#191 / GI#789: [source emission acknowledgement](docs/roadmap/records/crawl-source-emission.md) connects typed source sends to explicit sink outcomes, with invocation-bound authority, completion-pressure handling and cancellation accounting. Real HTTP handlers emit sequential records through the adapter. Delivery takes effect on validated integration into `next`; public one-page crawl composition remains ahead.
+
+RM#191 / GI#789: [bounded item delivery](docs/roadmap/records/crawl-item-delivery.md) adds typed snapshot ownership, explicit sink acknowledgement and failure outcomes, cancellation accounting and separate finalisation. The real-HTTP extraction fixture delivers records after worker teardown. Delivery takes effect on validated integration into `next`; public emission and the complete one-page adapter remain ahead.
+
+RM#191 / GI#789: [owned-worker HTTP integration](docs/roadmap/records/crawl-http-worker-gate.md) adds an explicit native transport grant and exercises typed source routes against a real local HTTP server. Delivery takes effect on validated integration into `next`; acknowledged item delivery and the public crawl adapter remain ahead.
+
+RM#191 / GI#789: [live HTML extraction](docs/roadmap/records/html-live-extraction.md) composes the public HTTP and HTML packages in a complete single-URL selector command. Local Panackelty-server cases cover source/saved success and failures. Delivery takes effect on validated integration into `next`; crawler orchestration and comparative acceptance remain open.
+
+RM#191 / GI#789: [recovered-page preparation](docs/roadmap/records/html-recovered-preparation.md) replaces quadratic ordering/remapping with paged indices and balanced assembly. The batch targets complete extraction from 512/1,024-row recovered pages within existing defaults. Delivery takes effect on validated integration into `next`; broader conformance, comparative acceptance and crawling remain open.
+
+RM#191 / GI#789: [HTML packaging](docs/roadmap/records/html-package.md) makes the public API an explicit `panackelty.html` dependency, imported as `html/document`, and includes it in development native archives. The product and dynamic-ID examples use that dependency. Delivered on `next` through [PR #874](https://github.com/sproates/panackelty/pull/874); publication, larger recovered-page preparation, comparative acceptance and crawling remain open.
+
+RM#191 / GI#789: [literal selector identifiers](docs/roadmap/records/html-identifier-implementation.md) add `html.identifier`, matching Unicode/escape decoding, bounded assembly and a complete dynamic-ID extraction example. Delivery takes effect on validated integration into `next`. Packaging, larger recovered-page preparation, comparative acceptance and crawling remain open.
+
+RM#191 / GI#789: [public HTML handles](docs/roadmap/records/html-public-handles.md) add opaque documents, fragments, nodes and elements, prepared navigation and a complete product-extraction example. Delivery takes effect on validated integration into `next`. Identifier escaping, packaging, larger recovered-page preparation, comparative acceptance and crawling remain open.
+
+RM#191 / GI#789: [opaque records](docs/roadmap/records/opaque-record-implementation.md) implement the approved module-private representation prerequisite, with v10 metadata and redacted display. Delivery takes effect on validated integration into `next`. Public HTML handles, identifier escaping, packaging and crawling remain open.
+
+RM#191 / GI#789: [navigation and selectors](docs/roadmap/records/html-navigation-selectors.md) add scoped tag, class, ID and attribute queries, child/descendant groups, text and sibling navigation, with explicit template access. Delivery takes effect on validated integration into `next`. Public handle representation, packaging, broader conformance and crawling remain open.
+
+RM#191 / GI#789: [input-character recovery](docs/roadmap/records/html-input-character-recovery.md) retains control/noncharacter input with diagnostics across tokenizer contexts, preserves state-specific NUL recovery and admits 72 previously unsupported corpus cases. Delivery takes effect on validated integration into `next`. Public queries/packaging, broader conformance, crawling and comparative acceptance remain open.
+
+RM#191 / GI#789: [HTML validation reuse](docs/roadmap/records/html-validation-reuse.md) enables disposable validated compilation caches and one parallel focused cycle, preserving all assertions and source/bytecode coverage. This reduces development overhead without changing parser scope. Delivery takes effect on validated integration into `next`.
+
+RM#191 / GI#789 uses [delivered and remaining milestones](docs/roadmap/records/html-crawl-milestones.md), superseding historical percentage estimates below. The current [template batch](docs/roadmap/records/html-template-content.md) adds separately owned contents, nested/table recovery and extraction isolation. Delivery takes effect on validated merge of [PR #864](https://github.com/sproates/panackelty/pull/864) into `next`. SVG/MathML support is already integrated through [PR #863](https://github.com/sproates/panackelty/pull/863). Public queries and crawling remain undelivered.
+
+RM#191 / GI#789: [processing instructions](docs/roadmap/records/html-processing-instructions.md) add distinct inert nodes, malformed-target recovery and placement throughout supported document contexts. Independent review corrected combined transient-output accounting. All 437 native assertions and 122 pinned trees pass, with two checked template exclusions. The performance follow-up did not reproduce the earlier large-foster slowdown; mixed costs and comparative acceptance remain explicit. Delivery takes effect on validated integration into `next`; fixed weights and the provisional 24.75-point estimate remain unchanged.
+
+RM#191 / GI#789: [noscript policy and recovery](docs/roadmap/records/html-noscript-recovery.md) adds explicit scripting-disabled fallback parsing and scripting-enabled raw text. Head recovery, body formatting/scope and table interactions are covered under the existing limits. All 18 pinned noscript trees are selected; focused native registration becomes 426 assertions. Delivery takes effect on validated integration into `next`; fixed weights and the provisional 24.75-point estimate remain unchanged. Further specialised contexts, public queries and crawling stay open.
+
+RM#191 / GI#789: [doctype recovery and document modes](docs/roadmap/records/html-doctype-recovery.md) adds complete doctype lexical states, retained declaration metadata and no-quirks/limited-quirks/quirks selection. The pinned corpus covers 772 supported declarations and 52 explicitly unsupported input-character cases. Independent review adds mode-boundary and precedence tests. Delivery takes effect on validated integration into `next`; the fixed weights and provisional 24.75-point estimate remain unchanged. Remaining specialised contexts, public queries and crawling stay open.
+
+RM#191 / GI#789: [wrapper attributes and self-closing recovery](docs/roadmap/records/html-wrapper-attribute-recovery.md) adds missing attributes from repeated html/body starts without replacing earlier values or changing node identity. Non-void self-closing starts remain open and diagnose after tree processing. Review corrections cover charged attribute scans, table lookahead and resource/error ordering. Pinned coverage selects 90 trees and 270 attribute cases; focused native registration has 406 assertions. Retained performance costs are mixed and comparative acceptance remains open. Delivery takes effect on validated integration into `next`; fixed weights and the provisional 24.75-point estimate are unchanged. Further tokenizer/document modes, templates, foreign content, public queries and crawling remain ahead.
+
+RM#191 / GI#789: [head, document and special-tag recovery](docs/roadmap/records/html-head-special-tag-recovery.md) adds early-end insertion-mode recovery, inert head metadata, image/br aliases and keygen void insertion. Review fixes preserve table context on stray template ends and cover late metadata provenance. Pinned coverage selects 89 trees; focused native registration has 396 assertions. Explicit tables cost 8.6–8.7% more in the retained controls, with overall performance acceptance open. Delivery takes effect on validated integration into `next`; fixed programme weights and the provisional 24.75-point estimate are unchanged. Duplicate wrapper attributes, non-void self-closing recovery and further parsing contexts remain open alongside public queries and crawling.
+
+RM#191 / GI#789: [generic elements and additional text modes](docs/roadmap/records/html-generic-elements-text-modes.md) removes the ordinary-name allowlist and adds inert iframe/noembed/noframes content, persistent plaintext tokenisation and late-title head restoration. Review fixes distinguish dialog's block start from its non-special stack category. Pinned coverage selects 70 trees and 14 text cases; focused native registration has 386 assertions. Measured costs, including slower small controls and explicit tables, remain explicit. Delivery takes effect on validated integration into `next`; fixed programme weights and the provisional 24.75-point estimate are unchanged. Specialised document rules, public queries, crawling and comparative acceptance remain open.
+
+RM#191 / GI#789: [body elements and ruby annotations](docs/roadmap/records/html-body-element-recovery.md) adds media/fallback containers, menu/dir, scope-dependent annotation endings and supported body content inside lists, headings and pre/listing. Review additions cover select interaction and table scope despite fostered parentage. The pinned corpus selects 68 trees; the focused native collection has 379 assertions. Largest ordinary-page controls improve slightly; explicit tables cost about 18 ms more. Delivery takes effect on validated integration into `next`. Remaining body/document rules, public queries, crawling and comparative acceptance stay open; fixed programme weights and the provisional 24.75-point estimate are unchanged.
+
+RM#191 / GI#789: [select and option recovery](docs/roadmap/records/html-select-option-recovery.md) adds current body-based select rules, omitted option/group endings, input/separator recovery and scope/formatting/table interactions. Review corrections preserve both separator diagnostics and strict error precedence. All retained HTML suites, 369 native assertions, 66 pinned trees, 90 integrity checks and complete extraction pass. Independent review supports the bounded performance disposition. Delivery takes effect on validated integration into `next`; programme weights and the provisional 24.75-point estimate are unchanged. Remaining body/document recovery, public queries, crawling and comparative acceptance stay open.
+
+RM#191 / GI#789: [form and input recovery](docs/roadmap/records/html-form-input-recovery.md) adds stable form pointers, nested-start recovery, retained open descendants and table form/hidden-input handling. Review corrections preserve formatting lookup after stack removal and explicit pre-body boundaries. All retained HTML suites, 361 native assertions, 90 integrity checks and complete extraction pass. Independent review supports the recorded mixed performance costs and retained controls. Delivery takes effect on validated integration into `next`; the provisional 24.75-point estimate and scope weights are unchanged. Remaining body/select contexts, public queries, crawling and comparative acceptance stay open.
+
+RM#191 / GI#789: [misplaced table content recovery](docs/roadmap/records/html-foster-recovery.md) adds foster insertion, preceding-text coalescing, buffered table characters and formatting/adoption placement. Complete trees now include 63/112 pinned upstream cases. Review corrections cover colgroup transitions, lexical-error ordering and source provenance. Large valid-table controls cost 7–9% more; the 512-row foster case uses 27.8 million work units, above the example allowance. These costs remain explicit while functional delivery continues. Integration into `next` leaves the provisional 24.75-point estimate unchanged. Special table/body contexts, public queries, crawling and comparative acceptance remain open.
+
+RM#191 / GI#789: [structured HTML tables](docs/roadmap/records/html-table-structure.md) adds captions, columns, sections, rows and cells, including omitted wrappers/endings, nested tables and formatting isolation. The pinned selection grows to 55/112 trees. Foster parenting and special table fallback remain explicit gates. Delivery takes effect on validated integration into `next`; the provisional programme estimate stays 24.75 points with unchanged weights. Next: misplaced table content, then remaining contexts, public queries and crawling. Comparative acceptance remains open.
+
+RM#191 / GI#789: [formatting markers and button recovery](docs/roadmap/records/html-formatting-markers.md) adds applet/marquee/object marker lifecycle and scope barriers, plus button recovery without markers. Complete-tree tests cover adoption inside markers, independent nested anchors, strict error/work precedence and continued outer formatting. The pinned selection grows to 47/112 trees. On validated integration into `next`, this delivers another parser subset; the coarse programme estimate remains 24.75 points with unchanged weights. Tables and further insertion modes, public queries, crawling and comparative acceptance remain open.
+
+RM#191 / GI#789: [HTML adoption recovery](docs/roadmap/records/html-adoption-recovery.md) integrates ordered subtree moves, all fourteen formatting names and distinct nested-anchor/nobr start rules. Stable identities preserve pending text, attributes and provenance through canonical output. Complete-tree tests include inner-loop eviction, repeated repairs and the eight-iteration boundary; the pinned selection grows to 41 of 112 trees. On validated integration into `next`, parser completion advances provisionally to 55%, or 24.75 programme points with unchanged weights. Marker contexts, further insertion modes, public queries and crawling remain open. No release or website publication changes.
+
+RM#191 / GI#789: [active-formatting reconstruction](docs/roadmap/records/html-formatting-reconstruction.md) admits crossed formatting ends and formatting carried across paragraph, list and ordinary closures for a/b/i/em/strong/code. Clones preserve attributes and source provenance; full adoption, nested anchors and marker contexts remain explicit gates. Complete-tree matrices, retained corpora, source/saved execution and ordinary-page controls accompany the slice. On validated integration into `next`, parser completion advances provisionally to 50%, or 23.5 programme points with unchanged weights. Next: adoption recovery using the ordered tree layer.
+
+RM#191 / GI#789: [ordered tree repair](docs/roadmap/records/html-tree-repair.md) adds activation, insertion, detachment, subtree and child moves, forest checks and canonical output with remapped parents/depths. Functional tests preserve complete output, payload provenance and failure atomicity. The parser will use this layer during formatting recovery; its existing path is unchanged. Functional delivery now takes priority over further storage experiments, with regression checks retained. Delivery takes effect on validated integration into `next`; the provisional programme estimate remains 22.25 points.
+
+RM#191 / GI#789: the [measured topology slot-store candidate](docs/roadmap/records/html-topology-backend.md) provides stable IDs, persistent snapshots and bounded page copies for later tree repair. Independent storage checks, six source/saved test groups and 307 native assertions pass; the paged candidate improves large-update workloads but has slower reads and small-workload regressions. Parser activation, transactional moves and materialisation remain the next gate. Delivery takes effect on validated integration into `next`; programme scope and the 22.25-point estimate are unchanged.
+
+RM#191 / GI#789: the [extraction tree-order checkpoint](docs/roadmap/records/html-extraction-tree-order.md) corrects lost late anchor text and records the reviewed [formatting recovery design](docs/roadmap/records/html-formatting-recovery-design.md). Indexed fallback and guarded decrement reduce the measured candidate costs. Independent review supports the bounded correction; mixed end-to-end timings and fallback limits remain documented. Delivery takes effect on validated integration into `next`. Programme scope and the 22.25-point estimate are unchanged.
+
+RM#191 / GI#789: [ordinary inline elements](docs/roadmap/records/html-inline-elements.md) adds twenty text-level names and corrects dialog search barriers while retaining its container start/end rules. Early profiling led to grouped name checks and separate block-start classification. Independent code review feedback is addressed; all ten HTML suites, 298 native assertions and 90 integrity checks pass. Independent final review supports the recorded bounded performance trade-off. Delivery takes effect on validated integration into `next`; the provisional estimate stays 22.25 points with unchanged scope weights.
+
+RM#191 / GI#789: [heading and definition-list recovery](docs/roadmap/records/html-heading-definition-recovery.md) adds nearest-heading endings, dl/dt/dd and omitted definition endings with distinct start/end scope. Independent review feedback is addressed. All ten HTML suites, 290 native assertions, 90 integrity checks and source/saved depth controls pass. Early performance controls remain recorded; delivery takes effect on validated integration into `next`. The provisional estimate remains 22.25 programme points with unchanged scope weights.
+
+RM#191 / GI#789: [body-ending recovery](docs/roadmap/records/html-body-end-recovery.md) retains open elements across body/html endings and resumes trailing content with diagnostics; admitted ordinary end tags respect structural barriers. Independent review feedback is addressed. All ten HTML suites, 275 native assertions, 90 integrity checks and source/saved depth controls pass; three retained script cases now assert recovery. Mixed performance cohorts remain recorded. On validated integration into `next`, the combined recovery slices advance the provisional parser estimate to 45%, or 22.25 programme points with unchanged scope weights.
+
+RM#191 / GI#789: [paragraph and list recovery](docs/roadmap/records/html-paragraph-list-recovery.md) adds scoped p/li endings, block/item recovery and synthetic stray-end paragraphs while retaining explicit formatting boundaries. All ten HTML suites, 261 native assertions, 90 integrity checks and source/saved deep-scope controls pass. Independent review approved the implementation and recorded performance trade-off after early profiling removed a redundant pass. Programme completion remains provisionally 21%; delivery takes effect on validated integration into `next`.
+
+RM#191 / GI#789: [ordered text edits](docs/roadmap/records/html-ordered-text-edits.md) remove the many-edit budget regression (1,506,826 → 62,740 work at size 512) and keep edit state out of ordinary allocation helpers. All ten HTML suites, 248 native assertions and 90 integrity tests pass. Independent review supports concluding this bounded optimisation pass and resuming paragraph/list recovery with performance controls retained. Two merge fixtures cost 6–8% more than the prior slice; ordinary controls are mixed and overall performance acceptance stays open. Delivery takes effect on validated integration into `next`; provisional programme completion stays 21%.
+
+RM#191 / GI#789: [deferred text updates](docs/roadmap/records/html-deferred-text.md) avoid rebuilding the arena for each coalesced fragment. Measured size-512 merge fixtures improve 23.9–40.9%; a repeatable ordinary article-page cost of about 4% remains open. Independent review approved the implementation and explicit performance trade-offs, including higher conservative work charges on many independent edits. All ten HTML suites, 245 native assertions and 90 integrity tests pass. Delivery takes effect on validated integration into `next`. Next: investigate non-merging-page edit-state overhead; overall provisional completion remains 21%.
+
+RM#191 / GI#789: [indexed attribute detection](docs/roadmap/records/html-attribute-index.md) preserves first values, source order and exact conservative work budgets while reducing measured 512-attribute medians by 45.7–73.2%. Independent review approved the implementation, Unicode boundary regression and mixed small-control disposition. All ten HTML suites, 240 native assertions and 90 coverage-integrity tests pass. Delivery takes effect on validated integration into `next`; early optimisation remains active and the provisional overall estimate remains 21%.
+
+RM#191 / GI#789: [early parser optimisation](docs/roadmap/records/html-early-optimisation.md) is active now, ahead of further syntax-recovery features. The first change bounds text-sibling scans at their parent, reducing 512-section profile medians by 61.8–65.0%. Independent review, all ten HTML suites, 238 native assertions and 90 coverage-integrity tests pass; delivery takes effect on validated integration into `next`. Performance investigation continues alongside implementation; it is not deferred to final comparative acceptance. The provisional overall estimate remains 21%.
+
+RM#191 / GI#789: [structural end tags and EOF recovery](docs/roadmap/records/html-scoped-end-tags.md) adds scoped structural endings and retained EOF trees. Independent review approved the pre-body boundary correction; all ten HTML suites and 236 coverage assertions pass. Delivery takes effect on validated integration into `next`. The provisional overall estimate becomes 21%, with parser completion 40% and unchanged scope weights. No release allocation changes.
+
+RM#191 / GI#789: [ordinary page structure](docs/roadmap/records/html-page-structure.md) adds semantic containers, void elements and preformatted content. Independent review approved the correction for ignored syntax before the initial newline. All nine HTML suites and 226 focused coverage assertions pass; delivery takes effect on validated integration into `next`. No release allocation changes.
+
+RM#191 / GI#789: [tag and attribute recovery](docs/roadmap/records/html-attribute-recovery.md) adds first-value duplicate retention, malformed-value recovery and end-tag diagnostics while keeping unsupported tree rules explicit. All eight focused HTML suites pass, including 266 accepted upstream attribute cases and 24 explicit unsupported cases. Independent review approved the code, plan and recorded performance disposition. Delivery takes effect on validated integration into `next`; no release allocation changes.
+
+RM#191 / GI#789's [tag-opening recovery](docs/roadmap/records/html-tag-open-recovery.md)
+adds literal recovery, ignored empty end tags and malformed-declaration/end-opening
+comments, with 148 document checks. Processing instructions and general tree
+repair remain explicit development gaps; attribute recovery followed in PR #835.
+
+RM#191 / GI#789's [script-text slice](docs/roadmap/records/html-script-text.md)
+adds inert script data, escaped/double-escaped boundaries and strict/capped EOF
+diagnostics. Its 131 document checks, upstream script corpus and complete saved-page
+example extend the internal parser; public queries and crawling remain ahead.
+
+RM#191 / GI#789's [text-element slice](docs/roadmap/records/html-text-elements.md)
+adds textarea RCDATA and style/xmp RAWTEXT, leading-newline handling, NUL recovery
+and text-element EOF diagnostics. It has 125 document checks, a classified pinned
+text-mode corpus and a saved-page example with literal markup. Delivery takes
+effect after review, applicable validation and integration into `next`. General
+HTML parsing, public queries and crawling remain unfinished.
+
+RM#191 / GI#789's [text-assembly follow-up](docs/roadmap/records/html-text-assembly.md)
+groups body/title references before storing text nodes. It removes repeated
+prefix copying on those paths, with deterministic scaling checks and retained
+before/after measurements. The document suite now has 85 checks. Delivery takes
+effect on integration into `next`; broad conformance and comparative acceptance
+remain open.
+
+RM#73 has a [public JSON parsing implementation](docs/roadmap/records/json-stdlib-parsing.md)
+reviewed alongside RM#191 / GI#789 in PR #827. Exact values, Unicode,
+duplicate-key rejection and bounds pass 88 focused and 318 pinned corpus checks
+in source and v10, including relocated-installation acceptance. The HTML data
+generators now use Panackelty and the public JSON module. Encoding, typed decoding,
+broader comparative acceptance and release allocation remain open.
+
+The [ordinary-page HTML batch](docs/roadmap/records/html-references-structure.md) adds
+full named references, numeric recovery, omitted document wrappers
+and simple omitted paragraph/list-item endings. Seventy-five focused document
+checks pass; the 2,231-name corpus passes in both text and attribute contexts,
+in source and saved v10. Focused local validation and hosted checks at `b1f630df`
+passed. The broad local run was stopped; no full-suite result is claimed.
+Delivery is through [PR #827](https://github.com/sproates/panackelty/pull/827);
+this status takes effect on merge. General HTML parsing and crawling remain unfinished.
+
+RM#191 / GI#789 now has a [small-document extraction batch](docs/roadmap/records/html-document-extraction.md):
+read a saved HTML page and extract its title and links through an explicit supported
+subset. Fifty-five focused checks, source/saved-v10 example checks, full local
+validation (1,137s) and hosted integration checks pass. The general parser and
+crawler remain unfinished.
+
+RM#191 / [GI#789](https://github.com/sproates/panackelty/issues/789):
+the [first internal HTML tokenizer batch](docs/roadmap/records/html-tokenizer-foundation.md)
+implements comment states, original-source positions, recovery/strict diagnostics
+and deterministic resource limits. Forty focused cases and 198 pinned comment
+fixtures pass in source and v10; full local and hosted validation passed. This is an internal
+scanner subset, not a complete parser, package or crawler. No release allocation
+or whole-area acceptance is claimed.
+
+The [nightly reliability investigation](docs/roadmap/records/nightly-launch-resilience.md)
+records recurring macOS launch failures and a separate transient download failure.
+[PR #824](https://github.com/sproates/panackelty/pull/824) adds download retries,
+a reproduced curl error-classification fix and failure diagnostics. The launch
+cause remains open pending evidence of the failed syscall.
+
+The owner [accepted native-owned cooperative concurrency](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
+on 14 December 2026. All five areas are complete on the original weights.
+The HTML and crawler packages remain open under GI#789.
+
+The [merged comparison](docs/roadmap/records/merged-concurrency-performance.md)
+found that the default compiler built faster than on the pre-concurrency VM.
+The edited build took 5.44 seconds with the typed compiler writing v9 and
+16.03 seconds writing v10. The [incremental writer](docs/roadmap/records/typed-module-cache.md)
+now reuses unchanged modules after a local edit. The development launcher and direct compiler
+emit only v10 for standalone and package applications. The [bootstrap seed](bootstrap/README.md)
+also uses v10. Instruction coverage uses the same format. The native VM now accepts v10 only,
+including nested programs. [Historical codec tests](docs/NEXT_RELEASE_STATUS.md#bytecode-retirement)
+remain isolated from the production toolchain. The [default build assessment](docs/roadmap/records/v10-default-performance.md)
+measured 6.74 seconds after a local edit and 16.89 seconds after a
+shared parser edit. Cooperative handlers took 1.78–1.92 times the direct
+call time on one CPU-bound batch. The [performance scorecard](docs/roadmap/records/standing-performance-engineering--ongoing.md#development-default-after-pr-810)
+tracks follow-up measurements under GI#263.
+
+The native composite snapshot prerequisite now copies the admitted data whitelist
+with exact retained-allocation charging, shared-node preservation and escaped-alias
+lifetime. Native fixed-schema queues now integrate those snapshots with existing
+cancellation, delivery and lease handling. Native worker-service ownership and
+invocation grants now support those queues. Native received-lease dispatch checks
+exact handler contracts and retains payloads through worker execution, including
+explicit closed generic environments. Native endpoint descriptors now bind exact
+payload schemas to live invocation tokens. Typed async completion and the internal
+`WorkerEndpoint[T]` source adapter now connect composite payloads through generic
+async calls in saved v10 artifacts. The existing byte adapter remains unchanged.
+Native awaits now carry their own checked Result schemas, allowing owner wrappers
+to handle those results and return another type, including across generic suspension.
+Named non-generic function references now support typed indirect calls and awaits,
+including passage through generic helpers. Captured anonymous functions retain
+values and checked generic environments across returns and suspension. Array.map
+and Array.reduce now lower to checked iterator loops using those callable values.
+Typed State creation, reads and checked updates now retain invariant payload
+contracts across aliases, closure captures and cancellation. Bounded numeric,
+string, collection-size and record-relation guards now retain checked predicates
+and base contracts through typed boundaries without changing value representation
+or source proof requirements. Nat/Int arithmetic guards now retain exact fractional
+intermediates, Euclidean remainder and lazy Boolean evaluation under bounded
+scratch and work limits. Typed TCP bridges now connect exchange, bounded and
+streaming workers, service readiness and worker reads with explicit argument and
+result contracts. Routed HTTP callbacks now use invariant server, connection and
+writer contracts, with checked registration, invocation and lifecycle handling.
+Outbound HTTP exchanges and ordinary/async streams now retain checked completion
+contracts, opaque stream identity and existing invocation ownership.
+Decimal guard terms now retain exact arithmetic and comparisons under the same
+bounded workspace and lazy evaluation rules. The 30 stateless filesystem natives
+now preserve typed arguments and canonical results across ordinary and async calls.
+Existing record parameter destructuring also uses checked emission. Eight console
+and process operations now retain checked host results, including input acceptance
+after checked publication. Modern SHA-256 and gzip resources now preserve checked
+opaque ownership and lost-acknowledgement cleanup; the one-shot hash remains pure.
+Modern filesystem staging now preserves DirectoryStage ownership across ordinary
+and async calls, checked publication and deferred cleanup.
+All 61 example entry points now compile and verify with v10, including
+both stateful HTTP servers. The [compatibility checks](docs/roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
+cover async exit, UTF-8 decoding, native name collisions and decimal formatting.
+The original eleven invocation, time and environment operations preserve checked results,
+including delayed timer completion and invocation argument/output grants.
+Checked Void returns now preserve the existing sentinel and support inferred
+generic completion without admitting Void as stored data. The broader compiler
+transition now includes the thirteen native compiler file/path, output and
+process-exit helpers. Checked nested invocation now verifies child v9/v10 artifacts
+independently and preserves child resource lifetimes and existing exit semantics.
+Binder capacity now covers the measured compiler inventory. Bounded iterative
+dependency discovery and lazy lowering now handle its long flat Boolean chains.
+Compiler-cache and package checksums now use checked SHA-256 contexts. Generated
+intrinsic-cache decoding uses balanced tag dispatch without changing cache bytes.
+The typed writer emits the full production compiler as a verified v10 artifact.
+That saved compiler now compiles its own full source to a verified v9 artifact,
+byte-identical to the ordinary candidate. Shared nominal handles and constructor-
+proven array summaries remove the retention and token-array obstacles without
+raising validation work limits. The retained allowance is 256 MiB against a
+measured 152.6 MiB full-workload peak. Broader bootstrap acceptance remains pending.
+The [current decision record](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
+covers saved worker completion and the remaining acceptance decisions under GI#789.
+The [call reuse candidate](docs/roadmap/records/scoped-call-reuse.md)
+keeps up to 16 charged nongeneric contracts within one execution step.
+The [combined frame allocation](docs/roadmap/records/frame-storage.md)
+improved retention times on both encodings. The [cold build follow-up](docs/roadmap/records/cold-compiler-memory.md)
+found mixed peak RSS and nearly identical peak live heap. The [cached writer](docs/roadmap/records/balanced-cached-assembly.md)
+now merge sorts names and joins byte ranges in a balanced tree.
+The [refreshed v9 compiler](docs/roadmap/records/refreshed-compiler-comparison.md)
+beat historical v9 in all 18 substantial builds. After an edit, v10
+took 13.88% longer than current v9.
+The [shared string table](docs/roadmap/records/shared-cache-texts.md)
+then reduced the typed edit gap from 13.12% to 7.82% in a separate
+trial. The wider v9 check found mixed timings and a paired median
+peak RSS increase of 11.22 MiB on the codec edit. Two diagnostic
+pairs showed only 3,952 extra bytes of sampled peak live heap.
+The [native lookup filter](docs/roadmap/records/native-value-lookup.md)
+saved about half a second on cold builds for both encodings.
+The edited gap between medians stayed at 0.425 seconds in that
+comparison. The [call trials](docs/roadmap/records/typed-call-arguments-and-reuse.md)
+left the compiler and 16-slot VM unchanged. More slots helped cold
+typed builds but gave mixed edit timings and slowed the typed tree.
+[Reusing frame storage](docs/roadmap/records/live-call-frame-setup.md) saved 55 ms
+at the paired median over eight repeated v10 edits. All four typed
+tree pairs improved. Cold compilation showed no clear time saving.
+[Scalar array checks](docs/roadmap/records/scalar-array-validation.md) cut a repeated
+array workload from 150 to 100 ms. All four v10 edits improved,
+while twelve cold pairs split evenly. The [cumulative v10 comparison](docs/roadmap/records/cumulative-v10-performance.md)
+found the current compiler and VM faster in all 30 uncached, cold
+and edited pairs. With default output, median edit time fell from
+7.180 to 6.075 s. With v10 output, it fell from 32.285 to 31.485 s.
+A v10 artifact miss still triggers a full build.
+[Sorting by emitted name](docs/roadmap/records/typed-function-ordering.md)
+then cut median uncached v10 output time from 31.395 to 16.980 s.
+Edited builds fell from 31.070 to 16.635 s, with 21.92 MiB higher
+median peak RSS. The
+[typed body trials](docs/roadmap/records/typed-body-reuse.md) reused 67 of 70
+modules. The smaller cache saved 0.22–0.29 s per edit but added
+7.34–7.84 s cold and over 50 MiB of peak memory after editing.
+The [compiled function trial](docs/roadmap/records/typed-code-reuse.md)
+reused 1,231 of 1,283 functions. It saved 3.45–3.47 s on the
+same edit and added 0.29–0.31 s cold. With
+[verification and fallback](docs/roadmap/records/verified-typed-reuse.md), the
+saving was 2.96–3.16 s. Adding a reachable helper lost all hits.
+[Matching by name and identity](docs/roadmap/records/typed-function-matching.md)
+retained 1,231 hits on both insertion and removal. The prototype
+cost 0.53–0.57 s on a shared parser edit. The
+[performance recommendation](docs/roadmap/records/compiler-performance-recommendation.md)
+is to stop the trials and keep the cache separate from PR #808.
+[Development integration](docs/roadmap/records/concurrency-integration-acceptance.md)
+passed hosted checks and merged into `next`. The [coverage inventory](tests/COVERAGE.md) now accounts
+for the typed modules and both worker adapters. Final performance
+acceptance remains open.
+The [compact base layout](docs/roadmap/records/compact-base-values.md) keeps schema
+and snapshot pointers off ordinary values while preserving worker charges.
+Both VM paths now [avoid backing allocations for empty array literals](docs/roadmap/records/v9-live-value-memory.md)
+while preserving separate values for worker snapshots.
+See the [snapshot checkpoint](docs/roadmap/records/composite-worker-payload-contract.md#native-development-checkpoint-9-december-2026).
+
+An opt-in v10 record execution checkpoint now connects a Panackelty writer,
+native verification, checked construction/calls/returns and retained field identity
+in source-free saved execution. The native profile now supports generic direct
+calls and record construction with hidden schema environments. Checked-body source
+emission preserves inferred and explicit generic arguments through that same path.
+Default output is v9 and composite transport is unfinished. Source-writer and native
+review are complete; the aggregate nominal-member work-limit finding is fixed and
+rechecked with no remaining findings.
+Compatible immutable record widening now preserves original aliases while creating
+target records and nested member identities. Source conversion sites, static/runtime
+checks, resource limits and rollback are tested; review findings are fixed and
+rechecked. Collection runtime contracts and widening now preserve checked record
+children, with source array construction/indexing and map/set construction, persistent
+updates and lookup. Declared generic enums now support checked construction,
+matching, extraction and widening in saved execution. Canonical Option/Result,
+returning match arms and supported error propagation now use that same path.
+Conditional branches and terminal operands now preserve those checked contracts.
+Unary/binary operators, short-circuit Booleans, ranges and checked local assignment
+now use that path too. Ordinary while/for loops support nested break/continue and
+preserve enclosing operands. Pattern-binding loops now retain mismatch-handler
+scope and checked payload identities. Scalar and expression interpolation now
+use the native renderer with checked text bounds. Callback-free owned core methods
+now support arrays, text, bytes, numbers and time values using canonical argument
+contracts. An explicit core-source input now connects reachable source-defined
+methods, including first/value_or and string predicates. Scalar helpers now add
+byte slicing, Duration arithmetic/ratio and Path inspection. Canonical native-result
+adapters now enable Path conversion/join/filename and Duration division. Loader-resolved
+module inputs now preserve imported function and package/version type identities
+through saved execution, including generic methods and re-exports. Typed programs
+can now construct Unit, Bytes and Paths, including checked Path error results. Remaining callback/native
+helper support and the broader compiler transition remain pending.
+See [current status](docs/NEXT_RELEASE_STATUS.md).
+
+## HTML toolkit supporting runtime: initial implementation
+
+The coordinated production batch is in progress on `feature/typed-worker-transport`.
+Owned schema metadata, closed generic handles, function contracts and hidden call
+environments now connect the opt-in v10 writer to native verification and execution.
+Records, enums and collections retain checked identity through calls, returns and
+transport. Typed queue admission copies eligible values before suspension and
+retains received snapshots through completion. The internal source endpoint adapter
+now uses that path. Focused checks apply during development; broader compiler
+coverage, seed refresh, complete validation and integration remain batch-end gates.
+
+Performance acceptance includes an explicit
+[analysis and optimisation checklist](docs/roadmap/records/typed-artifact-execution-contract.md#performance-analysis-and-optimisation-before-acceptance):
+audit earlier compiler/VM optimisations, capture comparable pre-concurrency/v9/v10
+baselines, profile representative workloads, fix measured regressions and repeat
+the comparisons on the final candidate. The
+[first compiler comparison](tests/VALIDATION_PROFILE.md#gi789-compiler-and-vm-performance-investigation-10-december-2026)
+finds higher current-v9 self-compilation time/RSS and roughly doubled v10 time.
+Schema-resolution profiling and a source audit are recorded; fixes, broader
+workloads and final acceptance remain pending within GI#789. Correctness and
+byte-identical output do not establish performance parity.
+
+The owner rejected the measured overhead on 10 December 2026. The
+[remediation delivery plan](docs/roadmap/records/typed-artifact-execution-contract.md#performance-remediation-delivery-plan)
+is the next priority: extend the comparison suite, optimise measured schema work,
+attribute and reduce the v9 increase, reprofile remaining costs and seek explicit
+performance acceptance. Default-v10 promotion is held. The historical VM already
+includes preceding ergonomics work; attribution must identify differing changes
+between the measured revisions rather than assume a programme label is a cause.
+
+The [first remediation checkpoint](tests/VALIDATION_PROFILE.md#gi789-schema-resolution-remediation-10-december-2026)
+removes repeated leaf-resolution and scratch work. Three paired full-compiler
+runs reduce v10 median time from 45.21s to 28.33s with identical output. Native,
+fault, sanitizer and focused source checks pass after independent review.
+An inert-padding control reproduces a similar memory increase on the historical
+VM, making Value layout/allocation size the next memory experiment. The balanced
+v9 follow-up shows a 5.8% median slowdown; it remains unexplained and requires a
+controlled binary-layout comparison. This checkpoint is provisional, not accepted
+performance. Final bootstrap/full validation remain pending and default promotion
+is held.
+
+The [compact-header checkpoint](tests/VALIDATION_PROFILE.md#gi789-compact-value-header-and-code-placement-investigation-10-december-2026)
+reduces Value from 88 to 80 bytes on the measurement host, lowering full-compiler
+median RSS by 62.22 MiB (10.7%) for v9 and 59.03 MiB (10.2%) for v10. Timing
+ranges overlap; no speedup or parity is claimed. Separately linked v9 controls
+show a 1.2% median difference rather than the earlier 5.8%, without proving its
+cause. Remaining ordinary/typed execution costs and final acceptance stay open.
+Matching v9/v10 profiles and broader workload comparisons are next; default-v10
+promotion remains held.
+
+The [cleanup and HTTP classification checkpoint](tests/VALIDATION_PROFILE.md#gi789-empty-cleanup-calls-10-december-2026)
+removes empty metadata cleanup calls, releases only resolved generic arguments
+and rejects unrelated HTTP operation names before table lookup. Reviewed failure/
+retry and exact-ID tests pass. Separate paired series show modest reductions:
+cleanup v9/v10 wall medians improve 2.1%/1.5%; the HTTP follow-up v10 median
+improves from 26.46 to 25.52s (3.6%). The latter also changes v9 timing despite
+v9 skipping that runtime classifier, so code-placement/measurement uncertainty
+remains explicit. All 27 compiler outputs are identical. Final v10 still takes
+24.9% longer than v9 in the follow-up. Contract construction/allocation is the
+next measured target; broader comparisons and final acceptance remain open.
+
+The [live core-handle checkpoint](tests/VALIDATION_PROFILE.md#gi789-live-core-handle-sharing-10-december-2026)
+shares existing immutable core handles within each owner, with a charged
+104-byte owner index on this host and no retained handle cache. Native, complete
+typed-execution and focused sanitizer checks pass after independent review.
+Paired v10 median time falls 25.58 to 24.61s (3.8%) and retired instructions
+fall 3.9%; all 15 compiler outputs match. Ordinary-v9 median is 1.6% slower,
+and RSS medians rise slightly within overlapping ranges. Those concerns remain
+open. Final v10 is still 17.6% slower than v9 in this series.
+
+The [cached-build and saved-workload follow-up](tests/VALIDATION_PROFILE.md#gi789-cached-builds-and-saved-workloads-10-december-2026)
+records 120 observations across three rotated series, including 750 hello
+launches in 15 timed batches. All expected outputs and cache reference bytes
+match. Against the preceding VM, typed retained-tree, cold-cache and edited-build
+medians fall 8.1%, 5.4% and 8.5%; typed arrays show no improvement. Current typed
+execution still takes 33.7% longer than v9 on repeated trees, 21.3% on arrays,
+and 18.6%/18.0% on cold/edited builds. Warm builds take 0.04–0.07s, too close to
+timer resolution for fine percentage comparisons. Ordinary-v9 time/RSS concerns
+remain open. Performance acceptance, final full validation and default-v10
+promotion remain held.
+
+The [constructor scratch checkpoint](tests/VALIDATION_PROFILE.md#gi789-constructor-operand-scratch-10-december-2026)
+removes temporary heap operands for constructors of up to eight members and
+shares their dispatch block. Reviewed boundary/ownership tests and 7,192 allocation
+failures pass normally and under sanitizers. Final paired tree medians improve
+1.1%/1.7% for v9/v10 and arrays improve 7.9%/3.3%. All 80 observations across the
+initial, follow-up and final series retain correct outputs. Final compiler wall
+medians are +0.1%/-1.2%, with instruction counts +0.5%/+0.1%; the earlier mixed
+compiler results remain visible, so compiler speed is inconclusive. Ordinary-v9
+concerns, performance acceptance and promotion remain held.
+
+The [live call-contract checkpoint](tests/VALIDATION_PROFILE.md#gi789-live-call-contract-sharing-10-december-2026)
+shares immutable nongeneric environments only while callers retain them, with
+charged owner-local weak slots. Reviewed quota, lifetime and failure/retry tests
+pass; existing work limits and value checks remain intact. All 36 measured outputs
+match. Typed tree median time improves 12.0%, with instructions down 12.1%; compiler
+v10 time improves 1.2%, with instructions down 1.8%; arrays are unchanged. Ordinary
+v9 medians worsen 1.4–2.4% with overlapping ranges, so that concern
+remains open. A [separate balanced v9 follow-up](tests/VALIDATION_PROFILE.md#gi789-controlled-v9-follow-up-10-december-2026)
+checks all 48 measured outputs and six warm-ups: tree median improves 2.28%,
+but arrays/compiler worsen 1.43%/1.10%. Pair directions are mixed and ranges
+overlap; instruction medians change by less than 0.1%. This does not establish
+no regression. A fresh typed compiler profile confirms residual call setup and
+value/allocation work. The [lookup experiment and partial layout control](tests/VALIDATION_PROFILE.md#gi789-typed-function-lookup-10-december-2026)
+retain all 64 correct measured outputs. Name-based typed lookup is rejected:
+compiler median time worsens 6.12%, with no demonstrated tree/array benefit.
+The runtime returns to its preceding baseline; useful entry regression tests stay.
+Partial-layout v9 array/compiler medians improve 1.43%/1.05%, so the preceding
+slowdown does not repeat there, but causal attribution and final v9 acceptance
+remain open. This led to the direct-call index work below.
+
+The [verified direct-call index checkpoint](tests/VALIDATION_PROFILE.md#gi789-verified-direct-call-indices-10-december-2026)
+reuses the existing instruction field after verification, with bounds and exact
+pointer checks before callee access. External entry and owner/value checks remain.
+Reviewed cache/re-verification regressions and full native, sanitizer, fault and
+typed execution checks pass. In 48 paired observations, typed compiler median
+time improves 3.76% with instructions down 0.78%; typed trees improve 1.19%,
+and typed arrays are unchanged. V9 compiler median time worsens 6.16% in that
+matrix; a separate six-pair follow-up plus two warm-ups gives effectively
+unchanged time (-0.26%), so the slowdown does not repeat there. Both series
+remain visible and ordinary-v9 acceptance is still open. Retain the candidate
+on the development branch and audit residual typed value-validation/metadata
+work next. Performance acceptance, final full checks and promotion remain held.
+
+The subsequent [schema fast-path experiment](tests/VALIDATION_PROFILE.md#gi789-schema-fast-paths-10-december-2026)
+was rejected. Three shortcuts reduced typed compiler instructions by 1.33%,
+but a warmed 60-launch comparison (12 warm-ups, 48 measured observations)
+showed ordinary-v9 compiler median wall time up 3.97%, slower in all four pairs.
+Typed compiler wall time improved only 0.42%, with mixed paired results.
+The runtime is restored to the preceding direct-call index checkpoint; exact
+work-limit, resolution and allocation-order regression tests are retained.
+The evidence does not establish a cause for the slowdown. Repeated generic
+environment validation during call construction remains a candidate for audit,
+not an implemented optimisation. Acceptance and promotion remain held.
+
+The [call-environment validation experiment](tests/VALIDATION_PROFILE.md#gi789-call-environment-validation-10-december-2026)
+also failed to improve performance and was rejected. Its fixed warmed series
+shows typed compiler median time up 0.90%, slower in all four pairs, with
+instructions up 0.09%. The previous runtime is restored; maximum-arity, public
+validation and allocation-rollback tests are retained. Normal/sanitizer and
+complete typed-execution checks passed for the candidate. The next bounded
+experiment is terminal equality: assembly confirms traversal-stack setup before
+simple comparisons, but its cost and any benefit from separation are unmeasured.
+Exact comparison and allocation behaviour must remain unchanged. Performance
+acceptance and promotion remain held.
+
+The [terminal equality investigation](tests/VALIDATION_PROFILE.md#gi789-terminal-equality-10-december-2026)
+tested two distinct implementations; both were rejected. The first slowed
+compiler medians 7.81% (v9) and 5.90% (v10). The second variant inlined its
+classifier but still worsened medians 5.74% and 4.54%, despite lower instruction
+counts. Separate focused tests showed terminal gains but
+continued deep-equality losses. The runtime is restored; endpoint, mixed-value
+and exact traversal-growth regression tests are retained. Next, characterise
+root kinds, terminal decisions, nested visits and depth/allocation frequencies
+in the retained compiler workloads before another refactor. Diagnostic counts
+will require byte parity and are not performance evidence. Acceptance remains open.
+
+The [compiler equality census](tests/VALIDATION_PROFILE.md#gi789-compiler-equality-census-10-december-2026)
+now supplies that diagnostic evidence. Four runs per probe preserve exact compiler
+bytes and base counts: 170,571,073 calls, 132,466,511 structural roots, at most nine
+live traversal frames and no traversal-growth allocations. The record-name
+refinement accounts for all eligible roots; declaration and module identity
+labels contribute 99.79%. Repeats agree within each format; v9 and v10 use
+different raw label spellings but have the same counts. Counts are main-thread
+events, not timings or source-call attribution. The next bounded experiment is
+a name-mismatch prefilter in the two signature-array lookups, retaining full
+identity checks and last-match behaviour. No product change or speed-up is claimed
+here; performance acceptance and promotion remain held.
+
+The [signature lookup experiments](tests/VALIDATION_PROFILE.md#gi789-signature-lookup-experiments-11-december-2026)
+reject both rewrites. Name-prefilter compiler medians worsen 7.14% (v9) and
+7.31% (v10); reverse indexing fails its separate v9 screen. Original compiler
+source is restored, with 24 lookup regressions retained and all 4,057 focused
+assertions passing. A subsequent entry/return observer identifies 61,101 body
+lookups over 1,655-entry arrays, totalling 101,122,155 full-scan comparison
+opportunities; emission lookup contributes 360,790. Both baseline formats agree
+and preserve exact output bytes. Counts are not timings or proof of shared array
+identity. Next, assess an immutable name-bucket index bound to the exact signature
+set and shared through body contexts, preserving full identity and last-match
+selection while measuring construction and retained memory. No optimisation is
+retained from this checkpoint; acceptance and promotion remain held.
+
+The [shared body-signature index](tests/VALIDATION_PROFILE.md#gi789-shared-body-signature-index-11-december-2026)
+is retained as a development improvement. One immutable index per complete checking
+pass is shared through guards, bodies, effects and derived contexts; lookup keeps
+full identity and last-match behaviour. All eight measured compiler pairs improve:
+v9 medians fall 19.050 to 12.970s (31.92%), and v10 22.455 to 16.765s (25.34%).
+All outputs are byte-identical. The v10/v9 median gap nevertheless grows from
+3.405 to 3.795s (29.26% over indexed v9), and v10 peak RSS median rises 8.84 MiB
+(1.71%, with overlapping ranges). These concerns remain open. Focused suites pass
+4,071, 467 and 14 assertions; the saved v10 fixture passes 32. Candidate v9
+self-compilation and the rebuilt typed writer preserve exact compiler bytes.
+Next, attribute typed work in index construction and repeated lookup before
+another rewrite. Final seed/full validation, broader performance acceptance and
+default-v10 promotion remain held.
+
+The subsequent [schema attribution census](tests/VALIDATION_PROFILE.md#gi789-typed-schema-attribution-11-december-2026)
+finds one index construction and 61,101 lookups, with no collection traversal
+inside the lookup hook intervals. Two repeats per format agree exactly and all
+four compiler outputs match the frozen baseline. The typed workload makes
+126,017,375 schema-resolution calls and 31,106,671 successful handle allocations;
+more than 99% of each occurs outside the selected construction/lookup intervals.
+These are overlapping event counts, not elapsed-cost attribution. Four native
+profiles retain exact outputs but fail their endpoint-coverage gate, so their
+resolver/allocation call chains are exploratory evidence only. A second repeated
+census identifies 3,324,410 allocations (10.69% of the total) within requests
+that could reuse an already-retained call result. This selects a bounded reuse
+trial; it does not predict speed-up. Performance acceptance remains open.
+
+The [retained call-result trial](tests/VALIDATION_PROFILE.md#gi789-retained-call-result-schemas-11-december-2026)
+reuses an existing result handle without new persistent storage, preserving
+ordinary resolution on misses and failed retains. Full normal native-unit and
+native-fault suites pass, including 7,142 injected allocation failures; focused
+sanitizer schema checks also pass. All 20 compiler outputs match exactly. In the
+four paired rounds, v10 median wall time falls 16.635 to 16.520s (0.69%) and retired
+instructions fall 1.00%; wall time improves in three pairs and rises in one.
+V9 wall changes split evenly in direction, with medians 12.750 and 12.725s.
+This is a small development improvement, not a general performance guarantee or
+proof of no v9 regression. V10 median peak RSS falls 0.82% in this series, which
+does not resolve the earlier memory concern. The typed median remains 29.82% above
+v9. Next, quantify repeated resolution during record-member validation and call
+construction before choosing another optimisation. Final seed/full validation,
+wider performance acceptance and default-v10 promotion remain open.
+
+The subsequent [resolver-origin census](tests/VALIDATION_PROFILE.md#gi789-resolver-origin-attribution-11-december-2026)
+finds 27,782,261 remaining handle allocations in the fixed typed compiler workload.
+Record-field resolution accounts for 12,955,799; call-construction parameters and
+results account for 7,435,062. Closed collection-root requests account for
+16,838,227 allocations across all origins (60.61%), including their descendant
+handles. Two diagnostic repeats agree exactly and preserve the frozen compiler
+output. These counts motivate a bounded trial of weak sharing for closed compound
+roots; they are neither live-hit counts nor predicted runtime savings. The trial
+must preserve generic binding and weak-slot cleanup, keep per-handle storage
+unchanged, and demonstrate useful reuse and whole-workload performance before
+retention. Performance acceptance remains open.
+
+The [closed-root sharing trial](tests/VALIDATION_PROFILE.md#gi789-closed-compound-root-sharing-11-december-2026)
+now demonstrates 13,917,409 live hits and 51.04% fewer schema-handle allocations
+on the fixed typed compiler workload. Full normal and sanitizer native suites
+pass. The first ordinary-link timing series improved v10 but slowed v9 and was
+not retained as-is. A separate sharing-plus-schema-last comparison improves
+v10 median wall time from 17.415 to 16.590s (4.74%), with all four pairs faster.
+V9 medians are 13.420 and 13.280s, with mixed pair directions; its median peak
+RSS rises 5.97 MiB (1.14%), which remains an unresolved memory observation.
+This supports provisional development retention, not programme acceptance.
+Typed execution remains 24.92% above v9 in this series. Next, attribute the
+remaining typed execution cost and assess the memory observation; final
+seed/full validation, broader performance acceptance and default-v10 promotion
+remain open. No website or release-publication change is involved.
+
+The [post-sharing investigation](tests/VALIDATION_PROFILE.md#gi789-isolated-core-structural-check-11-december-2026)
+retains four valid interior profiles and two identical work censuses. Scalar
+roots account for 25,956,611 structural checks; only 5,749 eligible child visits
+find a live weak slot. This favoured an isolated scalar trial over broader child
+sharing. That trial is rejected: typed median wall time rises 4.32%, with three
+of four pairs slower and effectively unchanged retired instructions. The
+retained runtime is restored exactly; additional scalar regression tests remain.
+Four separate v9 memory diagnostics observe no main-thread schema owners and
+only small, mixed live-allocator differences at execution return and cleanup.
+They neither explain nor erase the earlier RSS observation. No further runtime
+trial is selected here. Representative workload, memory, worker and final
+programme acceptance remain open; no default-v10 promotion is authorised.
+
+The owner-directed [bounded representative assessment](tests/VALIDATION_PROFILE.md#gi789-bounded-representative-assessment-11-december-2026)
+now completes all 63 cells with exact outputs and expected cache traces. Both
+ordinary runtime arms use the same current indexed v9 compiler; this isolates
+runtime changes rather than comparing different compiler implementations.
+Uncached medians are 13.29s historical, 13.83s current v9 and 17.04s current v10.
+Across uncached, empty-cache and edited builds, current ordinary wall overhead is
+3.5–4.1% and peak-RSS overhead 9.5–13.9%; v10 adds 23–27% wall time over current
+v9 while using 3.9–6.0% less peak RSS. Tree/array typed costs remain visible too.
+Unchanged cached builds measure 40/40/50ms, too coarse for a precise ratio claim.
+Five existing worker correctness selections pass, but the current native task
+owner is single-threaded/cooperative and source adapters expose send/receive,
+not owner creation. Representative worker throughput, latency and scaling remain
+unmeasured. Three repetitions per scenario provide descriptive evidence, not
+statistical confidence or general acceptance. No runtime change or further
+optimisation trial was made; performance acceptance and default promotion remain
+explicit owner decisions.
+
+The [cooperative byte pipeline assessment](tests/VALIDATION_PROFILE.md#gi789-cooperative-byte-pipeline-assessment-11-december-2026)
+now passes all 16 fixed runs and lifecycle/output checks. For the same 256-record
+normalisation workload, median native time is 0.533s serial and 1.105/1.584/1.801s
+with one/two/four cooperative handlers. The 2.07x/2.97x/3.38x ratios are a material
+cost of this current pipeline, not a historical regression or multicore scaling
+result. Peak RSS rises by 0.102–0.180 MiB in this fixture. Runtime code is unchanged.
+The delivery maintainer owns the unresolved cost; the next bounded diagnostic
+will distinguish resumption, task bookkeeping and host observation before any
+fix is selected. Transport attribution, composite performance, per-record latency
+and explicit acceptance remain open. Broad compiler micro-optimisation stays
+stopped and default-v10 promotion remains held.
+
+The [bounded execution-path attribution](tests/VALIDATION_PROFILE.md#gi789-worker-execution-attribution-11-december-2026)
+now passes all 25 separate fixed cells. Median native times are 0.538s direct,
+0.640s resumable, 1.089s for a queue-free worker group, 1.103s full pipeline and
+1.096s with read-only observation disabled. The no-queue group already exhibits
+substantial extra work; observation removal has mixed pair directions. The next
+target is repeated task/group bookkeeping around each instruction, beginning with
+an invariant audit that preserves cancellation, failure and authority boundaries.
+No runtime fix, additive cost allocation or transport attribution is claimed.
+The earlier 16-cell series stays intact and is not pooled with these controls.
+
+The [final bounded scheduler assessment](tests/VALIDATION_PROFILE.md#gi789-final-scheduler-assessment-11-december-2026)
+passes six profiles and all 96 checked batches on the unchanged runtime.
+Instruction-execution ancestry is separated from task-pump self work, but merged
+addresses prevent attributing a substantial cost to the removable preparation
+scan. Independent review supports stopping this search without another state
+counter or runtime trial. The scan guard remains an unselected hypothesis;
+remaining overhead is neither dismissed nor accepted. The delivery maintainer's
+consolidated [decision record](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
+now presents retained gains, unresolved costs and remaining acceptance gates.
+The supported State-poll regression covers same-time READY-count transitions;
+the earlier real-network test label was too broad because the task owner exposes
+no network grant. The [application-completion fixture](docs/roadmap/records/worker-application-completion-acceptance.md)
+now implements eighteen bounded saved-v10 schedules with typed Response/Output/Ack
+records, real completion-ring pressure, cancellation, unknown outcomes, shared
+deadlines and explicit fake-host quiescence. Independent review, focused normal
+and sanitizer checks, a mutation control and canonical make check (1170.5 seconds)
+pass. The [acceptance reconciliation](docs/roadmap/records/worker-composite-acceptance-reconciliation.md)
+adds shared guarded aliases, large-backed source prefixes and State/array-held
+snapshot lifetime checks. Focused normal/sanitizer checks and independent review
+pass, including canonical make check in 1149.5 seconds. The resource-phantom
+eligibility discrepancy is now corrected with bounded stored-parameter analysis,
+regular/expanding recursion coverage and saved-v10 queue round trips. Focused
+normal/sanitizer checks pass; canonical make check passes in 1228 seconds. The typed order-processing
+capacity and pure/serial preflight now passes normal
+and supported sanitizer checks, with exact independent results and retained
+snapshot accounting. Its original 4096-work capacity failure is preserved; the
+reviewed assessment cap is 16384 without changing runtime defaults. Fixed
+cooperative W1/W2/W4 execution and held-lease cancellation now pass normal and
+supported sanitizer checks with exact output and ownership accounting. The original
+four-wait-record resource rejection is preserved; eight reviewed assessment slots
+pass without changing runtime defaults. The [first fixed typed workload series](tests/VALIDATION_PROFILE.md#gi789-typed-order-performance-comparison-11-december-2026)
+now records all twenty cells: native wall medians 10.779ms serial and
+18.637/18.125/21.775ms for W1/W2/W4. Fixture-owner bookkeeping is included.
+The engineering recommendation is to retain the cooperative implementation without another optimisation search. The
+[separate instrumented latency series](tests/VALIDATION_PROFILE.md#gi789-typed-order-latency-observation-12-december-2026)
+now passes all twenty cells, with worker p95 medians of 0.231–0.247 ms. Copy-cost
+attribution remains unresolved; this does not accept the separate ordinary-runtime
+or opt-in v10 compiler regressions.
+The [selected synchronous file backend](docs/roadmap/records/worker-application-completion-acceptance.md#selected-synchronous-file-backend-contract-12-december-2026)
+adds ten real-file schedules alongside eighteen controlled cases. Normal and
+sanitizer checks pass, including conflict preservation, cancellation boundaries,
+readback, finalisation and independently checked stream closure. Two isolated
+mutations are rejected; canonical make check passes in 1173 seconds. Broader durability and
+asynchronous cancellation need separate backend contracts. Overall performance
+disposition and final writer/seed/integration acceptance remain open. The
+[isolated writer transition proof](tests/VALIDATION_PROFILE.md#gi789-isolated-writer-transition-proof-12-december-2026)
+now passes a three-artifact v10 fixed point and source-free application checks;
+production standalone/manifest writer and whole-artifact cache integration now pass
+focused launcher checks with v9- and v10-hosted compilers. Both fixed points and
+v9 seed refresh pass; canonical make check passes in 1158 seconds, including
+repaired indexed/typed watchdog observation. Native typed disassembly now exposes
+verified instructions and schema contracts without executing the program; source
+and saved-artifact routes share the renderer. Focused normal/sanitizer checks and
+canonical make check pass (1207 seconds). The internal typed writer now captures
+nearest source origins without changing artifact bytes. Focused v9/v10-hosted
+checks, both compiler fixed points and canonical make check (1199 seconds) pass;
+the subsequent typed sidecar and locate integration now uses exact replay and
+native inspection with a distinct v10 profile. Both fixed points and the v9/v10
+launcher checks pass; canonical make check passes in 1157 seconds. The full run
+also exposed and now covers anonymous interpolation lexing in the compiler test
+watchdog, without renewing the parser deadline. Focused unmapped timings overlap.
+Hosted integration and broader performance disposition remain pending. Public owner construction and
+multicore execution remain explicit scope decisions. Performance acceptance is still the owner's decision.
+No broad compiler rerun or default-v10 promotion follows from this assessment.
+
+The [READY-root trial](tests/VALIDATION_PROFILE.md#gi789-ready-root-trial-11-december-2026)
+replaces only the worker group's preliminary registered-root scan with an exact
+count. Normal and supported sanitizer native checks pass, as do all 48 fixed
+observations. One/two-handler wall medians improve 3.35%/5.37%; two handlers improve
+in all six pairs with separated ranges, and every worker instruction pair is
+lower. Four-handler wall time and serial remain mixed; serial's median rises
+0.44%, while four-handler RSS rises in five of six pairs. Independent review
+supports retention. Canonical make check passes in 1227.4 seconds, including
+unit, bootstrap, functional, release-smoke and quick-start checks. The
+scheduler cursor, preparation and failure boundaries remain unchanged; broader
+performance acceptance stays open.
+
+The [post-guard attribution check](tests/VALIDATION_PROFILE.md#gi789-post-guard-worker-attribution-11-december-2026)
+passes all 60 fixed observations. Against the original runtime, the retained
+guards reduce queue-free group and W1 pipeline medians by 11.19%/11.24%, with all
+six matched pairs faster in each mode. This confirms the existing change, rather
+than adding another optimisation. Current group/resume time remains 1.492 times;
+pipeline/group is 1.015 times with mixed rounds and cannot be attributed to copies.
+Direct execution is 1.43% slower by median, with mixed pairs; ordinary-runtime
+parity and broader performance acceptance remain open. A source audit records
+3,793,920 payload bytes copied across the fixed byte pipeline, not their duration.
+An exact READY count remains an unmeasured candidate; no runtime change or further
+timing trial is selected by this evidence-only checkpoint.
+
+The [combined scheduling guards](tests/VALIDATION_PROFILE.md#gi789-combined-scheduling-guards-11-december-2026)
+now skip unchanged outcome collection and settlement scans while preserving all
+pump preparation and instruction-level failure checks. All 72 fixed observations
+pass. One/two/four-handler wall medians improve 9.87%/13.84%/17.47% against the
+original runtime, with every matched worker pair faster. The serial control is
+1.43% slower, with four of six pairs slower; that remains unresolved. Worker
+instruction medians fall 11.58–26.52%, while small RSS differences have no assigned
+cause. Independent review and normal/supported sanitizer native suites pass.
+A stale expected package inventory caused the first full-check failure and has
+been corrected. The four stale typed-worker registry test expectations are also corrected and
+reviewed, with 764 focused compiler tests passing. Final canonical make check
+passes in 1,184.3s, including unit, bootstrap, functional, release-smoke and
+quick-start checks. Both guards are retained on the development branch; broader
+concurrency performance acceptance remains open.
+
+The [typed artifact execution contract](docs/roadmap/records/typed-artifact-execution-contract.md)
+proposes internal hidden schema arguments, checked construction/calls/conversion,
+transparent value behaviour and independently retained schema budgets. It defines
+the next coordinated production batch; encoding, version allocation and the proposed
+dual-reader transition still require implementation acceptance. No product change
+or composite source API is delivered by this contract.
+Its reviewed gates include invariant typed State payloads, numeric/key compatibility,
+all-route frame admission and the bootstrap transition; existing untyped v9
+behaviour is not silently redefined.
+
+The following earlier runtime milestones preserve their scope and validation at
+the time. Their then-open gates are superseded by the development checkpoint above;
+they are historical evidence, not the current remaining-work list.
+
+The [schema verification proposal](docs/roadmap/records/worker-schema-verification-boundary.md)
+recommends explicit artifact schemas and runtime concrete nominal identities.
+A regression confirms that distinct checked phantom types can erase to identical
+v9 code. An opt-in checked-body lowerer now demonstrates hidden generic arguments,
+construction, legal widening and generic passage in saved execution for a fixed
+phantom subset. Its ordinary v9 wrappers are not verifier-enforced identities;
+no new artifact format or source API is implemented.
+The native typed-view experiment demonstrates shared immutable storage with separate
+phantom Nat/Int identities, exact admission and retained schema budgets. Its fixed
+fixture is now complemented by compiler-facing execution evidence. Production
+artifact verification and the general generic construction/conversion gate remain open.
+
+The [historical composite payload experiment](tests/experiments/worker_payload/README.md)
+is retired after production v9 removal. Production snapshot, typed conversion,
+worker-source and saved-application tests cover the delivered behaviour. The
+experiment record preserves its original evidence and maps it to those checks.
+
+The next transport design is the [composite payload contract](docs/roadmap/records/composite-worker-payload-contract.md):
+an exact data whitelist, copied snapshots, reservations that survive received
+aliases, and queue-bound type schemas. The native schema/ownership prototype and
+internal typed source adapter now implement that boundary on the development branch;
+the broader compiler transition and integration acceptance remain outstanding.
+
+The [source endpoint adapter](docs/roadmap/records/source-worker-endpoints.md)
+connects compiled handlers to native-owned byte queues, with explicit opaque
+endpoints, typed sends/receives and independently bounded rejection delivery.
+Focused checks, seed refresh and artifact checks pass; full local validation after review corrections passed in 907 seconds. Composite
+transport, sink acknowledgement and crawler acceptance remain outstanding.
+[PR #798](https://github.com/sproates/panackelty/pull/798) merged the adapter into
+`next`; its follow-up accounts for the internal wrapper in the coverage inventory.
+
+The source-handler connection was specified in the
+[source worker capability proposal](docs/roadmap/records/source-worker-capability-contract.md).
+It defines prepared/bound invocation authority, explicit opaque endpoints and
+recoverable typed sends/receives as one implementation batch. The proposal and
+its acceptance cases are recorded; the implementation checkpoint above tracks delivery.
+
+The [context-bound worker admission checkpoint](docs/roadmap/records/contextual-worker-dispatch.md)
+executes compiler-produced async closures as owned worker roots, retaining typed
+catalogue/product contexts through admission. Focused source, saved-bytecode and
+native lifetime checks pass; full local validation passed in 942 seconds. Source queue capabilities,
+composite transport and sink acknowledgement remain outstanding. GI#789 stays open.
+
+The [native invocation-authority slice](docs/roadmap/records/worker-invocation-authority.md)
+binds permissions to a service, worker and invocation generation, with revocation
+before transfer commitment and rejection of old tokens after worker reuse. Focused
+native contracts and full local validation pass (883 seconds). Integration takes
+effect on [PR #795](https://github.com/sproates/panackelty/pull/795)'s merge into
+`next`; its merge record and hosted checks establish the integration result. This is the
+native enforcement layer, not source capability construction or application-record
+dispatch. GI#789 remains in progress.
+
+The [typed byte service development slice](docs/roadmap/records/typed-worker-service-implementation.md)
+adds `Result[Bytes,Str]` delivery and a queue-owning service that enforces
+cross-group cancellation ordering before queue mutations. Focused native tests
+cover producer cancellation with independent sink draining and typed completion
+pressure. Full local validation passed in 885 seconds. Integration takes effect on
+[PR #794](https://github.com/sproates/panackelty/pull/794)'s merge into `next`;
+its merge record and hosted checks establish the integration result. Typed application records,
+invocation authority and sink acknowledgement remain outstanding.
+
+RM#191 / [GI#789](https://github.com/sproates/panackelty/issues/789): the
+[initial native worker/queue implementation](docs/roadmap/records/owned-worker-implementation.md)
+adds supervised fixed workers and bounded byte-message transport, integrated into
+`next` through [PR #791](https://github.com/sproates/panackelty/pull/791).
+It preserves existing task-tree behaviour and has no public source API.
+Full local validation passed in 880 seconds. Typed crawler dispatch, invocation
+authority and combined production acceptance are not delivered. The design remains
+tracked in [PR #790](https://github.com/sproates/panackelty/pull/790), with no
+release allocation or accepted programme contribution implied by this checkpoint.
+
+The next implementation slice adds a bounded native queue wake bridge through
+[PR #793](https://github.com/sproates/panackelty/pull/793). Focused tests cover completion-ring pressure, stale operation
+generations and cancellation without repeating committed transfers. It uses the
+existing experimental Void host-wait protocol; typed payload delivery, invocation
+authority and sink acknowledgement remain outstanding. Full local validation
+passed in 876 seconds. Integration takes effect on that PR's merge into `next`;
+its merge record and hosted checks establish the integration result. The service
+must reconcile every affected bridge before subsequent shared-queue mutation.
 
 The [language ergonomics implementation register](docs/roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example

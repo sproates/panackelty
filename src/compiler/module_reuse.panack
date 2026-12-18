@@ -1,4 +1,5 @@
-pub import project/src/compiler/module_effects::{FunctionEffectFacts}
+pub import project/src/compiler/body_model::{SignatureType, DeclarationIdentity}
+pub import project/src/compiler/module_effects::{FunctionEffectFacts, StateFunctionFacts}
 pub import project/src/bytecode/codec::{EncodedFunction}
 pub import project/src/compiler/module_bodies::{BoundFunctionBody}
 pub import project/src/compiler/module_bindings::{LoadedModule, ModuleIdentity}
@@ -90,4 +91,31 @@ pub record CachedModuleCode {
   identity: ModuleIdentity,
   facts: [FunctionEffectFacts],
   functions: [EncodedFunction]
+}
+
+// The typed writer rebuilds global declarations and resolves its type table in
+// emission order. Only the module checker and the instruction stream are reused.
+pub record TypedModule {
+  owner: ModuleIdentity,
+  key: Bytes,
+  checked: [DeclarationIdentity],
+  state: [StateFunctionFacts]
+}
+
+pub record TypedPart {
+  owner: DeclarationIdentity,
+  name: Str,
+  calls: [DeclarationIdentity],
+  work: Nat,
+  locals: [Str],
+  prefix: Nat,
+  end: Nat,
+  count: Nat,
+  data: Bytes
+}
+
+pub record TypedCode {
+  modules: [TypedModule],
+  types: [SignatureType],
+  parts: [TypedPart]
 }

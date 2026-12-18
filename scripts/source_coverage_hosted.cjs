@@ -78,7 +78,7 @@ function importVerifiedArtifact(source,cache,workspace,log=console.log) {
 }
 function localCache(checkout) {
   return createPlanCache({checkout,directory:path.join(checkout,'build/source-plan-cache'),
-    compiler:regular(path.join(checkout,'bootstrap/compiler-v9.bc')),vm:regular(path.join(checkout,'panack-vm'))});
+    compiler:regular(path.join(checkout,'bootstrap/compiler-v10.bc')),vm:regular(path.join(checkout,'panack-vm'))});
 }
 module.exports={select,artifactName,importVerifiedArtifact};
 if (require.main === module) {

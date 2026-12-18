@@ -2,6 +2,32 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
+The development launcher and direct compiler emit only v10 for standalone
+sources and resolved applications. The launcher rejects a request for v9
+output before touching the destination. The VM accepts only v10 for checking,
+execution and disassembly, including nested programs. Recompile saved v9
+programs from source before using this toolchain.
+The launcher sets `PANACKELTY_VM_PATH` to the absolute VM path. Direct compiler
+calls need that setting to check or disassemble saved programs.
+Library-only checks keep their existing semantic checks.
+
+Whole-artifact lookup checks the v10 header and digest. The typed writer uses its
+own module snapshot. It never reads v9 body, code or source-summary entries.
+Mapped builds regenerate source origins. Locate requires the same writer
+as the original build and checks exact artifact, source and map bytes.
+Typed inspection uses bounded native disassembly over standard input without
+executing the inspected program.
+
+The typed writer now has an internal mapped-artifact entry point. It retains
+bounded instruction-origin ranges while lowering, then produces ordered
+FunctionSources and emitted-name identities without changing artifact bytes.
+Child origins take precedence over enclosing constructs; generated function
+completion is labelled separately. A shared SourceMapView supports v9 and v10
+serialization and lookup, preserving v9 sidecar bytes. typed_source_maps.panack
+checks native listings against the captured dense instruction sequences.
+Coverage joins typed expression ranges and branch positions to the verified
+v10 instruction layout. Ordinary compilation retains no coverage probes.
+
 Value ergonomics reuse existing representations. The parser lowers `??` to a
 match with an internal Option check; the binder preserves the original payload
 type for fallback checking. Direct calls validate callable types before using
@@ -138,7 +164,14 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   Nominal/resource traversal lives in `body_types.panack`; general inference
   remains in `module_bodies.panack`.
 - Body checking has four supporting owners. `body_types.panack` handles signature
-  lookup, compatibility, joins and resource-type traversal. `body_evidence.panack`
+  lookup, compatibility, joins and resource-type traversal. Its `body_signatures`
+  builder pairs an exact ordered signature set with immutable name buckets.
+  The loader and typed preparation each build one index after collecting their
+  complete signature set, then share it through guards, bodies, effects and
+  derived contexts. Lookup compares full declaration identity within a bucket
+  and preserves last-match selection. Standalone array-taking checking APIs
+  build their own index for that call; indexes are not retained in body caches.
+  `body_evidence.panack`
   contains read-only evidence visitors, including traversal into anonymous bodies.
   `body_domains.panack` owns guard conversion and flow-fact reasoning over checked
   values. `body_calls.panack` checks already-bound core calls and constructs their
@@ -235,13 +268,9 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   project descriptors and toolchain bytes; hits skip checking/emission, never
   program execution. Tooling modes remain fresh. See the
   [unchanged-compilation trial](../../docs/history/performance/COMPILER_UNCHANGED_REUSE_TRIAL.md).
-- `module_cache.panack` persists encoded functions and compact effect facts for
-  incremental builds, with conservative transitive keys and atomic publication.
-  `body_cache_codec.panack` uses separate bounded formats for code records and
-  the retained checked-body comparison/fallback. The code reader validates exact
-  function ownership/names and canonical encoded bytes. The body reader retains
-  shared-type/depth/expansion bounds. Invalid entries fall back to fresh work.
-  The VM format is unchanged. See
+- `module_cache.panack` stores one bounded typed snapshot per application.
+  Transitive input keys determine reuse. The compiler verifies replayed bytes
+  before publication and rebuilds incompatible entries. See
   [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md).
 - `module_emission.panack` lowers fully identity-checked bodies and canonical
   function/type/variant identities to deterministic private names. Entry `main`
@@ -501,25 +530,14 @@ Run `node --test tests/source_coverage/manifest.test.cjs tests/source_coverage/p
 before integration. These quick inventory/policy checks are separate from
 `make check`; passing the full product suite does not establish manifest completeness.
 
-`module_effects.panack` exposes compact plain-mode effect facts used by the
-encoded-function cache. Ordered call/await checks and transitive permissions are
-rechecked against current signatures without restoring checked body trees. The
-rich checker remains the explanation/source-map path and differential oracle.
-See the [cache trial](../../docs/history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026).
-
 Standalone incremental commands can validate a successful source-input ledger
 before invoking the loader. `compilation_cache.panack` rereads bounded source and
 toolchain bytes and verifies the existing whole-artifact key; a miss returns to
 normal loading. Package confinement and rich tooling retain their current paths.
 See [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
 
-After a standalone input-key miss, `module_summaries.panack` supplies declaration
-projections for exact unchanged sources. `module_cache.panack` validates and stores
-their private bounded encoding. The loader marks missing bodies explicitly, retains
-loader diagnostics and implicit validation imports, and restores complete parsing
-before checking any module without reusable compiled code. Error fallback restarts
-full discovery. Package and rich-tooling entry points keep full loading. See the
-[summary contract](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-declaration-summary-reuse).
+After a standalone input-key miss, the loader reads complete sources before
+the compiler selects reusable modules.
 
 The async stdlib module paths use the existing logical-import hierarchy. The
 parser allows the reserved `async` token as a path segment. Closed primitive
@@ -546,6 +564,12 @@ rules, including generic collections, State, closures, HTTP/TCP callbacks and
 nested execution. They never enter the fixed-signature body checker. The three
 virtual call/map/reduce operations have no VM registry row and remain compiler
 instructions. Lowered method and transport aliases keep their existing visibility.
+
+When adding a declaration to `value_native_specialisations`, include its
+compiler name in `value_native_candidate`. This filter skips building the
+value declarations for unrelated names. The declaration still determines
+the result. The native contract suite checks that every specialised name
+returns the complete declared record.
 
 `native_registry.panack` validates these trusted declarations and emits the C
 registry include for all 209 operations. The original row order is preserved

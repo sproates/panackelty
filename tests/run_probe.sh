@@ -17,7 +17,7 @@ else
     shift
 fi
 vm=${PANACK_PROBE_VM:-./panack-vm}
-seed=${PANACK_PROBE_SEED:-bootstrap/compiler-v9.bc}
+seed=${PANACK_PROBE_SEED:-bootstrap/compiler-v10.bc}
 cache=${PANACK_PROBE_CACHE:-build/probes}
 stdlib=${PANACKELTY_STDLIB_PATH:-src/stdlib}
 export PANACKELTY_STDLIB_PATH="$stdlib"
@@ -55,7 +55,7 @@ fi
 fingerprint() {
     # Include names as well as bytes: additions, deletions, restored timestamps,
     # checkout relocation and different instrumented VMs must invalidate reuse.
-    { pwd -P; printf '%s\n' "$source" "$stdlib" "$probe_root"; } > "$work/inputs"
+    { pwd -P; printf '%s\n' "$source" "$stdlib" "$probe_root" "v10"; } > "$work/inputs"
     hash "$0" tests/probe_dependencies.awk tests/profile_command.sh \
         "$vm" "$seed" "$source" >> "$work/inputs"
     if ! awk -v cwd="$(pwd -P)" -v source="$source" \
@@ -138,7 +138,7 @@ if [ "$valid" = false ]; then
     cmp "$work/expected" "$work/stdout"
     if [ "$incremental" = true ] && [ "${PANACKELTY_COMPILE_CACHE_TRACE:-}" = 1 ]; then
         # Accept only the requested cache trace; other diagnostics still fail.
-        sed -E '/^compile cache: (disabled|miss|hit|source inputs hit|stored|not stored|not stored: inputs changed or reuse limit exceeded|(code )?module hits [0-9]+|source summary hits [0-9]+)$/d' "$work/stderr" > "$work/diagnostics"
+        sed -E '/^compile cache: (disabled|miss|hit|source inputs hit|stored|not stored|not stored: inputs changed or reuse limit exceeded|typed (module|function) hits [0-9]+)$/d' "$work/stderr" > "$work/diagnostics"
         cat "$work/stderr" >&2
         mv "$work/diagnostics" "$work/stderr"
     fi

@@ -1,0 +1,9 @@
+record Private { stamp: Nat }
+
+pub opaque record Box[T] { value: T, hidden: Private }
+
+pub pure make[T](value: T): Box[T] { Box(value, Private(7)) }
+
+impl[T] Box[T] {
+  pub pure read(): T { self.value }
+}

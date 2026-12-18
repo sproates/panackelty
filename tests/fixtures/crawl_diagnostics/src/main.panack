@@ -1,0 +1,29 @@
+import crawl/report as reports
+import "diagnostics.panack" as diagnostics
+import stdlib/testing as testing
+import stdlib/host as host
+
+main(): Unit {
+  empty = reports.Delivery(0,0,0,0,0)
+  failed <- reports.terminal(reports.HandlerOutcome.Failed("missing name"),reports.StopReason.HandlerFailure(),empty,reports.SinkOutcome.Finalised()) or problem { host.exit(1); return () }
+  trapped <- reports.terminal(reports.HandlerOutcome.Trapped("trap detail"),reports.StopReason.LimitReached(),empty,reports.SinkOutcome.Finalised()) or problem { host.exit(1); return () }
+  cancelled <- reports.terminal(reports.HandlerOutcome.Cancelled(),reports.StopReason.Deadline(),empty,reports.SinkOutcome.Finalised()) or problem { host.exit(1); return () }
+  delivery <- reports.terminal(reports.HandlerOutcome.Completed(),reports.StopReason.SinkFailure(),reports.Delivery(6,1,1,1,3),reports.SinkOutcome.Finalised()) or problem { host.exit(1); return () }
+  schedule = reports.terminal_schedule([failed,trapped,cancelled,delivery],4,Some("admission limit"),false,reports.SinkOutcome.FinalisationFailed("disk full"))
+  expected = ["scheduler: admission limit","scheduler: frontier not drained","sink finalisation: disk full",
+    "page 1 failed: missing name","page 1 stop: handler failure","page 2 trapped: trap detail","page 2 stop: limit reached",
+    "page 3 cancelled","page 3 stop: deadline","page 4 stop: sink failure","page 4 delivery: acknowledged=1 rejected=1 failed=1 unknown=3"]
+  success = reports.terminal_schedule([],0,None(),true,reports.SinkOutcome.Finalised())
+  unfinished = reports.terminal_schedule([],0,None(),true,reports.SinkOutcome.Unfinished())
+page_sink <- reports.terminal(reports.HandlerOutcome.Completed(),reports.StopReason.NoneRequested(),empty,reports.SinkOutcome.FinalisationFailed("flush failed")) or problem { host.exit(1); return () }
+page_open <- reports.terminal(reports.HandlerOutcome.Completed(),reports.StopReason.NoneRequested(),empty,reports.SinkOutcome.Unfinished()) or problem { host.exit(1); return () }
+page_sinks = reports.terminal_schedule([page_sink,page_open],2,None(),true,reports.SinkOutcome.Finalised())
+cases = [
+  testing.expect("page sink states",diagnostics.failure_details(page_sinks)==["page 1 sink finalisation: flush failed","page 2 sink finalisation: unfinished"],"missing page sink state"),
+    testing.expect("all report failure categories",diagnostics.failure_details(schedule)==expected,"report details differ"),
+    testing.expect("successful schedule quiet",diagnostics.failure_details(success)==[],"unexpected diagnostics"),
+    testing.expect("unfinished sink",diagnostics.failure_details(unfinished)==["sink finalisation: unfinished"],"missing finalisation state")
+  ]
+  if testing.report(cases)>0 { host.exit(1) }
+  ()
+}

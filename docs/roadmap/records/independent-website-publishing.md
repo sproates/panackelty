@@ -83,6 +83,62 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- Owner requirement, 18 December 2026: HTML and crawler documentation must match
+  the existing stdlib/HTTP quality bar in both the repository and website. The
+  [audited documentation delivery plan](html-crawl-documentation.md) defines
+  complete reference entries, public-surface coverage, worked playbooks, checked
+  examples, source/snapshot consistency and phone/desktop preview acceptance.
+  Core RM#191 / GI#789 owns source-content completion; the website maintainer
+  owns rendering, navigation and publication through the
+  [website roadmap](https://github.com/sproates/panackelty-website/blob/main/ROADMAP.md).
+  Prepare content before release; publish only with the owner-selected release
+  and normal website approval. Existing HTML/crawl bullets below are detailed
+  content inputs to this delivery, not substitutes for a full user reference.
+
+- Pending the release containing the crawl package: the website maintainer should
+  document [registered immutable route captures](crawl-route-captures.md), shared
+  capture/context byte accounting, rejected capability captures and the catalogue
+  selector example. Publish with the matching package release, not alpha.16; the
+  core delivery owner retains this handover. No article changes are authorised.
+
+- Pending the release containing HTML: the website maintainer should document
+  the local `panackelty.html` dependency, `html/document` import and installed
+  package location, using the [package acceptance record](html-package.md).
+  Published alpha.16 does not contain this package. Publish only with the
+  matching release; no current article edit or deployment is authorised here.
+
+- Pending HTML package/release acceptance: the website maintainer should include
+  `html.identifier` and the [dynamic-ID extraction example](../../../examples/html/extract_by_id/README.md)
+  in the HTML reference. Explain literal-name interpolation, empty/NUL errors,
+  byte limits and supported CSS identifier syntax. The
+  [implementation record](html-identifier-implementation.md) owns the core evidence.
+  This does not authorise website publication or changes to existing articles.
+
+- Pending package/release acceptance: the website maintainer should document the
+  opaque HTML facade, scoped selectors, template fragments and complete product
+  extraction workflow. Use the [checkout API](../../reference/html.md) and
+  [delivery evidence](html-public-handles.md), including retained-tree ownership
+  and recovered-page limits. Publish only with the corresponding released package;
+  this entry does not authorise website or article changes.
+
+- **Opaque records, 17 December 2026.** After release allocation and acceptance,
+  the website maintainer should document `pub opaque record`, owner-only
+  construction and fields, and redacted display in the versioned language
+  reference. The [implementation record](opaque-record-implementation.md) tracks
+  core delivery. Public HTML examples additionally depend on the planned facade
+  and package. This is promotion pending; the core delivery owner retains the
+  handover until accepted by the website maintainer. No publication or article
+  changes are authorised here.
+
+- **JSON standard library, 15 December 2026.** After release allocation and
+  acceptance, the website maintainer should add the [JSON reference](../../reference/json.md)
+  to the versioned standard-library index, with exact numeric semantics,
+  duplicate-key policy, Unicode rules, limits and a complete example. The
+  [delivery record](json-stdlib-parsing.md) tracks prerequisites. This is promotion
+  pending for a new API, not a defect in the site’s existing release claims.
+  The core delivery owner retains the handover until the website maintainer
+  takes it up. No article edit or publication is authorised here.
+
 - **Language ergonomics, 3 December 2026.** The [implementation register](language-ergonomics-implementation.md)
   tracks Result/control flow, lazy Option defaults, contextual records, direct
   and named calls, destructuring, interpolation, multiline text and local updates.

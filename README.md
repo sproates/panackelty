@@ -38,6 +38,11 @@ is also the name of this project's command-line tool.
 
 <!-- validation:positioning-copy-end -->
 
+Development builds on `next` include the [HTML package](packages/html/README.md)
+for bounded parsing, selectors and extraction. Applications import its public
+`html/document` export through a manifest dependency. It is not part of the
+published alpha.16 release.
+
 ## Alpha.16
 
 Alpha.16 adds anonymous functions and immutable retained

@@ -1,0 +1,581 @@
+// Pure JSON parsing and encoding. Numeric values are exact; object order is retained.
+pub enum Value {
+  Null,
+  Boolean(Bool),
+  Number(Rat),
+  String(Str),
+  Array([Value]),
+  Object([Member])
+}
+
+pub record Member { name: Str, value: Value }
+
+pub enum ErrorKind {
+  Syntax, DuplicateKey, InputLimit, NestingLimit, ValueLimit,
+  StringLimit, NumberLimit, InvalidOptions, OutputLimit, NonFiniteDecimal
+}
+
+pub record JsonError { kind: ErrorKind, offset: Nat, detail: Str }
+
+impl JsonError {
+  pub pure render(): Str { "JSON at byte ${self.offset}: ${self.detail}" }
+}
+
+pub record Options {
+  input_bytes: Nat,
+  depth: Nat,
+  values: Nat,
+  string_bytes: Nat,
+  number_digits: Nat,
+  exponent: Nat
+}
+
+pub pure defaults(): Options { Options(1048576, 64, 65536, 1048576, 4096, 4096) }
+
+record Parsed { value: Value, end: Nat, nodes: Nat }
+
+record TextPart { value: Str, end: Nat }
+
+record HexPart { value: Nat, end: Nat }
+
+record Digits { value: Nat, end: Nat, count: Nat }
+
+record TextPiece { text: Str, size: Nat }
+
+record TextBuilder { slots: [TextPiece], size: Nat }
+
+// Binary carry bounds retained pieces and avoids copying the whole prefix for
+// every escape. Ordinary text is copied as a complete UTF-8 segment.
+pure append_text(builder: TextBuilder, text: Str, size: Nat, offset: Nat,
+  options: Options): Result[TextBuilder, JsonError] {
+  if builder.size + size > options.string_bytes {
+    return Error(JsonError(StringLimit(), offset, "decoded string byte limit"))
+  }
+  if size == 0 { return Ok(builder) }
+  mut carry = TextPiece(text, size)
+  mut slots: [TextPiece] = []
+  for previous in builder.slots {
+    if carry.size == 0 { slots = slots.append(previous) }
+    else if previous.size == 0 {
+      slots = slots.append(carry)
+      carry = TextPiece("", 0)
+    } else {
+      carry = TextPiece(previous.text + carry.text, previous.size + carry.size)
+      slots = slots.append(TextPiece("", 0))
+    }
+  }
+  if carry.size > 0 { slots = slots.append(carry) }
+  Ok(TextBuilder(slots, builder.size + size))
+}
+
+pure finish_text(builder: TextBuilder): Str {
+  mut text = ""
+  mut index = builder.slots.len()
+  while index > 0 {
+    index = index - 1
+    text += builder.slots[index].text
+  }
+  text
+}
+
+pure bad(offset: Nat, detail: Str): JsonError { JsonError(Syntax(), offset, detail) }
+
+pure at(data: Bytes, index: Nat): Nat {
+  if index < data.length() { data.at(index) } else { 256 }
+}
+
+pure digit(value: Nat): Bool { value >= 48 && value <= 57 }
+
+pure skip_space(data: Bytes, start: Nat): Nat {
+  mut index = start
+  while index < data.length() {
+    value = data.at(index)
+    if value != 32 && value != 9 && value != 10 && value != 13 { break }
+    index += 1
+  }
+  index
+}
+
+pure hex_quad(data: Bytes, start: Nat): Result[HexPart, JsonError] {
+  mut value: Nat = 0
+  for index in start..start + 4 {
+    byte = at(data, index)
+    if byte == 256 { return Error(bad(index, "unfinished Unicode escape")) }
+    part = if byte >= 48 && byte <= 57 { byte - 48 }
+      else if byte >= 65 && byte <= 70 { byte - 55 }
+      else if byte >= 97 && byte <= 102 { byte - 87 }
+      else { 16 }
+    if part == 16 { return Error(bad(index, "invalid Unicode escape")) }
+    value = value * 16 + part
+  }
+  Ok(HexPart(value, start + 4))
+}
+
+pure append_scalar(output: Bytes, value: Nat): Bytes {
+  if value < 128 { output.push(value) }
+  else if value < 2048 {
+    output.push(192 + value.divide(64)).push(128 + value % 64)
+  } else if value < 65536 {
+    output.push(224 + value.divide(4096)).push(128 + value.divide(64) % 64)
+      .push(128 + value % 64)
+  } else {
+    output.push(240 + value.divide(262144)).push(128 + value.divide(4096) % 64)
+      .push(128 + value.divide(64) % 64).push(128 + value % 64)
+  }
+}
+
+pure read_string(data: Bytes, start: Nat, options: Options): Result[TextPart, JsonError] {
+  if at(data, start) != 34 { return Error(bad(start, "expected string")) }
+  mut index = start + 1
+  mut builder = TextBuilder([], 0)
+  while index < data.length() {
+    byte = data.at(index)
+    if byte == 34 { return Ok(TextPart(finish_text(builder), index + 1)) }
+    if byte < 32 { return Error(bad(index, "unescaped control character")) }
+    if byte != 92 {
+      begin = index
+      while index < data.length() {
+        next = data.at(index)
+        if next == 34 || next == 92 || next < 32 { break }
+        index += 1
+      }
+      size = (index / 1 - begin).nat()
+      if builder.size + size > options.string_bytes {
+        return Error(JsonError(StringLimit(), index, "decoded string byte limit"))
+      }
+      text = data.slice(begin, index).decode_utf8()
+      if builder.size == 0 && at(data, index) == 34 {
+        return Ok(TextPart(text, index + 1))
+      }
+      updated <- append_text(builder, text, size, index, options)
+      builder = updated
+    } else {
+      escape_start = index
+      escaped = at(data, index + 1)
+      if escaped == 256 { return Error(bad(data.length(), "unfinished string escape")) }
+      mut output = bytes()
+      if escaped == 34 || escaped == 92 || escaped == 47 {
+        output = output.push(escaped)
+        index += 2
+      } else if escaped == 98 || escaped == 102 || escaped == 110 ||
+        escaped == 114 || escaped == 116 {
+        value = if escaped == 98 { 8 } else if escaped == 102 { 12 }
+          else if escaped == 110 { 10 } else if escaped == 114 { 13 } else { 9 }
+        output = output.push(value)
+        index += 2
+      } else if escaped == 117 {
+        first <- hex_quad(data, index + 2)
+        index = first.end
+        mut scalar = first.value
+        if scalar >= 55296 && scalar <= 56319 {
+          if at(data, index) == 256 || (at(data, index) == 92 && at(data, index + 1) == 256) {
+            return Error(bad(data.length(), "unfinished surrogate pair"))
+          }
+          if at(data, index) != 92 || at(data, index + 1) != 117 {
+            return Error(bad(escape_start, "unpaired high surrogate"))
+          }
+          second <- hex_quad(data, index + 2)
+          if second.value < 56320 || second.value > 57343 {
+            return Error(bad(index, "invalid low surrogate"))
+          }
+          high = (scalar / 1 - 55296).nat()
+          low = (second.value / 1 - 56320).nat()
+          scalar = 65536 + high * 1024 + low
+          index = second.end
+        } else if scalar >= 56320 && scalar <= 57343 {
+          return Error(bad(escape_start, "unpaired low surrogate"))
+        }
+        output = append_scalar(output, scalar)
+      } else { return Error(bad(index, "invalid or unfinished string escape")) }
+      if builder.size == 0 && at(data, index) == 34 {
+        if output.length() > options.string_bytes {
+          return Error(JsonError(StringLimit(), index, "decoded string byte limit"))
+        }
+        return Ok(TextPart(output.decode_utf8(), index + 1))
+      }
+      updated <- append_text(builder, output.decode_utf8(), output.length(), index, options)
+      builder = updated
+    }
+  }
+  Error(bad(data.length(), "unfinished string"))
+}
+
+pure read_digits(data: Bytes, start: Nat, initial: Nat, count: Nat,
+  options: Options): Result[Digits, JsonError] {
+  mut index = start
+  mut value = initial
+  mut size = count
+  while index < data.length() {
+    byte = data.at(index)
+    if byte >= 48 && byte <= 57 {
+      if size >= options.number_digits {
+        return Error(JsonError(NumberLimit(), index, "number digit limit"))
+      }
+      value = value * 10 + (byte - 48)
+      size += 1
+      index += 1
+    } else { break }
+  }
+  Ok(Digits(value, index, size))
+}
+
+pure power_ten(exponent: Nat): Nat {
+  mut result: Nat = 1
+  mut factor: Nat = 10
+  mut remaining = exponent
+  while remaining > 0 {
+    if remaining % 2 == 1 { result *= factor }
+    remaining = remaining.divide(2)
+    if remaining > 0 { factor *= factor }
+  }
+  result
+}
+
+pure read_number(data: Bytes, start: Nat, options: Options): Result[Parsed, JsonError] {
+  negative = at(data, start) == 45
+  begin = start + if negative { 1 } else { 0 }
+  if !digit(at(data, begin)) { return Error(bad(begin, "expected number digit")) }
+  if at(data, begin) == 48 && digit(at(data, begin + 1)) {
+    return Error(bad(begin + 1, "leading zero in number"))
+  }
+  integer <- read_digits(data, begin, 0, 0, options)
+  mut index = integer.end
+  mut coefficient = integer.value
+  mut fraction: Nat = 0
+  if at(data, index) == 46 {
+    index += 1
+    if !digit(at(data, index)) { return Error(bad(index, "expected fraction digit")) }
+    decimal <- read_digits(data, index, coefficient, integer.count, options)
+    fraction = (decimal.count / 1 - integer.count).nat()
+    coefficient = decimal.value
+    index = decimal.end
+  }
+  mut exponent: Nat = 0
+  mut inverse = false
+  if at(data, index) == 101 || at(data, index) == 69 {
+    index += 1
+    inverse = at(data, index) == 45
+    if inverse || at(data, index) == 43 { index += 1 }
+    if !digit(at(data, index)) { return Error(bad(index, "expected exponent digit")) }
+    while index < data.length() {
+      byte = data.at(index)
+      if byte >= 48 && byte <= 57 {
+        exponent = exponent * 10 + (byte - 48)
+        if exponent > options.exponent {
+          return Error(JsonError(NumberLimit(), index, "number exponent limit"))
+        }
+        index += 1
+      } else { break }
+    }
+  }
+  if coefficient == 0 { return Ok(Parsed(Number(0 / 1), index, 1)) }
+  numerator = coefficient * if inverse { 1 } else { power_ten(exponent) }
+  denominator = power_ten(fraction + if inverse { exponent } else { 0 })
+  value = numerator / denominator
+  Ok(Parsed(Number(if negative { -value } else { value }), index, 1))
+}
+
+pure literal(data: Bytes, start: Nat, text: Str): Bool {
+  expected = text.encode_utf8()
+  if start + expected.length() > data.length() { return false }
+  for index in 0..expected.length() {
+    if data.at(start + index) != expected.at(index) { return false }
+  }
+  true
+}
+
+pure read_array(data: Bytes, start: Nat, depth: Nat, remaining: Nat,
+  options: Options): Result[Parsed, JsonError] {
+  mut index = skip_space(data, start + 1)
+  mut values: [Value] = []
+  mut nodes: Nat = 1
+  if at(data, index) == 93 { return Ok(Parsed(Value.Array(values), index + 1, nodes)) }
+  while true {
+    available = if remaining >= nodes { (remaining / 1 - nodes).nat() } else { 0 }
+    child <- read_value(data, index, depth + 1, available, options)
+    values = values.append(child.value)
+    nodes += child.nodes
+    index = skip_space(data, child.end)
+    if at(data, index) == 93 { return Ok(Parsed(Value.Array(values), index + 1, nodes)) }
+    if at(data, index) != 44 { return Error(bad(index, "expected comma or closing bracket")) }
+    index = skip_space(data, index + 1)
+    if at(data, index) == 93 { return Error(bad(index, "trailing comma in array")) }
+  }
+  Error(bad(index, "unfinished array"))
+}
+
+// Persistent AVL set: bounded tree height keeps duplicate detection logarithmic
+// even for ordered keys. Member order remains in the separate output array.
+enum Keys { NoKeys, Key(Str, Nat, Keys, Keys) }
+
+pure key_height(tree: Keys): Nat {
+  match tree { NoKeys() => 0, Key(name, height, left, right) => height }
+}
+
+pure key_node(name: Str, left: Keys, right: Keys): Keys {
+  a = key_height(left)
+  b = key_height(right)
+  Key(name, 1 + if a > b { a } else { b }, left, right)
+}
+
+pure balance_keys(name: Str, left: Keys, right: Keys): Keys {
+  if key_height(left) > key_height(right) + 1 {
+    Key(lname, height, ll, lr) <- left {
+      if key_height(ll) >= key_height(lr) {
+        return key_node(lname, ll, key_node(name, lr, right))
+      }
+      Key(mname, middle_height, ml, mr) <- lr {
+        return key_node(mname, key_node(lname, ll, ml), key_node(name, mr, right))
+      }
+    }
+  }
+  if key_height(right) > key_height(left) + 1 {
+    Key(rname, height, rl, rr) <- right {
+      if key_height(rr) >= key_height(rl) {
+        return key_node(rname, key_node(name, left, rl), rr)
+      }
+      Key(mname, middle_height, ml, mr) <- rl {
+        return key_node(mname, key_node(name, left, ml), key_node(rname, mr, rr))
+      }
+    }
+  }
+  key_node(name, left, right)
+}
+
+pure insert_key(tree: Keys, name: Str): Result[Keys, Unit] {
+  match tree {
+    NoKeys() => Ok(key_node(name, NoKeys(), NoKeys())),
+    Key(previous, height, left, right) => {
+      if name == previous { return Error(()) }
+      if name < previous {
+        updated <- insert_key(left, name)
+        Ok(balance_keys(previous, updated, right))
+      } else {
+        updated <- insert_key(right, name)
+        Ok(balance_keys(previous, left, updated))
+      }
+    }
+  }
+}
+
+pure read_object(data: Bytes, start: Nat, depth: Nat, remaining: Nat,
+  options: Options): Result[Parsed, JsonError] {
+  mut index = skip_space(data, start + 1)
+  mut members: [Member] = []
+  mut seen = NoKeys()
+  mut nodes: Nat = 1
+  if at(data, index) == 125 { return Ok(Parsed(Object(members), index + 1, nodes)) }
+  while true {
+    key_start = index
+    key <- read_string(data, index, options)
+    updated <- insert_key(seen, key.value) or problem {
+      return Error(JsonError(DuplicateKey(), key_start, "duplicate object key"))
+    }
+    seen = updated
+    index = skip_space(data, key.end)
+    if at(data, index) != 58 { return Error(bad(index, "expected colon after object key")) }
+    available = if remaining >= nodes { (remaining / 1 - nodes).nat() } else { 0 }
+    child <- read_value(data, index + 1, depth + 1, available, options)
+    members = members.append(Member(key.value, child.value))
+    nodes += child.nodes
+    index = skip_space(data, child.end)
+    if at(data, index) == 125 { return Ok(Parsed(Object(members), index + 1, nodes)) }
+    if at(data, index) != 44 { return Error(bad(index, "expected comma or closing brace")) }
+    index = skip_space(data, index + 1)
+    if at(data, index) == 125 { return Error(bad(index, "trailing comma in object")) }
+  }
+  Error(bad(index, "unfinished object"))
+}
+
+pure read_value(data: Bytes, start: Nat, depth: Nat, remaining: Nat,
+  options: Options): Result[Parsed, JsonError] {
+  index = skip_space(data, start)
+  if depth > options.depth { return Error(JsonError(NestingLimit(), index, "nesting limit")) }
+  if remaining == 0 { return Error(JsonError(ValueLimit(), index, "value count limit")) }
+  byte = at(data, index)
+  if byte == 34 {
+    text <- read_string(data, index, options)
+    return Ok(Parsed(String(text.value), text.end, 1))
+  }
+  if byte == 91 { return read_array(data, index, depth, remaining, options) }
+  if byte == 123 { return read_object(data, index, depth, remaining, options) }
+  if byte == 45 || digit(byte) { return read_number(data, index, options) }
+  if literal(data, index, "true") { return Ok(Parsed(Boolean(true), index + 4, 1)) }
+  if literal(data, index, "false") { return Ok(Parsed(Boolean(false), index + 5, 1)) }
+  if literal(data, index, "null") { return Ok(Parsed(Null(), index + 4, 1)) }
+  Error(bad(index, "expected JSON value"))
+}
+
+pub pure parse(source: Str, options: Options = defaults()): Result[Value, JsonError] {
+  if options.input_bytes == 0 || options.values == 0 || options.number_digits == 0 ||
+    options.depth > 128 {
+    return Error(JsonError(InvalidOptions(), 0, "positive input/value/digit limits and depth at most 128 required"))
+  }
+  data = source.encode_utf8()
+  if data.length() > options.input_bytes {
+    return Error(JsonError(InputLimit(), 0, "input byte limit"))
+  }
+  result <- read_value(data, 0, 0, options.values, options)
+  end = skip_space(data, result.end)
+  if end != data.length() { return Error(bad(end, "trailing data after JSON value")) }
+  Ok(result.value)
+}
+
+// Encoding has no source byte offset. Limits apply to compact UTF-8 output.
+pub record EncodeError { kind: ErrorKind, output_offset: Nat, detail: Str }
+impl EncodeError { pub pure render(): Str { "JSON encoding at output byte ${self.output_offset}: ${self.detail}" } }
+pub record EncodeOptions { output_bytes: Nat, depth: Nat, values: Nat, number_digits: Nat }
+pub pure encode_defaults(): EncodeOptions { EncodeOptions(1048576,64,65536,4096) }
+record Encoded { text: TextBuilder, nodes: Nat }
+
+pure encode_piece(builder: TextBuilder, text: Str, options: EncodeOptions): Result[TextBuilder,EncodeError] {
+  result <- append_text(builder,text,text.encode_utf8().length(),0,
+    { ..defaults(), string_bytes: options.output_bytes }) or problem {
+    return Error(EncodeError(ErrorKind.OutputLimit(),builder.size,"output byte limit"))
+  }
+  Ok(result)
+}
+
+pure encode_string(builder: TextBuilder, value: Str, options: EncodeOptions): Result[TextBuilder,EncodeError] {
+  // Every scalar takes at least one output byte. Check before materialising UTF-8.
+  if builder.size + value.len() + 2 > options.output_bytes {
+    return Error(EncodeError(ErrorKind.OutputLimit(),builder.size,"output byte limit"))
+  }
+  opened <- encode_piece(builder,"\"",options)
+  mut output = opened
+  data = value.encode_utf8()
+  digits = "0123456789abcdef"
+  mut begin: Nat = 0
+  mut index: Nat = 0
+  mut run_size: Nat = 0
+  while index < data.length() {
+    code = data.at(index)
+    if code < 32 || code == 34 || code == 92 {
+      if run_size > 0 {
+        ordinary <- encode_piece(output,data.slice(begin,index).decode_utf8(),options)
+        output = ordinary
+      }
+      escaped = if code == 34 { "\\\"" } else if code == 92 { "\\\\" }
+        else { "\\u00" + digits[code.divide(16)] + digits[code % 16] }
+      appended <- encode_piece(output,escaped,options)
+      output = appended
+      begin = index + 1
+      run_size = 0
+    } else {
+      run_size += 1
+      if output.size + run_size + 1 > options.output_bytes {
+        return Error(EncodeError(ErrorKind.OutputLimit(),output.size,"output byte limit"))
+      }
+    }
+    index += 1
+  }
+  if run_size > 0 {
+    ordinary <- encode_piece(output,data.slice(begin,index).decode_utf8(),options)
+    output = ordinary
+  }
+  encode_piece(output,"\"",options)
+}
+
+pure encode_number(value: Rat, offset: Nat, options: EncodeOptions): Result[Str,EncodeError] {
+  // Rat display is canonical numerator/denominator. Rendering this existing
+  // value precedes the digit bound; this is not a bound on its allocation.
+  text = "${value}"
+  if text.len() > options.number_digits + 2 { return Error(EncodeError(ErrorKind.NumberLimit(),offset,"rational component digit limit")) }
+  mut numerator: Nat = 0
+  mut denominator: Nat = 0
+  mut bottom = false
+  mut count: Nat = 0
+  for index in 0..text.len() {
+    character = text[index]
+    if character != "-" && character != "/" { count += 1 }
+  }
+  if count > options.number_digits {
+    return Error(EncodeError(ErrorKind.NumberLimit(),offset,"rational component digit limit"))
+  }
+  for index in 0..text.len() {
+    character = text[index]
+    if character == "/" { bottom = true }
+    else if character != "-" {
+      digit_value = character.parse_nat()
+      if bottom { denominator = denominator * 10 + digit_value }
+      else { numerator = numerator * 10 + digit_value }
+    }
+  }
+  mut factors = denominator
+  while factors % 2 == 0 { factors = factors.divide(2) }
+  while factors % 5 == 0 { factors = factors.divide(5) }
+  if factors != 1 {
+    return Error(EncodeError(ErrorKind.NonFiniteDecimal(),offset,"number has no finite exact decimal representation"))
+  }
+  whole = numerator.divide(denominator)
+  mut output = if value < 0 { "-${whole}" } else { "${whole}" }
+  mut remainder = numerator % denominator
+  mut used = "${whole}".len()
+  if remainder > 0 { output += "." }
+  while remainder > 0 {
+    if used >= options.number_digits {
+      return Error(EncodeError(ErrorKind.NumberLimit(),offset,"decimal digit limit"))
+    }
+    if offset + output.len() >= options.output_bytes { return Error(EncodeError(ErrorKind.OutputLimit(),offset,"output byte limit")) }
+    remainder *= 10
+    next = remainder.divide(denominator)
+    output += "${next}"
+    remainder = remainder % denominator
+    used += 1
+  }
+  Ok(output)
+}
+
+pure encode_value(value: Value, builder: TextBuilder, depth: Nat, remaining: Nat,
+  options: EncodeOptions): Result[Encoded,EncodeError] {
+  if depth > options.depth { return Error(EncodeError(ErrorKind.NestingLimit(),builder.size,"nesting limit")) }
+  if remaining == 0 { return Error(EncodeError(ErrorKind.ValueLimit(),builder.size,"value limit")) }
+  mut output = builder
+  mut nodes: Nat = 1
+  match value {
+    Null() => { literal <- encode_piece(output,"null",options); output = literal },
+    Boolean(flag) => { literal <- encode_piece(output,if flag { "true" } else { "false" },options); output = literal },
+    Number(number) => {
+      rendered <- encode_number(number,output.size,options)
+      numeric <- encode_piece(output,rendered,options); output = numeric
+    },
+    String(text) => { quoted <- encode_string(output,text,options); output = quoted },
+    Value.Array(items) => {
+      opened <- encode_piece(output,"[",options); output = opened
+      for index in 0..items.len() {
+        if index > 0 { comma <- encode_piece(output,",",options); output = comma }
+        child <- encode_value(items[index],output,depth+1,(remaining / 1 - nodes).nat(),options)
+        output = child.text
+        nodes += child.nodes
+      }
+      closed <- encode_piece(output,"]",options); output = closed
+    },
+    Object(members) => {
+      opened <- encode_piece(output,"{",options); output = opened
+      mut seen = NoKeys()
+      for index in 0..members.len() {
+        member = members[index]
+        next_seen <- insert_key(seen,member.name) or problem {
+          return Error(EncodeError(ErrorKind.DuplicateKey(),output.size,"duplicate object key"))
+        }
+        seen = next_seen
+        if index > 0 { comma <- encode_piece(output,",",options); output = comma }
+        key <- encode_string(output,member.name,options); output = key
+        colon <- encode_piece(output,":",options); output = colon
+        child <- encode_value(member.value,output,depth+1,(remaining / 1 - nodes).nat(),options)
+        output = child.text
+        nodes += child.nodes
+      }
+      closed <- encode_piece(output,"}",options); output = closed
+    }
+  }
+  Ok(Encoded(output,nodes))
+}
+
+pub pure encode(value: Value, options: EncodeOptions = encode_defaults()): Result[Str,EncodeError] {
+  if options.depth > 128 || options.values == 0 || options.number_digits == 0 {
+    return Error(EncodeError(ErrorKind.InvalidOptions(),0,"depth must be <= 128; values and number_digits must be positive"))
+  }
+  result <- encode_value(value,TextBuilder([],0),0,options.values,options)
+  Ok(finish_text(result.text))
+}

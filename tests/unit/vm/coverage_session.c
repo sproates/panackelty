@@ -4,6 +4,7 @@
 #endif
 #include "coverage_session.h"
 #include "tasks.h"
+#include "worker_group.h"
 #include "host.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -43,10 +44,65 @@ static void clean(const char *directory)
     }
     assert(!closedir(dir) && !rmdir(directory));
 }
+
+static void failed_callable_admission(void)
+{
+    char work[] = "/tmp/panack-callable-coverage-XXXXXX";
+    assert(mkdtemp(work));
+    char artifact[1024], inventory[1024], directory[1024];
+    snprintf(artifact, sizeof(artifact), "%s/artifact", work);
+    snprintf(inventory, sizeof(inventory), "%s/inventory", work);
+    snprintf(directory, sizeof(directory), "%s/session", work);
+    fixture(artifact, "artifact");
+    fixture(inventory, "inventory");
+    const char *artifacts[] = {artifact}, *inventories[] = {inventory};
+    char *params[] = {"context", "argument"};
+    Instruction code[] = {{.op = OP_LOAD, .name = "context"}, {.op = OP_RETURN}};
+    Function function = {.name = "captured",
+                         .is_async = true,
+                         .params = params,
+                         .param_count = 2,
+                         .ins = code,
+                         .ins_count = 2};
+    Program program = {.count = 1, .functions = &function};
+    VMCoverageRun *root =
+        vm_coverage_session_create(directory, 1, artifacts, inventories, &program);
+    assert(root);
+    VM vm = {
+        .program = &program, .coverage_run = root, .coverage = vm_coverage_run_collector(root)};
+    const char *error;
+    VMWorkerGroup *group = vm_worker_group_create(&vm, 1, 1, &error);
+    assert(group && !error);
+    Value *context = value_data(V_STR, (const uint8_t *)"context", 7);
+    CaptureCheck status;
+    Value *closure = value_closure("captured", &context, 1, &status);
+    assert(context && closure && status == CAPTURE_ALLOWED && context->refs == 2);
+    Value *missing[] = {NULL};
+    /* The capture is retained before the explicit null argument rejects the frame. */
+    assert(!vm_worker_group_add_callable(group, closure, missing, 1, UINT64_MAX, &error).slot);
+    assert(error && !strcmp(error, "VM trap: invalid function argument"));
+    assert(context->refs == 2 && terminal(directory, "0.1") == 2);
+
+    /* Reuse the only slot and retain a distinct, independently closed coverage child. */
+    VMTaskId task = vm_worker_group_add_callable(group, closure, &context, 1, UINT64_MAX, &error);
+    assert(task.slot == 1 && !error);
+    release(closure);
+    assert(context->refs == 3);
+    assert(vm_worker_group_expect_completion(group, task) && vm_worker_group_start(group));
+    assert(vm_worker_group_pump(group, 0, 10) && vm_worker_group_done(group));
+    assert(!vm_worker_group_failed(group) && vm_worker_group_result(group, task) == context);
+    vm_worker_group_destroy(group);
+    assert(context->refs == 1 && terminal(directory, "0.2") == 1);
+    release(context);
+    assert(vm_coverage_run_close(root));
+    clean(directory);
+    clean(work);
+}
 #endif
 void coverage_session_contracts(void)
 {
 #ifndef __wasi__
+    failed_callable_admission();
     char work[] = "/tmp/panack-coverage-session-XXXXXX";
     assert(mkdtemp(work));
     char artifact[1024], inventory[1024], directory[1024];

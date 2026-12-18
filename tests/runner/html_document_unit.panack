@@ -1,0 +1,8 @@
+import project/packages/html/src/document_test as documents
+import stdlib/testing as testing
+import stdlib/host as host
+
+main(): Unit {
+  if testing.report(documents.cases()) > 0 { host.exit(1) }
+  ()
+}

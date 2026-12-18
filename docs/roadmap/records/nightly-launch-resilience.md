@@ -1,0 +1,150 @@
+# Nightly reliability investigation
+
+14 December 2026. The scheduled workflow lives on `main`, resolves `next` once,
+then checks out that immutable source SHA in every validation lane. These are
+failures while validating development source, not failures publishing a release.
+
+## Evidence
+
+Five of the thirteen scheduled runs from 30 November through 13 December failed
+on their first attempt. This is an observed window, not a projected failure rate.
+Manual runs are excluded. GitHub's latest run conclusion can conceal an earlier
+failed attempt, so the comparison uses original-attempt logs.
+
+| Date | Run | First failure |
+| --- | --- | --- |
+| 30 November | [46430984979](https://github.com/sproates/panackelty/actions/runs/46430984979) | macOS runtime: `launch_failed` in a nested CLI test; errno was not yet printed |
+| 1 December | [46744939357](https://github.com/sproates/panackelty/actions/runs/46744939357) | macOS installer rollback download: curl 56, HTTP 500 |
+| 3 December | [47018612825](https://github.com/sproates/panackelty/actions/runs/47018612825) | macOS source conformance: `launch_failed`, errno 1 |
+| 7 December | [47830719450](https://github.com/sproates/panackelty/actions/runs/47830719450) | macOS runtime malformed-artifact test: `launch_failed`, errno 1 |
+| 13 December | [49142371819](https://github.com/sproates/panackelty/actions/runs/49142371819/attempts/1) | macOS source conformance, Euler example compilation: `launch_failed`, errno 1 |
+
+The 13 December run tested `4f46d0f7dafe71ed51d30f337bb3b11326f0636e`.
+Its failed-job rerun passed on the same source. That proves intermittency; it
+does not identify the failed syscall or establish that the runner was at fault.
+The older Ruby isolation failure and manual timeout are separate incidents.
+
+## What is known
+
+The installer made a single HTTPS request for each archive and checksum. A
+transient HTTP 500 therefore failed a complete validation lane even after its
+language tests and earlier installations had passed. Downloads now use curl's
+transient-error retry policy: at most three retries, one-second delays and a
+60-second retry-start budget. Each attempt retains its 300-second timeout;
+the retry budget is **not** a 60-second total wall-clock deadline. Permanent
+responses and checksum failures still fail. Nothing retries the entire installer
+or activates an unverified download.
+
+There is a second transport detail: the original curl error was **56**, rather
+than the usual HTTP-error code 22. A local HTTP/2 TLS fixture reproduced that
+exact response on macOS curl 8.7.1. Adding `--retry 3` to `--fail` still made only
+one request and failed with 56. `--fail-with-body` kept the response in curl's
+HTTP-error classification and successfully retried: two requests, exit zero,
+and only the successful payload in the staged output. However, the hosted
+Ubuntu 22.04 regression then showed that its older curl does not retry that
+`--fail-with-body` response. The final implementation lets curl classify and
+retry HTTP statuses without either failure flag, then explicitly rejects any
+final status other than 200. Transport errors retain their nonzero exit status.
+Error bodies remain in temporary staging and cannot bypass checksum verification
+or activation checks.
+This reproduces a transport mechanism matching the old log; the original
+server-side reason for its HTTP 500 is not available.
+
+The [curl manual](https://curl.se/docs/manpage.html#--retry) describes the
+transient-status policy and the separate per-transfer and retry timers.
+
+The dominant launch failure comes from the child's setup/error pipe. The old
+message retained errno but discarded which syscall failed: process-group setup,
+working-directory change, stream redirection or execution. `EPERM` alone cannot
+distinguish them. The previous Darwin process-group postcondition guard was
+already present in the failed source. Reapplying it is not a fix.
+
+A parent/child `setpgid` race remains a candidate, not a demonstrated cause of
+these runs. Local trials of 30,000 dual-sided and 30,000 child-only assignments
+did not reproduce it. A further 10,000 launches through the actual host
+implementation also passed locally.
+
+[Hosted diagnosis 49360611149](https://github.com/sproates/panackelty/actions/runs/49360611149)
+at `9add89b1be5514494bc58def06754ee28b3f0c38` ran 15,000 launches per platform:
+10,000 native commands and two concurrent batches of 2,500 launcher commands.
+All 30,000 launches passed without retries. macOS recorded eight parent-side
+process-group errors, but no child-side errors or failed launches. Parent errors
+alone are not evidence of this fault: the child also establishes its group.
+These short launches do not reproduce the full compiler/conformance workload.
+
+## Changes and remaining investigation
+
+Published-release acceptance also exposed a new deterministic mismatch after
+the v10 development transition: the shared quick-start transcript displayed
+bytecode 10, while the published alpha.16 archive correctly reports bytecode 9.
+The installation guide now shows the published output and separately notes the
+development format. Candidate archive checks substitute their explicit version
+and v10 banner; published-release checks retain the original transcript exactly.
+This does not restore production v9 support or change release allocation.
+
+The first full-matrix diagnostic run, [49364247409](https://github.com/sproates/panackelty/actions/runs/49364247409),
+then caught a Linux-only test-build defect: `typed_execution.c` used POSIX APIs
+without including `platform.h` before system headers. Strict C11 compilation
+therefore rejected declarations such as `mkdtemp`, `strdup` and `setenv`.
+The test now follows the other host translation units' include convention.
+The bounded Linux integration gate also builds this test binary and runs the
+launch diagnostic contracts, catching these failures before the nightly matrix.
+This adds focused compile/test coverage, not a repeat of the full runtime suite.
+After the completed lanes exposed this defect, the remaining old-revision macOS
+runtime job was stopped to let the corrected
+[nightly run](https://github.com/sproates/panackelty/actions/runs/49365539473) proceed.
+Its final disposition is recorded in the integration PR below.
+
+The child now retains both errno and the failed setup stage in its existing
+error pipe. An opt-in parent-side trace records those fields and PIDs without
+paths, arguments or environment contents. It does not alter `HostError`, captured
+streams or process execution. The isolated validation wrapper enables this trace
+and prints it on failure, including failures inside nested runners. This wrapper
+comes from the tested `next` source, so the existing scheduled workflow picks it
+up without a separate `main` workflow promotion.
+
+The stage is still **unconfirmed** for the historical macOS failures. At the next
+occurrence, use the preserved stage to choose a reproduction: group establishment
+and cancellation ordering for `setpgid`; executable/OS policy evidence for
+`execve`; descriptor or directory setup for the other stages. Keep the original
+run and exact source/image alongside any rerun. Do not retry arbitrary commands,
+ignore `EPERM`, weaken descendant cleanup or mark this launch defect resolved
+because a later run passes.
+
+The diagnostic probe and its manual hosted job remain available for that work.
+No whole-job retries, lower coverage or reduced validation parallelism were added.
+
+## Validation and performance
+
+During integration, the pinned-action smoke check also exposed an artifact
+lookup failure in [49368581887](https://github.com/sproates/panackelty/actions/runs/49368581887).
+Upload finalized successfully, but the immediate download reported the named
+artifact absent. The API subsequently listed both artifacts as present and
+unexpired. The smoke check now retries each artifact read once after three
+seconds. A second failure still fails the job, and exact restored bytes are
+still compared. This is a bounded read retry, not a workflow rerun policy or
+permission to accept missing evidence. Static contracts preserve that boundary.
+
+Focused checks cover injected failures at all six setup stages, missing
+executables, trace privacy, unusable trace destinations and preserved public
+errors. Existing installer tests check the bounded retry arguments and retain
+network, integrity, activation and rollback rejection coverage. Workflow syntax,
+action pins and nightly source-pinning contracts are checked separately.
+
+`tests/installer_retry.test.cjs` runs the actual installer download function
+against a local TLS peer using real curl. It verifies a 500 followed by success,
+one request for a permanent 404, four requests before exhausting repeated 500s,
+and replacement of an error body by the successful payload. It runs locally,
+in the manual hosted diagnostic job and before published-installer acceptance.
+
+Successful launches add no syscalls or logging: the existing child error pipe
+only carries a larger record on failure. Failure tracing is opt-in. Installer
+success adds no requests; only a transient failure can add bounded attempts.
+The stress job is manual and has a 15-minute timeout. Full local `make check`
+passed in 1,184 seconds for the runtime batch, with focused checks for subsequent
+installer, transcript and test-header changes. Published installation, rollback
+and README release acceptance also passed locally. Exact-head integration and
+final nightly results are tracked in
+[PR #824](https://github.com/sproates/panackelty/pull/824). Those checks gate
+integration of the mitigation and diagnostics; they do not close the unresolved
+macOS launch investigation.

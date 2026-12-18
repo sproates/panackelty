@@ -1,0 +1,40 @@
+import stdlib/console/async as console
+
+record CatalogueContext { name: Str }
+record ProductContext { catalogue: Str, reference: Str }
+record Item { kind: Str, key: Str }
+record Route[C] { handler: AsyncFn[C, Result[Item, Str]] }
+
+async catalogue(context: CatalogueContext): Result[Item, Str] {
+  Ok(Item("catalogue", context.name))
+}
+
+async product(context: ProductContext): Result[Item, Str] {
+  Ok(Item("product", context.catalogue + ":" + context.reference))
+}
+
+pure bind[C](route: Route[C], context: C): AsyncFn[Result[Item, Str]] {
+  async (): Result[Item, Str] => await route.handler.call(context)
+}
+
+pure jobs(): [AsyncFn[Result[Item, Str]]] {
+  listing: Route[CatalogueContext] = Route(@catalogue)
+  detail: Route[ProductContext] = Route(@product)
+  [bind(listing, CatalogueContext("food")), bind(detail, ProductContext("drinks", "tea"))]
+}
+
+async main(): Unit {
+  for job in jobs() {
+    match await job.call() {
+      Ok(item) => {
+        written = await console.write_line(item.key)
+        ()
+      },
+      Error(problem) => {
+        written = await console.write_line(problem)
+        ()
+      }
+    }
+  }
+  ()
+}

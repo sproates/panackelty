@@ -68,9 +68,14 @@ main(): Void {
         ["PANACKELTY_BOOTSTRAP_ROOT=.", "PANACK_TEST_RUNNER_REPORT=" + dir + "/absent-transcript"])
       cached_report: ProcessOutput = session_command_env(["coverage-aggregate", "--source", smoke, smoke_inv, "--session", dir + "/cached"],
         ["PANACKELTY_BOOTSTRAP_ROOT=."])
+      // A native exit closes the session with a terminal prefix. Only the
+      // refusal itself ran, so the runner body must have no completed entry.
+      refusal = cached_report.stdout.decode_utf8()
       results = results.append(std_testing.expect("cached transcript cannot invent fresh execution", cached.exit_code == 1 &&
         session_contains(cached.stderr.decode_utf8(), "cached runner transcript cannot establish fresh coverage") &&
-        cached_report.exit_code == 1 && cached_report.stdout == byte_buffer.empty(), "cache bypassed collection"))
+        cached_report.exit_code == 0 &&
+        session_contains(refusal, "\tfunction\tmain\tobserved\t1\t0\n") &&
+        session_contains(refusal, "\tfunction\trunner_test_environment\tobserved\t0\t0\n"), "cache bypassed collection"))
       isolated_source: Str = dir + "/isolated.panack"
       isolated_bc: Str = dir + "/isolated.bc"
       isolated_inv: Str = dir + "/isolated.inv"

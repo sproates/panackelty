@@ -51,6 +51,9 @@ contains .github/workflows/check.yml 'name: Package (${{ matrix.target }})'
 test "$(grep -Fc "if: matrix.suite == 'compiler' && github.event_name == 'pull_request'" .github/workflows/check.yml)" = 5 || fail 'platform compiler experiments must run only on pull requests'
 contains .github/workflows/check.yml 'name: Next Linux smoke'
 contains .github/workflows/check.yml 'timeout-minutes: 5'
+contains .github/workflows/check.yml 'runner: [ubuntu-22.04, ubuntu-24.04]'
+contains .github/workflows/check.yml 'run: bash tests/ci_apt.sh'
+contains .github/workflows/nightly-packages.yml 'sudo bash .nightly-ci/scripts/ci_apt.sh'
 contains .github/workflows/check.yml 'run: make check-no-interpreter CI_SUITE=next-smoke'
 contains .github/workflows/check.yml "needs.changes.outputs.next_integration != 'true' && !cancelled()"
 absent .github/workflows/check.yml 'platform_smoke'
@@ -181,10 +184,10 @@ contains "$work/test-job" 'runs-on: ubuntu-24.04'
 for tool in clang-18 llvm-cov-18 llvm-profdata-18; do
     contains "$work/test-job" "/usr/bin/$tool --version"
 done
-contains "$work/test-job" 'sudo apt-get install --yes libcurl4-openssl-dev'
-contains "$work/source-job" 'sudo apt-get install --yes libcurl4-openssl-dev'
+contains "$work/test-job" 'sudo bash scripts/ci_apt.sh libcurl4-openssl-dev'
+contains "$work/source-job" 'sudo bash scripts/ci_apt.sh libcurl4-openssl-dev'
 for workflow in .github/workflows/nightly-packages.yml .github/workflows/release.yml; do
-    contains "$workflow" 'sudo apt-get install --yes libcurl4-openssl-dev'
+    contains "$workflow" 'ci_apt.sh libcurl4-openssl-dev'
 done
 for text in build/coverage/summary.txt build/coverage/html/ 'VALIDATION_TIMINGS_FILE: ${{ github.workspace }}/validation-timings.tsv' \
     'suite: [compiler, runtime, bootstrap, sanitize-vm, sanitize-oracle, sanitize-runner, coverage]' \

@@ -1,0 +1,2 @@
+pure tcp_exchange(): Nat { 7 }
+main(): Void { print(tcp_exchange()) }

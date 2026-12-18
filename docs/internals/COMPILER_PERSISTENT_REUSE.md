@@ -18,19 +18,33 @@ project, standard-library and dependency trees. Missing, unavailable, damaged
 or incompatible state causes fresh compilation, not a source-program failure.
 Deleting the directory is safe; it only removes potential reuse.
 
-The default incremental path stores independently encoded function records and
-compact effect facts in version-1 code-cache files (`.cache.code`). The older
-version-2 checked-body cache remains available as a comparison/fallback path;
-`PANACKELTY_COMPILE_CODE_CACHE=0` selects it for development measurements.
-These private formats are not VM bytecode-version changes. Incompatible entries
-are ignored and rebuilt. Existing older cache files need not be migrated.
+### Development v10 output
+
+The development launcher emits only v10. Plain compilation first checks for
+a whole artifact. On a miss, the writer can read one private, bounded
+`.cache.typed` snapshot per application. The same dependency keys described
+below decide which modules still match. Setting PANACKELTY_COMPILE_CODE_CACHE=0
+bypasses this layer. Mapped compilation always rebuilds source origins.
+
+The snapshot records checked declarations, the type table, direct calls,
+dependency work and emitted code. The writer reconstructs the current
+signatures, guards, reachable functions and contracts. It rechecks changed
+modules and importers, including their effects. It never grants local State
+permissions from disk. Modules containing anonymous functions are checked
+again to reconstruct closure environments.
+
+Each reused body needs the same emitted name and ordered type prefix.
+The writer interns saved additions against current binders. It sends the
+assembled bytes to the VM for verification without executing them. Missing
+code, incompatible layouts or failed verification cause a fresh build.
+Only a successful build with unchanged inputs can replace the snapshot.
+See the [measurement and recovery cases](../roadmap/records/typed-module-cache.md).
 
 ## What is reused
 
-An exact whole-build match reuses successful bytecode. After edits, unchanged
-modules contribute encoded functions and compact call/await facts. Changed modules
-are checked and compiled normally. Each module file is replaced atomically; only
-rechecked modules are rewritten. Different entry paths have separate module-file
+An exact whole-build match requires a v10 header and matching digest. After
+edits, unchanged modules can supply checked declarations and function bytes.
+The compiler replaces the typed snapshot atomically. Different entry paths have separate module-file
 namespaces. The whole-build shortcut retains one last successful build per cache
 directory. Standalone file commands first check the recorded successful source
 closure against current file contents and toolchain bytes. An exact match returns
@@ -103,6 +117,9 @@ arguments. `compile` still refuses to overwrite its source file.
 
 ## Standalone declaration-summary reuse
 
+This section records the retired v9 implementation. The v10 compiler loads
+complete sources on an input miss and ignores these files.
+
 After an edited-build miss, the previous successful input ledger supplies candidate
 source paths. Each summary is tied to the exact current source bytes, source path
 and compiler/VM bytes. The loader still reads sources, checks paths and symlinks,
@@ -128,9 +145,7 @@ Summary files use a source-path digest in their name. They are written atomicall
 only after successful compilation and a current-source comparison, alongside
 compiled records. Existing input, toolchain and file-size bounds apply. The manual
 hosted-cache envelope recognises these files; automatic CI caching stays disabled.
-No bytecode format or native API changes. Set
-`PANACKELTY_COMPILE_SUMMARY_CACHE=0` for development comparisons; normal
-non-incremental compilation is unaffected. See the
+See the
 [complete-build measurements](../history/performance/COMPILER_EDIT_PROFILE.md#module-summary-integration-8-november-2026).
 
 ## Implementation
@@ -141,6 +156,14 @@ format markers. It is generated from `scripts/body_cache_schema.json` and bounde
 support routines using `scripts/generate_body_cache_codec.cjs`; generation is a
 development operation, not a runtime dependency. Schema changes require regenerating
 and testing round trips and malformed inputs.
+
+The body, code and summary decoders build a shared `CacheTexts`
+record after reading the string table. Each new reader carries
+that record as its offset changes. The typed VM checks the array
+when the record is built and can then use the record's type
+identity. String and source location lookups still check indices
+against the table length. The record only exists in memory.
+The persisted layout and cache keys follow the same rules as before.
 
 Code-cache hits require complete, unique function identities/names for the current
 module and checked fact status. Each encoded function is parsed with the bounded

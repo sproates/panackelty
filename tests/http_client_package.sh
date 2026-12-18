@@ -392,7 +392,7 @@ case "$selected_case" in
     for mode in source bytecode; do
         rm -f "$work/dns-started" "$work/dns-finished" "$work/dns-failure"
         if [ "$mode" = source ]; then
-            set -- run "$(pwd -P)/bootstrap/compiler-v9.bc" run --resolved-project "$work/resolved.json"
+            set -- run "$(pwd -P)/bootstrap/compiler-v10.bc" run --resolved-project "$work/resolved.json"
         else
             set -- run "$work/client.bc"
         fi
@@ -402,7 +402,7 @@ case "$selected_case" in
                 PANACK_HTTP_DNS_DELAY_FINISHED="$work/dns-finished" \
                 PANACK_HTTP_DNS_FAILURE="$work/dns-failure" \
                 PANACKELTY_BOOTSTRAP_ROOT="$(pwd -P)" PANACKELTY_STDLIB_PATH="$(pwd -P)/src/stdlib" \
-                PANACKELTY_VERSION="$version" PANACKELTY_COMPILER_PATH="$(pwd -P)/bootstrap/compiler-v9.bc" \
+                PANACKELTY_VERSION="$version" PANACKELTY_COMPILER_PATH="$(pwd -P)/bootstrap/compiler-v10.bc" \
                 ./panack-vm "$@"
         else
             LD_PRELOAD="$preload_path" \
@@ -410,7 +410,7 @@ case "$selected_case" in
                 PANACK_HTTP_DNS_DELAY_FINISHED="$work/dns-finished" \
                 PANACK_HTTP_DNS_FAILURE="$work/dns-failure" \
                 PANACKELTY_BOOTSTRAP_ROOT="$(pwd -P)" PANACKELTY_STDLIB_PATH="$(pwd -P)/src/stdlib" \
-                PANACKELTY_VERSION="$version" PANACKELTY_COMPILER_PATH="$(pwd -P)/bootstrap/compiler-v9.bc" \
+                PANACKELTY_VERSION="$version" PANACKELTY_COMPILER_PATH="$(pwd -P)/bootstrap/compiler-v10.bc" \
                 ./panack-vm "$@"
         fi
         if [ "$selected_case" = dns-late ]; then

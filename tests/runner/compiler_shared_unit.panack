@@ -1,4 +1,3 @@
-import project/tests/runner/compiler_suites/contracts as contracts
 import project/tests/runner/compiler_suites/checker as checker
 import project/tests/runner/compiler_suites/module_bindings as module_bindings
 import project/tests/runner/compiler_suites/loader_confinement as loader_confinement
@@ -16,9 +15,7 @@ main(): Void {
     Some(value) => value,
     None() => ""
   }
-  if selected == "compiler_contracts_unit" {
-    contracts.run_suite()
-  } else if selected == "compiler_checker_unit" {
+  if selected == "compiler_checker_unit" {
     checker.run_suite()
   } else if selected == "compiler_module_bindings_unit" {
     module_bindings.run_suite()

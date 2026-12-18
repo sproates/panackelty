@@ -40,7 +40,7 @@ pub pure builtin_owner_arity(name: Str): Option[Nat] {
   else if name == "Map" || name == "HttpServerState" || name == "HttpConnectionState" { Some(2) }
   else if name == "Nat" || name == "Int" || name == "Dec" || name == "Rat" ||
       name == "Bool" || name == "Unit" || name == "Str" || name == "Bytes" ||
-      name == "Path" || name == "Duration" || name == "Instant" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "DirectoryStage" { Some(0) }
+      name == "Path" || name == "Duration" || name == "Instant" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "WorkerEndpoint" || name == "DirectoryStage" { Some(0) }
   else { None() }
 }
 
@@ -78,7 +78,8 @@ pub record ModuleDeclarationBinding {
   is_public: Bool,
   span: SourceSpan,
   method: Option[OwnedMethodIdentity],
-  intrinsic: Option[OwnedIntrinsic]
+  intrinsic: Option[OwnedIntrinsic],
+  is_opaque: Bool
 }
 
 pub record ModuleImportBinding {
@@ -148,7 +149,7 @@ pure module_declaration_binding(
     None() => None(),
     Some(value) => Some(OwnedMethodIdentity(method_owner_identity(identity, value.owner), value.name))
   }
-  ModuleDeclarationBinding(DeclarationIdentity(identity, name), kind, syntax.is_public, syntax.span, method, None())
+  ModuleDeclarationBinding(DeclarationIdentity(identity, name), kind, syntax.is_public, syntax.span, method, None(), syntax.is_opaque)
 }
 
 pub pure collect_module_bindings(identity: ModuleIdentity, parsed: ParsedModule): ModuleBindings {
@@ -199,7 +200,7 @@ pub pure collect_module_bindings(identity: ModuleIdentity, parsed: ParsedModule)
         DeclarationIdentity(identity, "$intrinsic$" + intrinsic.owner + "$" + intrinsic.name),
         ModuleFunction(), true, SourceSpan(position, position),
         Some(OwnedMethodIdentity(BuiltinMethodOwner(intrinsic.owner), intrinsic.name)),
-        Some(intrinsic.id)))
+        Some(intrinsic.id), false))
     }
   }
   mut methods: Map[Str, Map[Str, ModuleDeclarationBinding]] = map()
@@ -228,7 +229,7 @@ pub pure module_reserved_binding(name: Str): Bool {
     name == "Str" ||
     name == "Bytes" ||
     name == "Unit" ||
-    name == "HttpServerState" || name == "HttpConnectionState" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "DirectoryStage" ||
+    name == "HttpServerState" || name == "HttpConnectionState" || name == "HttpResponseState" || name == "Sha256Context" || name == "GzipDecoder" || name == "HttpStream" || name == "WorkerEndpoint" || name == "DirectoryStage" ||
     name == "Void" || name == "Path" || name == "Duration" || name == "Instant" ||
     name == "Option" || name == "Result" || name == "Map" || name == "Set" ||
     name == "PureFn" || name == "Fn" || name == "AsyncFn" ||

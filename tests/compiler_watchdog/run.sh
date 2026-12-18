@@ -20,4 +20,4 @@ case "${PANACK_COMPILER_WATCHDOG_PROFILE:-ordinary}" in
     sanitizer) seconds=120 ;;
     *) echo "Unknown compiler watchdog profile: $PANACK_COMPILER_WATCHDOG_PROFILE" >&2; exit 2 ;;
 esac
-exec "$supervisor" "$seconds" "$evidence" "$observer" run "${SEED_COMPILER:-bootstrap/compiler-v9.bc}" "$@"
+exec "$supervisor" "$seconds" "$evidence" "$observer" run "${SEED_COMPILER:-bootstrap/compiler-v10.bc}" "$@"

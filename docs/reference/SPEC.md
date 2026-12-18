@@ -974,6 +974,44 @@ pure next_column(position: SourcePos): Nat {
 }
 ```
 
+### Opaque records
+
+`pub opaque record` exports a nominal type while keeping its fields and implicit
+constructor private to its defining source module:
+
+```panackelty
+pub opaque record Counter { value: Nat }
+
+pub pure counter(value: Nat): Counter { Counter(value) }
+
+impl Counter {
+  pub pure read(): Nat { self.value }
+}
+```
+
+Other modules can name, retain, pass and return `Counter`, and call its public
+methods or factory functions. They cannot construct it directly, access its
+fields, use a contextual literal or record update to construct it, or destructure
+it, including empty destructuring. Aliases and re-exports preserve the defining
+module's identity and do not grant additional access. Functions in that module
+retain normal access; public callable signatures must still expose accessible
+types. Only the hidden field layout may refer to private types.
+
+Generic records support the same modifier. Ordinary `pub record` remains
+transparent. `opaque` is contextual before `record`; it remains usable as an
+ordinary identifier elsewhere. An opaque record must be public; use an ordinary
+private record when its type need not be exported.
+
+Rendering uses `Counter(<opaque>)`, including inside collections and after
+snapshots, without displaying hidden fields or generic arguments. Equality and
+key eligibility retain ordinary record value semantics. Snapshot eligibility
+still considers hidden stored values. Opacity is source encapsulation, not
+encryption, a resource type or a new immutability rule. Saved execution carries
+the representation flag in the v10 schema extension; legacy lowering rejects
+opaque declarations.
+
+### Contextual record literals
+
 A contextual literal uses the expected named record type from an annotation,
 parameter or enclosing field. It does not infer a record identity from field
 names. All required fields must occur exactly once; unknown fields are errors.
@@ -2022,14 +2060,61 @@ specific cause from an ambiguous Git exit status. No machine-readable diagnostic
 mode is introduced. See the [verified examples](../design/PACKAGE_DIAGNOSTIC_EXAMPLES.md).
 
 The tool uses generic native modules `stdlib/filesystem_stage`,
-`stdlib/bounded_filesystem`, `stdlib/gzip` and `stdlib/digest`. Their bounded
-operations return `Result[..., HostError]`; handles belong to one VM invocation,
+`stdlib/bounded_filesystem`, `stdlib/gzip` and `stdlib/digest/sha256`. The filesystem
+and gzip operations return `Result[..., HostError]`; SHA-256 operations return
+`Result[..., Sha256Error]`, retaining the host error in `native`. Handles belong to one VM invocation,
 are never reused during it, and reject use after close. SHA-256 uses OpenSSL EVP,
 gzip uses zlib, and both operate on chunks of at most 64 KiB. Native filesystem
 staging publishes one complete directory atomically. See the
 [adapter contracts](../../src/stdlib/README.md#native-streaming-and-confined-filesystem-adapters-on-next)
 for limits, cleanup and platform restrictions. These modules introduce no
 arbitrary foreign-function interface or new bytecode version.
+
+### Crawl invocation groups in development
+
+The local `crawl/run` package provides typed async single-page invocation with an
+explicit context, acknowledged item sink and finalisation callback. It retains
+first-stop and delivery observations in an opaque report. Sink errors after
+submission are uncertain writes, not evidence that no effect occurred. This is
+a development package, not a general source scheduler.
+
+`crawl.batch` admits 1–16 snapshotted contexts before execution, progresses their
+HTTP requests concurrently, serialises their shared item sink and finalises once.
+Reports retain context order; output order is unspecified. Failures stop unfinished
+peers while preserving completed outcomes and acknowledgements. Per-page snapshot
+limits scale with group size, and all pages share a deadline. The internal typed
+native bridge uses the existing v10 instruction format. The source example builds
+bounded groups from the frontier; rolling scheduling and whole-run policies remain
+separate work.
+See its [API and limits](../../packages/crawl/README.md) and
+[execution contract](../roadmap/records/crawl-source-run.md).
+
+### Internal worker endpoints in development
+
+`WorkerEndpoint` is an opaque native-owned resource with no source constructor.
+The experimental `stdlib/internal/worker/async` adapter provides
+`send(endpoint: WorkerEndpoint, data: Bytes): Result[Unit, Str]` and
+`receive(endpoint: WorkerEndpoint): Result[Bytes, Str]` as async operations.
+Send success acknowledges queue commitment, not sink processing or durability.
+Receiving from a closed queue drains its buffered messages before returning an error.
+
+Only an enabled native owner supplies endpoints and binds their authority to a
+worker invocation. Source code cannot mint endpoints, inspect their identities,
+select another queue or expand permissions. Active cross-worker use and expired
+authority are rejected. Endpoints may be passed explicitly within the owning
+invocation but cannot be captured, stored in State, compared or used as keys,
+directly or nested in containers. Rendering reveals only `<WorkerEndpoint>`.
+The compiler and runtime enforce these restrictions; byte queues accept only Bytes.
+
+Permission and configured resource-limit failures return ordinary errors through
+a bounded completion path sharing rotating delivery priority with transfers within each
+task group. Actual allocation failure is fatal, including send-payload copying.
+Service destruction refuses pending source requests until completion or cancellation.
+Cancellation and owner termination remain terminal
+execution outcomes, not exceptions. The native owner must progress queue outcomes
+and lease release independently of handler completion. This adapter exposes no
+source scheduler or stable embedding API and is not a complete crawler. See the
+[development checkpoint](../roadmap/records/source-worker-endpoints.md).
 
 ### Directory staging in alpha.16 development
 

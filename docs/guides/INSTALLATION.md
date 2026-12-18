@@ -216,7 +216,8 @@ Positioned errors also show the source line and a caret. Tabs expand to
 four-column stops; Unicode and control characters appear as `\u{hex}` escapes
 to keep the caret aligned.
 
-The alpha.16 toolchain produces the output below.
+The published alpha.16 archive produces the output below. Development builds
+report bytecode 10 on the first line.
 
 <!-- quick-start-output-begin -->
 ```text

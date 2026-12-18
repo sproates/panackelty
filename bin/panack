@@ -14,16 +14,16 @@ directory=$(CDPATH= cd -- "$(dirname -- "$launcher")" && pwd)
 
 source_root=$(CDPATH= cd -- "$directory/.." && pwd)
 
-if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v9.bc" ]; then
+if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v10.bc" ]; then
   vm="$source_root/panack-vm"
-  compiler="$source_root/bootstrap/compiler-v9.bc"
+  compiler="$source_root/bootstrap/compiler-v10.bc"
   stdlib="$source_root/src/stdlib"
   package_tool="$source_root/build/tools/panack-packages.bc"
   version_file="$source_root/VERSION"
 else
   prefix=$(CDPATH= cd -- "$directory/.." && pwd)
   vm="$prefix/libexec/panackelty/panack-vm"
-  compiler="$prefix/share/panackelty/compiler-v9.bc"
+  compiler="$prefix/share/panackelty/compiler-v10.bc"
   stdlib="$prefix/share/panackelty/stdlib"
   package_tool="$prefix/share/panackelty/panack-packages-v1.bc"
   version_file="$prefix/share/panackelty/VERSION"
@@ -34,9 +34,16 @@ if [ ! -x "$vm" ] || [ ! -f "$compiler" ] || [ ! -d "$stdlib" ] || [ ! -f "$vers
   exit 127
 fi
 
+# Reject stale rollback requests before compiling or publishing files.
+case "${PANACKELTY_EXPERIMENTAL_TYPED:-1}" in
+  1) ;;
+  0) echo "panack: v9 output has been retired" >&2; exit 2 ;;
+  *) echo "panack: PANACKELTY_EXPERIMENTAL_TYPED must be 1 or unset" >&2; exit 2 ;;
+esac
+
 if [ "${1-}" = "--version" ]; then
   IFS= read -r release_version < "$version_file"
-  printf 'panack %s (bytecode 9)\n' "$release_version"
+  printf 'panack %s (bytecode 10)\n' "$release_version"
   exit 0
 fi
 
@@ -48,6 +55,26 @@ export PANACKELTY_STDLIB_PATH
 PANACKELTY_COMPILER_PATH=$compiler
 PANACKELTY_VM_PATH=$vm
 export PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH
+
+# Typed listings use the native verifier and never execute the input.
+if [ "${1-}" = disasm ]; then
+  if [ "$#" -ne 2 ]; then
+    echo 'usage: panack disasm SOURCE.panack|ARTIFACT.bc' >&2
+    exit 2
+  fi
+  case "$2" in
+    *.bc) exec "$vm" disasm "$2" ;;
+    *.panack)
+      listing_work=$(mktemp -d "${TMPDIR:-/tmp}/panack-disasm.XXXXXX") || exit 1
+      trap 'rm -rf "$listing_work"' 0
+      trap 'exit 1' HUP INT TERM
+      PANACKELTY_STDLIB_PATH=$stdlib "$vm" run "$compiler" compile "$2" -o "$listing_work/program.bc" > "$listing_work/compile.out" || exit $?
+      "$vm" disasm "$listing_work/program.bc"
+      exit $?
+      ;;
+    *) echo 'error: expected a .panack source or .bc bytecode file' >&2; exit 1 ;;
+  esac
+fi
 
 # Incremental builds remain one-shot commands. The private cache is disposable;
 # inability to create it must not prevent an ordinary compilation.
@@ -76,7 +103,7 @@ require_package_tool() {
     printf '%s\n\n  Missing file: %s\n\n' \
       'panack: package tool not found. Panack cannot run package or project commands.' \
       "$package_tool" >&2
-    if [ "$compiler" = "$source_root/bootstrap/compiler-v9.bc" ]; then
+    if [ "$compiler" = "$source_root/bootstrap/compiler-v10.bc" ]; then
       printf "Run 'make package-tool' in this source checkout:\n\n  %s\n" "$source_root" >&2
     else
       printf '%s\n' 'Reinstall the complete Panackelty toolchain from the same release.' >&2

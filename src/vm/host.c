@@ -393,6 +393,7 @@ Value *host_call(VM *vm, const char *name, Value **a)
             gzip_stream_destroy(owner);
             http_stream_destroy(owner);
             digest_destroy(owner);
+            vm_numeric_resources_destroy(owner);
         }
         bool recorded = true;
         for (VM *owner = vm; owner; owner = owner->resource_parent) {

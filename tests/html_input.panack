@@ -1,0 +1,157 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import project/tests/html_fragments as fragments
+import stdlib/host as host
+
+pure scalar(value: Nat): Str {
+  if value < 128 { bytes().push(value).decode_utf8() }
+  else if value < 2048 { bytes().push(192 + value.divide(64)).push(128 + value % 64).decode_utf8() }
+  else if value < 65536 { bytes().push(224 + value.divide(4096)).push(128 + value.divide(64) % 64).push(128 + value % 64).decode_utf8() }
+  else { bytes().push(240 + value.divide(262144)).push(128 + value.divide(4096) % 64).push(128 + value.divide(64) % 64).push(128 + value % 64).decode_utf8() }
+}
+pure codes(source: Str, expected: [html.comments.Code]): Bool {
+  for cap in [0, 1, 16] {
+    parsed <- html.parse_fragment(source, fragments.context("div"), { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if parsed.diagnostic_count != expected.len() || parsed.diagnostics.len() != (if expected.len() < cap { expected.len() } else { cap }) || parsed.diagnostics_truncated != (expected.len() > cap) { return false }
+    for index in 0..parsed.diagnostics.len() { if parsed.diagnostics[index].code != expected[index] { return false } }
+  }
+  true
+}
+pure characters(): Bool {
+  for value in 1..160 {
+    expected = (value <= 8 || value == 11 || (value >= 14 && value <= 31) || value >= 127)
+    if expected {
+      text = scalar(value)
+      parsed <- html.parse_fragment(text, fragments.context("div"), structure.options()) or problem { return false }
+      if parsed.nodes.len() != 2 || parsed.nodes[1].text != text || parsed.diagnostic_count != 1 || parsed.diagnostics[0].code != html.comments.Code.ControlCharacterInInputStream() { return false }
+    }
+  }
+  for value in 64976..65008 { if !noncharacter(value) { return false } }
+  for plane in 0..17 { for tail in [65534, 65535] { if !noncharacter(plane * 65536 + tail) { return false } } }
+  true
+}
+pure noncharacter(value: Nat): Bool {
+  text = scalar(value)
+  parsed <- html.parse_fragment(text, fragments.context("div"), structure.options()) or problem { return false }
+  parsed.nodes.len() == 2 && parsed.nodes[1].text == text && parsed.diagnostic_count == 1 && parsed.diagnostics[0].code == html.comments.Code.NoncharacterInInputStream()
+}
+pure contexts(): Bool {
+  value = scalar(1)
+  for source in ["<p>${value}</p>", "<a x='${value}'></a>", "<a x${value}=y></a>", "<a${value}></a${value}>", "<textarea>${value}</textarea>", "<style>${value}</style>", "<script>${value}</script>", "<svg><![CDATA[${value}]]></svg>", "<template>${value}</template>"] {
+    parsed <- html.parse_fragment(source, fragments.context("div"), structure.options()) or problem { return false }
+    wanted = if source == "<a${value}></a${value}>" { 2 } else { 1 }
+    if parsed.diagnostic_count != wanted { return false }
+    for issue in parsed.diagnostics { if issue.code != html.comments.Code.ControlCharacterInInputStream() { return false } }
+  }
+  parsed <- html.parse("<!doctype html PUBLIC '${value}'><p>x", structure.options()) or problem { return false }
+  parsed.diagnostics[0].code == html.comments.Code.ControlCharacterInInputStream()
+}
+pure ordering(): Bool {
+  c = scalar(1)
+  input = html.comments.Code.ControlCharacterInInputStream()
+  if !codes("<${c}", [input, html.comments.Code.InvalidFirstCharacterOfTagName()]) { return false }
+  if !codes("<a x='${c}' x=y></a>", [input, html.comments.Code.DuplicateAttribute()]) { return false }
+  if !codes("<table>x<a x='${c}' x=y></a></table>", [input, html.comments.Code.DuplicateAttribute(), html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent()]) { return false }
+  for source in ["<${c}", "<a x='${c}' x=y></a>", "<a x='${c}'"] {
+    for cap in [0, 1] {
+      Error(problem) <- html.parse_fragment(source, fragments.context("div"), { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind { if issue.code != input { return false } } or { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+pure comments(): Bool {
+  c = scalar(1)
+  input = html.comments.Code.ControlCharacterInInputStream()
+  if !codes("<!--${c}--><!x${c}>${c}", [input, html.comments.Code.IncorrectlyOpenedComment(), input, input]) { return false }
+  Error(problem) <- html.parse_fragment("<!--${c}-->", fragments.context("div"), { ..structure.options(), strict: true }) {
+    html.Problem.CommentError(error) <- problem.kind { html.comments.Failure.Syntax(issue) <- error.kind { return issue.code == input } }
+  }
+  false
+}
+pure positions(): Bool {
+  value = scalar(1114111)
+  parsed <- html.parse_fragment("é😀\r\n${value}${value}", fragments.context("div"), structure.options()) or problem { return false }
+  if parsed.diagnostic_count != 2 { return false }
+  first = parsed.diagnostics[0].span
+  second = parsed.diagnostics[1].span
+  first.start == html.comments.Position(8, 2, 1) && first.end == html.comments.Position(12, 2, 2) && second.start == first.end && second.end == html.comments.Position(16, 2, 3)
+}
+pure nulls(): Bool {
+  zero = scalar(0)
+  parsed <- html.parse_fragment("a${zero}b", fragments.context("div"), structure.options()) or problem { return false }
+  if parsed.nodes.len() != 2 || parsed.nodes[1].text != "ab" || parsed.diagnostic_count != 2 { return false }
+  pi <- html.parse_fragment("<?x a${zero}b?>", fragments.context("div"), { ..structure.options(), strict: true }) or problem { return false }
+  if pi.nodes.len() != 2 || pi.nodes[1].kind != html.Kind.ProcessingInstruction() || pi.nodes[1].text != "a${zero}b" { return false }
+  codes("<?a=${zero}>", [html.comments.Code.InvalidProcessingInstructionTarget(), html.comments.Code.UnexpectedNullCharacter()])
+}
+pure discarded(): Bool {
+  c = scalar(1)
+  input = html.comments.Code.ControlCharacterInInputStream()
+  codes("<a x='${c}'", [input, html.comments.Code.EofInTag()]) &&
+  codes("<?x ${c}", [input, html.comments.Code.EofInProcessingInstruction()]) &&
+  codes("<!doctype html PUBLIC '${c}'", [input, html.comments.Code.EofInDoctype(), html.comments.Code.UnexpectedStartTag()])
+}
+pure references(): Bool {
+  parsed <- html.parse_fragment("&#x80;&#xFFFF;", fragments.context("div"), structure.options()) or problem { return false }
+  parsed.diagnostic_count == 2 && parsed.diagnostics[0].code == html.comments.Code.ControlCharacterReference() && parsed.diagnostics[1].code == html.comments.Code.NoncharacterCharacterReference()
+}
+pure limits(): Bool {
+  for source in ["<a x='${scalar(1)}'>${scalar(65535)}</a>", "<${scalar(1)}", "<table>x<a x='${scalar(1)}' x=y></a></table>"] {
+    parsed <- html.parse_fragment(source, fragments.context("div"), structure.options()) or problem { return false }
+    exact <- html.parse_fragment(source, fragments.context("div"), { ..structure.options(), work: parsed.work }) or problem { return false }
+    if exact != parsed { return false }
+    used = parsed.work
+    if used > 0 { Error(problem) <- html.parse_fragment(source, fragments.context("div"), { ..structure.options(), work: used - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+  }
+  true
+}
+pure null_modes(): Bool {
+  zero = scalar(0)
+  head <- html.parse("<!doctype html><head>${zero}<meta name=x>", structure.options()) or problem { return false }
+  if structure.tree(head.nodes) != "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n|     <meta>\n|       name=\"x\"\n" || head.diagnostic_count != 2 { return false }
+  initial <- html.parse(zero, structure.options()) or problem { return false }
+  if structure.tree(initial.nodes) != "| <html>\n|   <head>\n|   <body>\n" || initial.diagnostic_count != 3 { return false }
+  pre <- html.parse_fragment("<pre>${zero}\nx</pre>", fragments.context("div"), structure.options()) or problem { return false }
+  if structure.tree(pre.nodes) != "| <pre>\n|   \"\nx\"\n" || pre.diagnostic_count != 2 { return false }
+  frames <- html.parse("<!doctype html><frameset>${zero}</frameset>", structure.options()) or problem { return false }
+  if frames.diagnostic_count != 2 || frames.diagnostics[1].code != html.comments.Code.UnexpectedFramesetContent() { return false }
+  after <- html.parse("<!doctype html><body></body>${zero}", structure.options()) or problem { return false }
+  if after.diagnostic_count != 3 || after.diagnostics[1].code != html.comments.Code.UnexpectedContentAfterBody() { return false }
+  table <- html.parse_fragment("<table>${zero}</table>", fragments.context("div"), structure.options()) or problem { return false }
+  table.diagnostic_count == 2 && structure.tree(table.nodes) == "| <table>\n"
+}
+pure null_table_runs(): Bool {
+  zero = scalar(0)
+  for source in ["<table> ${zero}x</table>", "<table>x${zero} </table>"] {
+    expected = if source == "<table> ${zero}x</table>" { "| \" x\"\n| <table>\n" } else { "| \"x \"\n| <table>\n" }
+    for cap in [0, 1, 16] {
+      parsed <- html.parse_fragment(source, fragments.context("div"), { ..structure.options(), diagnostics: cap }) or problem { return false }
+      if structure.tree(parsed.nodes) != expected || parsed.diagnostic_count != 3 { return false }
+      Error(problem) <- html.parse_fragment(source, fragments.context("div"), { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.UnexpectedNullCharacter() { return false } } or { return false }
+      } or { return false }
+    }
+  }
+  fragment <- html.parse_fragment(zero, fragments.context("table"), structure.options()) or problem { return false }
+  if fragment.diagnostic_count != 3 || fragment.diagnostics[1].code != html.comments.Code.UnexpectedTableContent() { return false }
+  foster <- html.parse_fragment("<table><b>${zero}</b></table>", fragments.context("div"), structure.options()) or problem { return false }
+  if foster.diagnostic_count != 5 || foster.diagnostics[2].code != html.comments.Code.UnexpectedTableContent() { return false }
+  true
+}
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("input control and noncharacter ranges preserve scalars", characters(), "ranges"),
+   testing.expect("input diagnostics span tokenizer contexts", contexts(), "contexts"),
+   testing.expect("input errors precede tokenizer errors and survive lookahead", ordering(), "ordering"),
+   testing.expect("comment scanners own input diagnostics exactly once", comments(), "comments"),
+   testing.expect("input diagnostic spans retain UTF8 and CRLF coordinates", positions(), "positions"),
+   testing.expect("null recovery follows data and processing instruction states", nulls(), "nulls"),
+   testing.expect("discarded tokens retain input diagnostics", discarded(), "discarded"),
+   testing.expect("decoded references are not reclassified as raw input", references(), "references"),
+   testing.expect("input cursor is bounded at exact work limits", limits(), "limits"),
+   testing.expect("null tokens retain insertion-mode transitions", null_modes(), "null modes"),
+   testing.expect("table nulls retain pending runs and fallback diagnostics", null_table_runs(), "null table runs")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

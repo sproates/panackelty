@@ -139,7 +139,7 @@ void vm_coverage_finish(VMCoverage *coverage, size_t function, size_t pc, bool b
     }
     increment(coverage, &cell->completed);
     uint8_t op = coverage->program->functions[function].ins[pc].op;
-    if (op == OP_JUMP_FALSE || op == OP_ITER_NEXT || op == OP_MATCH_VARIANT) {
+    if (op == OP_JUMP_FALSE || op == OP_ITER_NEXT || op == OP_MATCH_VARIANT || op == OP_TYPED_MATCH) {
         increment(coverage, branched ? &cell->branched : &cell->fallthrough);
     }
 }

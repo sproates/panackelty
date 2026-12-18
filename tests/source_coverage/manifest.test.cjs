@@ -11,8 +11,14 @@ const {writeReport} = require('../../scripts/source_coverage.cjs');
 
 test('the reviewed manifest accounts for every tracked production source', () => {
   const manifest = JSON.parse(fs.readFileSync('tests/source_coverage/manifest.json', 'utf8'));
-  const tracked = execFileSync('git', ['ls-files', 'src'], {encoding: 'utf8'}).trim().split('\n').filter(p => p.endsWith('.panack')).sort();
+  const tracked = execFileSync('git', ['ls-files', 'src', 'packages/html/src'], {encoding: 'utf8'}).trim().split('\n').filter(p => p.endsWith('.panack')).sort();
+  const inventory = JSON.parse(fs.readFileSync('docs/STDLIB_COVERAGE_INVENTORY.json', 'utf8'));
+  assert.deepEqual(inventory.modules.map(entry => entry.path).sort(),
+    tracked.filter(file => file.startsWith('src/stdlib/')), 'Stdlib inventory differs from tracked modules');
   assert.deepEqual(validateManifest(manifest, tracked).unmeasured.map(entry => entry.path), [
+    'src/stdlib/internal/crawl/async.panack',
+    'src/stdlib/internal/worker/async.panack',
+    'src/stdlib/internal/worker/typed.panack',
     'src/stdlib/runtime/bytecode.panack',
     'src/packages/command_diagnostic.panack',
     'src/packages/diagnostic.panack',
@@ -43,6 +49,21 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'src/packages/tar_header.panack',
     'src/packages/tar_stream.panack',
     'src/packages/tree_digest.panack',
+    'packages/html/src/comment.panack',
+    'packages/html/src/comment_test.panack',
+    'packages/html/src/document.panack',
+    'packages/html/src/document_test.panack',
+    'packages/html/src/diagnostics.panack',
+    'packages/html/src/entities.panack',
+    'packages/html/src/html.panack',
+    'packages/html/src/query.panack',
+    'packages/html/src/references.panack',
+    'packages/html/src/selector_names.panack',
+    'packages/html/src/text_edits.panack',
+    'packages/html/src/topology.panack',
+    'packages/html/src/topology_slots.panack',
+    'packages/html/src/tools/entity_data.panack',
+    'src/stdlib/json.panack',
   ]);
 });
 
@@ -70,4 +91,11 @@ test('manifest rejects missing, duplicate, overlapping, and unexplained paths', 
     {...manifest, unmeasured: [{path: manifest.eligible[0], reason: 'overlap'}]},
     {...manifest, unmeasured: [{path: 'src/compiler/b.panack', reason: ' '}]}
   ]) assert.throws(() => validateManifest(invalid, ['src/compiler/a.panack', 'src/compiler/b.panack']));
+});
+
+test('HTML sources are accounted for without claiming collection support', () => {
+  const file = 'packages/html/src/comment.panack';
+  const manifest = {schema: 1, eligible: [], unmeasured: [{path: file, reason: 'Assertions run outside collection'}]};
+  assert.doesNotThrow(() => validateManifest(manifest, [file]));
+  assert.throws(() => validateManifest({...manifest, eligible: [file], unmeasured: []}, [file]), /Invalid measured/);
 });

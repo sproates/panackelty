@@ -1,0 +1,225 @@
+pub import project/packages/html/src/document as html
+import project/tests/html_structure as structure
+pub import stdlib/testing as testing
+import stdlib/host as host
+
+pure checked(input: Str, attributes: [html.Attribute], codes: [html.comments.Code], offsets: [Nat], name: Str = "p"): Bool {
+  prefix = "<!doctype html><body>"
+  for cap in [0, 1, 16] {
+    document <- html.parse(prefix + input, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    mut expected = "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n|     <" + name + ">\n"
+    for attribute in attributes { expected += "|       " + attribute.name + "=\"" + attribute.value + "\"\n" }
+    if structure.tree(document.nodes) != expected || document.nodes.len() != 6 || document.nodes[5].attributes != attributes { return false }
+    kept = if codes.len() < cap { codes.len() } else { cap }
+    if document.diagnostic_count != codes.len() || document.diagnostics.len() != kept ||
+      document.diagnostics_truncated != (codes.len() > cap) { return false }
+    for index in 0..kept {
+      diagnostic = document.diagnostics[index]
+      if diagnostic.code != codes[index] || diagnostic.span.start.offset != prefix.len() + offsets[index] { return false }
+    }
+    result = html.parse(prefix + input, { ..structure.options(), strict: true, diagnostics: cap })
+    if codes.len() == 0 { Ok(value) <- result { if value.nodes != document.nodes { return false } } or { return false } }
+    else {
+      Error(problem) <- result {
+        html.Problem.Syntax(diagnostic) <- problem.kind {
+          if diagnostic.code != codes[0] || problem.offset != prefix.len() + offsets[0] { return false }
+        } or { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure eof_matrix(): Bool {
+  prefix = "<!doctype html><body>"
+  for input in ["<p", "<p ", "<p a", "<p a ", "<p a=", "<p a= ", "<p a=x", "<p a='", "<p a='x", "<p a=\"x", "<p a=''", "<p a='' ", "<p /", "<p a /"] {
+    source = prefix + input
+    for cap in [0, 1] {
+      document <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+      if document.nodes.len() != 5 || document.diagnostic_count != 1 || document.diagnostics.len() != cap || document.diagnostics_truncated != (cap == 0) { return false }
+      if cap == 1 && (document.diagnostics[0].code != html.comments.Code.EofInTag() || document.diagnostics[0].span.start.offset != source.len()) { return false }
+      Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind {
+          if issue.code != html.comments.Code.EofInTag() || problem.offset != source.len() { return false }
+        } or { return false }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure budgets(): Bool {
+  prefix = "<!doctype html><body>"
+  source = prefix + "<p a=x A='discard'>"
+  parsed <- html.parse(source, { ..structure.options(), attributes: 2 }) or problem { return false }
+  if parsed.nodes[5].attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")] { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), attributes: 1 }) {
+    if problem.kind != html.Problem.AttributeLimit() { return false }
+  } or { return false }
+  // The second value is discarded, but must still fit the transient tag budget.
+  Error(problem) <- html.parse(prefix + "<p a=x a='abcdefghijklmnopqrstuvwxyz'>", { ..structure.options(), output_bytes: 20 }) {
+    if problem.kind != html.Problem.OutputLimit() { return false }
+  } or { return false }
+  // An unfinished token isolates the ASCII name's temporary allowance from
+  // final document retention: p + a + x + seventeen name bytes = twenty.
+  unfinished = prefix + "<p a=x abcdefghijklmnopq"
+  boundary <- html.parse(unfinished, { ..structure.options(), output_bytes: 20 }) or problem { return false }
+  if boundary.nodes.len() != 5 || boundary.diagnostic_count != 1 { return false }
+  Error(problem) <- html.parse(unfinished, { ..structure.options(), output_bytes: 19 }) {
+    if problem.kind != html.Problem.OutputLimit() { return false }
+  } or { return false }
+  exact <- html.parse(source, { ..structure.options(), work: parsed.work }) or problem { return false }
+  if exact.nodes != parsed.nodes { return false }
+  used = parsed.work
+  previous = if used > 0 { used - 1 } else { 0 }
+  Error(problem) <- html.parse(source, { ..structure.options(), work: previous }) {
+    if problem.kind != html.Problem.WorkLimit() { return false }
+  } or { return false }
+  true
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("Unicode indexed comparison preserves failure precedence", indexed_unicode_boundary(), "indexed Unicode boundary mismatch"),
+   testing.expect("indexed attributes preserve ordered values and work budgets", indexed_work(), "indexed work mismatch"),
+   testing.expect("quoted unquoted and boolean attributes", checked("<p a='x' b=\"y\" c=z hidden>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "b", "y"), html.Attribute(html.Namespace.NoNamespace(), "", "c", "z"), html.Attribute(html.Namespace.NoNamespace(), "", "hidden", "")], [], []), "attribute mismatch"),
+   testing.expect("attribute punctuation and Unicode names", checked("<p xml:lang=en data.kind=x É=😀>", [html.Attribute(html.Namespace.NoNamespace(), "", "xml:lang", "en"), html.Attribute(html.Namespace.NoNamespace(), "", "data.kind", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "É", "😀")], [], []), "name mismatch"),
+   testing.expect("duplicate first value retained", checked("<p a=x A=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [html.comments.Code.DuplicateAttribute()], [8]), "duplicate mismatch"),
+   testing.expect("discarded duplicate still decodes", checked("<p a=x a=&#0;>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [html.comments.Code.DuplicateAttribute(), html.comments.Code.NullCharacterReference()], [8, 12]), "discarded diagnostics mismatch"),
+   testing.expect("adjacent quoted attributes", checked("<p a='x'b=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "b", "y")], [html.comments.Code.MissingWhitespaceBetweenAttributes()], [8]), "spacing mismatch"),
+   testing.expect("leading equals becomes attribute name", checked("<p =x=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "=x", "y")], [html.comments.Code.UnexpectedEqualsSignBeforeAttributeName()], [3]), "equals mismatch"),
+   testing.expect("unexpected name characters retained", checked("<p a\"b=x>", [html.Attribute(html.Namespace.NoNamespace(), "", "a\"b", "x")], [html.comments.Code.UnexpectedCharacterInAttributeName()], [4]), "name recovery mismatch"),
+   testing.expect("missing value is empty", checked("<p a=>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "")], [html.comments.Code.MissingAttributeValue()], [5]), "empty mismatch"),
+   testing.expect("unquoted punctuation recovered", checked("<p a=x=y>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x=y")], [html.comments.Code.UnexpectedCharacterInUnquotedAttributeValue()], [6]), "value mismatch"),
+   testing.expect("unexpected solidus reconsumes", checked("<p /a=x>", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [html.comments.Code.UnexpectedSolidusInTag()], [4]), "solidus mismatch"),
+   testing.expect("end tag attributes discarded", checked("<p></p a=x>", [], [html.comments.Code.EndTagWithAttributes()], [10]), "end attribute mismatch"),
+   testing.expect("end tag attributes precede solidus", checked("<p></p a=x />", [], [html.comments.Code.EndTagWithAttributes(), html.comments.Code.EndTagWithTrailingSolidus()], [12, 12]), "end diagnostics mismatch"),
+   testing.expect("attribute EOF states discard unfinished tag", eof_matrix(), "EOF mismatch"),
+   testing.expect("discarded attributes consume budgets", budgets(), "resource mismatch"),
+   testing.expect("self-closing void attribute token", checked("<br a=x />", [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x")], [], [], name: "br"), "void mismatch"),
+   testing.expect("duplicate end attributes precede emission errors", checked("<p></p a a/>", [], [html.comments.Code.DuplicateAttribute(), html.comments.Code.EndTagWithAttributes(), html.comments.Code.EndTagWithTrailingSolidus()], [10, 11, 11]), "end ordering mismatch"),
+   testing.expect("attribute diagnostics use original Unicode positions", unicode_positions(), "position mismatch"),
+   testing.expect("duplicate error precedes unfinished tag EOF", duplicate_eof(), "EOF ordering mismatch"),
+   testing.expect("text element end-tag attributes", text_end_attributes(), "text ending mismatch"),
+   testing.expect("tag-name NUL normalises an ordinary element", tag_name_null(), "tag-name recovery mismatch")]
+}
+
+pure unicode_positions(): Bool {
+  nul = bytes().push(0).decode_utf8()
+  mixed = "<p aBéC" + nul + "dE" + nul + "F=v>"
+  if !checked(mixed, [html.Attribute(html.Namespace.NoNamespace(), "", "abéc�de�f", "v")],
+    [html.comments.Code.UnexpectedNullCharacter(), html.comments.Code.UnexpectedNullCharacter()], [8, 11]) { return false }
+  // Four retained wrapper/doctype names = 16 bytes, p = 1, normalised name
+  // = 14 and value = 1. This bound is calculated independently of parse output.
+  mixed_source = "<!doctype html><body>" + mixed
+  html.parse(mixed_source, { ..structure.options(), output_bytes: 32 }) or problem { return false }
+  Error(problem) <- html.parse(mixed_source, { ..structure.options(), output_bytes: 31 }) {
+    if problem.kind != html.Problem.OutputLimit() { return false }
+  } or { return false }
+  prefix = "<!doctype html>\r\n<body><p é='😀'\r\n"
+  source = prefix + "a='" + bytes().push(0).decode_utf8() + "'>"
+  wanted = html.comments.Diagnostic(html.comments.Code.UnexpectedNullCharacter(),
+    html.comments.Span(html.comments.Position(prefix.encode_utf8().length() + 3, 3, 4), html.comments.Position(prefix.encode_utf8().length() + 4, 3, 5)))
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  if parsed.nodes[5].attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "é", "😀"), html.Attribute(html.Namespace.NoNamespace(), "", "a", "�")] || parsed.diagnostics != [wanted] { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: 0 }) {
+    return problem.kind == html.Problem.Syntax(wanted)
+  }
+  false
+}
+
+pure duplicate_eof(): Bool {
+  source = "<!doctype html><body><p a=x a"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  if parsed.nodes.len() != 5 || parsed.diagnostic_count != 2 ||
+    parsed.diagnostics[0].code != html.comments.Code.DuplicateAttribute() ||
+    parsed.diagnostics[1].code != html.comments.Code.EofInTag() { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: 0 }) {
+    html.Problem.Syntax(issue) <- problem.kind { return issue.code == html.comments.Code.DuplicateAttribute() && problem.offset == source.len() }
+  }
+  false
+}
+
+pure text_end_attributes(): Bool {
+  for name in ["title", "textarea", "style", "xmp", "script"] {
+    source = "<!doctype html><" + name + ">x</" + name + " a=x>"
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    if parsed.diagnostic_count != 1 || parsed.diagnostics[0].code != html.comments.Code.EndTagWithAttributes() { return false }
+    mut count: Nat = 0
+    for node in parsed.nodes {
+      if node.kind == html.Kind.Text() {
+        if node.text != "x" { return false }
+        Some(parent) <- node.parent { if parsed.nodes[parent].name != name { return false } } or { return false }
+        count += 1
+      }
+    }
+    if count != 1 { return false }
+  }
+  true
+}
+
+pure tag_name_null(): Bool {
+  source = "<!doctype html><p" + bytes().push(0).decode_utf8() + ">"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  if parsed.nodes.len() != 6 || parsed.nodes[5] != html.Node(html.Namespace.Html(), html.Kind.Element(), "p�", "", [], Some(4), 3, 15, false) ||
+    parsed.diagnostic_count != 2 || parsed.diagnostics.len() != 2 || parsed.diagnostics[0].code != html.comments.Code.UnexpectedNullCharacter() ||
+    parsed.diagnostics[0].span.start.offset != 17 || parsed.diagnostics[1].code != html.comments.Code.EofWithOpenElements() ||
+    parsed.diagnostics[1].span.start.offset != source.encode_utf8().length() { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind { return issue.code == html.comments.Code.UnexpectedNullCharacter() && problem.offset == 17 }
+  }
+  false
+}
+
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}
+
+pure indexed_work(): Bool {
+  // Pre-index totals retain the first-match rule. F1 removes the unrelated
+  // ancestor scan at explicit body (2 entries) and p (3 entries): minus 5.
+  for duplicate in [false, true] {
+    mut source = "<!doctype html><body><p"
+    for index in 0..32 { source += " data-long-attribute-${index}=value" }
+    if duplicate {
+      for index in 0..32 { source += " DATA-LONG-ATTRIBUTE-${index}=discard" }
+    }
+    source += ">"
+    // The input cursor visits each ASCII byte once, charging width + one.
+    // One run replaces each value's character builder: "value" costs 11
+    // instead of 37 builder/finish units; "discard" costs 15 instead of 51.
+    expected_work = (if duplicate { 84506 } else { 50516 }) + 2 * source.encode_utf8().length()
+    options = { ..structure.options(), diagnostics: 0, work: expected_work }
+    parsed <- html.parse(source, options) or problem { return false }
+    if parsed.work != expected_work || parsed.nodes.len() != 6 || parsed.nodes[5].attributes.len() != 32 ||
+      parsed.diagnostic_count != (if duplicate { 32 } else { 0 }) { return false }
+    for index in 0..32 {
+      attribute = parsed.nodes[5].attributes[index]
+      if attribute.name != "data-long-attribute-${index}" || attribute.value != "value" { return false }
+    }
+    Error(problem) <- html.parse(source, { ..options, work: if expected_work > 0 { expected_work - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure indexed_unicode_boundary(): Bool {
+  source = "<!doctype html><body><p a=x éé=y long=z éé=discard>"
+  for strict in [false, true] {
+    // F1 removes 2 body-ancestor visits before this comparison: 25,472 work.
+    // The completed ASCII doctype/body prefix adds 21 * 2 cursor work.
+    // The first-match
+    // prefix is 1+4 UTF-8 bytes; the new four-byte name is compared twice.
+    result = html.parse(source, { ..structure.options(), strict: strict, diagnostics: 0, work: 25473 + 42 })
+    if result != Error(html.ParseError(html.Problem.WorkLimit(), 46, "parser work limit")) { return false }
+  }
+  // Through byte 46 inclusive: 47 bytes + 43 scalars = 90 cursor work.
+  Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: 0, work: 25530 + 90 }) {
+    html.Problem.Syntax(issue) <- problem.kind {
+      if problem.offset != 46 || problem.detail != "HTML parse error" || issue.code != html.comments.Code.DuplicateAttribute() || issue.span.start.offset != 46 { return false }
+    } or { return false }
+  } or { return false }
+  parsed <- html.parse(source, { ..structure.options(), diagnostics: 0 }) or problem { return false }
+  parsed.nodes[5].attributes == [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "éé", "y"), html.Attribute(html.Namespace.NoNamespace(), "", "long", "z")] && parsed.diagnostic_count == 1
+}

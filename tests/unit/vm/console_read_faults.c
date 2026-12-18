@@ -13,7 +13,8 @@ void console_read_faults(void)
     int saved = dup(STDIN_FILENO);
     assert(saved >= 0);
     Value *limit = value_size(1);
-    size_t baseline = fault_live(), tested = 0;
+    size_t baseline = fault_live(), injected = 0;
+    bool completed = false;
     for (size_t failure = 1; failure < 100; failure++) {
         int descriptors[2];
         assert(pipe(descriptors) == 0 && dup2(descriptors[0], STDIN_FILENO) >= 0);
@@ -31,6 +32,7 @@ void console_read_faults(void)
             console_read_destroy(operation);
         }
         bool triggered = fault_triggered();
+        size_t attempts = fault_attempts();
         fault_reset(0);
         Value *recovered = console_input_call(&vm, "console_input", &limit);
         assert(recovered && !strcmp(recovered->as.named.name, "Ok"));
@@ -43,10 +45,16 @@ void console_read_faults(void)
         assert(recovered && !strcmp(recovered->as.named.values[0]->as.named.name, "None"));
         release(recovered);
         assert(!console_read_active_count() && fault_live() == baseline && fault_descriptors() == 0);
-        tested++;
-        if (!triggered) break;
+        if (triggered) injected++;
+        else {
+            /* Every preceding allocation was injected, followed by one run
+             * beyond the operation's actual allocation count. */
+            assert(attempts + 1 == failure);
+            completed = true;
+            break;
+        }
     }
-    assert(tested > 8 && tested < 100);
+    assert(completed && injected > 0);
     release(limit);
     assert(dup2(saved, STDIN_FILENO) >= 0); close(saved);
 }

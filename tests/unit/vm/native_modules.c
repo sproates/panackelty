@@ -25,6 +25,8 @@
 #include <unistd.h>
 
 void decimal_format_contracts(void);
+void schema_contracts(void);
+void schema_variant_contracts(void);
 void value_depth_contracts(void);
 void http_transport_contracts(void);
 void http_state_contracts(void);
@@ -40,7 +42,13 @@ void async_contracts(void);
 void tcp_contracts(void);
 void tcp_server_contracts(void);
 void task_contracts(void);
+void worker_execution_contracts(void);
 void task_artifact(const char *path);
+void worker_dispatch_artifact(const char *path);
+void crawl_batch_artifact(const char *, const char *, const char *);
+void worker_http_artifact(const char *path, const char *url, const char *received);
+void worker_source_artifact(const char *path);
+void worker_application_contracts(const char *path);
 void resumable_artifact(const char *path, size_t budget);
 
 /* Persist an opt-in checkpoint so timeout reporting survives child termination. */
@@ -52,6 +60,52 @@ static void record_module_progress(const char *stage)
     if (!file) return;
     fprintf(file, "%s\n", stage);
     fclose(file);
+}
+
+static void named_values_keep_independent_storage(void)
+{
+    char title[] = "Record", first[] = "x", second[] = "longer_field", third[] = "unicode_é";
+    char *names[] = {first, second, third};
+    Value *child = value_size(42);
+    assert(child);
+    Value *items[] = {child, child, child};
+    Value *record = named_value(V_RECORD, title, names, items, 3);
+    assert(record && child->refs == 4);
+    assert(!value_extended(child) && !value_extended(record));
+    assert(!value_schema(record) && !value_snapshot(record));
+    Value *extended = extended_named_value(V_RECORD, title, names, items, 3);
+    assert(extended && value_extended(extended) && child->refs == 7);
+    assert(!value_schema(extended) && !value_snapshot(extended));
+    assert(value_equal(record, extended) == VALUE_EQUAL);
+    assert(!strcmp(extended->as.named.names[2], third));
+    release(extended);
+    assert(child->refs == 4);
+    title[0] = first[0] = second[0] = third[0] = '?';
+    assert(!strcmp(record->as.named.name, "Record"));
+    assert(!strcmp(record->as.named.names[0], "x"));
+    assert(!strcmp(record->as.named.names[1], "longer_field"));
+    assert(!strcmp(record->as.named.names[2], "unicode_é"));
+    for (size_t i = 0; i < 3; i++) assert(record->as.named.values[i] == child);
+    Value *variant = named_value(V_VARIANT, "Some", NULL, &record, 1);
+    assert(variant && record->refs == 2 && !variant->as.named.names);
+    release(record);
+    assert(!strcmp(variant->as.named.values[0]->as.named.names[2], "unicode_é"));
+    release(variant);
+    assert(child->refs == 1);
+    for (unsigned kind = 0; kind < 2; kind++) {
+        Value *empty = named_value(kind ? V_VARIANT : V_RECORD, "Empty", NULL, NULL, 0);
+        assert(empty && !empty->as.named.count && !strcmp(empty->as.named.name, "Empty"));
+        release(empty);
+    }
+    assert(!named_value(V_RECORD, "TooLarge", names, items, SIZE_MAX));
+    assert(!extended_named_value(V_RECORD, "TooLarge", names, items, SIZE_MAX));
+    assert(child->refs == 1);
+    CaptureCheck status;
+    Value *closure = value_closure("target", &child, 1, &status);
+    assert(closure && status == CAPTURE_ALLOWED && child->refs == 2);
+    release(closure);
+    assert(child->refs == 1);
+    release(child);
 }
 
 static void values_own_copies_and_retain_children(void)
@@ -896,10 +950,17 @@ static void verifier_rejects_forged_structures(void)
 
 static void decode_mutations_release_partial_programs(void)
 {
-    /* Version 8: main() { CONST Void; RETURN }. Mutations never execute. */
-    const uint8_t valid[] = {0x50, 0x41, 0x4e, 0x41, 0x43, 0x4b,     0x42, 0x43,     0,   0,
-                             9,    0,    1,    0,    4,    'm',      'a',  'i',      'n', 0,
-                             0,    0,    0,    0,    2,    OP_CONST, 5,    OP_RETURN};
+    /* Typed main() { CONST Void; RETURN }. Mutations never execute. */
+    const uint8_t valid[] = {
+        0x50, 0x41, 0x4e, 0x41, 0x43, 0x4b, 0x42, 0x43, 0x00, 0x00, 0x0a, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x29, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0c, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1d, 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x6d, 0x61, 0x69,
+        0x6e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x05, 0x14,
+    };
     for (size_t length = 0; length < sizeof(valid); length++) {
         Program program;
         const char *error = NULL;
@@ -929,9 +990,16 @@ static void decode_mutations_release_partial_programs(void)
 static void nested_bytecode_releases_rejected_programs(void)
 {
     /* Structurally valid, but the function is named fail rather than main. */
-    const uint8_t invalid[] = {0x50, 0x41, 0x4e, 0x41, 0x43, 0x4b,     0x42, 0x43,     0,   0,
-                               9,    0,    1,    0,    4,    'f',      'a',  'i',      'l', 0,
-                               0,    0,    0,    0,    2,    OP_CONST, 5,    OP_RETURN};
+    const uint8_t invalid[] = {
+        0x50, 0x41, 0x4e, 0x41, 0x43, 0x4b, 0x42, 0x43, 0x00, 0x00, 0x0a, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x29, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0c, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1d, 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x66, 0x61, 0x69,
+        0x6c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x05, 0x14,
+    };
     Value *bytes = value_data(V_BYTES, invalid, sizeof(invalid));
     Value *arguments = value_sequence(V_ARRAY, NULL, 0);
     Value *inputs[] = {bytes, arguments};
@@ -1097,6 +1165,65 @@ static void artifact_returns_void(const char *path)
     assert(result && result->kind == V_VOID && !vm.error);
     release(result);
     free_program(&program);
+}
+
+static void frame_stack_growth(void)
+{
+    /* Grow through both 16 and 32 operands. Read a local after both moves,
+     * then check the old stack entries and the final reference balance. */
+    char *params[] = {"left", "right"};
+    Instruction code[36];
+    for (size_t i = 0; i < 34; i++)
+        code[i] = (Instruction){.op = OP_LOAD, .name = params[i % 2]};
+    code[34] = (Instruction){.op = OP_MAKE_ARRAY, .count = 34};
+    code[35] = (Instruction){.op = OP_RETURN};
+    Instruction main_code[] = {{.op = OP_CONST, .constant = {.tag = 5}}, {.op = OP_RETURN}};
+    Function functions[] = {{.name = "main", .ins = main_code, .ins_count = 2},
+                            {.name = "read", .params = params, .param_count = 2,
+                             .ins = code, .ins_count = 36}};
+    Program program = {.count = 2, .functions = functions};
+    Value *args[] = {value_size(11), value_size(22)};
+    assert(args[0] && args[1]);
+    for (unsigned indexed = 0; indexed < 2; indexed++) {
+        const char *error = NULL;
+        if (indexed) assert(verify(&program, &error));
+        assert(program.resolved_locals == indexed);
+        VM vm = {.program = &program};
+        Value *result = execute(&vm, &functions[1], args);
+        assert(result && !vm.error && result->kind == V_ARRAY && result->as.sequence.count == 34);
+        for (size_t i = 0; i < 34; i++) assert(result->as.sequence.items[i] == args[i % 2]);
+        release(result);
+        assert(args[0]->refs == 1 && args[1]->refs == 1);
+    }
+    release(args[0]);
+    release(args[1]);
+}
+
+static void reused_frame_starts_unbound(void)
+{
+    /* Both callees have one local. The first binds its parameter, the
+     * second skips its store and must not see the previous binding. */
+    char *params[] = {"value"};
+    Instruction main_code[] = {{.op = OP_CONST, .constant = {.tag = 4, .boolean = true}},
+                               {.op = OP_CALL, .name = "return_value", .arity = 1},
+                               {.op = OP_POP}, {.op = OP_CALL, .name = "skipped"},
+                               {.op = OP_RETURN}};
+    Instruction identity[] = {{.op = OP_LOAD, .name = "value"}, {.op = OP_RETURN}};
+    Instruction skipped[] = {{.op = OP_JUMP, .target = 3},
+                             {.op = OP_CONST, .constant = {.tag = 4, .boolean = false}},
+                             {.op = OP_STORE, .name = "branch"},
+                             {.op = OP_LOAD, .name = "branch"}, {.op = OP_RETURN}};
+    Function functions[] = {{.name = "main", .ins = main_code, .ins_count = 5},
+                            {.name = "return_value", .params = params, .param_count = 1,
+                             .ins = identity, .ins_count = 2},
+                            {.name = "skipped", .ins = skipped, .ins_count = 5}};
+    Program program = {.functions = functions, .count = 3};
+    const char *error = NULL;
+    assert(verify(&program, &error) && program.resolved_locals);
+    assert(functions[1].local_count == 1 && functions[2].local_count == 1);
+    VM vm = {.program = &program};
+    assert(!execute(&vm, &functions[0], NULL));
+    assert(vm.error && strstr(vm.error, "local"));
 }
 
 static void indexed_locals_preserve_bindings(void)
@@ -1720,6 +1847,36 @@ void state_cell_contracts(void);
 
 int main(int argc, char **argv)
 {
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
+        schema_contracts();
+        schema_variant_contracts();
+        if (argc == 2) { puts("native schema contracts: ok"); return 0; }
+    }
+    if (argc == 3 && !strcmp(argv[1], "worker-application")) {
+        worker_application_contracts(argv[2]);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "worker-source")) {
+        worker_source_artifact(argv[2]);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "worker-dispatch")) {
+        worker_dispatch_artifact(argv[2]);
+        return 0;
+    }
+    if (argc == 5 && !strcmp(argv[1], "crawl-batch")) {
+        crawl_batch_artifact(argv[2], argv[3], argv[4]);
+        return 0;
+    }
+    if (argc == 5 && !strcmp(argv[1], "worker-http")) {
+        worker_http_artifact(argv[2], argv[3], argv[4]);
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "worker-execution")) {
+        worker_execution_contracts();
+        puts("native worker execution contracts: ok");
+        return 0;
+    }
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "value-depth"))) {
         value_depth_contracts();
         if (argc == 2) { puts("native value-depth contracts: ok"); return 0; }
@@ -1754,6 +1911,8 @@ int main(int argc, char **argv)
         puts("native collection index contracts: ok");
         return 0;
     }
+    frame_stack_growth();
+    reused_frame_starts_unbound();
     indexed_locals_preserve_bindings();
     if (argc == 2 && !strcmp(argv[1], "locals")) {
         puts("native indexed-local contracts: ok");
@@ -1824,6 +1983,11 @@ int main(int argc, char **argv)
         task_artifact(argv[2]);
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "task-core")) {
+        task_contracts();
+        puts("native task contracts: ok");
+        return 0;
+    }
     if (argc == 4 && !strcmp(argv[1], "resume")) {
         char *end;
         unsigned long budget = strtoul(argv[3], &end, 10);
@@ -1872,9 +2036,12 @@ int main(int argc, char **argv)
     record_module_progress("tcp_server");
     task_contracts();
     record_module_progress("tasks");
+    worker_execution_contracts();
+    record_module_progress("worker_execution");
     bigint_boundaries();
     record_module_progress("bigint_boundaries");
     values_own_copies_and_retain_children();
+    named_values_keep_independent_storage();
     record_module_progress("value_ownership");
     persistent_versions_keep_shared_children_alive();
     record_module_progress("persistent_versions");

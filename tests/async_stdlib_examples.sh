@@ -63,3 +63,6 @@ for mode in source bytecode; do
   done
 done
 printf '%s\n' 'Async console and diagnostic HTTP examples: source/bytecode success and failures passed.'
+
+# Compose asynchronous HTTP with the public HTML package in a complete client.
+sh tests/html_live.sh

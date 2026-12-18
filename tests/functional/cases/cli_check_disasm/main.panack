@@ -61,7 +61,7 @@ main(): Void {
           text = output.stdout.decode_utf8()
           results = results.append(std_testing.expect("source disassembly",
             output.exit_code == 0 && output.signal == 0 && output.stderr == byte_buffer.empty() &&
-              contains(text, "FUNCTION|main|impure|") && contains(text, "CALL|print|1"),
+              contains(text, "FUNCTION|\"main\"|impure|") && contains(text, "TYPED_HOST_CALL|\"print\"|arity=1"),
             "unexpected disassembly"))
           results = results.append(std_testing_commands.run_command("matching bytecode disassembly",
             command(["disasm", bytecode_text]),

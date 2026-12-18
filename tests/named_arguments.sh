@@ -3,7 +3,7 @@ set -eu
 work=$(mktemp -d build/named-arguments-cache.XXXXXX)
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
-compiler=${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}
+compiler=${PANACK_TEST_COMPILER:-bootstrap/compiler-v10.bc}
 export PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
 export PANACKELTY_VM_PATH="$PWD/panack-vm"
 case "$compiler" in
@@ -46,8 +46,8 @@ grep -q 'compile cache: hit' "$work/warm.err"
 printf '\n// Rebind caller against cached declaration metadata.\n' >> "$work/project/main.panack"
 compile caller
 verify caller 3
-grep -q 'compile cache: code module hits ' "$work/caller.err"
-if grep -q 'compile cache: code module hits 0' "$work/caller.err"; then
+grep -q 'compile cache: typed function hits ' "$work/caller.err"
+if grep -q 'compile cache: typed function hits 0' "$work/caller.err"; then
     echo 'Named arguments test did not reuse code modules' >&2
     exit 1
 fi

@@ -428,6 +428,10 @@ Value *binary_value_classified(uint8_t op, Value *a, Value *b, const char **erro
     if (op >= 5) {
         bool result;
         if (op == 5 || op == 6) {
+            if (a->worker_endpoint_contained || b->worker_endpoint_contained) {
+                *error = "VM trap: WorkerEndpoint cannot be compared";
+                return NULL;
+            }
             ValueEquality equal = value_equal(a, b);
             if (equal == VALUE_EQUALITY_ERROR) return NULL;
             result = (equal == VALUE_EQUAL) ^ (op == 6);

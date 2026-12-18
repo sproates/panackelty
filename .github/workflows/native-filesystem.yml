@@ -50,8 +50,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install native dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - run: make native-module-build native-io-check
       - name: Measure isolated filesystem and complete native contracts
         run: |

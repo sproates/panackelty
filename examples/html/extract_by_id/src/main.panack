@@ -1,0 +1,34 @@
+// The ID argument is a literal name, never a selector supplied by the caller.
+import html/document as html
+import stdlib/host as host
+import stdlib/path as paths
+import stdlib/filesystem as files
+import stdlib/encoding/utf8 as utf8
+
+pure extract(source: Str, selector: Str): Result[Str, Str] {
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  found <- document.select_first(selector) or problem { return Error(problem.render()) }
+  Some(element) <- found {
+    value <- element.text() or problem { return Error(problem.render()) }
+    return Ok(value)
+  }
+  Error("No element has that ID")
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 2 {
+    host.stderr("Usage: extract_by_id FILE ID")
+    host.exit(2)
+  }
+  id <- html.identifier(arguments[1]) or problem {
+    host.stderr("ID at byte ${problem.offset}: ${problem.detail}")
+    host.exit(2)
+  }
+  path <- paths.from_text(arguments[0]) or problem { host.stderr("Invalid input path"); host.exit(2) }
+  data <- files.read(path, 1048576) or problem { host.stderr(problem.render()); host.exit(1) }
+  source <- utf8.decode(data) or problem { host.stderr("Input must be UTF-8"); host.exit(1) }
+  value <- extract(source, "#${id}") or problem { host.stderr(problem); host.exit(1) }
+  print(value)
+  ()
+}

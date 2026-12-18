@@ -52,7 +52,7 @@ PACKAGE_ROOT := $(PACKAGE_STAGE)/$(PACKAGE_ROOT_NAME)
 PACKAGE_ARCHIVE := $(abspath $(BUILD_DIR))/$(PACKAGE_NAME).tar.gz
 PACKAGE_CHECKSUM := $(PACKAGE_ARCHIVE).sha256
 BOOTSTRAP_DIR := $(BUILD_DIR)/bootstrap
-SEED_COMPILER ?= bootstrap/compiler-v9.bc
+SEED_COMPILER ?= bootstrap/compiler-v10.bc
 SEED_DIGEST ?= $(SEED_COMPILER).sha256
 COMPILER_SOURCE := src/compiler/main.panack
 STDLIB_CONFORMANCE := tests/functional/cases/stdlib/main.panack
@@ -79,12 +79,12 @@ CANDIDATE_COMPILER := $(BUILD_DIR)/compiler/candidate.bc
 # Routine development build; bootstrap proof targets deliberately do not use it.
 compiler: native
 	@mkdir -p "$(dir $(CANDIDATE_COMPILER))"
-	@$(PROBE) --incremental --compile $(COMPILER_SOURCE) "$(CANDIDATE_COMPILER)"
+	@PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROBE) --incremental --compile $(COMPILER_SOURCE) "$(CANDIDATE_COMPILER)"
 	@./panack-vm check "$(CANDIDATE_COMPILER)"
 
 compiler-fresh: native
 	@mkdir -p "$(dir $(CANDIDATE_COMPILER))"
-	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" ./panack-vm run "$(SEED_COMPILER)" compile $(COMPILER_SOURCE) -o "$(CANDIDATE_COMPILER)"
+	PANACKELTY_EXPERIMENTAL_TYPED=1 PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" ./panack-vm run "$(SEED_COMPILER)" compile $(COMPILER_SOURCE) -o "$(CANDIDATE_COMPILER)"
 	@./panack-vm check "$(CANDIDATE_COMPILER)"
 
 browser-runtime-bundle:
@@ -112,7 +112,7 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 	@$(PROFILE) seed-refresh/failure-contracts sh tests/seed_refresh.sh
 	@$(MAKE) --no-print-directory native-oracle-artifacts
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROBES) $(COMPILER_INTEGRATION_GROUPS) \
-		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
+		tests/runner/compiler_contracts_unit.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
 		tests/runner/intrinsic_contracts_unit.panack \
 		tests/runner/native_contracts_unit.panack \
@@ -158,6 +158,7 @@ check-bytecode-impl:
 	@$(PROFILE) probe/bytecode_native_unit $(PROBE) tests/runner/bytecode_native_unit.panack
 	@$(PROFILE) functional/case/cli_check_disasm $(PROBE) tests/runner/main.panack --case cli_check_disasm
 	@$(PROFILE) functional/case/cli_commands $(PROBE) tests/runner/main.panack --case cli_commands
+	@$(MAKE) --no-print-directory typed-execution-check
 
 check-vm: native native-module-build native-fault-build package-tool
 	@$(TIMED) check-vm $(INCREMENTAL_BUDGET_SECONDS) $(MAKE) --no-print-directory check-vm-impl
@@ -186,13 +187,17 @@ unit-runtime: native native-module-build native-fault-build $(STAGE2_COMPILER) p
 	@sh tests/run_suites.sh $(MAKE) unit-runtime-native unit-runtime-probes
 
 .PHONY: unit-runtime-native unit-runtime-probes
-unit-runtime-native: $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build
+unit-runtime-native: disassembly-check $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build typed-execution-check snapshot-check $(BUILD_DIR)/experiments/process-launch
+	@sh tests/experiments/process_launch/check.sh "$(abspath $(BUILD_DIR)/experiments/process-launch)"
 	@$(BUILD_DIR)/experiments/runtime-provenance-vm --self-test
 	@$(PROFILE) compiler-watchdog sh tests/compiler_watchdog/check.sh
 	@$(PROFILE) native-contracts $(MAKE) --no-print-directory native-vm-contracts native-oracle-contracts
 
 unit-runtime-probes:
 	@$(PROBES) tests/runner/stdlib_unit.panack \
+		tests/runner/json_unit.panack \
+		tests/runner/html_tokenizer_unit.panack \
+		tests/runner/html_document_unit.panack \
 		tests/runner/stdlib_error_contracts_unit.panack \
 		tests/runner/stdlib_compatibility_unit.panack \
 		tests/runner/host_runtime_unit.panack \
@@ -203,7 +208,7 @@ unit-runtime-probes:
 unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-shared-probe
 	@$(MAKE) --no-print-directory native-oracle-artifacts
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROBES) $(COMPILER_INTEGRATION_GROUPS) \
-		$(COMPILER_SHARED_SOURCE)::compiler_contracts_unit \
+		tests/runner/compiler_contracts_unit.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_checker_unit \
 		tests/runner/intrinsic_contracts_unit.panack \
 		tests/runner/native_contracts_unit.panack \
@@ -248,7 +253,19 @@ $(BUILD_DIR)/vm/http_fixture: tests/http_fixture.c
 	@mkdir -p "$(@D)"
 	$(CC) $(CFLAGS) $(VM_WARNINGS) $< -o $@
 
-functional-impl: package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPILER) $(BUILD_DIR)/vm/tcp_server $(BUILD_DIR)/vm/tcp_client $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/http_fixture
+functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPILER) $(BUILD_DIR)/vm/tcp_server $(BUILD_DIR)/vm/tcp_client $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/http_fixture
+	@$(PROFILE) functional/json sh tests/json.sh
+	@$(PROFILE) functional/html-tokenizer sh tests/html_tokenizer.sh
+	@$(PROFILE) functional/html-references sh tests/html_references.sh
+	@$(PROFILE) functional/html-document sh tests/html_document.sh
+	@$(PROFILE) functional/html-text sh tests/html_text.sh
+	@$(PROFILE) functional/html-script sh tests/html_script.sh
+	@$(PROFILE) functional/html-open sh tests/html_open.sh
+	@$(PROFILE) functional/html-tree sh tests/html_tree.sh
+	@$(PROFILE) functional/html-topology sh tests/html_topology.sh
+	@$(PROFILE) functional/html-attributes sh tests/html_attributes.sh
+	@$(PROFILE) functional/html-page-structure sh tests/html_page_structure.sh
+	@$(PROFILE) functional/html-end-tags sh tests/html_end_tags.sh
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh
@@ -266,6 +283,8 @@ functional-impl: package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPIL
 	@$(PROFILE) functional/named-arguments sh tests/named_arguments.sh
 	@$(PROFILE) functional/http-state-examples node tests/http_state_examples.cjs
 	@$(PROFILE) functional/ergonomic-examples node tests/ergonomic_examples.cjs
+	@$(PROFILE) functional/worker-dispatch sh tests/worker_dispatch.sh
+	@$(PROFILE) functional/worker-endpoints sh tests/worker_endpoints.sh
 	@$(PROFILE) functional/async-stdlib sh tests/async_stdlib.sh
 	@$(PROFILE) functional/console sh tests/console.sh
 	@$(PROFILE) functional/stdlib-support sh tests/stdlib_support.sh
@@ -318,12 +337,14 @@ identity-root-audit:
 # Compile each VM component separately. Dependency files track header edits.
 VM_SOURCES := $(sort $(wildcard src/vm/*.c))
 VM_OBJECTS := $(patsubst src/vm/%.c,$(BUILD_DIR)/vm/%.o,$(VM_SOURCES))
+# Keep schema implementation growth after the other VM components at link time.
+VM_LINK_OBJECTS := $(filter-out $(BUILD_DIR)/vm/schema.o,$(VM_OBJECTS)) $(BUILD_DIR)/vm/schema.o
 VM_LIBRARY_OBJECTS := $(filter-out $(BUILD_DIR)/vm/main.o,$(VM_OBJECTS))
 export PANACK_NATIVE_MODULE_TEST := $(abspath $(BUILD_DIR)/vm/test_modules)
 VM_WARNINGS := -std=c11 -Wall -Wextra -Werror -pedantic
 
-panack-vm: $(VM_OBJECTS)
-	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_OBJECTS) -o $@ $(LDLIBS)
+panack-vm: $(VM_OBJECTS) Makefile
+	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_LINK_OBJECTS) -o $@ $(LDLIBS)
 
 $(BUILD_DIR)/vm/%.o: src/vm/%.c
 	@mkdir -p "$(@D)"
@@ -333,14 +354,14 @@ $(BUILD_DIR)/vm/%.o: src/vm/%.c
 export PANACK_COMPILER_WATCHDOG_BINARY := $(abspath $(BUILD_DIR))/vm/compiler-watchdog
 export PANACK_COMPILER_WATCHDOG_VM := $(abspath $(BUILD_DIR))/vm/compiler-observer-vm
 export PANACK_COMPILER_WATCHDOG_DIR := $(abspath $(BUILD_DIR))/validation/compiler-watchdog
-.PHONY: compiler-watchdog-build compiler-watchdog-check
+.PHONY: compiler-watchdog-build compiler-watchdog-check disassembly-check
 compiler-watchdog-build: $(BUILD_DIR)/vm/compiler-watchdog $(BUILD_DIR)/vm/compiler-observer-vm
 
-$(BUILD_DIR)/vm/compiler-watchdog: tests/compiler_watchdog/main.c tests/compiler_watchdog/budget.h src/vm/platform.h
+$(BUILD_DIR)/vm/compiler-watchdog: tests/compiler_watchdog/main.c tests/compiler_watchdog/budget.h tests/compiler_watchdog/phases.h src/vm/platform.h
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< -o $@
 
-$(BUILD_DIR)/vm/compiler-observer.o: src/vm/execute.c tests/compiler_watchdog/observer.h
+$(BUILD_DIR)/vm/compiler-observer.o: src/vm/execute.c tests/compiler_watchdog/observer.h tests/compiler_watchdog/phases.h
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -DPANACK_VM_TEST_OBSERVER='"../../tests/compiler_watchdog/observer.h"' -MMD -MP -c $< -o $@
 
@@ -352,8 +373,8 @@ compiler-watchdog-check: compiler-watchdog-build
 
 -include $(BUILD_DIR)/vm/compiler-observer.d
 
-$(BUILD_DIR)/vm/test_modules: tests/unit/vm/native_modules.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_LIBRARY_OBJECTS)
-	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+$(BUILD_DIR)/vm/test_modules: tests/unit/vm/native_modules.c tests/unit/vm/worker_application_file.h tests/unit/vm/schema.c tests/unit/vm/schema_variants.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/worker_execution.c tests/unit/vm/worker_service.c tests/unit/vm/worker_callable.c tests/unit/vm/worker_source.c tests/unit/vm/worker_application.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_LIBRARY_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/schema_bytes.h tests/unit/vm/schema_variant_bytes.h
+	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< tests/unit/vm/schema.c tests/unit/vm/schema_variants.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/worker_execution.c tests/unit/vm/worker_service.c tests/unit/vm/worker_callable.c tests/unit/vm/worker_source.c tests/unit/vm/worker_application.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
 
 FAULT_OBJECTS := $(patsubst src/vm/%.c,$(BUILD_DIR)/fault/%.o,$(filter-out src/vm/main.c,$(VM_SOURCES)))
 export PANACK_NATIVE_FAULT_TEST := $(abspath $(BUILD_DIR)/fault/test_faults)
@@ -366,7 +387,7 @@ $(BUILD_DIR)/fault/injection.o: tests/unit/vm/fault_injection.c tests/unit/vm/fa
 	@mkdir -p "$(@D)"
 	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -c $< -o $@
 
-$(BUILD_DIR)/fault/test_faults: tests/unit/vm/native_faults.c tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
+$(BUILD_DIR)/fault/test_faults: tests/unit/vm/native_faults.c tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/typed_callable_fixture.h tests/unit/vm/typed_closure_fixture.h tests/unit/vm/typed_state_fixture.h tests/unit/vm/typed_guard_fixture.h tests/unit/vm/typed_domain_guard_fixture.h tests/unit/vm/typed_arithmetic_guard_fixture.h tests/unit/vm/typed_tcp_fixture.h tests/unit/vm/typed_http_fixture.h tests/unit/vm/typed_http_transport_fixture.h tests/unit/vm/typed_filesystem_fixture.h tests/unit/vm/typed_console_process_fixture.h tests/unit/vm/typed_cpu_resources_fixture.h tests/unit/vm/typed_filesystem_staging_fixture.h tests/unit/vm/typed_invocation_services_fixture.h tests/unit/vm/typed_void_fixture.h tests/unit/vm/typed_compiler_helpers_fixture.h tests/unit/vm/typed_nested_fixture.h tests/unit/vm/typed_nested_artifacts.h tests/unit/vm/schema_bytes.h tests/unit/vm/schema_variant_bytes.h
 	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
 
 .PHONY: native-fault-build native-fault
@@ -374,13 +395,23 @@ native-fault-build: $(BUILD_DIR)/fault/test_faults
 native-fault: native-fault-build
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/fault/test_faults)"
 
+$(BUILD_DIR)/fault/html-injection.c: tests/unit/vm/fault_injection.c
+	@mkdir -p "$(@D)"
+	@sed 's/allocations\[32768\]/allocations[262144]/' $< > $@
+
+$(BUILD_DIR)/fault/html-injection.o: $(BUILD_DIR)/fault/html-injection.c tests/unit/vm/fault_injection.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -Itests/unit/vm -c $< -o $@
+
+$(BUILD_DIR)/vm/test_html_handles: tests/html_handle_ownership.c $(FAULT_OBJECTS) $(BUILD_DIR)/fault/html-injection.o
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/html-injection.o -o $@ $(LDLIBS)
+
 -include $(FAULT_OBJECTS:.o=.d)
 
 .PHONY: native-unit native-module-build native-sanitize native-instrumented-check
 native-module-build: $(BUILD_DIR)/vm/test_modules
 
-$(BUILD_DIR)/vm/panack-vm: $(VM_OBJECTS)
-	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_OBJECTS) -o $@ $(LDLIBS)
+$(BUILD_DIR)/vm/panack-vm: $(VM_OBJECTS) Makefile
+	$(PROFILE) "native-build/$@" $(CC) $(CFLAGS) $(LDFLAGS) $(VM_LINK_OBJECTS) -o $@ $(LDLIBS)
 
 native-unit: $(BUILD_DIR)/vm/test_modules
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/vm/test_modules)"
@@ -429,6 +460,7 @@ native-instrumented-all:
 
 native-instrumented-vm: $(BUILD_DIR)/vm/panack-vm
 	@PANACK_NATIVE_BINARY="$(abspath $(BUILD_DIR)/vm/panack-vm)" UBSAN_OPTIONS=halt_on_error=1 $(MAKE) --no-print-directory native-vm-contracts
+	@UBSAN_OPTIONS=halt_on_error=1 $(MAKE) --no-print-directory worker-application-check
 
 native-instrumented-oracle: $(BUILD_DIR)/vm/panack-vm native-module-build $(STAGE2_COMPILER)
 	@PANACK_NATIVE_BINARY="$(abspath $(BUILD_DIR)/vm/panack-vm)" SEED_COMPILER="$(SEED_COMPILER)" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" UBSAN_OPTIONS=halt_on_error=1 $(PROFILE) native-oracle sh tests/native_oracle_contracts.sh without-runner
@@ -473,22 +505,22 @@ probe-inputs:
 # The helper checks content, including imports, even when timestamps are restored.
 $(STAGE2_COMPILER): $(STAGE1_COMPILER) probe-inputs
 	@mkdir -p "$(dir $@)"
-	@PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACK_PROBE_SEED="$(abspath $(STAGE1_COMPILER))" $(PROFILE) "bootstrap-build/$@" $(PROBE) --compile $(COMPILER_SOURCE) "$@"
+	@PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACK_PROBE_SEED="$(abspath $(STAGE1_COMPILER))" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" $(PROBE) --compile $(COMPILER_SOURCE) "$@"
 	@./panack-vm check "$@"
 
 $(STAGE3_COMPILER): $(STAGE2_COMPILER) $(COMPILER_SOURCE)
 	mkdir -p $(dir $@)
-	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(COMPILER_SOURCE) -o $@
+	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(COMPILER_SOURCE) -o $@
 	./panack-vm check $@
 
 $(STAGE1_STDLIB): $(STAGE1_COMPILER) $(STDLIB_CONFORMANCE)
-	$(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE1_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
+	PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE1_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
 
 $(STAGE2_STDLIB): $(STAGE2_COMPILER) $(STDLIB_CONFORMANCE)
-	$(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
+	PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE2_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
 
 $(STAGE3_STDLIB): $(STAGE3_COMPILER) $(STDLIB_CONFORMANCE)
-	$(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE3_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
+	PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) "bootstrap-build/$@" ./panack-vm run $(STAGE3_COMPILER) compile $(STDLIB_CONFORMANCE) -o $@
 
 bootstrap: native $(STAGE3_COMPILER) $(STAGE1_STDLIB) $(STAGE2_STDLIB) $(STAGE3_STDLIB)
 
@@ -520,7 +552,7 @@ package-tool: $(PACKAGE_TOOL_ARTIFACT)
 
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
 	@mkdir -p "$(@D)"
-	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" $(PROFILE) package-tool-build ./panack-vm run "$(SEED_COMPILER)" compile src/packages/main.panack -o "$@"
+	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) package-tool-build ./panack-vm run "$(SEED_COMPILER)" compile src/packages/main.panack -o "$@"
 	./panack-vm check "$@"
 
 package-tool-check: package-tool native-io-check
@@ -545,6 +577,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -d "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib"
 	install -d "$(DESTDIR)$(PREFIX)/packages/http"
 	install -d "$(DESTDIR)$(PREFIX)/packages/static_http"
+	install -d "$(DESTDIR)$(PREFIX)/packages/html"
 	install -d "$(DESTDIR)$(PREFIX)/tools/http-server/src"
 	install -d "$(DESTDIR)$(PREFIX)/share/doc/panackelty"
 	install -m 755 bin/panack "$(DESTDIR)$(PREFIX)/bin/panack"
@@ -553,7 +586,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -m 755 build/explain/terminal "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-terminal"
 	install -m 644 build/explain/explorer.bc "$(DESTDIR)$(PREFIX)/share/panackelty/panack-explain.bc"
 	install -m 644 VERSION "$(DESTDIR)$(PREFIX)/share/panackelty/VERSION"
-	install -m 644 $(SEED_COMPILER) "$(DESTDIR)$(PREFIX)/share/panackelty/compiler-v9.bc"
+	install -m 644 $(SEED_COMPILER) "$(DESTDIR)$(PREFIX)/share/panackelty/compiler-v10.bc"
 	install -m 644 "$(PACKAGE_TOOL_ARTIFACT)" "$(DESTDIR)$(PREFIX)/share/panackelty/panack-packages-v1.bc"
 	install -m 644 "$(BUILD_DIR)/tools/http-server.bc" "$(DESTDIR)$(PREFIX)/share/panackelty/http-server-v1.bc"
 	@set -e; find src/stdlib -type f -name '*.panack' | while IFS= read -r source; do \
@@ -563,6 +596,8 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	done
 	cp -R packages/http/. "$(DESTDIR)$(PREFIX)/packages/http/"
 	cp -R packages/static_http/. "$(DESTDIR)$(PREFIX)/packages/static_http/"
+	cp -R packages/html/. "$(DESTDIR)$(PREFIX)/packages/html/"
+	install -m 644 docs/reference/html.md "$(DESTDIR)$(PREFIX)/packages/html/API.md"
 	install -m 644 tools/http-server/panack.json tools/http-server/panack.lock.json tools/http-server/README.md "$(DESTDIR)$(PREFIX)/tools/http-server/"
 	install -m 644 tools/http-server/src/*.panack "$(DESTDIR)$(PREFIX)/tools/http-server/src/"
 	install -m 644 docs/licenses/Unicode-License.txt docs/licenses/OpenSSL-Apache-2.0.txt "$(DESTDIR)$(PREFIX)/share/doc/panackelty/"
@@ -643,7 +678,8 @@ ci-runtime-phases: unit-runtime functional
 
 # One bounded Linux gate for next PRs; the full compiler/runtime suites and
 # cross-platform matrix run in nightly validation.
-ci-next-smoke: native-registry-check native-contract-proof native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture
+ci-next-smoke: native-registry-check native-contract-proof native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DIR)/experiments/process-launch
+	@sh tests/experiments/process_launch/check.sh "$(abspath $(BUILD_DIR)/experiments/process-launch)"
 	@sh tests/ci_next_smoke.sh "$(abspath $(STAGE2_COMPILER))"
 
 ifeq ($(CI_SKIP_PACKAGE),true)
@@ -749,3 +785,129 @@ native-registry-write: native
 .PHONY: native-contract-proof
 native-contract-proof: native
 	sh tests/native_contract_extension.sh
+
+# Exercise the default v10 profile and its native contracts.
+.PHONY: typed-execution-check
+$(BUILD_DIR)/vm/test_typed_execution: tests/unit/vm/typed_execution.c $(VM_LIBRARY_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/typed_callable_fixture.h tests/unit/vm/typed_closure_fixture.h tests/unit/vm/typed_state_fixture.h tests/unit/vm/typed_guard_fixture.h tests/unit/vm/typed_domain_guard_fixture.h tests/unit/vm/typed_arithmetic_guard_fixture.h tests/unit/vm/typed_tcp_fixture.h tests/unit/vm/typed_http_fixture.h tests/unit/vm/typed_http_transport_fixture.h tests/unit/vm/typed_filesystem_fixture.h tests/unit/vm/typed_console_process_fixture.h tests/unit/vm/typed_cpu_resources_fixture.h tests/unit/vm/typed_filesystem_staging_fixture.h tests/unit/vm/typed_invocation_services_fixture.h tests/unit/vm/typed_void_fixture.h tests/unit/vm/typed_compiler_helpers_fixture.h tests/unit/vm/typed_nested_fixture.h tests/unit/vm/typed_nested_artifacts.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+
+typed-execution-check: panack-vm $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DIR)/fault/test_faults $(BUILD_DIR)/vm/test_modules
+	node tests/fixtures/generate_host_tcp_v10.cjs
+	node tests/fixtures/nested_invocation/generate.cjs
+	$(PROBE) --compile tests/runner/typed_source_origins.panack "$(BUILD_DIR)/probes/typed-source-origins.bc"
+	node tests/typed_source_origins.cjs "$(BUILD_DIR)/probes/typed-source-origins.bc"
+	$(PROBE) --compile tests/runner/typed_execution.panack "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_execution.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_generic_execution.cjs "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_native_await.cjs
+	node tests/typed_tcp_contracts.cjs
+	node tests/typed_http_contracts.cjs
+	node tests/typed_http_transport_contracts.cjs
+	node tests/typed_filesystem_contracts.cjs
+	node tests/typed_console_process_contracts.cjs
+	node tests/typed_cpu_resources_contracts.cjs
+	node tests/typed_filesystem_staging_contracts.cjs
+	node tests/typed_invocation_services_contracts.cjs
+	node tests/typed_void_contracts.cjs
+	node tests/typed_compiler_helpers_contracts.cjs
+	node tests/typed_nested_invocation_contracts.cjs
+	node tests/typed_callable_contracts.cjs
+	node tests/typed_closure_contracts.cjs
+	node tests/typed_state_contracts.cjs
+	node tests/typed_guard_contracts.cjs
+	node tests/typed_domain_guard_contracts.cjs
+	node tests/typed_decimal_guard_contracts.cjs
+	node tests/typed_arithmetic_guard_contracts.cjs
+	"$(BUILD_DIR)/vm/test_typed_execution" callable-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" closure-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" state-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" guard-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" domain-guard-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" decimal-guard-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" arithmetic-guard-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" tcp-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" http-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" http-transport-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" filesystem-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" console-process-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" cpu-resources-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" filesystem-staging-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" invocation-services-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" void-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" compiler-helpers-contracts
+	"$(BUILD_DIR)/vm/test_typed_execution" nested-invocation-contracts
+	node tests/typed_callables.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_closures.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_collection_callbacks.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_state.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_domain_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_decimal_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_arithmetic_guards.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_tcp.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_http.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_http_transport.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_filesystem.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_console_process.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
+	node tests/typed_cpu_resources.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
+	node tests/typed_compiler_digest.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_cache_intrinsics.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_retention.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_large_arrays.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_filesystem_staging.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
+	node tests/typed_invocation_services.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
+	node tests/typed_void.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
+	node tests/typed_compiler_helpers.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution"
+	node tests/typed_nested_invocation.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_destructuring.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_source_generics.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_conversions.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_collections.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_map_set.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_variants.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_core_enums.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_boolean_chains.cjs "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/typed_operators.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_loops.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_pattern_loops.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_interpolation.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_core_methods.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_core_source.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_native_results.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_modules.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_constructors.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_snapshots.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/typed_worker_source.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_typed_execution" "$(BUILD_DIR)/fault/test_faults"
+	node tests/worker_application.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_modules" ./panack-vm
+
+$(BUILD_DIR)/vm/test_snapshot: tests/unit/vm/snapshot.c $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+
+$(BUILD_DIR)/fault/test_snapshot: tests/unit/vm/snapshot.c $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
+.PHONY: snapshot-check
+snapshot-check: $(BUILD_DIR)/vm/test_snapshot $(BUILD_DIR)/fault/test_snapshot
+	$(BUILD_DIR)/vm/test_snapshot
+	$(BUILD_DIR)/fault/test_snapshot
+
+# Saved typed application fixture, also exercised by the isolated sanitizer VM shard.
+.PHONY: worker-application-check
+worker-application-check: $(BUILD_DIR)/vm/panack-vm $(BUILD_DIR)/vm/test_modules
+	PANACK_PROBE_VM="$(abspath $(BUILD_DIR)/vm/panack-vm)" $(PROBE) --compile tests/runner/typed_execution.panack "$(BUILD_DIR)/probes/typed-execution.bc"
+	node tests/worker_application.cjs "$(BUILD_DIR)/probes/typed-execution.bc" "$(BUILD_DIR)/vm/test_modules" "$(BUILD_DIR)/vm/panack-vm"
+
+$(BUILD_DIR)/vm/test_disassemble: tests/unit/vm/disassemble.c $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+
+disassembly-check: $(BUILD_DIR)/vm/test_disassemble
+	$(BUILD_DIR)/vm/test_disassemble
+
+# Optional stage-specific process-launch diagnosis; never retries a failed launch.
+$(BUILD_DIR)/experiments/process-launch: tests/experiments/process_launch/probe.c src/vm/host_capabilities.c $(VM_LIBRARY_OBJECTS)
+	@mkdir -p "$(@D)"
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(filter-out $(BUILD_DIR)/vm/host_capabilities.o,$(VM_LIBRARY_OBJECTS)) -o "$@" $(LDLIBS)
+
+.PHONY: html-source-coverage
+html-source-coverage: native
+	sh tests/html_source_coverage.sh "$(BUILD_DIR)/html-focused-coverage"

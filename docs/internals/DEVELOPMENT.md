@@ -60,6 +60,20 @@ The bootstrap proof, seed refresh, normal validation and hosted CI entry points
 keep their existing commands; this target is the development build, not a
 substitute for acceptance checks. See [cache behaviour](../../tests/README.md#development-compiler-cache).
 
+The launcher and direct compiler write only v10. Remove any old
+`PANACKELTY_EXPERIMENTAL_TYPED=0` setting. Whole-artifact hits require a
+v10 header and a matching digest. Typed module entries include the
+generic call and payload information needed to recheck State requirements
+when a caller changes. Earlier cache entries are discarded.
+
+`bin/panack disasm SOURCE.panack` compiles and verifies the source without
+running it. Use `bin/panack disasm ARTIFACT.bc` to inspect a saved v10 file.
+The native VM accepts up to 16 MiB from standard input for `check -` and
+`disasm -`. The launcher supplies `PANACKELTY_VM_PATH`. Set it to the absolute
+VM path when invoking compiler bytecode directly for v10 artifact checks,
+disassembly, source maps or replay. Library-only checks retain their existing
+semantic checks. These development defaults do not select a release.
+
 For reproducible local build/validation measurements, see the
 [bounded baseline harness](../../tests/README.md#reproducible-build-and-validation-baseline).
 It runs in a disposable checkout and retains exact candidate inputs and repeated

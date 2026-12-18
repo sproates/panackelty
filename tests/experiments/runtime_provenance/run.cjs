@@ -33,8 +33,7 @@ try {
   const byId = new Map(complete.events.map(e => [e.id,e]));
   const root = byId.get(complete.root), returned = byId.get(root.inputs[0].id), mul = byId.get(returned.inputs[0].id);
   const multiplyIdentity = returned.fn;
-  check(root.fn === 'main' && multiplyIdentity.startsWith('$module') &&
-    multiplyIdentity.endsWith('_multiply') && returned.op === 20, 'actual return chain');
+  check(root.fn === 'main' && multiplyIdentity === 'multiply' && returned.op === 20, 'actual return chain');
   check(mul.op === 5 && mul.code === 2 && mul.value === 42, 'multiply instruction produced 42');
   check(mul.inputs.map(e => byId.get(e.id).value).join(',') === '6,7', 'actual operand snapshots');
   const call = byId.get(mul.call.id);
@@ -68,7 +67,7 @@ try {
   const recursiveSource = n => `pure descend(n: Nat): Nat { if n > 0 { descend(n - 1) + 1 } else { 0 } }\nmain(): Nat { descend(${n}) }\n`;
   const recursion = observe(compile('recursion',recursiveSource(4)),'ring',256);
   check(recursion.value===4 && recursion.gap==='none', 'recursive result');
-  check(new Set(recursion.events.filter(e=>e.fn.endsWith('_descend') && e.op===20).map(e=>e.call.id)).size===5, 'recursive activation identity');
+  check(new Set(recursion.events.filter(e=>e.fn === 'descend' && e.op===20).map(e=>e.call.id)).size===5, 'recursive activation identity');
   const locals = Array.from({length:130},(_,i)=>`x${i}: Nat = ${i}`).join('\n');
   const localCap = observe(compile('locals',`main(): Nat { ${locals}\n 42 }`));
   check(localCap.value===42 && localCap.gap==='metadata-cap', 'local metadata cap preserves execution');
@@ -96,7 +95,7 @@ try {
   // falling off the function, including after observation was disabled.
   for (const [name,tail] of [['scalar','00000000'],['unsupported','070000']]) {
     const artifact=path.join(work,`falloff-${name}.bc`);
-    fs.writeFileSync(artifact,Buffer.from('50414e41434b4243000009000100046d61696e000000000003130000000214'+tail,'hex'));
+    fs.writeFileSync(artifact,require('../typed_falloff.cjs')(tail));
     const fallen=observe({artifact},'ring',128,true,true,1);
     check(fallen.status===2 && fallen.rootState==='missing', name+' falloff delegates safely to VM trap');
   }

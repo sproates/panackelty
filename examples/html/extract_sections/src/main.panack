@@ -1,0 +1,188 @@
+// Export a saved handbook without assigning child-section prose to its parent.
+import html/document as html
+import stdlib/json as json
+import stdlib/host as host
+import stdlib/console as console
+import stdlib/path as paths
+import stdlib/filesystem as files
+import stdlib/encoding/utf8 as utf8
+
+record Section { id: Option[Str], path: [Str], paragraphs: [Str] }
+record Content { headings: [Str], paragraphs: [Str], sections: [html.Element] }
+enum Nodes { NoNodes, Visit(html.Node,Nodes) }
+enum Sections { NoSections, Enter(html.Element,[Str],Sections) }
+
+pure push(nodes: [html.Node], tail: Nodes): Nodes {
+  mut pending = tail
+  mut index = nodes.len()
+  while index > 0 { index -= 1; pending = Visit(nodes[index],pending) }
+  pending
+}
+pure push_sections(sections: [html.Element], path: [Str], tail: Sections): Sections {
+  mut pending = tail
+  mut index = sections.len()
+  while index > 0 { index -= 1; pending = Enter(sections[index],path,pending) }
+  pending
+}
+pure ignored(element: html.Element): Bool {
+  name = element.name()
+  element.namespace() != html.Namespace.Html() || name == "template" ||
+    name == "script" || name == "style" || name == "noscript"
+}
+pure active(element: html.Element): Bool {
+  if ignored(element) { return false }
+  mut ancestor = element.parent()
+  while true {
+    match ancestor {
+      None() => { return true },
+      Some(node) => {
+        Some(parent) <- node.as_element() { if ignored(parent) { return false } }
+        ancestor = node.parent()
+      }
+    }
+  }
+  false
+}
+pure heading(name: Str): Bool {
+  name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "h5" || name == "h6"
+}
+pure blank(text: Str): Bool {
+  data = text.encode_utf8()
+  for index in 0..data.length() {
+    code = data.at(index)
+    if code != 9 && code != 10 && code != 12 && code != 13 && code != 32 { return false }
+  }
+  true
+}
+
+// Read text nodes explicitly to omit inert/foreign content and preserve whitespace.
+// A section embedded inside a field is ambiguous application data, not prose.
+pure field_text(element: html.Element): Result[Str,Str] {
+  children <- element.children() or problem { return Error(problem.render()) }
+  mut pending = push(children,NoNodes())
+  mut text = ""
+  mut size: Nat = 0
+  while true {
+    match pending {
+      NoNodes() => { break },
+      Visit(node,tail) => {
+        pending = tail
+        if node.kind() == html.Kind.Text() {
+          Some(value) <- node.value() {
+            size += value.encode_utf8().length()
+            if size > 4096 { return Error("heading or paragraph exceeds 4096 UTF-8 bytes") }
+            text += value
+          }
+        } else {
+          Some(child) <- node.as_element() {
+            if !ignored(child) {
+              if child.name() == "section" { return Error("section inside a heading or paragraph") }
+              if heading(child.name()) || child.name() == "p" { return Error("heading or paragraph nested inside a field") }
+              descendants <- child.children() or problem { return Error(problem.render()) }
+              pending = push(descendants,pending)
+            }
+          }
+        }
+      }
+    }
+  }
+  Ok(text)
+}
+
+// Stop at every section boundary, even when a section is inside a wrapper.
+pure owned_content(element: html.Element, fields: Bool = true): Result[Content,Str] {
+  children <- element.children() or problem { return Error(problem.render()) }
+  mut pending = push(children,NoNodes())
+  mut headings: [Str] = []
+  mut paragraphs: [Str] = []
+  mut sections: [html.Element] = []
+  while true {
+    match pending {
+      NoNodes() => { break },
+      Visit(node,tail) => {
+        pending = tail
+        Some(child) <- node.as_element() {
+          if !ignored(child) {
+            name = child.name()
+            if name == "section" { sections = sections.append(child) }
+            else if fields && (heading(name) || name == "p") {
+              text <- field_text(child)
+              if heading(name) { headings = headings.append(text) }
+              else { paragraphs = paragraphs.append(text) }
+            } else {
+              descendants <- child.children() or problem { return Error(problem.render()) }
+              pending = push(descendants,pending)
+            }
+          }
+        }
+      }
+    }
+  }
+  Ok(Content(headings,paragraphs,sections))
+}
+
+pure extract(source: Str): Result[[Section],Str] {
+  document <- html.parse(source,{ ..html.options(), input_bytes:65536, nodes:4096, depth:64, output_bytes:65536 })
+    or problem { return Error(problem.detail) }
+  candidates <- document.select("#handbook") or problem { return Error(problem.render()) }
+  mut roots: [html.Element] = []
+  for candidate in candidates { if active(candidate) { roots = roots.append(candidate) } }
+  if roots.len() != 1 || roots[0].namespace() != html.Namespace.Html() || roots[0].name() != "main" {
+    return Error("Expected one HTML main#handbook container")
+  }
+  top <- owned_content(roots[0],false)
+  if top.sections.len() == 0 { return Error("Handbook has no sections") }
+  mut pending = push_sections(top.sections,[],NoSections())
+  mut records: [Section] = []
+  while true {
+    match pending {
+      NoSections() => { break },
+      Enter(element,parents,tail) => {
+        pending = tail
+        if records.len() >= 64 { return Error("Handbook exceeds 64 sections") }
+        if parents.len() >= 16 { return Error("Handbook exceeds 16 section levels") }
+        content <- owned_content(element)
+        ordinal = records.len()+1
+        if content.headings.len() != 1 { return Error("Section ${ordinal}: expected one owned heading") }
+        title = content.headings[0]
+        if blank(title) { return Error("Section ${ordinal}: heading is blank") }
+        path = parents.append(title)
+        records = records.append(Section(element.attribute("id"),path,content.paragraphs))
+        pending = push_sections(content.sections,path,pending)
+      }
+    }
+  }
+  Ok(records)
+}
+
+pure render(records: [Section]): Result[[Str],Str] {
+  mut output: [Str] = []
+  mut size: Nat = 0
+  for section in records {
+    mut path: [json.Value] = []
+    for title in section.path { path = path.append(json.Value.String(title)) }
+    mut paragraphs: [json.Value] = []
+    for text in section.paragraphs { paragraphs = paragraphs.append(json.Value.String(text)) }
+    id = match section.id { Some(value) => json.Value.String(value), None() => json.Value.Null() }
+    line <- json.encode(json.Value.Object([
+      json.Member("id",id),json.Member("path",json.Value.Array(path)),
+      json.Member("paragraphs",json.Value.Array(paragraphs))
+    ]),{ ..json.encode_defaults(), output_bytes:16384 }) or problem { return Error(problem.render()) }
+    size += line.encode_utf8().length()+1
+    if size > 65536 { return Error("JSON Lines output exceeds 65536 bytes") }
+    output = output.append(line)
+  }
+  Ok(output)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 1 { host.stderr("Usage: extract_sections FILE"); host.exit(2) }
+  path <- paths.from_text(arguments[0]) or problem { host.stderr("Invalid input path"); host.exit(2) }
+  data <- files.read(path,65536) or problem { host.stderr(problem.render()); host.exit(1) }
+  source <- utf8.decode(data) or problem { host.stderr("Input must be UTF-8"); host.exit(1) }
+  sections <- extract(source) or problem { host.stderr(problem); host.exit(1) }
+  output <- render(sections) or problem { host.stderr(problem); host.exit(1) }
+  for line in output { console.write_line(line) or problem { host.stderr(problem.render()); host.exit(1) } }
+  ()
+}

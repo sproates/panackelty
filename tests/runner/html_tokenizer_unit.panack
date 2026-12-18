@@ -1,0 +1,7 @@
+import project/packages/html/src/comment_test as comments
+import stdlib/testing as testing
+import stdlib/host as host
+main(): Unit {
+  if testing.report(comments.cases()) > 0 { host.exit(1) }
+  ()
+}

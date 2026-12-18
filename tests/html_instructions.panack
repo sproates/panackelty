@@ -1,0 +1,147 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
+  for cap in [0, 1, 16] {
+    parsed <- html.parse(input, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if structure.tree(parsed.nodes) != expected || parsed.diagnostic_count != codes.len() || parsed.diagnostics_truncated != (codes.len() > cap) || parsed.diagnostics.len() != (if codes.len() < cap { codes.len() } else { cap }) { return false }
+    for index in 0..parsed.diagnostics.len() { if parsed.diagnostics[index].code != codes[index] { return false } }
+    strict = html.parse(input, { ..structure.options(), strict: true, diagnostics: cap })
+    if codes.len() == 0 { Ok(value) <- strict { if value.nodes != parsed.nodes { return false } } or { return false } }
+    else { Error(problem) <- strict { html.Problem.Syntax(issue) <- problem.kind { if issue.code != codes[0] { return false } } or { return false } } or { return false } }
+  }
+  true
+}
+pure prefix(): Str { "<!doctype html><body>" }
+pure tree(): Str { "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n" }
+pure targets(): Bool {
+  for name in ["foo", "FOO", "_", "_foo", "foo-2_x", "xmlfoo", "xml-stylesheets"] {
+    for ending in [">", "?>"] {
+      if !checked(prefix() + "<?${name}${ending}", tree() + "|     <?${name} ?>\n", []) { return false }
+    }
+  }
+  true
+}
+pure payloads(): Bool {
+  for value in ["data", "a?b", "a??", "&amp;<b", "éλ😀", "a='b'", "x \n y"] {
+    if !checked(prefix() + "<?target \t\r\n" + value + "?>", tree() + "|     <?target " + value + "?>\n", []) { return false }
+  }
+  checked(prefix() + "<?x ?\r\nz?>tail", tree() + "|     <?x ?\nz?>\n|     \"tail\"\n", [])
+}
+pure invalid(): Bool {
+  for value in ["", "?", " foo", "-foo", "1foo", "é", "😀"] {
+    if !checked(prefix() + "<?" + value + ">", tree() + "|     <!-- ?" + value + " -->\n", [html.comments.Code.InvalidFirstCharacterOfProcessingInstructionTarget()]) { return false }
+  }
+  for value in ["a.b", "a:b", "a=b", "a/b", "a<b", "a&b", "aé"] {
+    if !checked(prefix() + "<?" + value + ">", tree() + "|     <!-- ?" + value + " -->\n", [html.comments.Code.InvalidProcessingInstructionTarget()]) { return false }
+  }
+  for value in ["xml", "XML", "xml-stylesheet", "Xml-StyleSheet"] {
+    if !checked(prefix() + "<?" + value + "?>", tree() + "|     <!-- ?" + value + "? -->\n", [html.comments.Code.DisallowedProcessingInstructionTarget()]) { return false }
+  }
+  true
+}
+pure endings(): Bool {
+  for input in ["<?", "<?x", "<?xml", "<?x ", "<?x ?", "<?x data", "<?x data?"] {
+    if !checked(prefix() + "before" + input, tree() + "|     \"before\"\n", [html.comments.Code.EofInProcessingInstruction()]) { return false }
+  }
+  checked(prefix() + "<? ", tree() + "|     <!-- ?  -->\n", [html.comments.Code.InvalidFirstCharacterOfProcessingInstructionTarget()])
+}
+pure placement(): Bool {
+  source = "<?a?><!doctype html><?b?><html><?c?><head><?d?></head><?e?><body><?f?></body><?g?></html><?h?>"
+  expected = "| <?a ?>\n| <!DOCTYPE html>\n| <?b ?>\n| <html>\n|   <?c ?>\n|   <head>\n|     <?d ?>\n|   <?e ?>\n|   <body>\n|     <?f ?>\n|   <?g ?>\n| <?h ?>\n"
+  if !checked(source, expected, []) { return false }
+  checked("<!doctype html><noscript><?x?></noscript>", "| <!DOCTYPE html>\n| <html>\n|   <head>\n|     <noscript>\n|       <?x ?>\n|   <body>\n", [])
+}
+pure tables(): Bool {
+  source = prefix() + "<table>text<?a?><colgroup><?b?></colgroup><tbody><?c?><tr><?d?><td><?e?>cell</td></tr></tbody></table>"
+  expected = tree() + "|     \"text\"\n|     <table>\n|       <?a ?>\n|       <colgroup>\n|         <?b ?>\n|       <tbody>\n|         <?c ?>\n|         <tr>\n|           <?d ?>\n|           <td>\n|             <?e ?>\n|             \"cell\"\n"
+  checked(source, expected, [html.comments.Code.UnexpectedTableContent()])
+}
+pure text_modes(): Bool {
+  for tag in ["script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes"] {
+    if !checked(prefix() + "<${tag}><?foo></${tag}>", tree() + "|     <${tag}>\n|       \"<?foo>\"\n", []) { return false }
+  }
+  parsed <- html.parse(prefix() + "<noscript><?foo></noscript>", { ..structure.options(), scripting: true }) or problem { return false }
+  structure.tree(parsed.nodes) == tree() + "|     <noscript>\n|       \"<?foo>\"\n"
+}
+pure extraction(): Bool {
+  parsed <- html.parse(prefix() + "<a href=x>One<?foo href=y?>Two</a>", structure.options()) or problem { return false }
+  extracted <- html.extract(parsed, 16777216) or problem { return false }
+  if extracted.links != [html.Link("x", "OneTwo")] { return false }
+  for item in parsed.nodes { if item.kind == html.Kind.ProcessingInstruction() && (item.name != "foo" || item.text != "href=y" || item.attributes.len() != 0) { return false } }
+  true
+}
+pure positions(): Bool {
+  source = prefix() + "é\r\n<?a.b>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  issue = parsed.diagnostics[0]
+  if issue.code != html.comments.Code.InvalidProcessingInstructionTarget() || issue.span.start != html.comments.Position(28, 2, 4) || issue.span.end != html.comments.Position(29, 2, 5) { return false }
+  for cap in [0, 1, 16] {
+    Error(problem) <- html.parse(prefix() + "<??>", { ..structure.options(), strict: true, diagnostics: cap, nodes: 5 }) {
+      html.Problem.Syntax(value) <- problem.kind { if value.code != html.comments.Code.InvalidFirstCharacterOfProcessingInstructionTarget() { return false } } or { return false }
+    } or { return false }
+  }
+  true
+}
+pure limits(): Bool {
+  source = prefix() + "<?foo bar?>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  exact <- html.parse(source, { ..structure.options(), nodes: 6, depth: 3, attributes: 0, output_bytes: 22, work: parsed.work }) or problem { return false }
+  if exact != parsed { return false }
+  used = parsed.work
+  limits = [{ ..structure.options(), nodes: 5 }, { ..structure.options(), depth: 2 }, { ..structure.options(), output_bytes: 21 }, { ..structure.options(), work: if used > 0 { used - 1 } else { 0 } }]
+  kinds = [html.Problem.NodeLimit(), html.Problem.DepthLimit(), html.Problem.OutputLimit(), html.Problem.WorkLimit()]
+  for index in 0..limits.len() {
+    Error(problem) <- html.parse(source, limits[index]) { if problem.kind != kinds[index] { return false } } or { return false }
+  }
+  unfinished = "<!doctype html><?aaaaaaaaaa bbbbbbbbbb"
+  accepted <- html.parse(unfinished, { ..structure.options(), output_bytes: 20 }) or problem { return false }
+  if accepted.diagnostic_count != 1 || accepted.diagnostics[0].code != html.comments.Code.EofInProcessingInstruction() || accepted.nodes.len() != 5 { return false }
+  for strict in [false, true] {
+    for budget in [16, 19] {
+      Error(problem) <- html.parse(unfinished, { ..structure.options(), strict, output_bytes: budget }) { if problem.kind != html.Problem.OutputLimit() { return false } } or { return false }
+      Error(problem) <- html.parse(unfinished + ">", { ..structure.options(), strict, output_bytes: budget }) { if problem.kind != html.Problem.OutputLimit() { return false } } or { return false }
+    }
+  }
+  completed <- html.parse(unfinished + ">", { ..structure.options(), output_bytes: 36 }) or problem { return false }
+  if completed.nodes[2].text != "bbbbbbbbbb" { return false }
+  Error(problem) <- html.parse(unfinished + ">", { ..structure.options(), output_bytes: 35 }) { if problem.kind != html.Problem.OutputLimit() { return false } } or { return false }
+  true
+}
+pure characters(): Bool {
+  zero = bytes().push(0).decode_utf8()
+  control = bytes().push(1).decode_utf8()
+  noncharacter = bytes().push(239).push(183).push(144).decode_utf8()
+  for value in [zero, control, noncharacter] {
+    for ending in ["?>", ""] {
+      parsed <- html.parse(prefix() + "<?x a" + value + ending, structure.options()) or problem { return false }
+      wanted = (if value == zero { 0 } else { 1 }) + (if ending == "" { 1 } else { 0 })
+      if parsed.diagnostic_count != wanted { return false }
+      if ending != "" && parsed.nodes[5].text != "a" + value { return false }
+      if value != zero {
+        Error(problem) <- html.parse(prefix() + "<?x a" + value + ending, { ..structure.options(), strict: true }) {
+          html.Problem.Syntax(issue) <- problem.kind { if problem.offset != 26 { return false } } or { return false }
+        } or { return false }
+      }
+    }
+  }
+  if !checked(prefix() + "<?a=" + zero + "?>", tree() + "|     <!-- ?a=�? -->\n", [html.comments.Code.InvalidProcessingInstructionTarget(), html.comments.Code.UnexpectedNullCharacter()]) { return false }
+  if !checked(prefix() + "<?" + zero + ">", tree() + "|     <!-- ?� -->\n", [html.comments.Code.InvalidFirstCharacterOfProcessingInstructionTarget(), html.comments.Code.UnexpectedNullCharacter()]) { return false }
+  checked(prefix() + "<?xml " + zero + ">", tree() + "|     <!-- ?xml � -->\n", [html.comments.Code.DisallowedProcessingInstructionTarget(), html.comments.Code.UnexpectedNullCharacter()])
+}
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("instruction targets", targets(), "targets"),
+   testing.expect("instruction literal data", payloads(), "payloads"),
+   testing.expect("instruction malformed recovery", invalid(), "recovery"),
+   testing.expect("instruction EOF", endings(), "EOF"),
+   testing.expect("instruction document placement", placement(), "placement"),
+   testing.expect("instruction table placement", tables(), "tables"),
+   testing.expect("instruction text modes", text_modes(), "text modes"),
+   testing.expect("instruction extraction", extraction(), "extraction"),
+   testing.expect("instruction positions and strict precedence", positions(), "positions"),
+   testing.expect("instruction limits", limits(), "limits"),
+   testing.expect("instruction input character boundaries", characters(), "characters")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

@@ -1,0 +1,88 @@
+import project/tests/html_structure as structure
+import project/packages/html/src/document as html
+import project/tests/html_fragments as fragments
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+pure lines(source: Str): [Str] {
+  mut result: [Str] = []
+  mut start: Nat = 0
+  for index in 0..source.len() {
+    if source[index] == "\n" {
+      result = result.append(source.slice(start, index))
+      start = index + 1
+    }
+  }
+  if start < source.len() { result = result.append(source.slice(start, source.len())) }
+  result
+}
+
+run(file: Str, count: Nat, wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_tree/" + file + ".dat") or problem { return Error("Invalid fixture path") }
+  data <- files.read(path, 65536) or problem { return Error(problem.render()) }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  mut index: Nat = 0
+  mut state = ""
+  mut input = ""
+  mut input_lines: Nat = 0
+  mut expected = ""
+  mut failed: Nat = 0
+  mut selected: Nat = 0
+  mut excluded: Nat = 0
+  mut fragment = false
+  mut context_name = ""
+  // A sentinel finishes the final case without changing the pinned fixture.
+  for line in lines(source).append("#data") {
+    if line == "#data" {
+      if (index > 0) {
+        if !fragment {
+          excluded += 1
+        } else {
+          namespace = if context_name.len() >= 4 && context_name.slice(0, 4) == "svg " { html.Namespace.Svg() } else if context_name.len() >= 5 && context_name.slice(0, 5) == "math " { html.Namespace.MathMl() } else { html.Namespace.Html() }
+          name = if namespace == html.Namespace.Svg() { context_name.slice(4, context_name.len()) } else if namespace == html.Namespace.MathMl() { context_name.slice(5, context_name.len()) } else { context_name }
+          match html.parse_fragment(input, fragments.context(name, namespace), structure.options()) {
+            Ok(parsed) => {
+              oracle = if wrong && selected == 0 { expected + "|     <unexpected>\n" } else { expected }
+              if structure.tree(parsed.nodes, sorted: true) != oracle { failed += 1; print("Tree mismatch: ${index}\n" + input + "\nEXPECTED\n" + oracle + "GOT\n" + structure.tree(parsed.nodes, sorted: true)) }
+            },
+            Error(problem) => { failed += 1; print("Parse failure: ${index}\n" + input + "\n" + problem.detail) }
+          }
+          selected += 1
+        }
+      }
+      index += 1
+      input = ""
+      input_lines = 0
+      fragment = false
+      context_name = ""
+      expected = ""
+      state = "input"
+    } else if line == "#document-fragment" { fragment = true; state = "fragment" }
+    else if line == "#errors" { state = "errors" }
+    else if line == "#script-off" { state = "script-off" }
+    else if line == "#document" { state = "document" }
+    else if state == "fragment" { context_name = line }
+    else if state == "input" {
+      if input_lines > 0 { input += "\n" }
+      input += line
+      input_lines += 1
+    }
+    else if state == "document" && line != "" { expected += line + "\n" }
+  }
+  if selected + excluded != count || index != count + 1 { return Error("Pinned tree inventory changed") }
+  if failed > 0 { return Error("Tree oracle mismatches: ${failed}") }
+  Ok(selected)
+}
+
+main(): Unit {
+  mut total: Nat = 0
+  for file in ["tests_innerHTML_1", "foreign-fragment", "template"] {
+    count = if file == "tests_innerHTML_1" { 81 } else if file == "foreign-fragment" { 66 } else { 112 }
+    selected <- run(file, count, host.arguments().len() > 0 && file == "tests_innerHTML_1") or problem { host.stderr(file + ": " + problem); host.exit(1); return () }
+    total += selected
+  }
+  print("HTML fragment trees: ${total} selected")
+  ()
+}

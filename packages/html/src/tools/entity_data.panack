@@ -1,0 +1,139 @@
+// Build/test support only. Runtime HTML parsing does not depend on JSON or I/O.
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/digest/sha256 as sha256
+
+pub record Entity { name: Str, characters: Str, codepoints: Bytes }
+
+pub pure checksum(): Str {
+  "d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6"
+}
+
+pub read_text(name: Str): Result[Str, Str] {
+  path <- paths.from_text(name) or problem { return Error("Invalid path: " + name) }
+  data <- files.read(path, 8388608) or problem { return Error(problem.render()) }
+  text <- utf8.decode(data) or problem { return Error(problem.render()) }
+  Ok(text)
+}
+
+pub write_text(name: Str, text: Str): Result[Unit, Str] {
+  path <- paths.from_text(name) or problem { return Error("Invalid path: " + name) }
+  files.write(path, text.encode_utf8()) or problem { return Error(problem.render()) }
+  Ok(())
+}
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    value = data.at(index)
+    output += alphabet[value.divide(16)] + alphabet[value % 16]
+  }
+  output
+}
+
+pure append_scalar(data: Bytes, value: Nat): Bytes {
+  if value < 128 { data.push(value) }
+  else if value < 2048 {
+    data.push(192 + value.divide(64)).push(128 + value % 64)
+  } else if value < 65536 {
+    data.push(224 + value.divide(4096)).push(128 + value.divide(64) % 64)
+      .push(128 + value % 64)
+  } else {
+    data.push(240 + value.divide(262144)).push(128 + value.divide(4096) % 64)
+      .push(128 + value.divide(64) % 64).push(128 + value % 64)
+  }
+}
+
+pure less(left: Entity, right: Entity): Bool { left.name < right.name }
+
+pure entity(member: json.Member): Result[Entity, Str] {
+  mut characters: Option[Str] = None()
+  mut codepoints: Option[Bytes] = None()
+  json.Value.Object(fields) <- member.value {
+    if fields.len() != 2 { return Error("Unexpected entity fields") }
+    for field in fields {
+      if field.name == "characters" {
+        json.Value.String(text) <- field.value { characters = Some(text) }
+          or { return Error("Expected entity characters") }
+      } else if field.name == "codepoints" {
+        json.Value.Array(values) <- field.value {
+          if values.len() == 0 || values.len() > 2 { return Error("Unexpected scalar count") }
+          mut data = bytes()
+          for value in values {
+            json.Value.Number(number) <- value {
+              if number < 0 || number > 1114111 || (number >= 55296 && number <= 57343) {
+                return Error("Invalid entity scalar")
+              }
+              // The hash-verified snapshot contains integral codepoints. This is
+              // an exact conversion of reviewed data, not a general JSON decoder.
+              data = append_scalar(data, number.nat())
+            } or { return Error("Expected numeric codepoint") }
+          }
+          codepoints = Some(data)
+        } or { return Error("Expected codepoint array") }
+      } else { return Error("Unknown entity field") }
+    }
+  } or { return Error("Expected entity object") }
+  Some(text) <- characters {
+    Some(data) <- codepoints {
+      if text.encode_utf8() != data { return Error("Entity characters and codepoints disagree") }
+      return Ok(Entity(member.name.slice(1, member.name.len()), text, data))
+    }
+  }
+  Error("Missing entity fields")
+}
+
+pub load(): Result[[Entity], Str] {
+  name = "tests/fixtures/html_references/entities.json"
+  path <- paths.from_text(name) or problem { return Error("Invalid entity fixture path") }
+  data <- files.read(path, 200000) or problem { return Error(problem.render()) }
+  if hex(sha256.hash(data)) != checksum() { return Error("Unreviewed entity data") }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  root <- json.parse(source) or problem { return Error(problem.render()) }
+  json.Value.Object(members) <- root {
+    if members.len() != 2231 { return Error("Unexpected entity count") }
+    mut entries: [Entity] = []
+    mut longest: Nat = 0
+    for member in members {
+      name_bytes = member.name.encode_utf8()
+      if name_bytes.length() < 2 || name_bytes.at(0) != 38 { return Error("Invalid entity name") }
+      for index in 1..name_bytes.length() {
+        byte = name_bytes.at(index)
+        alphanumeric = (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) ||
+          (byte >= 97 && byte <= 122)
+        if !alphanumeric && !(byte == 59 && index + 1 == name_bytes.length()) {
+          return Error("Invalid entity name")
+        }
+      }
+      item <- entity(member)
+      if item.name.len() > longest { longest = item.name.len() }
+      entries = entries.append(item)
+    }
+    if longest != 32 { return Error("Review scanner name bound") }
+    return Ok(entries.sort_by(@less))
+  }
+  Error("Expected entity table object")
+}
+
+pub pure byte_literal(data: Bytes): Str {
+  mut output = "bytes()"
+  for index in 0..data.length() { output += ".push(${data.at(index)})" }
+  output + ".decode_utf8()"
+}
+
+pub pure string_literal(text: Str): Str {
+  data = text.encode_utf8()
+  for index in 0..data.length() {
+    if data.at(index) < 32 { return byte_literal(data) }
+  }
+  mut output = "\""
+  for index in 0..text.len() {
+    character = text[index]
+    if character == "\"" || character == "\\" { output += "\\" }
+    output += character
+  }
+  output + "\""
+}

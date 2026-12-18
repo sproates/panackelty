@@ -1,7 +1,8 @@
 // Plain-mode body codec. Evidence is deliberately not persisted.
 // The enclosing cache must verify the content digest and validate source/tool identity.
 record SharedType { value: SignatureType, depth: Nat, nodes: Nat }
-record CacheReader { data: Bytes, offset: Nat, valid: Bool, depth: Nat, texts: [Str], types: [SharedType], expanded: Nat }
+record CacheTexts { entries: [Str] }
+record CacheReader { data: Bytes, offset: Nat, valid: Bool, depth: Nat, texts: CacheTexts, types: [SharedType], expanded: Nat }
 record CacheRead[T] { reader: CacheReader, value: T }
 
 pure failed(reader: CacheReader): CacheReader {
@@ -48,8 +49,8 @@ pure decode_Nat(reader: CacheReader): CacheRead[Nat] {
 }
 pure decode_Str(reader: CacheReader): CacheRead[Str] {
   index = read_count(reader)
-  if index.reader.valid && index.value < reader.texts.len() {
-    CacheRead(index.reader, reader.texts[index.value])
+  if index.reader.valid && index.value < reader.texts.entries.len() {
+    CacheRead(index.reader, reader.texts.entries[index.value])
   } else { CacheRead(failed(index.reader), "") }
 }
 pure encode_Bool(pool: CachePool, value: Bool): Bytes { encode_u32(if value { 1 } else { 0 }) }
@@ -82,7 +83,7 @@ pure collect_Bytes(pool: CachePool, value: Bytes): CachePool { pool }
 // GENERATED TYPES
 pub pure encode_checked_bodies(bodies: [BoundFunctionBody]): Bytes {
   pool = collect_Array_BoundFunctionBody(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-BODIES-3\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-BODIES-4\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -127,10 +128,10 @@ pure read_type_table(reader: CacheReader): CacheReader {
 }
 
 pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
-  magic = "PANACK-BODIES-3\n".encode_utf8()
+  magic = "PANACK-BODIES-4\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
-    count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
     mut reader: CacheReader = count.reader
     mut texts: [Str] = []
     if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
@@ -141,7 +142,7 @@ pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
       texts = texts.append(text.value)
       index = index + 1
     }
-    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, texts, [], 0))
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
     result = decode_Array_BoundFunctionBody(table)
     if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
     else { None() }
@@ -150,7 +151,7 @@ pub pure decode_checked_bodies(data: Bytes): Option[[BoundFunctionBody]] {
 
 pub pure encode_module_code(bodies: CachedModuleCode): Bytes {
   pool = collect_CachedModuleCode(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-CODE-2\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-CODE-3\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -162,10 +163,10 @@ pub pure encode_module_code(bodies: CachedModuleCode): Bytes {
 }
 
 pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
-  magic = "PANACK-CODE-2\n".encode_utf8()
+  magic = "PANACK-CODE-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
-    count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
     mut reader: CacheReader = count.reader
     mut texts: [Str] = []
     if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
@@ -176,7 +177,7 @@ pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
       texts = texts.append(text.value)
       index = index + 1
     }
-    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, texts, [], 0))
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
     result = decode_CachedModuleCode(table)
     if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
     else { None() }
@@ -185,7 +186,7 @@ pub pure decode_module_code(data: Bytes): Option[CachedModuleCode] {
 
 pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
   pool = collect_ModuleSummary(CachePool(map(), [], map(), []), bodies)
-  mut chunks: [Bytes] = ["PANACK-SUMMARY-2\n".encode_utf8(), encode_u32(pool.texts.len())]
+  mut chunks: [Bytes] = ["PANACK-SUMMARY-3\n".encode_utf8(), encode_u32(pool.texts.len())]
   for text in pool.texts { chunks = chunks.append(encode_text(text)) }
   chunks = chunks.append(encode_u32(pool.types.len()))
   for type in pool.types {
@@ -197,10 +198,10 @@ pub pure encode_module_summary(bodies: ModuleSummary): Bytes {
 }
 
 pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
-  magic = "PANACK-SUMMARY-2\n".encode_utf8()
+  magic = "PANACK-SUMMARY-3\n".encode_utf8()
   if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
   else {
-    count = read_count(CacheReader(data, magic.length(), true, 0, [], [], 0))
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
     mut reader: CacheReader = count.reader
     mut texts: [Str] = []
     if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
@@ -211,8 +212,43 @@ pub pure decode_module_summary(data: Bytes): Option[ModuleSummary] {
       texts = texts.append(text.value)
       index = index + 1
     }
-    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, texts, [], 0))
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
     result = decode_ModuleSummary(table)
+    if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
+    else { None() }
+  }
+}
+
+pub pure encode_typed_code(bodies: TypedCode): Bytes {
+  pool = collect_TypedCode(CachePool(map(), [], map(), []), bodies)
+  mut chunks: [Bytes] = ["PANACK-TYPED-MODULES-3\n".encode_utf8(), encode_u32(pool.texts.len())]
+  for text in pool.texts { chunks = chunks.append(encode_text(text)) }
+  chunks = chunks.append(encode_u32(pool.types.len()))
+  for type in pool.types {
+    chunks = chunks.append(encode_SignatureTypeIdentity(pool, type.identity))
+      .append(encode_Array_SignatureType(pool, type.arguments))
+  }
+  chunks = chunks.append(encode_TypedCode(pool, bodies))
+  source_map_join(chunks, 0, chunks.len())
+}
+
+pub pure decode_typed_code(data: Bytes): Option[TypedCode] {
+  magic = "PANACK-TYPED-MODULES-3\n".encode_utf8()
+  if data.length() < magic.length() || byte_buffer.slice(data, 0, magic.length()) != magic { None() }
+  else {
+    count = read_count(CacheReader(data, magic.length(), true, 0, CacheTexts([]), [], 0))
+    mut reader: CacheReader = count.reader
+    mut texts: [Str] = []
+    if count.value > 1000000 || count.value > data.length() { reader = failed(reader) }
+    mut index: Nat = 0
+    while reader.valid && index < count.value {
+      text = decode_raw_string(reader)
+      reader = text.reader
+      texts = texts.append(text.value)
+      index = index + 1
+    }
+    table = read_type_table(CacheReader(data, reader.offset, reader.valid, 0, CacheTexts(texts), [], 0))
+    result = decode_TypedCode(table)
     if result.reader.valid && result.reader.offset == data.length() { Some(result.value) }
     else { None() }
   }

@@ -1,0 +1,18 @@
+BYTECODE|10
+TYPE|t0|kind=0|target=12|binder=4294967295|arguments=[]
+TYPE|t1|kind=0|target=5|binder=4294967295|arguments=[]
+BINDER|0|arity=0
+BINDER|1|arity=0
+CONTRACT|0|binder=0|parameters=[t1]|result=t1|effect=1
+CONTRACT|1|binder=1|parameters=[]|result=t0|effect=0
+FUNCTION|"greeting"|pure|["name"]
+0|LOAD|"name"
+1|INTERPOLATE|["Hello, ",""]
+2|RETURN
+FUNCTION|"main"|impure|[]
+0|CONST|Str:"Panackelty"
+1|CALL|"greeting"|arity=1
+2|TYPED_HOST_CALL|"print"|arity=1|types=[t1]|result=t0
+3|POP
+4|CONST|Void
+5|RETURN

@@ -1,0 +1,171 @@
+pub import project/packages/html/src/topology_slots as slots
+pub import stdlib/testing as testing
+import stdlib/host as host
+
+pure payload(index: Nat): slots.Links {
+  slots.Links(Some(index), Some(index + 1), Some(index + 2), Some(index + 3), Some(index + 4))
+}
+
+pure boundaries(): Bool {
+  mut table = slots.empty()
+  for index in 0..130 {
+    before = table
+    changed <- slots.append(table, payload(index), 0, 10000, 130) or problem { return false }
+    table = changed.table
+    if table.count != index + 1 || table.width < table.count || table.width >= table.count * 32 && table.count > 1 { return false }
+    if slots.read(before, index, 0, 10000) != Error(slots.Problem.Invalid()) { return false }
+    for at in 0..table.count {
+      item <- slots.read(table, at, 0, 10000) or problem { return false }
+      if item.links != payload(at) { return false }
+    }
+  }
+  slots.append(table, payload(130), 0, 10000, 130) == Error(slots.Problem.NodeLimit())
+}
+
+pure persistent_updates(): Bool {
+  mut table = slots.empty()
+  for index in 0..65 {
+    changed <- slots.append(table, payload(index), 0, 10000, 65) or problem { return false }
+    table = changed.table
+  }
+  original = table
+  for index in [0, 64, 31, 32, 1, 63, 32] {
+    before = table
+    changed <- slots.write(table, index, slots.detached(), 0, 10000) or problem { return false }
+    table = changed.table
+    updated <- slots.read(table, index, 0, 10000) or problem { return false }
+    if updated.links != slots.detached() { return false }
+    for at in 0..65 {
+      old <- slots.read(original, at, 0, 10000) or problem { return false }
+      if old.links != payload(at) { return false }
+      if at != index {
+        a <- slots.read(before, at, 0, 10000) or problem { return false }
+        b <- slots.read(table, at, 0, 10000) or problem { return false }
+        if a.links != b.links { return false }
+      }
+    }
+  }
+  slots.append(table, payload(65), 0, 10000, 65) == Error(slots.Problem.NodeLimit())
+}
+
+pure budgets(): Bool {
+  mut table = slots.empty()
+  for index in 0..34 {
+    appended <- slots.append(table, payload(index), 7, 10000, 34) or problem { return false }
+    exact <- slots.append(table, payload(index), 7, appended.work, 34) or problem { return false }
+    if exact != appended { return false }
+    append_work = appended.work
+    if append_work > 0 {
+      if slots.append(table, payload(index), 7, append_work - 1, 34) != Error(slots.Problem.WorkLimit()) { return false }
+    }
+    table = appended.table
+    for at in [0, index] {
+      read <- slots.read(table, at, 7, 10000) or problem { return false }
+      if read.links != payload(at) { return false }
+      if slots.read(table, at, 7, read.work) != Ok(read) { return false }
+      read_work = read.work
+      if read_work > 0 { if slots.read(table, at, 7, read_work - 1) != Error(slots.Problem.WorkLimit()) { return false } }
+      written <- slots.write(table, at, slots.detached(), 7, 10000) or problem { return false }
+      if slots.write(table, at, slots.detached(), 7, written.work) != Ok(written) { return false }
+      write_work = written.work
+      if write_work > 0 { if slots.write(table, at, slots.detached(), 7, write_work - 1) != Error(slots.Problem.WorkLimit()) { return false } }
+      unchanged <- slots.read(table, at, 0, 10000) or problem { return false }
+      if unchanged.links != payload(at) { return false }
+    }
+  }
+  true
+}
+
+pure invalid(): Bool {
+  empty = slots.empty()
+  if slots.read(empty, 0, 0, 100) != Error(slots.Problem.Invalid()) { return false }
+  if slots.write(empty, 0, payload(0), 0, 100) != Error(slots.Problem.Invalid()) { return false }
+  if slots.append(empty, payload(0), 0, 100, 0) != Error(slots.Problem.NodeLimit()) { return false }
+  if slots.append(empty, payload(0), 8, 7, 1) != Error(slots.Problem.WorkLimit()) { return false }
+  one <- slots.append(empty, payload(0), 0, 100, 1) or problem { return false }
+  if slots.read(one.table, 0, 8, 7) != Error(slots.Problem.WorkLimit()) { return false }
+  if slots.write(one.table, 0, slots.detached(), 8, 7) != Error(slots.Problem.WorkLimit()) { return false }
+  unchanged <- slots.read(one.table, 0, 0, 100) or problem { return false }
+  if unchanged.links != payload(0) || empty.count != 0 { return false }
+  values: Map[Nat, slots.Links] = map()
+  children: Map[Nat, slots.Slots] = map()
+  for table in [slots.Table(slots.Slots.Empty(), 0, 0), slots.Table(slots.Slots.Empty(), 32, 33),
+    slots.Table(slots.Slots.Empty(), 32, 1), slots.Table(slots.Slots.Page(values), 1024, 1),
+    slots.Table(slots.Slots.Branch(children), 32, 1)] {
+    if slots.read(table, 0, 0, 100) != Error(slots.Problem.Invalid()) { return false }
+  }
+  slots.read(empty, 0, 0, 0) == Error(slots.Problem.WorkLimit())
+}
+
+record BudgetCase { count: Nat, index: Nat, append_work: Nat, read_work: Nat, write_work: Nat }
+
+pure boundary_snapshots(): Bool {
+  mut table = slots.empty()
+  mut snapshots: [slots.Table] = []
+  for index in 0..1025 {
+    appended <- slots.append(table, payload(index), 0, 100000, 1025) or problem { return false }
+    table = appended.table
+    count = table.count
+    if count == 31 || count == 32 || count == 33 || count == 1023 || count == 1024 || count == 1025 {
+      snapshots = snapshots.append(table)
+    }
+  }
+  for before in snapshots {
+    added <- slots.append(before, payload(before.count), 0, 100000, 1026) or problem { return false }
+    total = added.work
+    if total > 0 { if slots.append(before, payload(before.count), 0, total - 1, 1026) != Error(slots.Problem.WorkLimit()) { return false } }
+    for index in [0, 30, 31, 32, 33, 1022, 1023, 1024] {
+      if index >= before.count { continue }
+      changed <- slots.write(before, index, payload(index + 10000), 0, 100000) or problem { return false }
+      write_total = changed.work
+      if write_total > 0 { if slots.write(before, index, slots.detached(), 0, write_total - 1) != Error(slots.Problem.WorkLimit()) { return false } }
+      for at in 0..before.count {
+        original <- slots.read(before, at, 0, 100000) or problem { return false }
+        current <- slots.read(changed.table, at, 0, 100000) or problem { return false }
+        if original.links != payload(at) || current.links != payload(if at == index { at + 10000 } else { at }) { return false }
+      }
+    }
+  }
+  true
+}
+
+pure independent_budgets(): Bool {
+  expected = [BudgetCase(1, 0, 13, 4, 26), BudgetCase(2, 1, 23, 6, 38),
+    BudgetCase(32, 31, 323, 66, 398), BudgetCase(33, 0, 48, 71, 439),
+    BudgetCase(33, 32, 48, 9, 67), BudgetCase(34, 33, 59, 11, 79),
+    BudgetCase(64, 63, 359, 71, 439), BudgetCase(65, 64, 49, 11, 81),
+    BudgetCase(1024, 1023, 719, 131, 859), BudgetCase(1025, 0, 60, 136, 900),
+    BudgetCase(1025, 1024, 60, 12, 94)]
+  mut table = slots.empty()
+  for index in 0..1025 {
+    previous = table
+    appended <- slots.append(table, payload(index), 7, 100000, 1025) or problem { return false }
+    table = appended.table
+    for item in expected {
+      if item.count != table.count { continue }
+      read <- slots.read(table, item.index, 7, 100000) or problem { return false }
+      written <- slots.write(table, item.index, slots.detached(), 7, 100000) or problem { return false }
+      if appended.work != 7 + item.append_work || read.work != 7 + item.read_work || written.work != 7 + item.write_work { return false }
+      if slots.append(previous, payload(index), 7, 6 + item.append_work, 1025) != Error(slots.Problem.WorkLimit()) { return false }
+      if slots.read(table, item.index, 7, 6 + item.read_work) != Error(slots.Problem.WorkLimit()) { return false }
+      if slots.write(table, item.index, slots.detached(), 7, 6 + item.write_work) != Error(slots.Problem.WorkLimit()) { return false }
+      unchanged <- slots.read(table, item.index, 0, 100000) or problem { return false }
+      if unchanged.links != payload(item.index) { return false }
+    }
+  }
+  true
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("topology slot growth preserves sequential IDs and snapshots", boundaries(), "growth mismatch"),
+   testing.expect("topology slot updates preserve unrelated and earlier values", persistent_updates(), "persistence mismatch"),
+   testing.expect("topology slot exact and one-short operation budgets", budgets(), "budget mismatch"),
+   testing.expect("topology slot invalid IDs paths and allocation limits", invalid(), "invalid state mismatch"),
+   testing.expect("topology slot independent work at page and branch boundaries", independent_budgets(), "independent budget mismatch"),
+   testing.expect("topology slot snapshots across both sides of growth boundaries", boundary_snapshots(), "boundary snapshot mismatch")]
+}
+
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}

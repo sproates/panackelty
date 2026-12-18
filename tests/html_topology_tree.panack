@@ -1,0 +1,237 @@
+pub import project/packages/html/src/topology as tree
+pub import project/packages/html/src/topology_slots as slots
+pub import stdlib/testing as testing
+import stdlib/host as host
+import project/packages/html/src/document as html
+import project/tests/html_structure as structure
+
+pure sample(): Result[slots.Written, slots.Problem] {
+  tree.activate([None(), Some(0), Some(1), Some(1), Some(0), Some(4)], 0, 1000000, 100, 10)
+}
+
+pure shape(table: slots.Table, expected: [tree.Visit]): Bool {
+  result <- tree.materialise(table, 0, 1000000, 10) or problem { return false }
+  result.nodes == expected
+}
+
+pure moves(): Bool {
+  initial <- sample() or problem { return false }
+  original = initial.table
+  // Move an older subtree below a newer parent, before its existing child.
+  moved <- tree.insert(original, 1, 4, Some(5), 0, 1000000, 10) or problem { return false }
+  if !shape(moved.table, [tree.Visit(0, None(), 0), tree.Visit(4, Some(0), 1),
+    tree.Visit(1, Some(1), 2), tree.Visit(2, Some(2), 3), tree.Visit(3, Some(2), 3), tree.Visit(5, Some(1), 2)]) { return false }
+  if !shape(original, [tree.Visit(0, None(), 0), tree.Visit(1, Some(0), 1), tree.Visit(2, Some(1), 2),
+    tree.Visit(3, Some(1), 2), tree.Visit(4, Some(0), 1), tree.Visit(5, Some(4), 2)]) { return false }
+  detached <- tree.detach(moved.table, 1, 0, 1000000) or problem { return false }
+  if detached.table.count != 6 || !shape(detached.table, [tree.Visit(0, None(), 0), tree.Visit(4, Some(0), 1), tree.Visit(5, Some(1), 2)]) { return false }
+  attached <- tree.insert(detached.table, 1, 0, None(), 0, 1000000, 10) or problem { return false }
+  shape(attached.table, [tree.Visit(0, None(), 0), tree.Visit(4, Some(0), 1), tree.Visit(5, Some(1), 2),
+    tree.Visit(1, Some(0), 1), tree.Visit(2, Some(3), 2), tree.Visit(3, Some(3), 2)])
+}
+
+pure reorder(): Bool {
+  initial <- tree.activate([None(), Some(0), Some(0), Some(0), Some(0)], 0, 1000000, 5, 1) or problem { return false }
+  mut table = initial.table
+  for id in [4, 3, 2] {
+    changed <- tree.insert(table, id, 0, Some(1), 0, 1000000, 1) or problem { return false }
+    table = changed.table
+  }
+  if !shape(table, [tree.Visit(0, None(), 0), tree.Visit(4, Some(0), 1), tree.Visit(3, Some(0), 1), tree.Visit(2, Some(0), 1), tree.Visit(1, Some(0), 1)]) { return false }
+  same <- tree.insert(table, 3, 0, Some(3), 0, 1000000, 1) or problem { return false }
+  if same.table != table { return false }
+  moved <- tree.insert(table, 4, 0, None(), 0, 1000000, 1) or problem { return false }
+  if !shape(moved.table, [tree.Visit(0, None(), 0), tree.Visit(3, Some(0), 1), tree.Visit(2, Some(0), 1), tree.Visit(1, Some(0), 1), tree.Visit(4, Some(0), 1)]) { return false }
+  // Detach middle, first, last and sole child, checking reciprocity after each.
+  mut result = moved.table
+  for id in [2, 3, 4, 1] {
+    changed <- tree.detach(result, id, 0, 1000000) or problem { return false }
+    result = changed.table
+    tree.check_forest(result, 0, 1000000, 1) or problem { return false }
+  }
+  again <- tree.detach(result, 1, 0, 1000000) or problem { return false }
+  again.table == result && shape(result, [tree.Visit(0, None(), 0)])
+}
+
+pure children(): Bool {
+  initial <- sample() or problem { return false }
+  result <- tree.move_children(initial.table, 1, 4, 0, 1000000, 10) or problem { return false }
+  if !shape(result.table, [tree.Visit(0, None(), 0), tree.Visit(1, Some(0), 1), tree.Visit(4, Some(0), 1),
+    tree.Visit(5, Some(2), 2), tree.Visit(2, Some(2), 2), tree.Visit(3, Some(2), 2)]) { return false }
+  empty <- tree.move_children(result.table, 1, 4, 0, 1000000, 10) or problem { return false }
+  if empty.table != result.table { return false }
+  if tree.move_children(initial.table, 0, 4, 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if !shape(initial.table, [tree.Visit(0, None(), 0), tree.Visit(1, Some(0), 1), tree.Visit(2, Some(1), 2),
+    tree.Visit(3, Some(1), 2), tree.Visit(4, Some(0), 1), tree.Visit(5, Some(4), 2)]) { return false }
+  tree.move_children(initial.table, 0, 2, 0, 1000000, 10) == Error(slots.Problem.Invalid())
+}
+
+pure rejection(): Bool {
+  initial <- sample() or problem { return false }
+  table = initial.table
+  if tree.insert(table, 1, 2, None(), 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.insert(table, 1, 1, None(), 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.insert(table, 0, 1, None(), 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.detach(table, 0, 0, 1000000) != Error(slots.Problem.Invalid()) { return false }
+  if tree.insert(table, 1, 4, Some(2), 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.insert(table, 1, 4, None(), 0, 1000000, 2) != Error(slots.Problem.DepthLimit()) { return false }
+  if tree.insert(table, 6, 0, None(), 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.insert(table, 1, 6, None(), 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.move_children(table, 1, 1, 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.activate([None(), None()], 0, 1000000, 10, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.activate([], 0, 1000000, 10, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.activate([], 8, 7, 10, 10) != Error(slots.Problem.WorkLimit()) { return false }
+  if tree.activate([Some(0)], 0, 1000000, 10, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.activate([None(), Some(2), Some(0)], 0, 1000000, 10, 10) != Error(slots.Problem.Invalid()) { return false }
+  if tree.allocate(table, 0, 1000000, 6) != Error(slots.Problem.NodeLimit()) { return false }
+  true
+}
+
+pure corrupt(): Bool {
+  initial <- sample() or problem { return false }
+  for id in [0, 1, 2, 3, 4, 5] {
+    observed <- slots.read(initial.table, id, 0, 1000000) or problem { return false }
+    for bad in [{ ..observed.links, parent: Some(id) }, { ..observed.links, first: Some(id) },
+      { ..observed.links, last: Some(id) }, { ..observed.links, previous: Some(id) }, { ..observed.links, next: Some(id) }] {
+      changed <- slots.write(initial.table, id, bad, 0, 1000000) or problem { return false }
+      if tree.check_forest(changed.table, 0, 1000000, 100) != Error(slots.Problem.Invalid()) { return false }
+    }
+  }
+  tree.materialise(slots.empty(), 0, 1000000, 10) == Error(slots.Problem.Invalid())
+}
+
+pure budgets(): Bool {
+  // Independent one-node totals: activation 1 + slot append 13;
+  // forest check three reads of 4 plus a Visit copy of 2;
+  // materialisation adds walk 6 and visit/output copies 3.
+  one <- tree.activate([None()], 7, 1000000, 1, 0) or problem { return false }
+  if one.work != 21 { return false }
+  if tree.check_forest(one.table, 7, 1000000, 0) != Ok(21) { return false }
+  single <- tree.materialise(one.table, 7, 1000000, 0) or problem { return false }
+  if single.work != 30 || single.nodes != [tree.Visit(0, None(), 0)] { return false }
+  initial <- sample() or problem { return false }
+  table = initial.table
+  moved <- tree.insert(table, 1, 4, Some(5), 7, 1000000, 3) or problem { return false }
+  total = moved.work
+  if total == 0 { return false }
+  if tree.insert(table, 1, 4, Some(5), 7, total, 3) != Ok(moved) { return false }
+  // Every possible failure point must leave the input snapshot unchanged.
+  for budget in 0..total {
+    if tree.insert(table, 1, 4, Some(5), 7, budget, 3) != Error(slots.Problem.WorkLimit()) { return false }
+  }
+  detached <- tree.detach(table, 1, 7, 1000000) or problem { return false }
+  cost = detached.work
+  if cost == 0 { return false }
+  if cost > 0 { if tree.detach(table, 1, 7, cost) != Ok(detached) || tree.detach(table, 1, 7, cost - 1) != Error(slots.Problem.WorkLimit()) { return false } }
+  result <- tree.materialise(table, 7, 1000000, 10) or problem { return false }
+  end = result.work
+  if end == 0 { return false }
+  if end > 0 { if tree.materialise(table, 7, end, 10) != Ok(result) || tree.materialise(table, 7, end - 1, 10) != Error(slots.Problem.WorkLimit()) { return false } }
+  valid <- tree.check_forest(table, 7, 1000000, 10) or problem { return false }
+  ordered <- tree.walk(table, 0, 0, valid, 1000000, 10) or problem { return false }
+  // Six output copies cost 48; parent lookup examines 0+1+1+2+3+1 ancestors.
+  if result.work != ordered.work + 56 { return false }
+  if valid == 0 { return false }
+  if valid > 0 { if tree.check_forest(table, 7, valid, 10) != Ok(valid) || tree.check_forest(table, 7, valid - 1, 10) != Error(slots.Problem.WorkLimit()) { return false } }
+  table == initial.table
+}
+
+pure growth(): Bool {
+  mut parents: [Option[Nat]] = [None()]
+  for id in 1..65 { parents = parents.append(Some(0)) }
+  initial <- tree.activate(parents, 0, 1000000, 65, 3) or problem { return false }
+  first <- tree.insert(initial.table, 1, 64, None(), 0, 1000000, 3) or problem { return false }
+  second <- tree.insert(first.table, 32, 1, None(), 0, 1000000, 3) or problem { return false }
+  detached <- tree.detach(second.table, 64, 0, 1000000) or problem { return false }
+  tree.check_forest(detached.table, 0, 1000000, 3) or problem { return false }
+  if tree.allocate(detached.table, 0, 1000000, 65) != Error(slots.Problem.NodeLimit()) { return false }
+  restored <- tree.insert(detached.table, 64, 0, Some(2), 0, 1000000, 3) or problem { return false }
+  mut expected = [tree.Visit(0, None(), 0), tree.Visit(64, Some(0), 1), tree.Visit(1, Some(1), 2), tree.Visit(32, Some(2), 3)]
+  for id in 2..64 { if id != 32 { expected = expected.append(tree.Visit(id, Some(0), 1)) } }
+  if !shape(restored.table, expected) { return false }
+  old <- tree.materialise(initial.table, 0, 1000000, 1) or problem { return false }
+  for id in 1..65 { if old.nodes[id] != tree.Visit(id, Some(0), 1) { return false } }
+  true
+}
+
+pure payload_output(): Bool {
+  parsed <- html.parse("<!doctype html><body><a href=/x>A</a><p>B</p>", structure.options()) or problem { return false }
+  if parsed.nodes.len() != 9 { return false }
+  mut parents: [Option[Nat]] = []
+  for node in parsed.nodes { parents = parents.append(node.parent) }
+  active <- tree.activate(parents, 0, 1000000, 9, 10) or problem { return false }
+  original <- tree.materialise(active.table, 0, 1000000, 10) or problem { return false }
+  for index in 0..9 {
+    if original.nodes[index] != tree.Visit(index, parsed.nodes[index].parent, parsed.nodes[index].depth) { return false }
+  }
+  // Move old text A under newer p, then B into the anchor. Payload identity and
+  // source provenance stay with each text; extraction follows the repaired tree.
+  moved <- tree.insert(active.table, 6, 7, Some(8), 0, 1000000, 10) or problem { return false }
+  swapped <- tree.insert(moved.table, 8, 5, None(), 0, 1000000, 10) or problem { return false }
+  final <- tree.materialise(swapped.table, 0, 1000000, 10) or problem { return false }
+  mut nodes: [html.Node] = []
+  for visit in final.nodes {
+    nodes = nodes.append({ ..parsed.nodes[visit.id], parent: visit.parent, depth: visit.depth })
+  }
+  if nodes[6].text != "B" || nodes[8].text != "A" || nodes[6].offset != parsed.nodes[8].offset || nodes[8].offset != parsed.nodes[6].offset { return false }
+  extracted <- html.extract({ ..parsed, nodes: nodes }, 1000000) or problem { return false }
+  before <- html.extract(parsed, 1000000) or problem { return false }
+  extracted.links == [html.Link("/x", "B")] && before.links == [html.Link("/x", "A")]
+}
+
+pure detached_checks(): Bool {
+  deep <- tree.activate([None(), Some(0), Some(1), Some(2)], 0, 1000000, 4, 3) or problem { return false }
+  isolated <- tree.detach(deep.table, 1, 0, 1000000) or problem { return false }
+  if !shape(isolated.table, [tree.Visit(0, None(), 0)]) { return false }
+  if tree.materialise(isolated.table, 0, 1000000, 1) != Error(slots.Problem.DepthLimit()) { return false }
+  initial <- sample() or problem { return false }
+  removed <- tree.detach(initial.table, 1, 0, 1000000) or problem { return false }
+  if tree.materialise(removed.table, 0, 1000000, 0) != Error(slots.Problem.DepthLimit()) { return false }
+  owner <- slots.read(removed.table, 1, 0, 1000000) or problem { return false }
+  corrupt <- slots.write(removed.table, 1, { ..owner.links, next: Some(4) }, 0, 1000000) or problem { return false }
+  if tree.check_forest(corrupt.table, 0, 1000000, 10) != Error(slots.Problem.Invalid()) { return false }
+  // Two unreachable nodes claim each other as parent; no root traversal sees
+  // them, so complete allocation accounting must reject this component.
+  a <- slots.write(removed.table, 2, { ..slots.detached(), parent: Some(3) }, 0, 1000000) or problem { return false }
+  b <- slots.write(a.table, 3, { ..slots.detached(), parent: Some(2) }, 0, 1000000) or problem { return false }
+  c <- slots.write(b.table, 1, slots.detached(), 0, 1000000) or problem { return false }
+  tree.check_forest(c.table, 0, 1000000, 10) == Error(slots.Problem.Invalid())
+}
+
+pure compound_budgets(): Bool {
+  initial <- sample() or problem { return false }
+  moved <- tree.move_children(initial.table, 1, 4, 7, 1000000, 2) or problem { return false }
+  cost = moved.work
+  if cost > 0 {
+    if tree.move_children(initial.table, 1, 4, 7, cost, 2) != Ok(moved) { return false }
+    if tree.move_children(initial.table, 1, 4, 7, cost - 1, 2) != Error(slots.Problem.WorkLimit()) { return false }
+  } else { return false }
+  parents: [Option[Nat]] = [None(), Some(0), Some(1), Some(0), Some(1)]
+  activated <- tree.activate(parents, 7, 1000000, 5, 2) or problem { return false }
+  total = activated.work
+  if total > 0 {
+    if tree.activate(parents, 7, total, 5, 2) != Ok(activated) { return false }
+    if tree.activate(parents, 7, total - 1, 5, 2) != Error(slots.Problem.WorkLimit()) { return false }
+  } else { return false }
+  if !shape(activated.table, [tree.Visit(0, None(), 0), tree.Visit(1, Some(0), 1), tree.Visit(2, Some(1), 2), tree.Visit(4, Some(1), 2), tree.Visit(3, Some(0), 1)]) { return false }
+  if tree.activate(parents, 0, 1000000, 5, 1) != Error(slots.Problem.DepthLimit()) { return false }
+  if tree.activate(parents, 0, 1000000, 4, 2) != Error(slots.Problem.NodeLimit()) { return false }
+  tree.walk(initial.table, 0, 0, 7, 6, 10) == Error(slots.Problem.WorkLimit())
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("tree page-boundary moves keep detached allocation and snapshots", growth(), "growth mismatch"),
+   testing.expect("tree output preserves payloads and extraction after repair", payload_output(), "payload mismatch"),
+   testing.expect("tree validates unreachable components", detached_checks(), "detached mismatch"),
+   testing.expect("tree compound operations respect exact work node and depth limits", compound_budgets(), "compound budget mismatch"),
+   testing.expect("tree moves preserve IDs and remap preorder parents", moves(), "move mismatch"),
+   testing.expect("tree sibling reorder and detach preserve reciprocal endpoints", reorder(), "order mismatch"),
+   testing.expect("tree moves all children in order after existing children", children(), "children mismatch"),
+   testing.expect("tree rejects cycles root moves wrong siblings and subtree depth", rejection(), "rejection mismatch"),
+   testing.expect("tree validates all link fields and detached components", corrupt(), "corruption mismatch"),
+   testing.expect("tree operations fail atomically at every move work boundary", budgets(), "budget mismatch")]
+}
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}

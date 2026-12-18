@@ -3,7 +3,7 @@ set -eu
 work=$(mktemp -d build/control-flow-cache.XXXXXX)
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
-compiler=${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}
+compiler=${PANACK_TEST_COMPILER:-bootstrap/compiler-v10.bc}
 export PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
 mkdir "$work/project" "$work/cache"
 chmod 700 "$work/cache"
@@ -27,8 +27,8 @@ printf '\n// Recheck the caller against cached wrapper completion evidence.\n' >
 compile caller
 ./panack-vm run "$work/caller.bc" > "$work/executed"
 cmp tests/functional/cases/control_flow_exit/expected.stdout "$work/executed"
-grep -q 'compile cache: code module hits ' "$work/caller.err"
-if grep -q 'compile cache: code module hits 0' "$work/caller.err"; then
+grep -q 'compile cache: typed function hits ' "$work/caller.err"
+if grep -q 'compile cache: typed function hits 0' "$work/caller.err"; then
     echo 'Completion test did not reuse code modules' >&2
     exit 1
 fi

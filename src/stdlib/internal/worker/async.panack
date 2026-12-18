@@ -1,0 +1,9 @@
+// Experimental native-owner adapter. No source owner or endpoint constructor.
+// Send acknowledges queue commitment, not sink processing or durability.
+pub async send(endpoint: WorkerEndpoint, data: Bytes): Result[Unit, Str] {
+  await worker_send_async(endpoint, data)
+}
+
+pub async receive(endpoint: WorkerEndpoint): Result[Bytes, Str] {
+  await worker_receive_async(endpoint)
+}

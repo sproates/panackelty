@@ -1,0 +1,3 @@
+import stdlib/digest/sha256 as sha
+import stdlib/digest/sha256::{Sha256Error}
+main(): Result[Sha256Context,Sha256Error] { sha.create() }

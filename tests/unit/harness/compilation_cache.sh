@@ -1,8 +1,7 @@
 #!/bin/sh
 . tests/unit/harness/common.sh
 unset PANACKELTY_BOOTSTRAP_ROOT
-# Preserve the previous body-cache contract as the comparison/fallback route.
-export PANACKELTY_COMPILE_CODE_CACHE=0
+unset PANACKELTY_EXPERIMENTAL_TYPED PANACKELTY_COMPILE_CODE_CACHE
 prefix=$work/toolchain
 project=$work/project
 cache=$work/cache
@@ -10,7 +9,7 @@ mkdir -p "$prefix/bin" "$prefix/libexec/panackelty" "$prefix/share/panackelty" "
 chmod 700 "$cache"
 cp bin/panack "$prefix/bin/"
 cp panack-vm "$prefix/libexec/panackelty/"
-cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v9.bc}" "$prefix/share/panackelty/compiler-v9.bc"
+cp "${PANACK_TEST_COMPILER:-bootstrap/compiler-v10.bc}" "$prefix/share/panackelty/compiler-v10.bc"
 cp build/tools/panack-packages.bc "$prefix/share/panackelty/panack-packages-v1.bc"
 cp VERSION "$prefix/share/panackelty/"
 cp -R src/stdlib "$prefix/share/panackelty/stdlib"
@@ -44,11 +43,11 @@ equal_files "$work/expected" "$work/stdout"
 pass
 
 case_name=compilation-cache-launcher-and-vm-identity
-capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v9.bc" PANACKELTY_VM_PATH="$root/panack-vm" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v9.bc" check "$project/main.panack"
+capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v10.bc" PANACKELTY_VM_PATH="$root/panack-vm" "$root/panack-vm" run "$prefix/share/panackelty/compiler-v10.bc" check "$project/main.panack"
 contains "$work/stderr" 'compile cache: disabled'
 absent "$work/stderr" 'compile cache: hit'
 cp "$root/panack-vm" "$work/alternate-vm"
-capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v9.bc" PANACKELTY_VM_PATH="$work/alternate-vm" "$work/alternate-vm" run "$prefix/share/panackelty/compiler-v9.bc" --local-compile-cache check "$project/main.panack"
+capture 0 15 env PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$prefix/share/panackelty/compiler-v10.bc" PANACKELTY_VM_PATH="$work/alternate-vm" "$work/alternate-vm" run "$prefix/share/panackelty/compiler-v10.bc" --local-compile-cache check "$project/main.panack"
 contains "$work/stderr" 'compile cache: miss'
 capture 0 15 "$panack" check "$project/main.panack"
 contains "$work/stderr" 'compile cache: miss'
@@ -123,7 +122,7 @@ contains "$work/stderr" 'compile cache: hit'
 pass
 
 case_name=compilation-cache-compiler-content-identity
-compiler=$prefix/share/panackelty/compiler-v9.bc
+compiler=$prefix/share/panackelty/compiler-v10.bc
 cp "$compiler" "$work/compiler-original.bc"
 # Change one string byte without changing length or the bytecode format. The
 # altered compiler still works, but must not borrow the old compiler's cache.
@@ -181,7 +180,7 @@ pass
 case_name=incremental-entry-edit-reuses-unchanged-modules
 printf '\n// entry edit\n' >> "$work/managed-project/main.panack"
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= XDG_CACHE_HOME="$work/user-cache" "$panack" compile --incremental "$work/managed-project/main.panack" -o "$work/edited.bc"
-contains "$work/stderr" 'compile cache: module hits 2'
+contains "$work/stderr" 'compile cache: typed module hits 2'
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$work/managed-project/main.panack" -o "$work/edited-fresh.bc"
 equal_files "$work/edited.bc" "$work/edited-fresh.bc"
 pass
@@ -189,7 +188,7 @@ pass
 case_name=incremental-transitive-invalidation-and-fresh-diagnostics
 printf 'pub pure answer(): Nat { 20 }\n' > "$work/managed-project/value.panack"
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= XDG_CACHE_HOME="$work/user-cache" "$panack" compile --incremental "$work/managed-project/main.panack" -o "$work/value-edited.bc"
-contains "$work/stderr" 'compile cache: module hits 1'
+contains "$work/stderr" 'compile cache: typed module hits 1'
 capture 0 15 "$panack" run "$work/value-edited.bc"
 printf '20\n' > "$work/expected"
 equal_files "$work/expected" "$work/stdout"
@@ -204,18 +203,24 @@ pass
 case_name=incremental-corrupt-module-falls-back
 printf 'pub pure answer(): Nat { 20 }\n' > "$work/managed-project/value.panack"
 rm "$work/user-cache/panackelty/compiler/compilation-v1.cache"
-for file in "$work/user-cache/panackelty/compiler"/module-*.cache; do printf 'broken' > "$file"; done
+for file in "$work/user-cache/panackelty/compiler"/module-*.cache.typed; do printf 'broken' > "$file"; done
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= XDG_CACHE_HOME="$work/user-cache" "$panack" compile --incremental "$work/managed-project/main.panack" -o "$work/recovered.bc"
-contains "$work/stderr" 'compile cache: module hits 0'
+contains "$work/stderr" 'compile cache: typed module hits 0'
 equal_files "$work/value-edited.bc" "$work/recovered.bc"
 # A previous module-format header must also fall back, even with otherwise
 # intact payload bytes and content digest.
 rm "$work/user-cache/panackelty/compiler/compilation-v1.cache"
-for file in "$work/user-cache/panackelty/compiler"/module-*.cache; do
-    printf 'PANACK-MODULE-1\n' | dd of="$file" bs=1 conv=notrunc 2>/dev/null
+for file in "$work/user-cache/panackelty/compiler"/module-*.cache.typed; do
+    node - "$file" <<'JS'
+const fs = require('node:fs'), crypto = require('node:crypto'), assert = require('node:assert/strict');
+const file = process.argv[2], payload = fs.readFileSync(file).subarray(32);
+assert.ok(payload.toString('ascii', 0, 23).startsWith('PANACK-TYPED-MODULES-3\n'));
+payload.write('PANACK-TYPED-MODULES-1\n');
+fs.writeFileSync(file, Buffer.concat([crypto.createHash('sha256').update(payload).digest(), payload]));
+JS
 done
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= XDG_CACHE_HOME="$work/user-cache" "$panack" compile --incremental "$work/managed-project/main.panack" -o "$work/version-recovered.bc"
-contains "$work/stderr" 'compile cache: module hits 0'
+contains "$work/stderr" 'compile cache: typed module hits 0'
 equal_files "$work/value-edited.bc" "$work/version-recovered.bc"
 pass
 
@@ -228,7 +233,7 @@ pass
 case_name=incremental-global-type-source-invalidates-all-modules
 printf 'pub record Box { value: Nat }\npub pure answer(): Nat { 20 }\n' > "$work/managed-project/value.panack"
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= XDG_CACHE_HOME="$work/user-cache" "$panack" compile --incremental "$work/managed-project/main.panack" -o "$work/type-change.bc"
-contains "$work/stderr" 'compile cache: module hits 0'
+contains "$work/stderr" 'compile cache: typed module hits 0'
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$work/managed-project/main.panack" -o "$work/type-change-fresh.bc"
 equal_files "$work/type-change.bc" "$work/type-change-fresh.bc"
 pass
@@ -245,7 +250,7 @@ pub pure answer(): Nat { 20 }
 SOURCE
 incremental_compare() {
     capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= XDG_CACHE_HOME="$work/user-cache" "$panack" compile --incremental "$work/managed-project/main.panack" -o "$work/narrow.bc"
-    contains "$work/stderr" "compile cache: module hits $1"
+    contains "$work/stderr" "compile cache: typed module hits $1"
     capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$work/managed-project/main.panack" -o "$work/narrow-fresh.bc"
     equal_files "$work/narrow.bc" "$work/narrow-fresh.bc"
 }
@@ -291,7 +296,8 @@ pass
 case_name=incremental-body-error-in-type-module-stays-fresh
 replace_typed_source 's/{ 123 }/{ "wrong" }/'
 capture failure 15 env PANACKELTY_COMPILE_CACHE_DIR= XDG_CACHE_HOME="$work/user-cache" "$panack" check --incremental "$work/managed-project/main.panack"
-contains "$work/stderr" 'compile cache: module hits 2'
+contains "$work/stderr" 'compile cache: typed replay discarded'
+absent "$work/stderr" 'compile cache: stored'
 sed '/^compile cache: /d' "$work/stderr" > "$work/narrow-error"
 capture failure 15 env PANACKELTY_COMPILE_CACHE_DIR= PANACKELTY_COMPILE_CACHE_TRACE= "$panack" check "$work/managed-project/main.panack"
 equal_files "$work/narrow-error" "$work/stderr"
@@ -315,8 +321,7 @@ printf 'import "value.panack" as renamed\nimport "other.panack" as other\nmain()
 incremental_compare 0
 pass
 
-# Exercise the experimental encoded-function route independently of body-cache
-# fixtures, including fresh bytes, newly reachable core code and fallback.
+# Exercise typed function reuse, including changes in core reachability.
 export PANACKELTY_COMPILE_CODE_CACHE=1
 export PANACKELTY_COMPILE_CACHE_DIR=$work/code-cache
 mkdir -p "$work/code-cache" "$work/code-project"
@@ -330,7 +335,8 @@ main(): Void { print(value.answer()); print(other.other()) }
 SOURCE
 code_compare() {
     capture 0 15 "$panack" compile --incremental "$code_project/main.panack" -o "$work/code.bc"
-    contains "$work/stderr" "compile cache: code module hits $1"
+    contains "$work/stderr" "compile cache: typed module hits $1"
+    if [ "$case_name" = encoded-functions-new-core-reachability ]; then contains "$work/stderr" "typed replay discarded"; fi
     capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= PANACKELTY_COMPILE_CACHE_TRACE= "$panack" compile "$code_project/main.panack" -o "$work/code-fresh.bc"
     equal_files "$work/code.bc" "$work/code-fresh.bc"
 }
@@ -347,7 +353,7 @@ import "value.panack" as value
 import "other.panack" as other
 main(): Void { print("hello".has_no_control_characters()); print(value.answer()); print(other.other()) }
 SOURCE
-code_compare 3
+code_compare 0
 capture 0 15 "$root/panack-vm" run "$work/code.bc"
 printf 'true\n1\n2\n' > "$work/code-expected"
 equal_files "$work/code-expected" "$work/stdout"
@@ -377,17 +383,17 @@ pass
 
 case_name=encoded-functions-corruption-falls-back
 rm "$work/code-cache/compilation-v1.cache"
-for file in "$work/code-cache"/module-*.cache.code; do printf 'broken\n' > "$file"; done
+for file in "$work/code-cache"/module-*.cache.typed; do printf 'broken\n' > "$file"; done
 code_compare 0
 pass
 
 case_name=encoded-functions-resolved-package-project
 capture 0 15 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/code-package.bc"
-contains "$work/stderr" 'compile cache: code module hits 0'
+contains "$work/stderr" 'compile cache: typed module hits 0'
 printf '\n// package entry edit\n' >> "$work/application/src/main.panack"
 capture 0 15 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/code-package.bc"
-contains "$work/stderr" 'compile cache: code module hits '
-absent "$work/stderr" 'compile cache: code module hits 0'
+contains "$work/stderr" 'compile cache: typed module hits '
+absent "$work/stderr" 'compile cache: typed module hits 0'
 capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= PANACKELTY_COMPILE_CACHE_TRACE= "$panack" compile --project "$work/application/panack.json" -o "$work/code-package-fresh.bc"
 equal_files "$work/code-package.bc" "$work/code-package-fresh.bc"
 capture 0 15 "$panack" run --project "$work/application/panack.json" first second
@@ -491,72 +497,71 @@ contains "$work/stderr" 'compile cache: hit'
 absent "$work/stderr" 'compile cache: source inputs hit'
 pass
 
-export PANACKELTY_COMPILE_SUMMARY_CACHE=1
-export PANACKELTY_COMPILE_CACHE_DIR=$work/summary-cache
-mkdir -p "$work/summary-cache" "$work/summary-project"
-summary_project=$work/summary-project
-printf 'pub pure answer(): Nat { 1 }\n' > "$summary_project/value.panack"
-printf 'pub pure extra(): Nat { 2 }\n' > "$summary_project/extra.panack"
-printf 'import "value.panack" as value\nimport "extra.panack" as extra\nmain(): Void { print(value.answer()); print(extra.extra()) }\n' > "$summary_project/main.panack"
-summary_compare() {
-    capture 0 15 "$panack" compile --incremental "$summary_project/main.panack" -o "$work/summary.bc"
-    contains "$work/stderr" "compile cache: source summary hits $1"
-    capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$summary_project/main.panack" -o "$work/summary-fresh.bc"
-    equal_files "$work/summary.bc" "$work/summary-fresh.bc"
+export PANACKELTY_COMPILE_CACHE_DIR=$work/snapshot-cache
+mkdir -p "$work/snapshot-cache" "$work/snapshot-project"
+snapshot_project=$work/snapshot-project
+printf 'pub pure answer(): Nat { 1 }\n' > "$snapshot_project/value.panack"
+printf 'pub pure extra(): Nat { 2 }\n' > "$snapshot_project/extra.panack"
+printf 'import "value.panack" as value\nimport "extra.panack" as extra\nmain(): Void { print(value.answer()); print(extra.extra()) }\n' > "$snapshot_project/main.panack"
+snapshot_compare() {
+    capture 0 15 "$panack" compile --incremental "$snapshot_project/main.panack" -o "$work/snapshot.bc"
+    contains "$work/stderr" "compile cache: typed module hits $1"
+    capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$snapshot_project/main.panack" -o "$work/snapshot-fresh.bc"
+    equal_files "$work/snapshot.bc" "$work/snapshot-fresh.bc"
 }
-case_name=source-summaries-edit-reuses-declarations
-summary_compare 0
-printf '\n// edit entry\n' >> "$summary_project/main.panack"
-summary_compare 3
+case_name=typed-modules-entry-edit-reuses-dependencies
+snapshot_compare 0
+printf '\n// edit entry\n' >> "$snapshot_project/main.panack"
+snapshot_compare 3
 pass
 
-case_name=source-summaries-dependency-change-restores-consumer-bodies
-printf 'pub pure answer(): Nat { 9 }\n' > "$summary_project/value.panack"
-summary_compare 3
-capture 0 15 "$root/panack-vm" run "$work/summary.bc"
-printf '9\n2\n' > "$work/summary-expected"
-equal_files "$work/summary-expected" "$work/stdout"
+case_name=typed-modules-dependency-change-restores-consumer-bodies
+printf 'pub pure answer(): Nat { 9 }\n' > "$snapshot_project/value.panack"
+snapshot_compare 2
+capture 0 15 "$root/panack-vm" run "$work/snapshot.bc"
+printf '9\n2\n' > "$work/snapshot-expected"
+equal_files "$work/snapshot-expected" "$work/stdout"
 pass
 
-case_name=source-summaries-missing-compiled-records-restore-all-bodies
-rm "$work/summary-cache"/module-*.cache.code
-printf '\n// missing compiled cache\n' >> "$summary_project/main.panack"
-summary_compare 3
-capture 0 15 "$root/panack-vm" run "$work/summary.bc"
-equal_files "$work/summary-expected" "$work/stdout"
+case_name=typed-modules-missing-compiled-records-restore-all-bodies
+rm "$work/snapshot-cache"/module-*.cache.typed
+printf '\n// missing compiled cache\n' >> "$snapshot_project/main.panack"
+snapshot_compare 0
+capture 0 15 "$root/panack-vm" run "$work/snapshot.bc"
+equal_files "$work/snapshot-expected" "$work/stdout"
 pass
 
-case_name=source-summaries-corrupt-metadata-falls-back
-for file in "$work/summary-cache"/summary-*.cache; do printf 'broken\n' > "$file"; done
-printf '\n// corrupt summary cache\n' >> "$summary_project/main.panack"
-summary_compare 0
+case_name=typed-modules-corrupt-metadata-falls-back
+for file in "$work/snapshot-cache"/module-*.cache.typed; do printf 'broken\n' > "$file"; done
+printf '\n// corrupt snapshot cache\n' >> "$snapshot_project/main.panack"
+snapshot_compare 0
 pass
 
-case_name=source-summaries-exact-negative-diagnostics
-printf 'pub pure answer(): Nat { print(9); 9 }\n' > "$summary_project/value.panack"
-capture failure 15 "$panack" check --incremental "$summary_project/main.panack"
-sed '/^compile cache: /d' "$work/stderr" > "$work/summary-error"
-capture failure 15 env PANACKELTY_COMPILE_CACHE_DIR= PANACKELTY_COMPILE_CACHE_TRACE= "$panack" check "$summary_project/main.panack"
-equal_files "$work/summary-error" "$work/stderr"
-printf 'pub pure answer(): Nat { 9 }\n' > "$summary_project/value.panack"
-printf '\n// recover after error\n' >> "$summary_project/main.panack"
-summary_compare 3
+case_name=typed-modules-exact-negative-diagnostics
+printf 'pub pure answer(): Nat { print(9); 9 }\n' > "$snapshot_project/value.panack"
+capture failure 15 "$panack" check --incremental "$snapshot_project/main.panack"
+sed '/^compile cache: /d' "$work/stderr" > "$work/snapshot-error"
+capture failure 15 env PANACKELTY_COMPILE_CACHE_DIR= PANACKELTY_COMPILE_CACHE_TRACE= "$panack" check "$snapshot_project/main.panack"
+equal_files "$work/snapshot-error" "$work/stderr"
+printf 'pub pure answer(): Nat { 9 }\n' > "$snapshot_project/value.panack"
+printf '\n// recover after error\n' >> "$snapshot_project/main.panack"
+snapshot_compare 3
 pass
 
-case_name=source-summaries-global-declaration-change-restores-code
-printf 'pub type Number = Nat where value => value >= 0\npub pure answer(): Number { 8 }\n' > "$summary_project/value.panack"
-summary_compare 3
+case_name=typed-modules-global-declaration-change-restores-code
+printf 'pub type Number = Nat where value => value >= 0\npub pure answer(): Number { 8 }\n' > "$snapshot_project/value.panack"
+snapshot_compare 0
 pass
 
-case_name=source-summaries-preserve-implicit-validation-dependency
-mkdir -p "$work/summary-domain"
-cp -R "$root/tests/functional/cases/domain_constraints/." "$work/summary-domain/"
-summary_project=$work/summary-domain
-capture 0 15 "$panack" compile --incremental "$summary_project/main.panack" -o "$work/summary.bc"
-printf '\n// domain edit\n' >> "$summary_project/external.panack"
-capture 0 15 "$panack" compile --incremental "$summary_project/main.panack" -o "$work/summary.bc"
-contains "$work/stderr" 'compile cache: source summary hits '
-absent "$work/stderr" 'compile cache: source summary hits 0'
-capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$summary_project/main.panack" -o "$work/summary-fresh.bc"
-equal_files "$work/summary.bc" "$work/summary-fresh.bc"
+case_name=typed-modules-preserve-implicit-validation-dependency
+mkdir -p "$work/snapshot-domain"
+cp -R "$root/tests/functional/cases/domain_constraints/." "$work/snapshot-domain/"
+snapshot_project=$work/snapshot-domain
+capture 0 15 "$panack" compile --incremental "$snapshot_project/main.panack" -o "$work/snapshot.bc"
+printf '\n// domain edit\n' >> "$snapshot_project/external.panack"
+capture 0 15 "$panack" compile --incremental "$snapshot_project/main.panack" -o "$work/snapshot.bc"
+contains "$work/stderr" 'compile cache: typed module hits '
+absent "$work/stderr" 'compile cache: typed module hits 0'
+capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$snapshot_project/main.panack" -o "$work/snapshot-fresh.bc"
+equal_files "$work/snapshot.bc" "$work/snapshot-fresh.bc"
 pass

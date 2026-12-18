@@ -2758,7 +2758,8 @@ pub record DeclarationSyntax {
   type_spans: [SourceSpan],
   is_public: Bool,
   binding: ImportBindingSyntax,
-  method: Option[OwnedMethodSyntax]
+  method: Option[OwnedMethodSyntax],
+  is_opaque: Bool
 }
 
 pub record OwnedImplementationSyntax {
@@ -2940,7 +2941,7 @@ pure parse_impl_items(
           metadata: DeclarationSyntax = DeclarationSyntax(
             SourceSpan(token_position(tokens, index), token_end_position(tokens, parsed.next)),
             [owner_span].concat(parsed.type_spans), is_public, NoImportBinding(),
-            Some(OwnedMethodSyntax(owner, owner_parameters, name))
+            Some(OwnedMethodSyntax(owner, owner_parameters, name)), false
           )
           parse_impl_items(tokens, declarations.append(method), syntax.append(metadata), owner, owner_span, owner_parameters, owner_type, parsed.next)
         },
@@ -3001,11 +3002,17 @@ pure parse_module_items(
       parse_impl_declaration(tokens, declarations, syntax, index)
     } else {
       is_public: Bool = tokens[index].text == "pub"
-      start: Nat = if is_public {
+      modifier: Nat = if is_public {
         index + 1
       } else {
         index
       }
+      is_opaque = modifier + 1 < tokens.len() && tokens[modifier].text == "opaque" &&
+        tokens[modifier + 1].text == "record"
+      if is_opaque && !is_public {
+        return Error(parse_error("opaque record requires pub; use an ordinary private record", token_position(tokens, modifier)))
+      }
+      start = if is_opaque { modifier + 1 } else { modifier }
       if start < tokens.len() && tokens[start].text == "import" {
         match parse_import_path(tokens, start + 1) {
           Error(error) => Error(error),
@@ -3016,7 +3023,7 @@ pure parse_module_items(
                 SourceSpan(token_position(tokens, index), token_end_position(tokens, parsed.next)),
                 [],
                 is_public,
-                parsed.binding, None()
+                parsed.binding, None(), false
               )
               if parsed.next == tokens.len() || tokens[parsed.next].text == ";" {
                 next: Nat = if parsed.next == tokens.len() {
@@ -3047,7 +3054,7 @@ pure parse_module_items(
               SourceSpan(token_position(tokens, index), token_end_position(tokens, parsed.next)),
               parsed.type_spans,
               is_public,
-              NoImportBinding(), None()
+              NoImportBinding(), None(), is_opaque
             )
             parse_module_items(
               tokens,
@@ -3088,7 +3095,7 @@ pure module_parameter_defaults(module: ParsedModule): ParsedModule {
               declarations = declarations.append(FunctionDeclaration(parameter_default_name(name, index),
                 earlier, parameter.type_name, true, false,
                 destructured_parameters(earlier, Block([], TailBlockValue(value), Some(default_site), [])), types))
-              syntax = syntax.append(DeclarationSyntax(default_site, spans.append(site), false, NoImportBinding(), None()))
+              syntax = syntax.append(DeclarationSyntax(default_site, spans.append(site), false, NoImportBinding(), None(), false))
             }
           }
           earlier = earlier.append(FunctionParameter(parameter.name, parameter.type_name, None(), parameter.fields))

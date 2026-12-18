@@ -1690,6 +1690,89 @@
       "focusedBatch": "included in current development collection; not publication acceptance"
     },
     {
+      "path": "src/stdlib/internal/crawl/async.panack",
+      "module": "stdlib/internal/crawl/async",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        {
+          "name": "run",
+          "line": 8
+        }
+      ],
+      "imports": [],
+      "directTestConsumers": [
+        "tests/fixtures/crawl_worker/src/main.panack",
+        "tests/crawl_worker_http.sh",
+        "tests/unit/vm/worker_callable.c"
+      ],
+      "assertionReview": "Typed source invocation, async sink outcomes, deadlines and cancellation are exercised by focused HTTP and sanitizer tests; this is not a measured source-coverage session.",
+      "focusedBatch": "outside current development coverage collection"
+    },
+    {
+      "path": "src/stdlib/internal/worker/async.panack",
+      "module": "stdlib/internal/worker/async",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        {
+          "name": "send",
+          "line": 3
+        },
+        {
+          "name": "receive",
+          "line": 7
+        }
+      ],
+      "imports": [],
+      "directTestConsumers": [
+        "tests/fixtures/workers/endpoint_dispatch.panack",
+        "tests/typed_callables.cjs",
+        "tests/typed_closures.cjs",
+        "tests/typed_worker_source.cjs",
+        "tests/worker_endpoints.sh"
+      ],
+      "assertionReview": "Native worker fixtures exercise byte sends and receives through owner-supplied endpoints outside the standard library batch.",
+      "focusedBatch": "outside current development batch"
+    },
+    {
+      "path": "src/stdlib/internal/worker/typed.panack",
+      "module": "stdlib/internal/worker/typed",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        {
+          "name": "send",
+          "line": 3
+        },
+        {
+          "name": "receive",
+          "line": 7
+        }
+      ],
+      "imports": [],
+      "directTestConsumers": [
+        "tests/fixtures/workers/application_completion.panack",
+        "tests/typed_arithmetic_guards.cjs",
+        "tests/typed_domain_guards.cjs",
+        "tests/typed_guards.cjs",
+        "tests/typed_worker_source.cjs"
+      ],
+      "assertionReview": "Typed worker fixtures exercise generic payloads through native-owned queues outside the standard library batch.",
+      "focusedBatch": "outside current development batch"
+    },
+    {
+      "path": "src/stdlib/json.panack",
+      "module": "stdlib/json",
+      "measurement": "unmeasured",
+      "publicFunctionDeclarations": [
+        { "name": "render", "line": 21 },
+        { "name": "defaults", "line": 33 },
+        { "name": "parse", "line": 409 }
+      ],
+      "imports": [],
+      "directTestConsumers": ["tests/runner/json_unit.panack", "tests/json_corpus.panack", "tests/fixtures/json/inspect.panack"],
+      "assertionReview": "Exact numeric values, Unicode, duplicate keys, diagnostics and resource limits are exercised through source and verified bytecode, with 318 pinned corpus cases and installation checks.",
+      "focusedBatch": "outside current measured development batch"
+    },
+    {
       "path": "src/stdlib/network/http_stream.panack",
       "module": "stdlib/network/http_stream",
       "measurement": "unmeasured",

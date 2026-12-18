@@ -1,0 +1,124 @@
+import project/packages/html/src/document as html
+import project/tests/html_structure as structure
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+pure field(value: json.Value, name: Str): Result[json.Value, Str] {
+  json.Value.Object(members) <- value { for member in members { if member.name == name { return Ok(member.value) } } }
+  Error("Missing corpus field: " + name)
+}
+pure string(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value { return Ok(text) }
+  Error("Expected corpus string")
+}
+pure optional(value: json.Value): Result[Option[Str], Str] {
+  if value == json.Value.Null() { return Ok(None()) }
+  text <- string(value)
+  Ok(Some(text))
+}
+pure array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(items) <- value { return Ok(items) }
+  Error("Expected corpus array")
+}
+pure number(value: json.Value): Result[Nat, Str] {
+  json.Value.Number(numeric) <- value { return Ok(numeric.nat()) }
+  Error("Expected coordinate")
+}
+pure code(name: Str): Result[html.comments.Code, Str] {
+  if name == "control-character-in-input-stream" { return Ok(html.comments.Code.ControlCharacterInInputStream()) }
+  if name == "noncharacter-in-input-stream" { return Ok(html.comments.Code.NoncharacterInInputStream()) }
+  if name == "eof-in-doctype" { return Ok(html.comments.Code.EofInDoctype()) }
+  if name == "unexpected-null-character" { return Ok(html.comments.Code.UnexpectedNullCharacter()) }
+  if name == "missing-whitespace-before-doctype-name" { return Ok(html.comments.Code.MissingWhitespaceBeforeDoctypeName()) }
+  if name == "missing-doctype-name" { return Ok(html.comments.Code.MissingDoctypeName()) }
+  if name == "invalid-character-sequence-after-doctype-name" { return Ok(html.comments.Code.InvalidCharacterSequenceAfterDoctypeName()) }
+  if name == "missing-whitespace-after-doctype-public-keyword" { return Ok(html.comments.Code.MissingWhitespaceAfterDoctypePublicKeyword()) }
+  if name == "missing-doctype-public-identifier" { return Ok(html.comments.Code.MissingDoctypePublicIdentifier()) }
+  if name == "missing-quote-before-doctype-public-identifier" { return Ok(html.comments.Code.MissingQuoteBeforeDoctypePublicIdentifier()) }
+  if name == "abrupt-doctype-public-identifier" { return Ok(html.comments.Code.AbruptDoctypePublicIdentifier()) }
+  if name == "missing-whitespace-between-doctype-public-and-system-identifiers" { return Ok(html.comments.Code.MissingWhitespaceBetweenDoctypePublicAndSystemIdentifiers()) }
+  if name == "missing-whitespace-after-doctype-system-keyword" { return Ok(html.comments.Code.MissingWhitespaceAfterDoctypeSystemKeyword()) }
+  if name == "missing-doctype-system-identifier" { return Ok(html.comments.Code.MissingDoctypeSystemIdentifier()) }
+  if name == "missing-quote-before-doctype-system-identifier" { return Ok(html.comments.Code.MissingQuoteBeforeDoctypeSystemIdentifier()) }
+  if name == "abrupt-doctype-system-identifier" { return Ok(html.comments.Code.AbruptDoctypeSystemIdentifier()) }
+  if name == "unexpected-character-after-doctype-system-identifier" { return Ok(html.comments.Code.UnexpectedCharacterAfterDoctypeSystemIdentifier()) }
+  Error("Unexpected doctype error: " + name)
+}
+// This pinned corpus counts supplementary scalars as two UTF-16 columns.
+// Convert to original UTF-8 byte offsets and the parser's scalar columns.
+pure position(input: Str, error: json.Value): Result[html.comments.Position, Str] {
+  row_value <- field(error, "line"); row <- number(row_value)
+  col_value <- field(error, "col"); col <- number(col_value)
+  mut line: Nat = 1; mut column: Nat = 1; mut scalar: Nat = 1; mut offset: Nat = 0; mut index: Nat = 0
+  while index < input.len() {
+    if line == row && column == col { return Ok(html.comments.Position(offset, line, scalar)) }
+    value = input[index]; offset += value.encode_utf8().length(); index += 1
+    if value == "\r" {
+      if index < input.len() && input[index] == "\n" { index += 1; offset += 1 }
+      line += 1; column = 1; scalar = 1
+    } else if value == "\n" { line += 1; column = 1; scalar = 1 }
+    else { column += if value.encode_utf8().length() == 4 { 2 } else { 1 }; scalar += 1 }
+  }
+  if line == row && column == col { Ok(html.comments.Position(offset, line, scalar)) } else { Error("Invalid corpus coordinate: ${input} row=${row} col=${col}") }
+}
+run(wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_attributes/test3.test") or problem { return Error("Invalid fixture path") }
+  bytes <- files.read(path, 2097152) or problem { return Error(problem.render()) }
+  text <- utf8.decode(bytes) or problem { return Error(problem.render()) }
+  root <- json.parse(text) or problem { return Error(problem.render()) }
+  values <- field(root, "tests"); entries <- array(values)
+  if entries.len() != 1606 { return Error("Corpus inventory changed") }
+  mut accepted: Nat = 0; mut unsupported: Nat = 0; mut excluded: Nat = 0; mut failures: Nat = 0
+  for index in 0..entries.len() {
+    item = entries[index]
+    input_value <- field(item, "input"); input <- string(input_value)
+    if input.len() < 9 || input.slice(0, 9) != "<!DOCTYPE" { excluded += 1; continue }
+    errors_value = match field(item, "errors") { Ok(value) => value, Error(problem) => json.Value.Array([]) }
+    errors <- array(errors_value)
+    output_value <- field(item, "output"); output <- array(output_value)
+    if output.len() != 1 { return Error("Expected one doctype") }
+    token <- array(output[0])
+    if token.len() != 5 || token[0] != json.Value.String("DOCTYPE") { return Error("Expected doctype token") }
+    name_option <- optional(token[1]); doctype_name = name_option ?? ""
+    public_id <- optional(token[2]); system_id <- optional(token[3])
+    if token[4] != json.Value.Boolean(true) && token[4] != json.Value.Boolean(false) { return Error("Expected quirks boolean") }
+    force = token[4] == json.Value.Boolean(false)
+    expected = html.Declaration(if wrong && accepted == 0 { "WRONG" } else { doctype_name }, public_id, system_id, force)
+    invalid = doctype_name != "html" || public_id != None() || (system_id != None() && system_id != Some("about:legacy-compat"))
+    total = errors.len() + if invalid { 1 } else { 0 }
+    mut valid = true
+    for cap in [0, 1, 16] {
+      result <- html.parse(input, { ..structure.options(), diagnostics: cap }) or problem { return Error("Case ${index}: " + problem.detail) }
+      kept = if total < cap { total } else { cap }
+      valid = valid && result.doctype == Some(expected) && result.nodes.len() == 5 && result.nodes[1].name == doctype_name &&
+        result.nodes[1].kind == html.Kind.Doctype() && result.nodes[1].parent == Some(0) && result.nodes[1].offset == 0 &&
+        result.diagnostic_count == total && result.diagnostics.len() == kept && result.diagnostics_truncated == (total > cap)
+      for e in 0..kept {
+        if e == errors.len() { valid = valid && result.diagnostics[e].code == html.comments.Code.InvalidDoctype() && result.diagnostics[e].span.start.offset == 0; continue }
+        value <- field(errors[e], "code"); name <- string(value); wanted <- code(name); at <- position(input, errors[e])
+        valid = valid && result.diagnostics[e].code == wanted && result.diagnostics[e].span.start == at
+      }
+      strict = html.parse(input, { ..structure.options(), strict: true, diagnostics: cap })
+      if total == 0 { Ok(value) <- strict { valid = valid && value == result } or { valid = false } }
+      else {
+        mut wanted = html.comments.Code.InvalidDoctype(); mut at = html.comments.Position(0, 1, 1)
+        if errors.len() > 0 { value <- field(errors[0], "code"); name <- string(value); expected_code <- code(name); expected_at <- position(input, errors[0]); wanted = expected_code; at = expected_at }
+        Error(problem) <- strict { html.Problem.Syntax(issue) <- problem.kind { valid = valid && issue.code == wanted && issue.span.start == at } or { valid = false } } or { valid = false }
+      }
+    }
+    accepted += 1
+    if !valid { failures += 1; print("FAIL doctype corpus case ${index}") }
+  }
+  if accepted != 824 || unsupported != 0 || excluded != 782 { return Error("Doctype corpus inventory changed: ${accepted}/${unsupported}/${excluded}") }
+  print("HTML doctypes: ${accepted} accepted, ${unsupported} explicit unsupported, ${excluded} outside scope, failures: ${failures}")
+  Ok(failures)
+}
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() > 1 || (arguments.len() == 1 && arguments[0] != "--wrong") { host.exit(2) }
+  failures <- run(arguments.len() == 1) or problem { host.stderr(problem); host.exit(1) }
+  if failures > 0 { host.exit(1) }; ()
+}

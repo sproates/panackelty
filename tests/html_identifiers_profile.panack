@@ -1,0 +1,54 @@
+import project/packages/html/src/html as html
+import stdlib/time as time
+import stdlib/host as host
+
+pure repeated(value: Str, count: Nat): Str {
+  if count == 0 { return "" }
+  if count == 1 { return value }
+  half = count.divide(2)
+  rest = (count / 1 - half).nat()
+  repeated(value, half) + repeated(value, rest)
+}
+
+sample(count: Nat, sample: Nat): Result[Unit, Str] {
+  value = repeated("a:é", count)
+  input_bytes = count * 4
+  output_bytes = count * 5
+  start <- time.now() or problem { return Error("clock") }
+  for index in 0..16 {
+    output <- html.identifier(value, output_bytes) or problem { return Error(problem.detail) }
+    if output.encode_utf8().length() != output_bytes { return Error("output mismatch") }
+  }
+  end <- time.now() or problem { return Error("clock") }
+  elapsed = end.difference(start).as_nanoseconds()
+  print("encode,${input_bytes},${sample},${elapsed}")
+  Ok(())
+}
+
+reject(count: Nat, sample: Nat): Result[Unit, Str] {
+  value = repeated("😀", count)
+  start <- time.now() or problem { return Error("clock") }
+  for index in 0..128 {
+    Error(problem) <- html.identifier(value, 1) {
+      if problem.code != html.Code.SelectorLimit() || problem.offset != 0 { return Error("wrong limit") }
+    } or { return Error("missing limit") }
+  }
+  end <- time.now() or problem { return Error("clock") }
+  elapsed = end.difference(start).as_nanoseconds()
+  input_bytes = count * 4
+  print("reject,${input_bytes},${sample},${elapsed}")
+  Ok(())
+}
+
+main(): Unit {
+  print("operation,input_bytes,sample,total_ns")
+  for sample_index in 0..3 {
+    for count in [64, 256, 1024, 4096] {
+      sample(count, sample_index) or problem { host.stderr(problem); host.exit(1) }
+    }
+    for count in [256, 16384, 262144] {
+      reject(count, sample_index) or problem { host.stderr(problem); host.exit(1) }
+    }
+  }
+  ()
+}

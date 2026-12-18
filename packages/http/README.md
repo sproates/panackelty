@@ -147,3 +147,29 @@ optional native transport details and endpoint context. Use `problem.render()`
 for a complete explanation. The released `http/client` and `http/stream` APIs
 remain compatible; choosing the new import is explicit. See the
 [error contract](../../docs/design/STDLIB_DOMAIN_ERRORS.md#high-level-http-diagnostic-client).
+
+## HTTP URL references (development)
+
+`http/url` exports an opaque `Url`, `parse(text)`, `resolve(base, reference)`,
+`render(url)`, `fetch_address(url)`, `origin(url)` and `fragment(url)`.
+Parsing and resolution return `Result[Url, Str]`. This addition is in `next`,
+not the published alpha.16 package.
+
+Resolution follows RFC 3986 section 5.2 within the HTTP client's ASCII DNS/IPv4
+profile. It accepts relative, root-relative and network-path references, empty
+references, queries and fragments. Scheme/host case, default ports and literal
+dot segments are normalised. Fetch addresses exclude fragments. Query order,
+trailing slashes, empty queries and percent-escape spelling remain significant;
+escaped dots and slashes are not decoded. HTML `<base>` is not applied implicitly.
+
+Inputs and resolved URLs are limited to 8,192 ASCII bytes. Invalid percent escapes,
+spaces, controls, raw Unicode, backslashes, userinfo, IPv6 and non-HTTP schemes are
+rejected. This is not browser URL repair or a full international URL implementation.
+It does not change the existing client's accepted input or redirect behaviour.
+
+The development async client also provides `get_identified(url, limits, agent)`.
+It sends a User-Agent value of at most 256 printable ASCII bytes; an empty value
+omits the header. Control bytes, CR/LF and non-ASCII values return InvalidRequest
+before transport. Existing `get` and `get_with_limits` retain their previous
+header behaviour. The crawl package uses this operation to match its robots
+product token to its actual request identification.

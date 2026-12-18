@@ -34,7 +34,8 @@ prepare_tools() {
     capture 0 90 make "BUILD_DIR=$tool_build" "$tool_build/tools/http-server.bc"
 }
 prepare_tools build
-capture 0 90 make quick-start
+# Includes source/saved HTML consumers compiled against the relocated package.
+capture 0 480 make quick-start
 set -- "$checkout"/build/panackelty-*.tar.gz
 test "$#" = 1 && test -f "$1" || fail 'expected exactly one archive'
 archive=$1
@@ -69,7 +70,7 @@ equal_files "$work/files" "$work/expected"
 # but a malformed documented version must not be silently normalised away.
 case_name=quick-start-rejects-malformed-documented-version
 cp "$work/extracted/panackelty/docs/guides/INSTALLATION.md" "$work/readme-original"
-sed 's/^panack [0-9][^ ]* (bytecode 9)$/panack invalid (bytecode 9)/' "$work/readme-original" > "$work/extracted/panackelty/docs/guides/INSTALLATION.md"
+sed 's/^panack [0-9][^ ]* (bytecode [0-9][0-9]*)$/panack invalid (bytecode 10)/' "$work/readme-original" > "$work/extracted/panackelty/docs/guides/INSTALLATION.md"
 bad_archive=$work/malformed-transcript.tar.gz
 tar -czf "$bad_archive" -C "$work/extracted" panackelty
 if command -v sha256sum >/dev/null 2>&1; then
@@ -84,7 +85,7 @@ case_name=archive-members-and-relocation
 mkdir "$work/relocated"
 mv "$work/extracted/panackelty" "$work/relocated/toolchain"
 version=$(cat "$root/VERSION")
-printf 'panack %s (bytecode 9)\n' "$version" > "$work/version"
+printf 'panack %s (bytecode 10)\n' "$version" > "$work/version"
 cat > "$work/logical-import.panack" <<'PROGRAM'
 import stdlib/format as format
 import stdlib/time/async as time
@@ -141,7 +142,7 @@ case_name=compiler-artifact-from-spaced-checkout
 # Sources were copied when this isolated checkout was created.
 for stage in stage1 stage2; do
     mkdir -p "$checkout/build/bootstrap/$stage"
-    cp "$root/bootstrap/compiler-v9.bc" "$checkout/build/bootstrap/$stage/compiler.bc"
+    cp "$root/bootstrap/compiler-v10.bc" "$checkout/build/bootstrap/$stage/compiler.bc"
 done
 cd "$checkout"
 capture 0 30 env PANACK_TEST_COMPILER="$checkout/build/bootstrap/stage2/compiler.bc" PANACK_TEST_NAMESPACE_EMISSION=1 ./bin/panack run tests/runner/compiler_driver.panack

@@ -5,6 +5,16 @@ Panackelty VM. Bytecode version 9 identifies a host service by the UTF-8 name in
 a `CALL` instruction. The verifier rejects unknown names, wrong arities, and
 calls from pure functions to effectful services.
 
+The development launcher emits v10. Typed host instructions carry the
+argument and result schemas as well as the service name. Verification
+checks the complete signature. Execution checks the live arguments and
+reconstructs the result against the caller's schema.
+
+The older numeric digest, gzip and directory staging APIs have separate
+invocation-local tables. An integer cannot address a live opaque resource.
+The synchronous adapters release their tables on teardown and process
+exit. They do not grant access to a service in a suspended execution.
+
 All arguments and results use the tagged values defined in
 [`../bytecode/FORMAT.md`](../bytecode/FORMAT.md). Every call produces one result;
 operations declared `Void` produce the internal `Void` sentinel. Host failures

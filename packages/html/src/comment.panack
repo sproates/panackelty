@@ -1,0 +1,198 @@
+// Internal HTML tokenizer foundation. This scans one comment, not a document.
+pub import "diagnostics.panack"::{Position, Span, Code, Diagnostic,
+  Code.AbruptClosingOfEmptyComment, Code.EofInComment, Code.NestedComment,
+  Code.IncorrectlyClosedComment, Code.UnexpectedNullCharacter,
+  Code.ControlCharacterInInputStream, Code.NoncharacterInInputStream}
+pub enum Failure {
+  InvalidLimits, InputLimit, OutputLimit, WorkLimit,
+  NotComment, Syntax(Diagnostic)
+}
+pub record ScanError { kind: Failure, position: Position }
+pub record Limits {
+  strict: Bool, input_bytes: Nat, output_bytes: Nat,
+  work: Nat, diagnostics: Nat
+}
+pub record Comment {
+  text: Str, span: Span, diagnostics: [Diagnostic],
+  diagnostic_count: Nat, diagnostics_truncated: Bool, work: Nat
+}
+record Character { text: Str, scalar: Nat, span: Span, width: Nat }
+record Piece { text: Str, length: Nat }
+record Build { slots: [Piece], length: Nat, work: Nat }
+record Notices { kept: [Diagnostic], total: Nat }
+enum CommentState { Start, StartDash, Body, Less, Bang, BangDash, BangDashDash, EndDash, End, EndBang }
+record Step { state: CommentState, text: Str, consume: Bool, done: Bool, problem: Option[Code] }
+
+pure failure(kind: Failure, at: Position): ScanError { ScanError(kind, at) }
+pure charge(used: Nat, amount: Nat, limits: Limits, at: Position): Result[Nat,ScanError] {
+  if used + amount > limits.work { Error(failure(WorkLimit(), at)) }
+  else { Ok(used + amount) }
+}
+
+// Only called on UTF-8 obtained from a Str, at a scalar boundary.
+pure character(data: Bytes, at: Position): Character {
+  if at.offset == data.length() { Character("", 1114112, Span(at, at), 0) }
+  else {
+    first = data.at(at.offset)
+    width = if first < 128 { 1 } else if first < 224 { 2 } else if first < 240 { 3 } else { 4 }
+    mut scalar = first
+    if width > 1 {
+      scalar = first % if width == 2 { 32 } else if width == 3 { 16 } else { 8 }
+      mut index: Nat = 1
+      while index < width {
+        scalar = scalar * 64 + data.at(at.offset + index) % 64
+        index = index + 1
+      }
+    }
+    mut end = at.offset + width
+    mut read_width = width
+    mut text = data.slice(at.offset, end).decode_utf8()
+    if scalar == 13 {
+      if end < data.length() && data.at(end) == 10 { end = end + 1; read_width = read_width + 1 }
+      text = "\n"
+      scalar = 10
+    }
+    next = if scalar == 10 { Position(end, at.line + 1, 1) }
+      else { Position(end, at.line, at.column + 1) }
+    Character(text, scalar, Span(at, next), read_width)
+  }
+}
+
+pub pure input_problem(scalar: Nat): Option[Code] {
+  if (scalar >= 64976 && scalar <= 65007) ||
+    (scalar <= 1114111 && (scalar % 65536 == 65534 || scalar % 65536 == 65535)) {
+    Some(NoncharacterInInputStream())
+  } else if (scalar >= 1 && scalar <= 8) || scalar == 11 ||
+    (scalar >= 14 && scalar <= 31) || (scalar >= 127 && scalar <= 159) {
+    Some(ControlCharacterInInputStream())
+  } else { None() }
+}
+
+pure notice(notices: Notices, code: Code, span: Span, limits: Limits): Result[Notices,ScanError] {
+  diagnostic = Diagnostic(code, span)
+  if limits.strict { Error(failure(Syntax(diagnostic), span.start)) }
+  else {
+    kept = if notices.kept.len() < limits.diagnostics { notices.kept.append(diagnostic) }
+      else { notices.kept }
+    Ok(Notices(kept, notices.total + 1))
+  }
+}
+
+// Binary carry avoids repeatedly copying an ever-growing comment string.
+// Charge bytes before every concatenation, including final assembly.
+pure append(build: Build, piece: Str, limits: Limits, at: Position): Result[Build,ScanError] {
+  size = piece.encode_utf8().length()
+  if size == 0 { return Ok(build) }
+  if build.length + size > limits.output_bytes { return Error(failure(OutputLimit(), at)) }
+  initial_work <- charge(build.work, size, limits, at)
+  mut work = initial_work
+  mut slots: [Piece] = []
+  mut carry = Piece(piece, size)
+  for previous in build.slots {
+    slot_work <- charge(work, 1, limits, at)
+    work = slot_work
+    if carry.length == 0 { slots = slots.append(previous) }
+    else if previous.length == 0 { slots = slots.append(carry); carry = Piece("", 0) }
+    else {
+      merge_work <- charge(work, previous.length + carry.length, limits, at)
+      work = merge_work
+      carry = Piece(previous.text + carry.text, previous.length + carry.length)
+      slots = slots.append(Piece("", 0))
+    }
+  }
+  if carry.length > 0 { slots = slots.append(carry) }
+  Ok(Build(slots, build.length + size, work))
+}
+
+pure transition(state: CommentState, ch: Character): Step {
+  c = ch.scalar
+  eof = c == 1114112
+  match state {
+    Start() => if c == 45 { Step(StartDash(), "", true, false, None()) }
+      else if c == 62 { Step(Body(), "", true, true, Some(AbruptClosingOfEmptyComment())) }
+      else { Step(Body(), "", false, false, None()) },
+    StartDash() => if c == 45 { Step(End(), "", true, false, None()) }
+      else if c == 62 { Step(Body(), "", true, true, Some(AbruptClosingOfEmptyComment())) }
+      else if eof { Step(Body(), "", false, true, Some(EofInComment())) }
+      else { Step(Body(), "-", false, false, None()) },
+    Body() => if c == 60 { Step(Less(), "<", true, false, None()) }
+      else if c == 45 { Step(EndDash(), "", true, false, None()) }
+      else if c == 0 { Step(Body(), "�", true, false, Some(UnexpectedNullCharacter())) }
+      else if eof { Step(Body(), "", false, true, Some(EofInComment())) }
+      else { Step(Body(), ch.text, true, false, None()) },
+    Less() => if c == 33 { Step(Bang(), "!", true, false, None()) }
+      else if c == 60 { Step(Less(), "<", true, false, None()) }
+      else { Step(Body(), "", false, false, None()) },
+    Bang() => if c == 45 { Step(BangDash(), "", true, false, None()) }
+      else { Step(Body(), "", false, false, None()) },
+    BangDash() => if c == 45 { Step(BangDashDash(), "", true, false, None()) }
+      else { Step(EndDash(), "", false, false, None()) },
+    BangDashDash() => Step(End(), "", false, false,
+      if c == 62 || eof { None() } else { Some(NestedComment()) }),
+    EndDash() => if c == 45 { Step(End(), "", true, false, None()) }
+      else if eof { Step(Body(), "", false, true, Some(EofInComment())) }
+      else { Step(Body(), "-", false, false, None()) },
+    End() => if c == 62 { Step(Body(), "", true, true, None()) }
+      else if c == 33 { Step(EndBang(), "", true, false, None()) }
+      else if c == 45 { Step(End(), "-", true, false, None()) }
+      else if eof { Step(Body(), "", false, true, Some(EofInComment())) }
+      else { Step(Body(), "--", false, false, None()) },
+    EndBang() => if c == 45 { Step(EndDash(), "--!", true, false, None()) }
+      else if c == 62 { Step(Body(), "", true, true, Some(IncorrectlyClosedComment())) }
+      else if eof { Step(Body(), "", false, true, Some(EofInComment())) }
+      else { Step(Body(), "--!", false, false, None()) }
+  }
+}
+
+pub pure scan(source: Str, limits: Limits): Result[Comment,ScanError] {
+  origin = Position(0, 1, 1)
+  if limits.input_bytes == 0 || limits.work == 0 { return Error(failure(InvalidLimits(), origin)) }
+  data = source.encode_utf8()
+  if data.length() > limits.input_bytes { return Error(failure(InputLimit(), origin)) }
+  if !source.starts_with("<!--") { return Error(failure(NotComment(), origin)) }
+  initial_work <- charge(0, 4, limits, origin)
+  mut build = Build([], 0, initial_work)
+  mut notices = Notices([], 0)
+  mut at = Position(4, 1, 5)
+  mut state: CommentState = Start()
+  mut finished = false
+  while !finished {
+    ch = character(data, at)
+    read_work <- charge(build.work, ch.width, limits, at)
+    build = { ..build, work: read_work }
+    Some(problem) <- input_problem(ch.scalar) {
+      updated_notices <- notice(notices, problem, ch.span, limits)
+      notices = updated_notices
+    }
+    mut consumed = false
+    while !consumed && !finished {
+      step_work <- charge(build.work, 1, limits, at)
+      build = { ..build, work: step_work }
+      step = transition(state, ch)
+      Some(problem) <- step.problem {
+        updated_notices <- notice(notices, problem, ch.span, limits)
+        notices = updated_notices
+      }
+      updated_build <- append(build, step.text, limits, at)
+      build = updated_build
+      state = step.state
+      consumed = step.consume
+      finished = step.done
+    }
+    if consumed { at = ch.span.end }
+  }
+  mut output = ""
+  mut output_size: Nat = 0
+  mut index = build.slots.len()
+  mut work = build.work
+  while index > 0 {
+    index = index - 1
+    piece = build.slots[index]
+    assembly_work <- charge(work, 1 + output_size + piece.length, limits, at)
+    work = assembly_work
+    output = output + piece.text
+    output_size = output_size + piece.length
+  }
+  Ok(Comment(output, Span(origin, at), notices.kept, notices.total,
+    notices.total > notices.kept.len(), work))
+}

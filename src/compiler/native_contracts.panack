@@ -22,6 +22,12 @@ pub record NativeContract {
 
 pub pure native_contracts(): [NativeContract] {
   [
+    NativeContract("worker_send_async", ["WorkerEndpoint", "Bytes"], NativeFallible("Unit", "Str"), true, false,
+      [NativeOwner("internal/worker/async.panack", "send")],
+      "async_service_only", "BUILTIN_WORKER_SEND", "send", "owned_worker"),
+    NativeContract("worker_receive_async", ["WorkerEndpoint"], NativeFallible("Bytes", "Str"), true, false,
+      [NativeOwner("internal/worker/async.panack", "receive")],
+      "async_service_only", "BUILTIN_WORKER_RECEIVE", "receive", "owned_worker"),
     NativeContract("http_stream_open_typed", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], NativeFallible("HttpStream", "Str"), false, false,
       [NativeOwner("network/http_stream.panack", "open")],
       "http_stream_typed_call", "BUILTIN_ORDINARY", "create", "http_transport"),
@@ -298,6 +304,9 @@ pub pure native_contracts(): [NativeContract] {
     NativeContract("host_sleep_async", ["Duration"], NativeFallible("Unit", "HostError"), true, false,
       [NativeOwner("time/async.panack", "sleep")],
       "async_service_only", "BUILTIN_HOST_SLEEP_ASYNC", "wait", "time"),
+    NativeContract("crawl_pace_async", ["Str", "Nat"], NativeFallible("Nat", "Str"), true, false,
+      [NativeOwner("internal/crawl/async.panack", "pace")],
+      "async_service_only", "BUILTIN_CRAWL_PACING_ASYNC", "wait", "time"),
     NativeContract("instant_now_async", [], NativeFallible("Instant", "ClockError"), true, false,
       [NativeOwner("time/async.panack", "now")],
       "async_service_only", "BUILTIN_INSTANT_NOW_ASYNC", "read", "time"),
@@ -410,13 +419,13 @@ pub pure native_contract(name: Str): Option[NativeContract] {
   mut found: Option[NativeContract] = None()
   // Avoid constructing the family table for unrelated compiler queries. The
   // emitter validates this namespace; a matching prefix alone grants nothing.
-  if name.starts_with("http_stream_") || name.starts_with("stage_") ||
+  if name == "crawl_pace_async" || name.starts_with("http_stream_") || name.starts_with("stage_") ||
     name.starts_with("fs_") || name.starts_with("sha256_") ||
     name.starts_with("digest_") || name.starts_with("gzip_") ||
     name.starts_with("console_") || name.starts_with("process_run") ||
     name.starts_with("host_") || name.starts_with("instant_now") ||
     name.starts_with("environment_") || name.starts_with("path_") ||
-    name.starts_with("duration_") || name == "http_bytes_slice" ||
+    name.starts_with("duration_") || name.starts_with("worker_") || name == "http_bytes_slice" ||
     name == "command_args" || name == "process_exit" ||
     name == "read_file" || name == "read_bytes" || name == "write_bytes" ||
     name == "file_exists" {
@@ -690,10 +699,36 @@ pure value_native_specialisations(): [NativeSpecialisation] {
   ]
 }
 
+pure worker_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("worker_crawl_registry_status_async", "worker_crawl_registry_status_async", 1, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "registry_status")], "async_service_only", "BUILTIN_CRAWL_REGISTRY_STATUS"),
+    NativeSpecialisation("worker_crawl_registry_async", "worker_crawl_registry_async", 1, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "registry")], "async_service_only", "BUILTIN_CRAWL_REGISTRY"),
+    NativeSpecialisation("worker_crawl_route_async", "worker_crawl_route_async", 2, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "route")], "async_service_only", "BUILTIN_CRAWL_ROUTE"),
+    NativeSpecialisation("worker_crawl_submit_async", "worker_crawl_submit_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "submit")], "async_service_only", "BUILTIN_CRAWL_SUBMIT"),
+    NativeSpecialisation("worker_crawl_routes_async", "worker_crawl_routes_async", 4, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "routes")], "async_service_only", "BUILTIN_CRAWL_ROUTES"),
+    NativeSpecialisation("worker_crawl_schedule_async", "worker_crawl_schedule_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "schedule")], "async_service_only", "BUILTIN_CRAWL_SCHEDULE"),
+    NativeSpecialisation("worker_crawl_batch_async", "worker_crawl_batch_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "batch")], "async_service_only", "BUILTIN_CRAWL_BATCH"),
+    NativeSpecialisation("worker_crawl_run_async", "worker_crawl_run_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "run")], "async_service_only", "BUILTIN_CRAWL_RUN"),
+    NativeSpecialisation("worker_send_value_async", "worker_send_value_async", 2, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "send")], "async_service_only", "BUILTIN_WORKER_SEND"),
+    NativeSpecialisation("worker_receive_value_async", "worker_receive_value_async", 1, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "receive")], "async_service_only", "BUILTIN_WORKER_RECEIVE")
+  ]
+}
+
 // Preserve the VM's existing linear lookup order around the fixed contracts.
 pub pure native_specialisations_prefix(): [NativeSpecialisation] {
   state_native_specialisations().concat(closure_native_specialisations())
     .concat(http_native_specialisations()).concat(transport_native_specialisations())
+    .concat(worker_native_specialisations())
 }
 
 pub pure native_specialisations_suffix(): [NativeSpecialisation] {
@@ -704,15 +739,34 @@ pub pure native_specialisations(): [NativeSpecialisation] {
   native_specialisations_prefix().concat(native_specialisations_suffix())
 }
 
+// Most lookups are ordinary program names. Avoid building the value family
+// for misses. The registry tests round-trip every declaration through lookup.
+pure value_native_candidate(name: Str): Bool {
+  name == "duration_ticks" || name == "instant_add" || name == "instant_difference" ||
+  name == "instant_before" || name == "$unit" || name == "nat" || name == "dec" ||
+  name == "format_decimal_numeric" || name == "quotient" || name == "print" ||
+  name == "read_line" || name == "write_file" || name == "len" || name == "append" ||
+  name == "concat" || name == "slice" || name == "starts_with" || name == "starts_with_at" ||
+  name == "reverse" || name == "is_digit" || name == "is_letter" || name == "is_whitespace" ||
+  name == "map" || name == "map_put" || name == "map_has" || name == "map_get" ||
+  name == "$method_put" || name == "$method_has" || name == "$method_get" || name == "set" ||
+  name == "set_add" || name == "set_has" || name == "$method_add" || name == "bytes" ||
+  name == "byte_append" || name == "bytes_concat" || name == "byte_len" || name == "byte_get" ||
+  name == "utf8_encode" || name == "utf8_decode" || name == "nat_from_str" ||
+  name == "eprint" || name == "run_bytecode" || name == "run_bytecode_args"
+}
+
 pub pure native_specialisation(name: Str): Option[NativeSpecialisation] {
   // Namespace routing avoids constructing unrelated records on every query.
   // A prefix only selects candidates; exact declaration names grant access.
   candidates = if name.starts_with("state_") { state_native_specialisations() }
+    else if name.starts_with("worker_") { worker_native_specialisations() }
     else if name.starts_with("$intrinsic_") { closure_native_specialisations() }
     else if name.starts_with("tcp_") || name.starts_with("async_") ||
       name.starts_with("http_transport_") { transport_native_specialisations() }
     else if name.starts_with("http_") { http_native_specialisations() }
-    else { value_native_specialisations() }
+    else if value_native_candidate(name) { value_native_specialisations() }
+    else { [] }
   mut found: Option[NativeSpecialisation] = None()
   for contract in candidates {
     if contract.name == name { found = Some(contract) }

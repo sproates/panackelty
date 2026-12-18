@@ -1,0 +1,16 @@
+import project/packages/html/src/html as html
+
+record Evidence { document: html.Document, first: html.Element, second: html.Element, handles: [html.Element], text: Str, attribute: Str, transport: [html.Element] }
+
+pure main(): Result[Evidence, Str] {
+  mut source = "<!doctype html><p id=keep title=tiny>tiny</p>"
+  for index in 0..24 { source += "<div><span>unrelated retained document payload</span></div>" }
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  handles <- document.select("p, div") or problem { return Error(problem.render()) }
+  if handles.len() != 25 { return Error("wrong handle count") }
+  first = handles[0]
+  text <- first.text() or problem { return Error(problem.render()) }
+  small <- html.parse_fragment("<p>x</p><p>y</p>", html.FragmentContext(html.Namespace.Html(), "div", [], html.DocumentMode.NoQuirks(), false)) or problem { return Error(problem.detail) }
+  transport <- small.select("p") or problem { return Error(problem.render()) }
+  Ok(Evidence(document, first, handles[1], handles, text, first.attribute("title") ?? "missing", transport))
+}

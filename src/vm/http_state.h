@@ -2,6 +2,7 @@
 #define PANACKELTY_HTTP_STATE_H
 
 #include "value.h"
+#include "schema.h"
 
 /* Runtime-only identity; never encoded as a language integer or bytecode constant.
  * Value owns these shells. Active resources retain the Value, not a second shell.
@@ -15,6 +16,7 @@ typedef struct {
 } VMHttpRoute;
 
 struct VMHttpState {
+    VMSchemaHandle *contract; /* Retained independently of Program and aliases. */
     VMHttpPhase phase;
     bool contextual;
     Value *address, *port, *context, *fallback;
@@ -25,12 +27,15 @@ struct VMHttpState {
 };
 
 struct VMHttpWriter {
+    VMSchemaHandle *contract;
+    struct VMExecution *execution; /* Borrowed until connection end. */
     bool ended, completed;
     size_t status;
     Value *headers, *wire;
 };
 
 struct VMHttpConnection {
+    VMSchemaHandle *contract;
     bool ended, admitted;
     VMHttpState *server; /* Borrowed only while !ended. */
     void *client;
@@ -41,8 +46,11 @@ struct VMHttpConnection {
 };
 
 VMHttpState *http_state_create(Value *address, Value *port, Value *context);
+VMSchemaHandle *http_value_contract(const Value *value);
+bool http_value_bind(Value *value);
 void http_state_free(VMHttpState *state);
-/* Returns false only for allocation failure. Invalid/duplicate setup is sticky.
+/* Returns false for allocation failure or typed handler contract rejection.
+ * Invalid/duplicate setup is sticky.
  * Caller must reject non-Created state before invoking this operation. */
 bool http_state_register(VMHttpState *state, Value *method, Value *path, Value *handler);
 void http_state_set_error(VMHttpState *state, const char *error);

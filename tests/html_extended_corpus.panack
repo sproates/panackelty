@@ -1,0 +1,93 @@
+import project/tests/html_structure as structure
+import project/packages/html/src/document as html
+import project/tests/html_fragments as fragments
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+pure lines(source: Str): [Str] {
+  mut result: [Str] = []
+  mut start: Nat = 0
+  for index in 0..source.len() {
+    if source[index] == "\n" {
+      result = result.append(source.slice(start, index))
+      start = index + 1
+    }
+  }
+  if start < source.len() { result = result.append(source.slice(start, source.len())) }
+  result
+}
+
+run(file: Str, count: Nat, wrong: Bool, wrong_fragment: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_tree/" + file + ".dat") or problem { return Error("Invalid fixture path") }
+  data <- files.read(path, 65536) or problem { return Error(problem.render()) }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  mut index: Nat = 0
+  mut state = ""
+  mut input = ""
+  mut input_lines: Nat = 0
+  mut expected = ""
+  mut failed: Nat = 0
+  mut selected: Nat = 0
+  mut fragment_count: Nat = 0
+  mut fragment = false
+  mut context_name = ""
+  // A sentinel finishes the final case without changing the pinned fixture.
+  for line in lines(source).append("#data") {
+    if line == "#data" {
+      if (index > 0) {
+        for scripting in [false, true] {
+          limits = { ..structure.options(), scripting }
+          actual = if fragment {
+            namespace = if context_name.len() >= 4 && context_name.slice(0, 4) == "svg " { html.Namespace.Svg() } else if context_name.len() >= 5 && context_name.slice(0, 5) == "math " { html.Namespace.MathMl() } else { html.Namespace.Html() }
+            name = if namespace == html.Namespace.Svg() { context_name.slice(4, context_name.len()) } else if namespace == html.Namespace.MathMl() { context_name.slice(5, context_name.len()) } else { context_name }
+            parsed <- html.parse_fragment(input, fragments.context(name, namespace), limits) or problem { return Error(problem.detail) }
+            structure.tree(parsed.nodes, sorted: true)
+          } else {
+            parsed <- html.parse(input, limits) or problem { return Error(problem.detail) }
+            structure.tree(parsed.nodes, sorted: true, declaration: parsed.doctype)
+          }
+          oracle = if (wrong && index == 1 && !scripting) || (wrong_fragment && fragment && fragment_count == 0 && scripting) { expected + "| <unexpected>\n" } else { expected }
+          if actual != oracle { failed += 1; print("Tree mismatch: ${index}, scripting=${scripting}\n" + input + "\nEXPECTED\n" + oracle + "GOT\n" + actual) }
+        }
+        if fragment { fragment_count += 1 }
+        selected += 1
+      }
+      index += 1
+      input = ""
+      input_lines = 0
+      fragment = false
+      context_name = ""
+      expected = ""
+      state = "input"
+    } else if line == "#document-fragment" { fragment = true; state = "fragment" }
+    else if line == "#errors" { state = "errors" }
+    else if line == "#script-off" || line == "#script-on" { return Error("Unexpected scripting directive in pinned corpus") }
+    else if line == "#document" { state = "document" }
+    else if state == "fragment" { context_name = line }
+    else if state == "input" {
+      if input_lines > 0 { input += "\n" }
+      input += line
+      input_lines += 1
+    }
+    else if state == "document" && line != "" { expected += line + "\n" }
+  }
+  if selected != count || index != count + 1 { return Error("Pinned tree inventory changed") }
+  if failed > 0 { return Error("Tree oracle mismatches: ${failed}") }
+  if fragment_count != if file == "tests6" { 13 } else { 0 } { return Error("Pinned fragment inventory changed") }
+  Ok(selected)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  fragment_mutation = arguments.len() > 0 && arguments[0] == "--wrong-fragment"
+  mut total: Nat = 0
+  for file in ["tests2", "tests6"] {
+    count = if file == "tests2" { 63 } else { 52 }
+    selected <- run(file, count, arguments.len() > 0 && !fragment_mutation && file == "tests2", fragment_mutation && file == "tests6") or problem { host.stderr(file + ": " + problem); host.exit(1); return () }
+    total += selected
+  }
+  print("HTML extended trees: ${total} cases, both scripting modes")
+  ()
+}

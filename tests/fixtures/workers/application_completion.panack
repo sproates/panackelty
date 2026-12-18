@@ -1,0 +1,61 @@
+import stdlib/internal/worker/typed as worker
+import stdlib/bytes as buffers
+
+record Response { run_id: Nat, item_id: Nat, body: Bytes }
+record Output { run_id: Nat, item_id: Nat, body: Bytes }
+record Ack { run_id: Nat, item_id: Nat, content_id: Bytes, committed: Bool, message: Str }
+
+// ASCII-only fixture normaliser derived from the pipeline byte policy.
+pure normalise(data: Bytes): Result[Bytes, Str] {
+  input = data
+  mut output: Bytes = buffers.empty()
+  mut index: Nat = 0
+  mut line: Bool = false
+  mut space: Bool = false
+  while index < input.length() {
+    byte = input.at(index)
+    if byte != 13 {
+      if byte == 10 {
+        if line { output = output.push(10) }
+        line = false
+        space = false
+      } else if byte == 32 || byte == 9 {
+        space = line
+      } else {
+        if space { output = output.push(32) }
+        output = output.push(if byte >= 65 && byte <= 90 { byte + 32 } else { byte })
+        line = true
+        space = false
+      }
+    }
+    index = index + 1
+  }
+  if line { output = output.push(10) }
+  Ok(output)
+}
+
+async handle(input: WorkerEndpoint[Response], output: WorkerEndpoint[Output],
+  acknowledgements: WorkerEndpoint[Ack]): Result[[Nat], Str] {
+  mut observed: [Nat] = []
+  mut item: Nat = 1
+  while item <= 2 {
+    response <- await worker.receive(input)
+    if response.run_id != 7 || response.item_id != item { return Error("wrong response identity") }
+    body <- normalise(response.body)
+    await worker.send(output, Output(response.run_id, response.item_id, body)) or return
+    ack <- await worker.receive(acknowledgements)
+    if ack.run_id != response.run_id || ack.item_id != item || ack.content_id != body {
+      return Error("wrong acknowledgement identity")
+    }
+    if !ack.committed { return Error(ack.message) }
+    observed = observed.append(item)
+    item = item + 1
+  }
+  Ok(observed)
+}
+
+// Ordinary typed print calls are the native fixture's real Void waits.
+control(): Void { print("control") }
+responses(): Void { print("response1"); print("response2") }
+sink(): Void { print("output1"); print("ack1"); print("output2"); print("ack2") }
+pure main(): Unit { () }

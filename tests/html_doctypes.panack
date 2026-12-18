@@ -1,0 +1,126 @@
+pub import project/packages/html/src/document as html
+import project/tests/html_structure as structure
+pub import stdlib/testing as testing
+import stdlib/host as host
+
+pure parsed(source: Str, name: Str, public_id: Option[Str], system_id: Option[Str], force: Bool, mode: html.DocumentMode): Bool {
+  result <- html.parse(source, structure.options()) or problem { return false }
+  result.doctype == Some(html.Declaration(name, public_id, system_id, force)) && result.mode == mode &&
+    result.nodes[1].kind == html.Kind.Doctype() && result.nodes[1].parent == Some(0) && result.nodes[1].name == name &&
+    result.nodes[1].attributes == [] && result.nodes[1].offset == 0 && !result.nodes[1].implied
+}
+pure standard(): Bool {
+  for source in ["<!doctype html>", "<!DOCTYPE HTML>", "<!DoCtYpE\tHtMl\r\n>"] {
+    if !parsed(source, "html", None(), None(), false, html.DocumentMode.NoQuirks()) { return false }
+  }
+  parsed("<!doctype html SYSTEM 'about:legacy-compat'>", "html", None(), Some("about:legacy-compat"), false, html.DocumentMode.NoQuirks())
+}
+pure identifiers(): Bool {
+  parsed("<!doctype html PUBLIC '' ''>", "html", Some(""), Some(""), false, html.DocumentMode.NoQuirks()) &&
+  parsed("<!doctype html PUBLIC 'A&amp;é\r\nB' 'C&amp;D'>", "html", Some("A&amp;é\nB"), Some("C&amp;D"), false, html.DocumentMode.NoQuirks()) &&
+  parsed("<!doctype hTMl/>", "html/", None(), None(), false, html.DocumentMode.Quirks())
+}
+pure modes(): Bool {
+  for value in ["HTML", "-//IETF//DTD HTML 2.0//EN", "-//W3C//DTD HTML 4.0 Transitional//EN", "-//WebTechs//DTD Mozilla HTML//EN"] {
+    if !parsed("<!doctype html PUBLIC '${value}'>", "html", Some(value), None(), false, html.DocumentMode.Quirks()) { return false }
+  }
+  for name in ["Frameset", "Transitional"] {
+    value = "-//W3C//DTD HTML 4.01 ${name}//EN"
+    for suffix in ["", " ''"] {
+      if !parsed("<!doctype html PUBLIC '${value}'${suffix}>", "html", Some(value), if suffix == "" { None() } else { Some("") }, false, html.DocumentMode.Quirks()) { return false }
+    }
+    if !parsed("<!doctype html PUBLIC '${value}' 'x'>", "html", Some(value), Some("x"), false, html.DocumentMode.LimitedQuirks()) { return false }
+    xhtml = "-//W3C//DTD XHTML 1.0 ${name}//EN"
+    if !parsed("<!doctype html PUBLIC '${xhtml}'>", "html", Some(xhtml), None(), false, html.DocumentMode.LimitedQuirks()) { return false }
+  }
+  parsed("<!doctype html SYSTEM 'HTTP://WWW.IBM.COM/DATA/DTD/V11/IBMXHTML1-TRANSITIONAL.DTD'>", "html", None(), Some("HTTP://WWW.IBM.COM/DATA/DTD/V11/IBMXHTML1-TRANSITIONAL.DTD"), false, html.DocumentMode.Quirks())
+}
+pure mode_tree(): Bool {
+  for prefix in ["<!doctype html>", "<!doctype html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN'>", "<!doctype wrong>"] {
+    result <- html.parse(prefix + "<p>A<table></table>B", structure.options()) or problem { return false }
+    mut paragraph: Nat = 0
+    mut table: Nat = 0
+    for index in 0..result.nodes.len() {
+      if result.nodes[index].name == "p" { paragraph = index }
+      if result.nodes[index].name == "table" { table = index }
+    }
+    if (result.nodes[table].parent == Some(paragraph)) != (result.mode == html.DocumentMode.Quirks()) { return false }
+  }
+  true
+}
+pure mode_boundaries(): Bool {
+  for exact in ["-//W3O//DTD W3 HTML Strict 3.0//EN//", "-/W3C/DTD HTML 4.0 Transitional/EN", "HTML"] {
+    if !parsed("<!doctype html PUBLIC '${exact}'>", "html", Some(exact), None(), false, html.DocumentMode.Quirks()) { return false }
+    extended = exact + "x"
+    if !parsed("<!doctype html PUBLIC '${extended}'>", "html", Some(extended), None(), false, html.DocumentMode.NoQuirks()) { return false }
+  }
+  for prefix in ["+//SiLmArIl//DtD hTmL pRo V0r11 19970101//", "-//Microsoft//DTD Internet Explorer 3.0 Tables//", "-//O'Reilly and Associates//DTD HTML 2.0//", "-//SoftQuad//DTD HoTMetaL PRO 4.0::19971010::extensions to HTML 4.0//"] {
+    if !parsed("<!doctype html PUBLIC \"${prefix}EN\">", "html", Some(prefix + "EN"), None(), false, html.DocumentMode.Quirks()) { return false }
+    truncated = prefix.slice(0, (prefix.len() / 1 - 1).nat())
+    if !parsed("<!doctype html PUBLIC \"${truncated}\">", "html", Some(truncated), None(), false, html.DocumentMode.NoQuirks()) { return false }
+  }
+  // Force-quirks overrides an otherwise limited-quirks identifier.
+  value = "-//W3C//DTD XHTML 1.0 Transitional//EN"
+  parsed("<!doctype html PUBLIC '${value}'", "html", Some(value), None(), true, html.DocumentMode.Quirks()) &&
+    parsed("<!doctype html SYSTEM 'http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtdx'>", "html", None(), Some("http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtdx"), false, html.DocumentMode.NoQuirks())
+}
+pure misplaced(): Bool {
+  for prefix in ["<!doctype html>", "<!doctype html><head>", "<!doctype html><body>", "<!doctype html><body><table>", "<!doctype html><body></body></html>"] {
+    result <- html.parse(prefix + "<!doctype wrong PUBLIC 'HTML'>", structure.options()) or problem { return false }
+    if result.mode != html.DocumentMode.NoQuirks() || result.doctype != Some(html.Declaration("html", None(), None(), false)) { return false }
+    mut count: Nat = 0
+    for node in result.nodes { if node.kind == html.Kind.Doctype() { count += 1 } }
+    if count != 1 || result.diagnostics[0].code != html.comments.Code.UnexpectedStartTag() { return false }
+  }
+  result <- html.parse("x<!doctype html SYSTEM 'about:legacy-compat'>", structure.options()) or problem { return false }
+  result.mode == html.DocumentMode.Quirks() && result.doctype == None()
+}
+pure bounds(): Bool {
+  source = "<!doctype html PUBLIC 'abc' 'def'><p>x"
+  base <- html.parse(source, structure.options()) or problem { return false }
+  exact <- html.parse(source, { ..structure.options(), work: base.work, nodes: 7, output_bytes: 24 }) or problem { return false }
+  if exact != base { return false }
+  if base.work == 0 { return false }
+  for limit in [0, 1] {
+    options = if limit == 0 { { ..structure.options(), work: (base.work / 1 - 1).nat() } } else { { ..structure.options(), output_bytes: 23 } }
+    Error(problem) <- html.parse(source, options) {
+      if problem.kind != (if limit == 0 { html.Problem.WorkLimit() } else { html.Problem.OutputLimit() }) { return false }
+    } or { return false }
+  }
+  // Strict syntax precedes retaining an invalid declaration or classifying IDs.
+  Error(problem) <- html.parse("<!doctype wrong>", { ..structure.options(), strict: true, nodes: 1, diagnostics: 0 }) {
+    html.Problem.Syntax(issue) <- problem.kind { return issue.code == html.comments.Code.InvalidDoctype() && problem.offset == 0 }
+  }
+  false
+}
+pure eof_and_bogus(): Bool {
+  for source in ["<!doctype", "<!doctype ", "<!doctype html", "<!doctype html PUBLIC", "<!doctype html PUBLIC 'x", "<!doctype html SYSTEM 'x' "] {
+    result <- html.parse(source, structure.options()) or problem { return false }
+    if result.mode != html.DocumentMode.Quirks() || result.diagnostics[0].code != html.comments.Code.EofInDoctype() { return false }
+  }
+  parsed("<!doctype html SYSTEM 'about:legacy-compat' junk", "html", None(), Some("about:legacy-compat"), false, html.DocumentMode.NoQuirks()) &&
+  parsed("<!doctype html what", "html", None(), None(), true, html.DocumentMode.Quirks())
+}
+pure metadata(): Bool {
+  result <- html.parse("<!--x--><!doctype head><title>T</title><body><html a=x><body b=y>", structure.options()) or problem { return false }
+  if result.doctype != Some(html.Declaration("head", None(), None(), false)) { return false }
+  for node in result.nodes {
+    if node.kind == html.Kind.Doctype() && (node.offset != 8 || node.attributes != []) { return false }
+    if node.kind == html.Kind.Element() && node.name == "title" {
+      Some(parent) <- node.parent { if result.nodes[parent].name != "head" || result.nodes[parent].kind != html.Kind.Element() { return false } } or { return false }
+    }
+  }
+  true
+}
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("doctype standard spellings", standard(), "declaration mismatch"),
+   testing.expect("doctype literal identifiers", identifiers(), "identifier mismatch"),
+   testing.expect("doctype compatibility modes", modes(), "mode mismatch"),
+   testing.expect("doctype modes affect table placement", mode_tree(), "tree mismatch"),
+   testing.expect("doctype mode boundaries and precedence", mode_boundaries(), "mode boundary mismatch"),
+   testing.expect("late doctypes cannot change mode", misplaced(), "late mode mismatch"),
+   testing.expect("doctype retained and work limits", bounds(), "limit mismatch"),
+   testing.expect("doctype EOF and bogus states", eof_and_bogus(), "EOF mismatch"),
+   testing.expect("doctype provenance and wrapper pointers", metadata(), "metadata mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

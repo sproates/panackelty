@@ -5,6 +5,10 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
+      process_launch_trial:
+        description: Diagnose process launches on Linux and macOS without retries
+        type: boolean
+        default: false
       incremental_cache_trial:
         description: Run only the bounded cold/warm compiler cache experiment
         type: boolean
@@ -15,7 +19,7 @@ permissions:
 
 jobs:
   focused:
-    if: ${{ !inputs.incremental_cache_trial }}
+    if: ${{ !inputs.incremental_cache_trial && !inputs.process_launch_trial }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -34,10 +38,10 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build ordinary native prerequisites
         env:
           VALIDATION_PROFILE_RUN: preparation
@@ -77,7 +81,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ inputs.incremental_cache_trial }}
+    if: ${{ inputs.incremental_cache_trial && !inputs.process_launch_trial }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -95,9 +99,9 @@ jobs:
       - name: Test cache experiment integrity checks
         run: node --test tests/compiler_cache_trial.test.cjs
       - name: Install native dependencies
+        timeout-minutes: 5
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build fresh VM
         run: make native
       - name: Measure and compare with fresh compilation
@@ -119,7 +123,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ inputs.incremental_cache_trial }}
+    if: ${{ inputs.incremental_cache_trial && !inputs.process_launch_trial }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -136,9 +140,9 @@ jobs:
       - name: Test cache experiment integrity checks
         run: node --test tests/compiler_cache_trial.test.cjs
       - name: Install native dependencies
+        timeout-minutes: 5
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build fresh VM
         run: make native
       - name: Restore this run's cold cache
@@ -160,4 +164,54 @@ jobs:
           path: |
             build/compiler-cache-trial/*.json
             build/compiler-cache-trial/*.log
+          if-no-files-found: warn
+
+  process_launch:
+    if: ${{ inputs.process_launch_trial }}
+    name: Process launch diagnosis (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        timeout-minutes: 5
+        if: runner.os == 'Linux'
+        run: |
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Build observed host launcher
+        run: make native build/experiments/process-launch
+      - name: Verify transient installer downloads
+        run: node --test tests/installer_retry.test.cjs
+      - name: Exercise launches without retry
+        shell: bash
+        run: |
+          mkdir -p build/process-launch
+          {
+            echo "source_commit=$GITHUB_SHA"
+            echo "runner_image=${ImageOS:-unknown}"
+            echo "runner_image_version=${ImageVersion:-unknown}"
+            uname -a
+            cc --version
+          } > build/process-launch/environment.txt
+          probe=build/experiments/process-launch
+          status=0
+          "$probe" /usr/bin/true 10000 > build/process-launch/native.log || status=1
+          "$probe" ./bin/panack 2500 > build/process-launch/launcher-1.log & first=$!
+          "$probe" ./bin/panack 2500 > build/process-launch/launcher-2.log & second=$!
+          wait "$first" || status=1
+          wait "$second" || status=1
+          cat build/process-launch/*.log
+          exit "$status"
+      - name: Preserve observations
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: process-launch-${{ matrix.runner }}-${{ github.run_id }}
+          path: build/process-launch/
           if-no-files-found: warn

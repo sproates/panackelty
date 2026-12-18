@@ -1,0 +1,55 @@
+// Internal single-page runtime bridge. Not a stable task or crawler API.
+pub record Limits { context_bytes: Nat, item_bytes: Nat, max_nodes: Nat, max_work: Nat, timeout_ms: Nat }
+pub record Summary {
+  handler: Nat, handler_detail: Str, stop: Nat,
+  accepted: Nat, acknowledged: Nat, rejected: Nat, failed: Nat, unknown: Nat,
+  sink_failed: Bool, sink_detail: Str
+}
+pub async run[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], context: C,
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[Summary,Str] {
+  await worker_crawl_run_async(handler, context, sink, finish, limits)
+}
+
+// Bounded concurrent group; the sink and finalisation callback are shared.
+pub async batch[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], contexts: [C],
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[[Summary],Str] {
+  await worker_crawl_batch_async(handler, contexts, sink, finish, limits)
+}
+
+pub record ScheduleLimits { page: Limits, concurrency: Nat, requests: Nat, timeout_ms: Nat }
+pub record ScheduleSummary {
+  pages: [Summary], offered: Nat, problem: Str, drained: Bool,
+  sink_failed: Bool, sink_detail: Str
+}
+pub async schedule[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]],
+  next: AsyncFn[Result[Option[C],Str]], sink: AsyncFn[I,Result[Unit,Str]],
+  finish: AsyncFn[Result[Unit,Str]], limits: ScheduleLimits): Result[ScheduleSummary,Str] {
+  await worker_crawl_schedule_async(handler, next, sink, finish, limits)
+}
+
+// Registry anchors carry native invocation ownership, never transport payloads.
+pub opaque record Registry[I] { anchor: State[Unit] }
+pub opaque record Route[C,I] { registry: Registry[I], slot: Nat }
+pub record RegistryLimits { routes: Nat, requests: Nat, context_bytes: Nat, key_bytes: Nat, max_nodes: Nat, max_work: Nat }
+pub record Admission { accepted: Bool, request: Nat }
+pub async registry[I](limits: RegistryLimits): Result[Registry[I],Str] {
+  await worker_crawl_registry_async(limits)
+}
+pub async route[C,I](registry: Registry[I], handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]]): Result[Route[C,I],Str] {
+  await worker_crawl_route_async(registry, handler)
+}
+pub async submit[C,I](route: Route[C,I], address: Str, policy: Str, key: Str, context: C): Result[Admission,Str] {
+  await worker_crawl_submit_async(route, address, policy, key, context)
+}
+pub async routes[I](registry: Registry[I], sink: AsyncFn[I,Result[Unit,Str]],
+  finish: AsyncFn[Result[Unit,Str]], limits: ScheduleLimits): Result[ScheduleSummary,Str] {
+  await worker_crawl_routes_async(registry, sink, finish, limits)
+}
+pub record RegistryStatus { registered: Nat, admitted: Nat, dispatched: Nat, pending: Nat, closed: Bool }
+pub async registry_status[I](registry: Registry[I]): Result[RegistryStatus,Str] {
+  await worker_crawl_registry_status_async(registry)
+}
+
+pub async pace(origin: Str, interval_ms: Nat): Result[Nat,Str] {
+  await crawl_pace_async(origin,interval_ms)
+}

@@ -1,12 +1,21 @@
 # Next release status
 
-**HTML/crawl documentation remains a delivery task.** The owner requires
-[repository and website documentation](roadmap/records/html-crawl-documentation.md)
-of comparable quality to the stdlib and HTTP references: complete API entries,
-worked playbooks, checked examples and matching full website content. The audit
-finds a compressed HTML reference, crawler contracts dispersed in its README,
-and missing website pages. Documentation must be authored and reviewed before
-release publication; this is not merely publishing existing finished pages.
+**Current alpha.17 scope, 18 December:** useful tools that are easy to develop,
+install and run. Ergonomics, accepted native-owned cooperative concurrency and
+first-version parser/crawler implementation are complete. RM#163 is now in design;
+its implementation, retained practical-program gaps, guides and release acceptance
+are the remaining delivery work. The [current scope decision](roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026)
+supersedes older blanket carry-over and unallocated statements below. Further
+language expansion, the separate inference/diagnostics assessment and broad
+engineering reviews do not block alpha.17. Website publication waits until release.
+
+**HTML/crawl documentation is prepared, with integration pending.** Five API
+references and two complete playbooks have been authored and independently reviewed
+on [the documentation branch](https://github.com/sproates/panackelty/tree/docs/html-crawl-reference-playbooks).
+Matching website content is prepared and held until alpha.17 release. This scope
+design does not merge that branch or publish its website pages. The
+[delivery record](roadmap/records/html-crawl-documentation.md) remains the core
+integration requirement; accepted first-version implementation stays complete.
 
 **HTML parser and crawler: first version accepted by the owner on 18 December
 2026.** The [acceptance decision](roadmap/records/html-functional-completion.md#first-version-acceptance)
@@ -1759,17 +1768,12 @@ implementation programme at the provisional accepted total of 100/100. The examp
 Option defaults, contextual records, destructuring and interpolation while
 preserving explicit cleanup and HTTP failure policies. Release allocation is alpha.17; these changes are on the development line, not released alpha.16.
 
-All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166
-Typed HTTP exchanges; GI#167 Recursive file discovery; GI#168 Subprocess examples;
-GI#169 Tiny build tool; GI#138/GI#310 Tested guides and examples; GI#170 Inference
-and diagnostics assessment; remaining RM#157 Performance review; GI#435 Guard
-alternatives; native-interface/compiler decoupling; coverage approach review;
-continuing RM#162 Real-program fixes; and [RM#163: Install and run usability](roadmap/records/install-and-run-usability.md).
-RM#163 is planned, with implementation not started: simplify installation, project
-creation and running third-party programs, retaining locks and reproducibility.
-The clean-install HTTP status service is its acceptance case. Completed RM#157/RM#162 batches remain
-credited to alpha.16. GI#552 Full API reference and GI#553 Load profiling remain
-candidates, not extra commitments.
+The 18 December scope retains GI#166 typed HTTP exchanges, GI#167 file discovery,
+GI#168 subprocess examples, GI#169 tiny build tool and GI#138/GI#310 practical guides.
+[RM#163: Install and run usability](roadmap/records/install-and-run-usability.md) is
+in design, with implementation not started. Completed engineering work stays
+credited. The separate GI#170 assessment and unfinished broad reviews are deferred
+to alpha.18; further unselected language work retains its later allocation.
 
 Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).

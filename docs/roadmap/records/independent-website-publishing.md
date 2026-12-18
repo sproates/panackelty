@@ -83,6 +83,15 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- Alpha.17 install/create/run, 18 December 2026: prepare installation, package,
+  CLI and complete HTTP/crawler guides from the reviewed
+  [RM#163 design](../../design/INSTALL_CREATE_RUN.md), once implementation confirms
+  the commands. Replace checkout-directory copying with the verified installed
+  journey. Use finished release prose; publish only after alpha.17 is released
+  and native/browser acceptance is complete. Preserve published articles unless
+  their exact changes are separately reviewed. This design batch changes no live
+  website or release pins.
+
 - Owner requirement, 18 December 2026: HTML and crawler documentation must match
   the existing stdlib/HTTP quality bar in both the repository and website. The
   [audited documentation delivery plan](html-crawl-documentation.md) defines

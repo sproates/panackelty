@@ -1,0 +1,6 @@
+versions={"beautifulsoup4": "4.15.0", "html5lib": "1.1", "lxml": "6.2.1", "parsel": "1.12.1", "soupsieve": "4.1.5"}
+html.parser: 4/4 exact real-site extraction records passed
+lxml: 4/4 exact real-site extraction records passed
+html5lib: 4/4 exact real-site extraction records passed
+parsel/lxml: 4/4 exact real-site extraction records passed
+Scope: selected fields and URL resolution; not full-tree equivalence or live Scrapy crawling.

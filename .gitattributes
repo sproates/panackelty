@@ -15,3 +15,5 @@ tests/fixtures/html_tree/tests19.dat -text -whitespace
 tests/fixtures/html_tree/webkit01.dat -text -whitespace
 tests/fixtures/html_tree/tests_innerHTML_1.dat -text -whitespace
 tests/fixtures/html_tree/foreign-fragment.dat -text -whitespace
+# Preserve captured HTTP bodies byte-for-byte, including upstream whitespace.
+tests/fixtures/html_real_sites/pages/*.html -text -whitespace

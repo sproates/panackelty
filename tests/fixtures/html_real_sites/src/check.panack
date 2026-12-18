@@ -1,0 +1,63 @@
+import html/document as html
+import http/url as urls
+import stdlib/filesystem/async as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/console/async as console
+
+record Case { name: Str, address: Str, heading: Str, link: Str }
+pure cases(): [Case] {
+  [Case("python-appetite","https://docs.python.org/3/tutorial/appetite.html","h1","link[rel=\"next\"]"),
+   Case("python-interpreter","https://docs.python.org/3/tutorial/interpreter.html","h1","link[rel=\"next\"]"),
+   Case("w3c-uri","https://www.w3.org/Provider/Style/URI.html","h1","a[href=\"Structure.html\"]"),
+   Case("rfc2606","https://www.rfc-editor.org/rfc/rfc2606.html",".h1","a[href=\"./rfc1034\"]")]
+}
+async read(name: Str): Result[Bytes,Str] {
+  path <- paths.from_text("tests/fixtures/html_real_sites/"+name) or problem { return Error("invalid fixture path") }
+  data <- await files.read(path,262144) or problem { return Error(problem.render()) }
+  Ok(data)
+}
+pure check(item: Case, body: Bytes): Result[Str,Str] {
+  source <- utf8.decode(body) or problem { return Error("fixture must be UTF-8") }
+  document <- html.parse(source) or problem { return Error("${item.name}: HTML ${problem.offset}: ${problem.detail}") }
+  title <- document.select_first("title") or problem { return Error(problem.render()) }
+  title_text = match title { Some(element) => {
+    value <- element.text() or problem { return Error(problem.render()) }
+    value
+  }, None() => "<absent>" }
+  heading <- document.select_first(item.heading) or problem { return Error(problem.render()) }
+  heading_text = match heading { Some(element) => {
+    value <- element.text() or problem { return Error(problem.render()) }
+    value
+  }, None() => { return Error("heading missing") } }
+  link <- document.select_first(item.link) or problem { return Error(problem.render()) }
+  reference = match link { Some(element) => {
+    element.attribute("href") ?? ""
+  }, None() => { return Error("link missing") } }
+  base <- urls.parse(item.address)
+  target <- urls.resolve(base,reference)
+  // The public input cap must still reject a real page just beyond its allowance.
+  size = body.length()
+  below = if size > 0 { size-1 } else { 0 }
+  Error(problem) <- html.parse(source,{ ..html.options(), input_bytes: below }) {
+    if problem.kind != html.Problem.InputLimit() { return Error("wrong input limit failure") }
+  } or { return Error("input cap accepted oversized page") }
+  Ok("${item.name}\t${title_text}\t${heading_text}\t${reference}\t${urls.fetch_address(target)}\n")
+}
+pub async run(wrong: Bool): Result[Unit,Str] {
+  mut actual = ""
+  for item in cases() {
+    body <- await read("pages/"+item.name+".html")
+    row <- check(item,body)
+    actual += row
+  }
+  data <- await read("expected.tsv")
+  expected <- utf8.decode(data) or problem { return Error("expected rows must be UTF-8") }
+  wanted = if wrong { expected+"unexpected row\n" } else { expected }
+  if actual != wanted {
+    await console.write_error_line(actual) or problem { return Error(problem.render()) }
+    return Error("real-site extraction mismatch")
+  }
+  await console.write_line("Real sites: 4 pinned pages, extraction, URL resolution and input caps passed.") or problem { return Error(problem.render()) }
+  Ok(())
+}

@@ -51,3 +51,16 @@ records matching and checks that exact known difference, while retaining the
 same four-row oracle for the other implementations. A changed backend result
 requires reviewing this classification, not silently updating expected products.
 See the [recorded comparison](../../docs/roadmap/records/crawl-practical-comparison.txt).
+
+## Preserved production pages
+
+With the same isolated environment, run:
+
+```sh
+build/crawl-comparison-python/bin/python tests/comparisons/html_real_sites.py
+```
+
+This makes no network requests. It compares four preserved production responses
+against the hand-written real-site TSV using all three Beautiful Soup backends
+and Parsel/lxml. See the [acceptance record](../../docs/roadmap/records/html-real-site-acceptance.md)
+for the separate native live crawl evidence and its limits.

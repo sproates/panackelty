@@ -1,5 +1,12 @@
 # Specification coverage
 
+The [real-site gate](html_real_sites.sh) checks four pinned production response
+bodies from three origins. Hand-written title/heading/href/absolute-URL records,
+input caps and a deliberately wrong expected record run in source and saved v10.
+Normal runs are offline; the fixture's explicit capture mode supplies separate
+bounded native HTTPS/robots/pacing/discovered-link evidence. Optional external
+parser comparison is recorded separately and does not establish full DOM equality.
+
 The [catalogue application gate](crawl_acceptance.sh) checks typed pagination,
 cyclic/repeated links, redirected starts, exact CSV records, robots exclusion,
 retry recovery, actual request overlap, Unicode/quoted/multiline fields, missing

@@ -103,6 +103,10 @@ controlled contrast, not an inference from those counters alone.
 
 ## Phase 2: choose the architecture and target
 
+The [pipeline improvement proposal](html-pipeline-design.md) now supplies the
+architecture, numerical target options, lifecycle/crawl contracts and effort caps.
+They remain proposals pending owner agreement; no implementation batch has started.
+
 **Deliverable:** a short owner decision with evidence and a concrete proposed
 batch, reviewed independently before implementation.
 

@@ -11,6 +11,13 @@ acceptance no longer waits for the speed target. JSON encoding, catalogue JSON L
 in PR #907. The [nested-section application](html-nested-sections.md) adds explicit
 parent/child ownership, JSON Lines and bounded validation before output.
 
+The [supported-conformance audit](html-supported-conformance.md) consolidates
+all local pinned trees, tokenizer subsets and contract limits. It adds 174
+previously unselected trees without parser changes: 925 of 928 unique tree cases
+are selected, with three versioned instruction exclusions, on validated
+integration. The next functional gates are sustained crawl/lifetime acceptance
+and comparative correctness/usability. Wider upstream conformance is not implied.
+
 Progress is a usable capability with evidence, not elapsed effort or a PR count.
 A validated internal capability can be delivered while public packaging and
 comparative acceptance remain unfinished.

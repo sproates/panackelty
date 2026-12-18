@@ -50,3 +50,6 @@ printf '%s\n' 'HTML trees: structure, generated boundaries and pinned oracle pas
 
 # Production response snapshots remain an offline HTML acceptance check.
 sh tests/html_real_sites.sh
+
+# Complete the pinned files whose frameset cases have a separate adapter.
+sh tests/html_additional.sh

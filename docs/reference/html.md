@@ -4,8 +4,11 @@ The `panackelty.html` package exports `html/document`. Add it as a local
 dependency named `html`; see the [package guide](https://github.com/sproates/panackelty/blob/next/packages/html/README.md).
 It is included in development native archives, but has not yet been published. The parser remains a bounded development implementation;
 unsupported rules and resource exhaustion return errors. See the
-[delivery record](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-public-handles.md) for tested scope and
+[conformance register](https://github.com/sproates/panackelty/blob/next/docs/roadmap/records/html-supported-conformance.md) for tested scope and
 remaining limits.
+
+Template DOM patching (`<template for=...>`) returns `Unsupported`. Browser DOM
+mutation, shadow-root instantiation and complete HTML5 conformance are not promised.
 
 ```text
 import html/document as html

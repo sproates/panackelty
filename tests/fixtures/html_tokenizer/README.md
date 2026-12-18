@@ -11,8 +11,10 @@ default when omitted), beginning with `<!--`, whose expected output is exactly
 one Comment token. This selects 198 cases from `pendingSpecChanges.test`,
 `test1.test`, `test2.test` and `test3.test`. It isn't full tokenizer coverage.
 The input strings and expected tokens are unchanged. Other input/state/output
-combinations remain for later tokenizer work; this subset does not dispose of
-the wider programme's 110 pending classifications.
+combinations are outside this adapter. The
+[current conformance register](../../../docs/roadmap/records/html-supported-conformance.md)
+separates tokenizer selections from complete-tree and diagnostic evidence; the
+foundation's 110 pending classifications are historical, not a current failure count.
 
 The generator asserts all 198 token values and final offsets. It also checks
 diagnostic codes and positions for the 183 cases containing an `errors` field;

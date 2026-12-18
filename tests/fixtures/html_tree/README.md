@@ -1,5 +1,10 @@
 # Pinned tree-construction fixtures
 
+The [supported-conformance register](../../../docs/roadmap/records/html-supported-conformance.md)
+accounts for all 928 unique cases in these 16 files. Maintained adapters select
+925; three historical instruction expectations remain excluded. These are local
+pinned cases, not the complete upstream corpus.
+
 `tests1.dat` is unmodified from html5lib-tests revision
 [`9329e646`](https://github.com/html5lib/html5lib-tests/blob/9329e64694e7835d0dcff9811e22856ef6ad16f9/tree-construction/tests1.dat),
 the parent of the commit moving tree-construction tests to WPT. SHA-256:
@@ -64,10 +69,9 @@ modes. This is document parsing, not browser DOM or fragment acceptance.
 
 `tests10.dat`, `tests11.dat` and `namespace-sensitivity.dat` are unmodified from
 html5lib-tests revision `9329e64694e7835d0dcff9811e22856ef6ad16f9`, under the retained
-MIT licence. The foreign-content adapter selects 66 complete document trees,
+MIT licence. The foreign-content adapter selects all 68 complete document trees,
 covering SVG/MathML adjustment, integration, foreign recovery and namespace-sensitive
-table behaviour. Cases 21 and 22 of `tests10.dat` require frameset parsing and
-are explicitly checked as unsupported, not counted as passing trees. Historical
+table behaviour, including frameset cases 21 and 22 of `tests10.dat`. Historical
 diagnostic lists are not asserted; focused cases assert current diagnostics.
 The serializer sorts attributes for these upstream comparisons only; local
 snapshots and production nodes retain source order. A deliberately wrong expected
@@ -77,9 +81,8 @@ tree must fail in both execution modes. The launcher verifies all three hashes.
 `9329e64694e7835d0dcff9811e22856ef6ad16f9`, under the retained MIT licence.
 [Upstream source](https://github.com/html5lib/html5lib-tests/blob/9329e64694e7835d0dcff9811e22856ef6ad16f9/tree-construction/template.dat).
 SHA-256: `74bc8308e673589d81b63eb71411a6f8ecea6fd6af649b5802c22615b7102a03`.
-The adapter selects 110 complete document trees. Case 40 requires frameset
-parsing and is checked as unsupported; case 109 requires the unfinished fragment
-API and is excluded. Neither counts as a passing tree. The `content` tree label
+The template adapter selects all 111 complete document trees, including frameset
+case 40. Fragment case 109 belongs to the fragment adapter below. The `content` tree label
 represents a template-owned fragment. Historical error lists are not asserted;
 focused native tests check diagnostics and resource boundaries. The launcher
 verifies the pinned hash and rejects a deliberately wrong tree in source and
@@ -107,10 +110,9 @@ asserted; focused tests assert current counts, offsets and strict precedence.
 | `template.dat` | 112 | 3 | `74bc8308e673589d81b63eb71411a6f8ecea6fd6af649b5802c22615b7102a03` |
 | `webkit01.dat` | 52 | 3 | `063ca232535a792fa238ae769eeb0ddcc9bd2ee961d3da327ca134612d35d93c` |
 
-The foreign corpus now includes its two formerly excluded frameset cases (68
-trees total). The template corpus includes its former frameset exclusion (111
-trees), retaining only the fragment exclusion. Earlier counts above describe
-the original delivery slices.
+Selections overlap the foreign, template, tests1 and extended adapters. Do not
+add adapter counts to obtain a unique-case total. See the
+[current inventory](../../../docs/roadmap/records/html-supported-conformance.md).
 
 ## Context-aware fragment corpus
 
@@ -140,3 +142,16 @@ comparisons and uses each fragment's supplied context. `html_tree.sh` verifies
 hashes, source/saved-v10 equality and rejection of a deliberately wrong expected
 tree. Historical diagnostic strings are not asserted. See the
 [wider conformance record](../../../docs/roadmap/records/html-wider-conformance.md).
+
+## Complete selection in the other pinned document files
+
+`html_additional_corpus.panack` selects every non-frameset input in tests9 (25),
+tests15 (13), tests18 (29), tests19 (58) and webkit01 (49). All 174 cases passed
+without parser changes. Together with the frameset selection this accounts for
+all cases in those five files. Both scripting modes run except the explicit
+script-off case in tests18, giving 347 comparisons per execution.
+
+`html_additional.sh` verifies the hashes above, full-file and selected counts,
+comparison counts, complete trees including doctype identifiers, source/saved-v10
+equality and rejection of one deliberately wrong expected tree in each mode.
+It is owned by `html_tree.sh`; historical error lists remain outside the oracle.

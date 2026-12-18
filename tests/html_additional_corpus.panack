@@ -1,0 +1,91 @@
+import project/tests/html_structure as structure
+import project/packages/html/src/document as html
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+pure lines(source: Str): [Str] {
+  mut result: [Str] = []
+  mut start: Nat = 0
+  for index in 0..source.len() {
+    if source[index] == "\n" {
+      result = result.append(source.slice(start, index))
+      start = index + 1
+    }
+  }
+  if start < source.len() { result = result.append(source.slice(start, source.len())) }
+  result
+}
+
+pure frameset_input(input: Str): Bool {
+  for index in 0..input.len() {
+    if index + 9 <= input.len() && input.slice(index, index + 9) == "<frameset" { return true }
+  }
+  false
+}
+
+run(file: Str, count: Nat, expected_selected: Nat, wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_tree/" + file + ".dat") or problem { return Error("Invalid fixture path") }
+  data <- files.read(path, 65536) or problem { return Error(problem.render()) }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  mut index: Nat = 0
+  mut state = ""
+  mut input = ""
+  mut input_lines: Nat = 0
+  mut expected = ""
+  mut failed: Nat = 0
+  mut selected: Nat = 0
+  mut comparisons: Nat = 0
+  mut script_off = false
+  // A sentinel finishes the final case without changing the pinned fixture.
+  for line in lines(source).append("#data") {
+    if line == "#data" {
+      if index > 0 && !frameset_input(input) {
+        for scripting in [false, true] {
+          if script_off && scripting { continue }
+          limits = { ..structure.options(), scripting }
+          parsed <- html.parse(input, limits) or problem { return Error("Case ${index}: " + problem.detail) }
+          actual = structure.tree(parsed.nodes, sorted: true, declaration: parsed.doctype)
+          oracle = if wrong && selected == 0 && !scripting { expected + "| <unexpected>\n" } else { expected }
+          if actual != oracle { failed += 1; print("Tree mismatch: ${index}, scripting=${scripting}\n" + input + "\nEXPECTED\n" + oracle + "GOT\n" + actual) }
+          comparisons += 1
+        }
+        selected += 1
+      }
+      index += 1
+      input = ""
+      input_lines = 0
+      script_off = false
+      expected = ""
+      state = "input"
+    } else if line == "#document-fragment" { return Error("Unexpected fragment in pinned corpus") }
+    else if line == "#errors" { state = "errors" }
+    else if line == "#script-off" { script_off = true; state = "script-off" }
+    else if line == "#script-on" { return Error("Unexpected script-on directive in pinned corpus") }
+    else if line == "#document" { state = "document" }
+    else if state == "input" {
+      if input_lines > 0 { input += "\n" }
+      input += line
+      input_lines += 1
+    }
+    else if state == "document" && line != "" { expected += line + "\n" }
+  }
+  skipped_comparisons = if file == "tests18" { 1 } else { 0 }
+  if index != count + 1 || selected != expected_selected || comparisons + skipped_comparisons != expected_selected * 2 { return Error("Pinned tree inventory changed") }
+  if failed > 0 { return Error("Tree oracle mismatches: ${failed}") }
+  Ok(selected)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  mut total: Nat = 0
+  for file in ["tests9", "tests15", "tests18", "tests19", "webkit01"] {
+    count = if file == "tests9" { 27 } else if file == "tests15" { 14 } else if file == "tests18" { 36 } else if file == "tests19" { 103 } else { 52 }
+    expected_selected = if file == "tests9" { 25 } else if file == "tests15" { 13 } else if file == "tests18" { 29 } else if file == "tests19" { 58 } else { 49 }
+    selected <- run(file, count, expected_selected, arguments.len() > 0 && file == "tests9") or problem { host.stderr(file + ": " + problem); host.exit(1); return () }
+    total += selected
+  }
+  print("HTML additional trees: ${total} cases, 347 comparisons")
+  ()
+}

@@ -1,4 +1,4 @@
-// Run from the checkout until the html package is published.
+// Run from the repository checkout using the local HTML package.
 import html/document as html
 import stdlib/host as host
 import stdlib/path as paths

@@ -91,8 +91,10 @@ remain unscheduled/deferred in the website backlog.
   Core RM#191 / GI#789 owns source-content completion; the website maintainer
   owns rendering, navigation and publication through the
   [website roadmap](https://github.com/sproates/panackelty-website/blob/main/ROADMAP.md).
-  Prepare content before release; publish only with the owner-selected release
-  and normal website approval. Existing HTML/crawl bullets below are detailed
+  Five core references and two complete playbooks are supplied by the documentation
+  batch; matching website snapshots and rendering are prepared outside production
+  assembly. Publish only after alpha.17 has been released and normal website
+  approval. Use finished prose without preview/unreleased banners. Existing HTML/crawl bullets below are detailed
   content inputs to this delivery, not substitutes for a full user reference.
 
 - Pending the release containing the crawl package: the website maintainer should

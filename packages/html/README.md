@@ -3,10 +3,8 @@
 `panackelty.html` provides bounded document/fragment parsing, opaque values,
 selectors, navigation and text extraction. It has no network dependency.
 
-This package is in development on `next`. Use a matching development toolchain;
-it is not included in the published alpha.16 release. The manifest follows the
-checkout's version pin, which does not imply that older binaries support its
-opaque records. Publication waits for a release containing this package.
+Use a toolchain matching the package checkout or native distribution. The
+manifest below follows the checkout's version pin.
 
 ## Use the package
 
@@ -48,6 +46,9 @@ explicit ownership, inert-content policy and JSON Lines export.
 Resource exhaustion and unsupported parsing behaviour return explicit errors.
 Complete extraction is tested for recovered table fragments of 512 and 1,024
 rows within the defaults; other shapes and larger inputs can still exhaust limits.
-Package availability
-does not establish complete HTML conformance or comparative acceptance against
-Beautiful Soup/Scrapy. Crawling remains separate work.
+Package availability does not establish complete HTML conformance or competitive
+speed. The first implementation is accepted with its documented scope and known
+performance limitation. Use the [HTML playbook](https://github.com/sproates/panackelty/blob/next/docs/guides/HTML_PLAYBOOK.md)
+for saved-page and nested-section extraction. The separate
+[crawler package](https://github.com/sproates/panackelty/blob/next/packages/crawl/README.md) connects HTTP, parsing and acknowledged
+record delivery; it is not implicitly installed with this package.

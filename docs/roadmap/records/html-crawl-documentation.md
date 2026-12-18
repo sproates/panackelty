@@ -3,8 +3,9 @@
 RM#191 / GI#789, owner requirement, 18 December 2026. The first implementation is
 accepted. High-quality repository and website documentation is still a delivery
 requirement, with the existing standard-library and HTTP documentation as the
-quality benchmark. This record defines the work; it does not claim the new
-reference pages or website content are written.
+quality benchmark. The delivery batch supplies five canonical references, two
+complete playbooks and matching website source. Completion below takes effect on
+validated integration; website publication remains held until alpha.17 is released.
 
 ## Audit and gap
 
@@ -35,13 +36,13 @@ system or relying on GitHub links for the actual API contract.
 
 | Work | Required outcome | Current state |
 | --- | --- | --- |
-| HTML reference | Dedicated entries for parsing, options, selectors/identifier encoding, all opaque handle methods, navigation, metadata, diagnostics and public types | Existing outline needs expansion |
-| Crawler reference | Dedicated run/routes/fetch reference, report reference and pure-frontier reference; cover reachable robots/site/scope policy APIs and their public types | Contracts dispersed across README/source |
-| Parser playbook | Install/import, parse saved HTML, select/extract values, handle missing/invalid input, work with nested sections and templates, export records | Tested applications exist; cohesive guide needed |
-| Crawler playbook | Connect fetch to parsing/extraction, route discoveries, configure concurrency, scope, robots/pacing and retries, deliver records, inspect failures and finalise | Tested catalogue application exists; cohesive guide needed |
-| Repository navigation | Guides/reference indexes and package READMEs lead to canonical user documentation; remove duplicate API detail and stale delivery prose | Pending |
-| Website documentation | Equivalent reference and playbook pages, full API content on-site, shared styling/navigation, local cross-links and version labels | Pending; publish with the selected release |
-| Documentation acceptance | Public-surface inventory, verified signatures/contracts, runnable complete examples, link/anchor and phone/desktop checks, reviewed rendered preview | Pending |
+| HTML reference | Dedicated entries for parsing, options, selectors/identifier encoding, all opaque handle methods, navigation, metadata, diagnostics and public types | Written; all 50 callable declarations mapped |
+| Crawler reference | Dedicated run/routes/fetch reference, report reference and pure-frontier reference; cover reachable robots/site/scope policy APIs and their public types | Four references; all 46 package-owned callables and HTTP aliases mapped |
+| Parser playbook | Install/import, parse saved HTML, select/extract values, handle missing/invalid input, work with nested sections and templates, export records | Complete product source, commands/output and nested-section guidance |
+| Crawler playbook | Connect fetch to parsing/extraction, route discoveries, configure concurrency, scope, robots/pacing and retries, deliver records, inspect failures and finalise | Complete catalogue application and diagnostics companion, commands/output and failure guidance |
+| Repository navigation | Guides/reference indexes and package READMEs lead to canonical user documentation; remove duplicate API detail and stale delivery prose | Updated; crawler README now a concise entry point |
+| Website documentation | Equivalent reference and playbook pages, full API content on-site, shared styling/navigation, local cross-links and version labels | Seven-page snapshot and rendering prepared outside production assembly; publication held until alpha.17 |
+| Documentation acceptance | Public-surface inventory, verified signatures/contracts, runnable complete examples, link/anchor and phone/desktop checks, reviewed rendered preview | Evidence below; final website release acceptance remains separate |
 
 Suggested repository grouping is `docs/reference/html.md`, `crawl.md`,
 `crawl-report.md`, `crawl-frontier.md`, plus HTML and crawler playbooks under
@@ -94,9 +95,11 @@ revision-pinned snapshot through its existing documentation tooling, render the
 full reference using the stdlib/HTTP design, and check snapshot/generated-content
 consistency. No independently maintained abbreviated website reference.
 
-Repository documentation may be completed on `next` now and labelled unreleased.
-Website source and a non-production preview can be prepared before release, but
-publication accompanies the selected release. Labels, installation instructions
+Owner clarification, 18 December: write finished alpha.17 documentation, without
+reader-facing preview or unreleased notices. Repository documentation can be
+completed on `next` now. Website source and a non-production review build can be
+prepared before release, but publication waits until alpha.17 has been released.
+Keep that hold in delivery records and build integration. Installation instructions
 and availability must match the release actually offered. In particular, the
 crawler is currently a checkout dependency and is not bundled in native archives;
 document the real installation path until the release packaging decision changes
@@ -132,3 +135,38 @@ publication remains a separate step. Do not reopen implementation or performance
 work unless writing the docs reveals a concrete contract defect requiring a
 separate decision. This requirement expands the remaining documentation delivery,
 not the accepted first-version functional scope.
+
+## Delivery evidence, 18 December 2026
+
+- The [public API inventory](html-crawl-api-inventory.md) maps all facade methods,
+  crawler modules, policy namespaces and reachable HTTP aliases against core
+  `5d82962adc148881367fad5a4d02b1a160eef418`. Product behaviour is unchanged;
+  the extraction example's opening comment is made version-neutral.
+- Independent review checked signatures, defaults, errors, lifecycle and public
+  coverage. Corrections cover installed API links, submit key bounds, tolerant
+  robots parsing, delivery counters, option/context validation and URL fragment
+  access. A follow-up review confirms those findings are addressed.
+- A focused public-API example passes source execution, compilation, bytecode
+  verification and saved execution with matching output. It covers extraction,
+  navigation, absent/invalid selectors, templates, fragments, robots, scope,
+  frontier, report accounting and acknowledged crawler delivery. Existing complete
+  catalogue/handbook behaviour retains PR #911's source/saved acceptance evidence;
+  documentation embeds the existing source rather than introducing another app.
+- All three embedded application/companion files match their source exactly.
+  The documented product command and verified saved-bytecode form produce the
+  same expected two product rows. Core documentation/link checks pass. No full
+  compiler/runtime suite was run for this documentation batch.
+- Website snapshot checks cover hashes, route metadata, rendered code/tables,
+  local anchors and the production assembly boundary. The existing stdlib renderer
+  checks still pass. All seven pages fit 390px and 1440px browser viewports without
+  document overflow. Review builds use their reachable LAN origin in sharing
+  metadata, with no reader-facing release warning.
+  The production page checker passes before LAN sharing metadata is added; its
+  HTTPS-only policy intentionally rejects local HTTP canonical URLs, so the
+  served review build uses the focused metadata/link checks instead. No
+  production URL policy was changed to accommodate a local review server.
+
+The website delivery remains source preparation, not publication. Release work
+must integrate these routes into production assembly/navigation, review release
+installation instructions and perform live acceptance. No published article,
+release pin, compiler, parser, crawler or runtime behaviour changes in this batch.

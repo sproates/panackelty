@@ -1,12 +1,11 @@
 # Next release status
 
-**HTML/crawl documentation remains a delivery task.** The owner requires
-[repository and website documentation](roadmap/records/html-crawl-documentation.md)
-of comparable quality to the stdlib and HTTP references: complete API entries,
-worked playbooks, checked examples and matching full website content. The audit
-finds a compressed HTML reference, crawler contracts dispersed in its README,
-and missing website pages. Documentation must be authored and reviewed before
-release publication; this is not merely publishing existing finished pages.
+**HTML/crawl documentation delivery:** five API references and two worked
+playbooks cover the public surface, with checked examples, navigation and
+independent review. The [delivery record](roadmap/records/html-crawl-documentation.md)
+records evidence and the matching seven-page website preparation. Website
+integration and publication are held until alpha.17 has been released. The pages
+use finished release prose; the hold belongs in delivery records, not banners.
 
 **HTML parser and crawler: first version accepted by the owner on 18 December
 2026.** The [acceptance decision](roadmap/records/html-functional-completion.md#first-version-acceptance)

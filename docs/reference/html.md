@@ -130,6 +130,9 @@ whitespace-heavy lists of application records. Template-content roots are access
 through `template_content()`, not as ordinary children. Their parent/sibling
 navigation does not lead back to the owning template.
 
+The [nested-section handbook example](../../examples/html/extract_sections/README.md)
+combines these operations to keep parent/child prose separate and export JSON Lines.
+
 ## Diagnostics, metadata and value behaviour
 
 `Document.diagnostics(): Diagnostics`, `mode(): DocumentMode` and

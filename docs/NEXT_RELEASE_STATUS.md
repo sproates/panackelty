@@ -1,6 +1,8 @@
 # Next release status
 
-The [HTML/crawl functional-completion plan](roadmap/records/html-functional-completion.md) prioritises complete applications, supported-conformance evidence and sustained crawl acceptance. Dedicated performance tuning is paused; existing gains and the unmet Beautiful Soup target remain recorded. The current completion batch adds exact JSON encoding, catalogue JSON Lines and detailed failure reporting. No release allocation is implied.
+The [nested-section handbook example](roadmap/records/html-nested-sections.md) uses the public HTML API and JSON encoder to preserve parent/child ownership, ignore inert/foreign subtrees and validate all records before output. It adds a complete application with explicit limits and error paths; delivery takes effect on validated integration. The remaining functional acceptance work is conformance, sustained crawling and comparative correctness/usability.
+
+The [HTML/crawl functional-completion plan](roadmap/records/html-functional-completion.md) prioritises complete applications, supported-conformance evidence and sustained crawl acceptance. Dedicated performance tuning is paused; existing gains and the unmet Beautiful Soup target remain recorded. PR #907 delivered exact JSON encoding, catalogue JSON Lines and detailed failure reporting. No release allocation is implied.
 
 The [first HTML pipeline batch](roadmap/records/html-pipeline-batch.md) is complete within the owner’s two-hour cap, with independent review findings addressed. Complete extraction improves by 28% on 1,024 cards and 75% on long text; stable real-page medians improve by 49–69%. The eight-workload comparison still misses the Beautiful Soup target. No second batch is automatic; lifecycle/crawl acceptance, broader conformance and publication remain open.
 

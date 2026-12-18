@@ -21,8 +21,8 @@ performance batch, repeated benchmark matrix or compiler side quest.
 
 | Work | Concrete gap or decision | Completion evidence |
 | --- | --- | --- |
-| Structured export and failure reporting — implemented and locally validated | Catalogue exports CSV/text only; JSON has no encoder; incomplete crawls hide page failure reasons | Public bounded exact JSON encoding; JSON Lines application output; actionable failure reports; source/saved output, escaping, limit and partial-output checks |
-| Complete extraction application | Existing link/product examples do not establish nested-section extraction ergonomics | One complete nested-section programme using the public API, exact expected records, documented limitations and error paths |
+| Structured export and failure reporting — delivered in PR #907 | JSON Lines and actionable failures now complement CSV/text | Public bounded exact JSON encoding; JSON Lines application output; actionable failure reports; source/saved output, escaping, limit and partial-output checks |
+| Nested-section extraction — current batch | [Complete handbook application](html-nested-sections.md), with explicit ownership and JSON Lines | Public API only; independent expected records, inert/root/field edge cases, byte/count/depth boundaries and no-output failures |
 | Supported conformance audit | Implemented recovery is substantial, but coverage and exclusions are spread across records | One inventory of pinned corpus selections, unsupported cases and reproducible checks; fix failures within the advertised contract, explicitly describe remaining exclusions |
 | Sustained functional crawl acceptance | Existing finite fixtures prove scheduling and policy, but not a longer bounded application lifecycle | Fixed page/item budgets and concurrency; exact records, failure/stop/finalisation outcomes, retained-output policy and memory observation; no speed target prerequisite |
 | Comparative usability and correctness | Timing alone cannot establish comparability with Beautiful Soup/Scrapy | Compare complete extraction/crawl tasks, expected outputs, code/API burden and failure behaviour, stating each backend's differences |
@@ -41,7 +41,16 @@ browser DOM mutation and shadow-root instantiation are not implied requirements
 for this completion batch. Record a demonstrated application need before adding
 them. Do not expand a vague milestone label into an unlimited compatibility goal.
 
-## Current batch
+## Current batch: nested-section extraction
+
+Deliver the [nested-section handbook example](html-nested-sections.md), review its
+ownership and failure semantics, and address findings with focused application
+checks. Once integrated, the first two completion rows have evidence. The three
+remaining functional rows are the conformance audit, sustained crawl/lifetime
+acceptance and comparative correctness/usability. Release/publication remains
+separate, and dedicated performance tuning stays paused.
+
+## Completed export batch (PR #907)
 
 Implement reusable JSON encoding in the standard library, then use it for
 catalogue JSON Lines. Preserve exact numeric values: reject nonterminating rational
@@ -52,7 +61,7 @@ records and a nonzero exit status. Run focused library and complete application
 checks, obtain independent review, address findings, then integrate through the
 normal hosted gate. Do not run unrelated compiler/runtime suites.
 
-## Batch implementation and review
+## Export implementation and review
 
 The batch adds `stdlib/json.encode` with explicit output/depth/value/numeric
 limits, exact finite decimals and typed errors. It shares the existing ordered

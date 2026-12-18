@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang=en><head><title>Handbook</title></head><body>
+<section><h1>Outside</h1><p>Not part of the handbook.</p></section>
+<main id=handbook>
+  <h1>Example handbook</h1><p>Container introduction is not a section.</p>
+  <section id="getting-started">
+    <header><h2>Getting <em>started</em></h2></header>
+    <div><p>Install &amp; run.</p></div>
+    <div class=wrapper>
+      <section id="café:setup"><h4>Café "setup" 🍪</h4>
+        <p>Keep <b>this</b> text.</p>
+        <section><h3>Windows</h3><p>Use C:\tools.</p></section>
+        <p>After the child.</p>
+      </section>
+    </div>
+    <p>Parent tail.</p>
+    <template><section><h2>Template decoy</h2><p>Hidden.</p></section></template>
+    <script>"<section><h2>Script decoy</h2></section>"</script>
+    <noscript><section><h2>Fallback decoy</h2></section></noscript>
+    <svg><foreignObject><section><h2>Foreign decoy</h2></section></foreignObject></svg>
+  </section>
+  <!-- Repeated sibling labels are distinct records, not deduplication keys. -->
+  <section id=""><h2>Reference</h2><p>Line
+Two <span>é</span><!-- comment --><script>ignored()</script><style>ignored{}</style><template>hidden</template><svg><text>icon</text></svg></p></section>
+  <section><h2>Reference</h2></section>
+</main>
+</body></html>

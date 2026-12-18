@@ -59,3 +59,6 @@ done
 printf '%s\n' 'HTML public handles: source/saved values, privacy, ownership, complete product extraction and error paths passed.'
 
 sh tests/html_recovered_preparation.sh
+
+# Complete nested-section consumer of the same public facade.
+sh tests/html_sections.sh

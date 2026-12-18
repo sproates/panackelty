@@ -30,9 +30,11 @@ not a compatibility obligation.
 
 ## Acceptance decision
 
-The recommended goal is practical comparability with Beautiful Soup on matched
-workloads, while preserving Panackelty's error, budget and isolation contracts.
-The owner's numerical target is not yet agreed. Do not substitute a convenient
+Owner decision, 18 December 2026: aim for comparability with Beautiful Soup on
+matched workloads, reporting each backend separately and preserving Panackelty's
+correctness, error, budget and isolation guarantees. This qualitative goal is
+agreed; the numerical threshold and memory envelope remain to be chosen from the
+bounded diagnosis before implementation. Do not substitute a convenient
 percentage improvement, accept performance automatically or quietly relax the
 comparison after seeing candidate results.
 

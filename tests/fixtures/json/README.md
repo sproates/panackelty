@@ -30,4 +30,7 @@ The 88 focused checks additionally assert exact values, source offsets, decoded
 key equality, maximum supported nesting, independent calls and boundary limits.
 The file-inspection fixture verifies complete output, malformed input and invalid
 UTF-8 in both execution modes. Tests distinguish parsing from domain validation;
-encoding and typed decoding remain future work.
+typed decoding remains explicit. An additional 32 encoder checks cover exact finite
+decimals, recurring-fraction rejection, byte/depth/value/digit limits, duplicate
+names, all ASCII controls and long mixed Unicode/escaped runs. They run in source,
+saved v10 and relocated installations; no encoder coverage percentage is claimed.

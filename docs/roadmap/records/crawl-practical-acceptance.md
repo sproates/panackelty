@@ -1,5 +1,9 @@
 # Practical catalogue acceptance
 
+The [functional-completion batch](html-functional-completion.md) adds JSON Lines
+through a reusable stdlib encoder and detailed page/scheduler failure reports.
+The gaps recorded below describe the earlier acceptance baseline.
+
 RM#191 / GI#789, 18 December 2026. This bounded application batch adds pagination
 and CSV export to the existing catalogue crawler. Delivery takes effect on
 validated integration into `next`. It supplies practical evidence, not completion

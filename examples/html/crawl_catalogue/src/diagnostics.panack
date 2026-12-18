@@ -1,0 +1,44 @@
+pub import crawl/report as reports
+
+pub pure failure_details(schedule: reports.ScheduleReport): [Str] {
+  mut details: [Str] = []
+  Some(problem) <- reports.problem(schedule) { details = details.append("scheduler: ${problem}") }
+  if !reports.drained(schedule) { details = details.append("scheduler: frontier not drained") }
+  details = match reports.schedule_sink(schedule) {
+    reports.SinkOutcome.Finalised() => details,
+    reports.SinkOutcome.FinalisationFailed(problem) => details.append("sink finalisation: ${problem}"),
+    reports.SinkOutcome.Unfinished() => details.append("sink finalisation: unfinished")
+  }
+  pages = reports.pages(schedule)
+  for index in 0..pages.len() {
+    page = pages[index]
+    if !reports.complete(page) {
+      label = "page ${index + 1}"
+      details = match reports.handler(page) {
+        reports.HandlerOutcome.Completed() => details,
+        reports.HandlerOutcome.Failed(problem) => details.append("${label} failed: ${problem}"),
+        reports.HandlerOutcome.Trapped(problem) => details.append("${label} trapped: ${problem}"),
+        reports.HandlerOutcome.Cancelled() => details.append("${label} cancelled")
+      }
+      stopped = match reports.stop_reason(page) {
+        reports.StopReason.NoneRequested() => "",
+        reports.StopReason.Requested() => "requested",
+        reports.StopReason.Deadline() => "deadline",
+        reports.StopReason.LimitReached() => "limit reached",
+        reports.StopReason.HandlerFailure() => "handler failure",
+        reports.StopReason.SinkFailure() => "sink failure"
+      }
+      if stopped != "" { details = details.append("${label} stop: ${stopped}") }
+      details = match reports.sink(page) {
+        reports.SinkOutcome.Finalised() => details,
+        reports.SinkOutcome.FinalisationFailed(problem) => details.append("${label} sink finalisation: ${problem}"),
+        reports.SinkOutcome.Unfinished() => details.append("${label} sink finalisation: unfinished")
+      }
+      items = reports.delivery(page)
+      if items.rejected > 0 || items.failed > 0 || items.unknown > 0 {
+        details = details.append("${label} delivery: acknowledged=${items.acknowledged} rejected=${items.rejected} failed=${items.failed} unknown=${items.unknown}")
+      }
+    }
+  }
+  details
+}

@@ -1,4 +1,4 @@
-# JSON parsing
+# JSON parsing and encoding
 
 Development API on `next`; not allocated to a published release.
 
@@ -53,7 +53,7 @@ Numbers are exact rationals, with no binary floating-point conversion. For examp
 and negative-zero sign are not retained. Values produced by the parser have finite
 decimal representations. Ordinary rational conversion rules still apply: `.nat()`
 requires a non-negative integral value; it is not a checked domain decoder.
-JSON encoding and typed decoding are not provided by this first module.
+Encoding is described below; typed decoding remains explicit.
 
 ### Limits
 
@@ -107,3 +107,45 @@ separate from parsing.
 See the [complete file-inspection program](../../tests/fixtures/json/inspect.panack),
 [corpus policy](../../tests/fixtures/json/README.md), and
 [delivery record](../roadmap/records/json-stdlib-parsing.md).
+
+## `encode`
+
+```panack
+pub pure encode(value: Value, options: EncodeOptions = encode_defaults()): Result[Str, EncodeError]
+pub record EncodeOptions { output_bytes: Nat, depth: Nat, values: Nat, number_digits: Nat }
+pub record EncodeError { kind: ErrorKind, output_offset: Nat, detail: Str }
+```
+
+Produces one compact JSON value, without a newline. Object order is retained;
+repeated names are errors. Quotes, backslashes and all ASCII control characters
+are escaped; other Unicode scalars are retained. No output is returned on error.
+For JSON Lines, encode each record successfully before writing it with a newline.
+
+Numbers use exact plain decimal notation, without rounding or exponent spelling.
+`1/8` becomes `0.125`; `1/3` returns `NonFiniteDecimal`. Zero becomes `0`.
+An encoded value round-trips through `parse` when its parser limits permit it.
+Typed record conversion is still explicit.
+
+Defaults are 1,048,576 output UTF-8 bytes, depth 64, 65,536 values and 4,096
+numeric digits. Depth and value counting match parsing: root depth zero,
+containers count, keys do not. Depth may be 0–128; values and numeric digits
+must be positive; a zero output budget is valid and rejects every value.
+`number_digits` bounds both the combined canonical numerator/denominator digits
+(excluding sign and slash) and the emitted integer/fraction digits (excluding
+sign and decimal point). Thus `1/2` needs two digits; `1/128` needs eight emitted
+digits for `0.0078125`. Output bytes also include punctuation and escapes.
+
+Encoding returns `OutputLimit`, `NestingLimit`, `ValueLimit`, `NumberLimit`,
+`NonFiniteDecimal`, `DuplicateKey` or `InvalidOptions` in the shared `ErrorKind`.
+The parser never returns the encoder-only `OutputLimit` or `NonFiniteDecimal`
+variants.
+`output_offset` identifies the already assembled output prefix where encoding
+failed, or the start of a number that could not be encoded. It is not a source
+location. `render()` includes this position and the reason. Limit checks can
+precede other errors; precedence between simultaneous faults is not promised.
+
+The caller's value already exists. Rational display materialises its canonical
+numerator/denominator string before checking numeric limits; those limits do not
+bound that initial allocation. Subsequent numeric reconstruction and expansion
+are bounded. The output builder bounds retained output, not whole-process memory
+or input construction. Exact arithmetic costs depend on accepted numeric size.

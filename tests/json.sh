@@ -11,6 +11,12 @@ grep -qx 'tests: 88, failures: 0' "$work/unit-source.out"
 "$vm" check "$work/unit.bc" > /dev/null
 "$panack" run "$work/unit.bc" > "$work/unit-bytecode.out"
 cmp "$work/unit-source.out" "$work/unit-bytecode.out"
+"$panack" tests/runner/json_encode_unit.panack > "$work/encode-source.out"
+grep -qx 'tests: 32, failures: 0' "$work/encode-source.out"
+"$panack" compile tests/runner/json_encode_unit.panack -o "$work/encode.bc" > /dev/null
+"$vm" check "$work/encode.bc" > /dev/null
+"$panack" run "$work/encode.bc" > "$work/encode-bytecode.out"
+cmp "$work/encode-source.out" "$work/encode-bytecode.out"
 "$panack" tests/json_corpus.panack > "$work/corpus-source.out"
 grep -qx 'JSON corpus: 318, failures: 0' "$work/corpus-source.out"
 "$panack" compile tests/json_corpus.panack -o "$work/corpus.bc" > /dev/null
@@ -40,4 +46,4 @@ for mode in source bytecode; do
     test -s "$work/error.err"
   done
 done
-printf '%s\n' 'JSON: 88 focused checks, 318 pinned corpus cases and file inspection passed in source and saved v10.'
+printf '%s\n' 'JSON: 120 focused checks, 318 pinned corpus cases and file inspection passed in source and saved v10.'

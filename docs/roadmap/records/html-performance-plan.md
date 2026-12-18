@@ -1,5 +1,12 @@
 # HTML performance recovery plan
 
+**Current owner decision, 18 December 2026:** dedicated optimisation is paused
+in favour of [functional completion](html-functional-completion.md). Retain the
+reviewed gains and baseline. Only blocking performance or new regressions interrupt
+completion work. Revisit a bounded performance proposal at that plan's completion
+checkpoint; the Beautiful Soup goal remains unmet. This overrides the sequencing
+below where it would block functional crawl/lifecycle acceptance on a speed target.
+
 RM#191 / GI#789, 18 December 2026. Status: [bounded diagnosis complete](html-performance-diagnosis.md); numerical acceptance criteria remain
 unagreed. This plan replaces the open-ended sequence of individual optimisation
 attempts. Do not start another production optimisation until the diagnosis and

@@ -1,10 +1,12 @@
 # Next release status
 
+The [HTML/crawl functional-completion plan](roadmap/records/html-functional-completion.md) prioritises complete applications, supported-conformance evidence and sustained crawl acceptance. Dedicated performance tuning is paused; existing gains and the unmet Beautiful Soup target remain recorded. The current completion batch adds exact JSON encoding, catalogue JSON Lines and detailed failure reporting. No release allocation is implied.
+
 The [first HTML pipeline batch](roadmap/records/html-pipeline-batch.md) is complete within the owner’s two-hour cap, with independent review findings addressed. Complete extraction improves by 28% on 1,024 cards and 75% on long text; stable real-page medians improve by 49–69%. The eight-workload comparison still misses the Beautiful Soup target. No second batch is automatic; lifecycle/crawl acceptance, broader conformance and publication remain open.
 
 [Direct navigation construction](roadmap/records/html-direct-navigation-build.md) removes the empty-slot rewrite during public document preparation. The change reduces preparation work without increasing limits; raw parsing remains the larger performance target. Delivery takes effect on validated integration, with overall performance acceptance still open.
 
-[Larger extraction workloads](roadmap/records/html-extraction-scale.md) now provide exact-output and memory/timing evidence for 128–1,024 cards. All records pass under default budgets, but parsing/preparation dominates a substantial throughput gap against the external backends. Performance is not accepted; the next bounded task targets that cost before concurrent crawl scaling.
+[Larger extraction workloads](roadmap/records/html-extraction-scale.md) now provide exact-output and memory/timing evidence for 128–1,024 cards. All records pass under default budgets, but parsing/preparation dominates a substantial throughput gap against the external backends. Performance is not accepted; that historical diagnosis is complete and functional completion now takes priority.
 
 [Real-site acceptance](roadmap/records/html-real-site-acceptance.md) extends the
 catalogue evidence with four unchanged production responses from three origins,

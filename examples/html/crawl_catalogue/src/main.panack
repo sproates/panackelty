@@ -6,6 +6,10 @@ import stdlib/encoding/utf8 as utf8
 import stdlib/console/async as console
 import stdlib/host/async as host
 import stdlib/state/async as state
+import stdlib/json as json
+import "diagnostics.panack" as diagnostics
+
+enum OutputFormat { Text, Csv, JsonLines }
 
 record Catalogue { category: Str }
 record Product { category: Str }
@@ -70,7 +74,7 @@ async product(page: crawl.Request[Product], output: WorkerEndpoint[Event], selec
   Error("product lacks a name or price")
 }
 async finish(): Result[Unit,Str] { Ok(()) }
-async run(addresses: [Str], csv: Bool): Result[Unit,Str] {
+async run(addresses: [Str], format: OutputFormat): Result[Unit,Str] {
   base <- crawl.urls.parse(addresses[0])
   mut origins: [crawl.urls.Url] = []
   for address in addresses {
@@ -86,10 +90,15 @@ async run(addresses: [Str], csv: Bool): Result[Unit,Str] {
   }
   scope <- crawl.scopes.managed(policies)
   registry <- await crawl.registry[Event](crawl.RegistryLimits(2,128,1048576,1048576,4096,65536))
-  catalogues <- await crawl.route(registry,@catalogue)
+  catalogue_handler = async (page: crawl.Request[Catalogue], output: WorkerEndpoint[Event]): Result[Unit,Str] => {
+    await catalogue(page,output) or problem { return Error("${crawl.urls.fetch_address(page.url)}: ${problem}") }
+    Ok(())
+  }
+  catalogues <- await crawl.route(registry,catalogue_handler)
   selectors = ProductSelectors("h1", ".price")
   product_handler = async (page: crawl.Request[Product], output: WorkerEndpoint[Event]): Result[Unit,Str] => {
-    await product(page, output, selectors)
+    await product(page, output, selectors) or problem { return Error("${crawl.urls.fetch_address(page.url)}: ${problem}") }
+    Ok(())
   }
   products <- await crawl.route(registry,product_handler)
   policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.InScope(8),Some(scope),crawl.RetryPolicy.Transient(2,100,1000))
@@ -126,34 +135,40 @@ async run(addresses: [Str], csv: Bool): Result[Unit,Str] {
         Ok(())
       },
       ProductFound(category,name,price) => {
-        await console.write_line(if csv { csv_field(category) + "," + csv_field(name) + "," + csv_field(price) } else { "${category}: ${name} | ${price}" }) or problem { return Error(problem.render()) }
+        line <- product_line(category,name,price,format)
+        await console.write_line(line) or problem { return Error(problem.render()) }
         count = await state.update(written,pure (n: Nat): Nat => n+1)
         Ok(())
       }
     }
   }
-  if csv { await console.write_line("category,name,price") or problem { return Error(problem.render()) } }
+  if format == Csv() { await console.write_line("category,name,price") or problem { return Error(problem.render()) } }
   result <- await crawl.run_routes(registry,sink,@finish,
     crawl.ScheduleLimits(crawl.Limits(65536,65536,4096,65536,5000),4,128,60000))
   count = await state.read(written)
   repeated = await state.read(duplicates)
   skipped_count = await state.read(skipped)
   summary = "products=${count} duplicates=${repeated} admitted=${result.registry.admitted} pending=${result.registry.pending} skipped=${skipped_count}"
-  (if csv { await console.write_error_line(summary) } else { await console.write_line(summary) })
+  (if format != Text() { await console.write_error_line(summary) } else { await console.write_line(summary) })
     or problem { return Error(problem.render()) }
-  if !reports.schedule_complete(result.schedule) { return Error("crawl incomplete; printed products remain written") }
+  if !reports.schedule_complete(result.schedule) {
+    for detail in diagnostics.failure_details(result.schedule) {
+      await console.write_error_line(detail) or problem { return Error(problem.render()) }
+    }
+    return Error("crawl incomplete; printed products remain written")
+  }
   Ok(())
 }
 async main(): Unit {
   raw = await host.arguments()
-  csv = raw.len() > 0 && raw[0] == "--csv"
+  format = if raw.len() > 0 && raw[0] == "--csv" { Csv() } else if raw.len() > 0 && raw[0] == "--jsonl" { JsonLines() } else { Text() }
   mut arguments: [Str] = []
-  for index in 0..raw.len() { if !csv || index > 0 { arguments = arguments.append(raw[index]) } }
+  for index in 0..raw.len() { if format == Text() || index > 0 { arguments = arguments.append(raw[index]) } }
   if arguments.len() == 0 || arguments.len() > 64 {
-    await console.write_error_line("Usage: crawl_catalogue [--csv] URL [ALLOWED_ORIGIN ...]") or problem { await host.exit(2) }
+    await console.write_error_line("Usage: crawl_catalogue [--csv|--jsonl] URL [ALLOWED_ORIGIN ...]") or problem { await host.exit(2) }
     await host.exit(2)
   }
-  await run(arguments,csv) or problem {
+  await run(arguments,format) or problem {
     await console.write_error_line(problem) or failure { await host.exit(2) }
     await host.exit(1)
   }
@@ -168,4 +183,19 @@ pure csv_field(value: Str): Str {
     escaped += if character == "\"" { "\"\"" } else { character }
   }
   escaped + "\""
+}
+
+pure product_line(category: Str, name: Str, price: Str, format: OutputFormat): Result[Str,Str] {
+  match format {
+    Text() => Ok("${category}: ${name} | ${price}"),
+    Csv() => Ok(csv_field(category) + "," + csv_field(name) + "," + csv_field(price)),
+    JsonLines() => {
+      encoded <- json.encode(json.Value.Object([
+        json.Member("category",json.Value.String(category)),
+        json.Member("name",json.Value.String(name)),
+        json.Member("price",json.Value.String(price))
+      ])) or problem { return Error(problem.render()) }
+      Ok(encoded)
+    }
+  }
 }

@@ -1,5 +1,11 @@
 # HTML performance feasibility after functional completion
 
+Subsequent owner decision, 18 December 2026: [accept the first parser/crawler
+version](html-functional-completion.md#first-version-acceptance) with the recorded
+performance limits. Further optimisation is deferred; the target remains unmet.
+The feasibility findings below are retained, but no longer leave first-version
+implementation acceptance awaiting an architecture decision.
+
 RM#191 / GI#789. Owner-authorised pass, 18 December 2026, started at
 19:02 CET, capped at one active hour including findings, review and corrections.
 The [functional checkpoint](html-functional-completion.md) is complete.

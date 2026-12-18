@@ -5,6 +5,19 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+### HTML/crawl first-version disposition, 18 December 2026
+
+The owner [accepted the first parser/crawler version](html-functional-completion.md#first-version-acceptance)
+with its recorded performance limitation. The reviewed [feasibility pass](html-performance-feasibility.md)
+measures about 1.55 seconds for the fixed 1,024-card extraction; the historical
+matched Beautiful Soup target remains unmet. It no longer blocks first-version
+implementation acceptance. Responsibility remains with the HTML/crawl programme
+under RM#191 / GI#789; optimisation is deferred until separately prioritised,
+and any renewed batch needs an explicit scope and budget. Release follow-through
+must retain the limitation and must not claim competitive speed without evidence.
+This disposition does not change unrelated performance gates or accept a new
+regression. No further experiment, implementation or publication is started.
+
 The [wrapper recovery controls](html-wrapper-attribute-recovery.md#retained-performance-controls)
 compare against PR#858 with unchanged work/node counts. At size 512, ordinary
 pages range from -3.55% to +0.33%, explicit/omitted tables cost 1.68%/1.67% more

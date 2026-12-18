@@ -24,7 +24,7 @@ status=0
 test "$status" = 1
 test ! -s "$work/source-bad.out"
 grep -qx 'Section 2: expected one owned heading' "$work/source-bad.err"
-for fixture in handbook recovered; do
+for fixture in handbook recovered ruby; do
   "$panack" run "$work/example.bc" "tests/fixtures/html_sections/$fixture.html" > "$work/actual.out" 2> "$work/actual.err"
   cmp "tests/fixtures/html_sections/$fixture.jsonl" "$work/actual.out"
   test ! -s "$work/actual.err"

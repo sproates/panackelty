@@ -4,8 +4,8 @@
 and explicit sink finalisation. `crawl/report` exposes its opaque report. This
 local path dependency is available in the checkout; it is not published or bundled
 in native distributions. A pure frontier and multi-page example are
-available below, including bounded concurrent page groups; broader URL policy and
-retries remain ahead.
+available below, including bounded concurrent page groups, typed routes,
+redirects, explicit origin scopes, robots rules, pacing and retries.
 
 ```text
 import crawl/run as crawl

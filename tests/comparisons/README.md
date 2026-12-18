@@ -74,3 +74,35 @@ alive through the timestamp in all backends; cleanup is outside latency timing.
 `--wrong` must fail the oracle. This is not lifecycle or crawler acceptance.
 The frozen workload/decision rules are in the
 [pipeline design](../../docs/roadmap/records/html-pipeline-design.md).
+
+## Complete correctness and usability comparison
+
+`sections_bs.py` implements the handbook's full ownership/inert-content policy
+with Beautiful Soup, separately from simple field extraction. `sections_compare.py`
+checks 30 independent application outcomes against three explicit backends and
+Panackelty. Known backend differences are exact classifications, not replacement
+oracles. `catalogue_scrapy.py` is a complete spider with an item pipeline and
+explicit failure exit policy. `crawl_correctness.py` compares six actual crawl
+scenarios, including output observed before a deliberately released failure.
+
+Compile the current native applications once, then run the optional coordinator:
+
+```sh
+mkdir -p build/comparative-artifacts
+./bin/panack compile --project examples/html/extract_sections/panack.json -o build/comparative-artifacts/sections.bc
+./bin/panack compile --project examples/html/crawl_catalogue/panack.json -o build/comparative-artifacts/catalogue.bc
+./bin/panack compile --project tests/fixtures/crawl_acceptance/panack.json -o build/comparative-artifacts/server.bc
+PANACK_COMPARE_PYTHON="$PWD/build/crawl-comparison-python/bin/python" sh tests/comparisons/acceptance.sh build/comparative-artifacts/sections.bc build/comparative-artifacts/catalogue.bc build/comparative-artifacts/server.bc
+```
+
+Use the isolated requirements installation above. Artifacts are explicit inputs:
+compile them from the revision under review, not from an unrelated saved build.
+The coordinator verifies bytecode and records SHA-256 values, but cannot infer
+source freshness from bytecode alone. Its result directory retains library
+versions, exact results and wrong-oracle rejection evidence. Python is used only
+for external counterparts and comparison; input generation and HTTP serving use
+Panackelty. This opt-in comparison is not attached to ordinary CI.
+
+The [assessment](../../docs/roadmap/records/html-comparative-acceptance.md) separates
+correctness, authoring effort, matched application policies and unmatched parser
+budgets. It does not turn code length into a usability score or rerun timings.

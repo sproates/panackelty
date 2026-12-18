@@ -51,3 +51,29 @@ are supported; duplicate origins are rejected before robots preparation. Each
 origin gets its own robots policy. Excluded discoveries are counted as skips
 without aborting, including repeated excluded links. The fixture tests both a
 cross-origin product catalogue and the same catalogue with that origin excluded.
+
+## Pagination and CSV
+
+Listing pages also follow `a.next[href]` links through the catalogue route. The
+same per-category processing identity rejects pagination cycles and repeated
+product discoveries. Relative links use the final response URL after redirects.
+The 128-request registry limit bounds the whole crawl, including listing pages;
+reaching a limit is a failure, not a silently truncated successful export.
+
+```sh
+./bin/panack run --project examples/html/crawl_catalogue/panack.json --csv http://localhost:8080/catalogue > products.csv
+```
+
+CSV mode writes a `category,name,price` header followed by quoted records. Quotes
+are doubled, and embedded newlines remain inside quoted fields. The summary and
+errors go to stderr, leaving stdout suitable for a CSV reader. Product order is
+unspecified. A failed crawl exits nonzero; consumers must check that exit status
+because already-written rows are retained. Text mode remains the default.
+This is raw data export, not spreadsheet formula sanitisation.
+
+`tests/crawl_acceptance.sh` checks a complete two-page local shop with four
+products, malformed HTML, redirects, duplicates, robots exclusions and a transient
+failure. It checks exact expected records, actual overlapping requests, multiline
+CSV and failure outcomes in source and saved bytecode. A gated later failure\nchecks that a previously written row is retained. The optional
+[external comparison](../../../tests/comparisons/README.md) exercises the same
+product records with Beautiful Soup and Scrapy.

@@ -1,5 +1,11 @@
 # Next release status
 
+[Practical catalogue acceptance](roadmap/records/crawl-practical-acceptance.md) adds
+pagination and CSV export with an independently specified local-shop fixture.
+Source/saved checks and a bounded Beautiful Soup/Scrapy comparison provide
+application evidence on validated integration. Broader comparative and release
+acceptance remain open.
+
 [Wider parser conformance](roadmap/records/html-wider-conformance.md) adds all 115
 tests2/tests6 cases in both scripting modes, including 13 fragments and doctype
 identifier comparisons, on validated integration. No parser implementation changes

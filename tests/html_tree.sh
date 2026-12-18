@@ -47,3 +47,6 @@ for mode in source bytecode; do
   grep -qx 'tests6: Tree oracle mismatches: 1' "$work/wrong.err"
 done
 printf '%s\n' 'HTML trees: structure, generated boundaries and pinned oracle passed in source and saved v10.'
+
+# Production response snapshots remain an offline HTML acceptance check.
+sh tests/html_real_sites.sh

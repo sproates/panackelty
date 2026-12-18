@@ -1,5 +1,7 @@
 # Specification coverage
 
+Prepared navigation now has an independent oracle for every parent, child and sibling link across 32-slot and 1,024-slot table growth. The [recovered-preparation suite](html_recovered_preparation.sh) retains template isolation, recovered/deep ordering, exact work and storage boundary checks alongside the new case.
+
 The opt-in [extraction scale profile](html_extraction_scale.sh) checks every ordered four-field record for 128, 512 and 1,024 generated cards through the public HTML API with unchanged limits. Saved-v10 checks include a deliberately wrong oracle. Optional Beautiful Soup/Parsel comparisons and whole-process RSS are evidence, not normal CI timing gates or general conformance claims.
 
 The [real-site gate](html_real_sites.sh) checks four pinned production response

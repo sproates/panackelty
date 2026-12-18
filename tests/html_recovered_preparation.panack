@@ -114,11 +114,37 @@ pure deep_order(): Bool {
   }
   true
 }
+// Independent sibling oracle spans both leaf-page and branch-width growth.
+pure sibling_pages(): Bool {
+  for count in [31, 32, 33, 1023, 1024, 1025] {
+    mut source = "<main>"
+    for index in 0..count { source += "<i></i>" }
+    source += "</main>"
+    raw <- parser.parse_fragment(source, context("div"), html.options()) or problem { return false }
+    prepared <- query.prepare(raw.nodes, { ..query.defaults(), work: html.options().work }) or problem { return false }
+    if prepared.tree.nodes.len() != count + 2 { return false }
+    Some(root) <- query.navigation(prepared.tree, 0) {
+      if root.parent != None() || root.previous != None() || root.next != None() || root.first != Some(1) || root.last != Some(1) { return false }
+    } or { return false }
+    Some(parent) <- query.navigation(prepared.tree, 1) {
+      if parent.parent != Some(0) || parent.previous != None() || parent.next != None() || parent.first != Some(2) || parent.last != Some(count + 1) { return false }
+    } or { return false }
+    for index in 0..count {
+      Some(child) <- query.navigation(prepared.tree, index + 2) {
+        previous = if index == 0 { None() } else { Some(index + 1) }
+        next = if index + 1 == count { None() } else { Some(index + 3) }
+        if child.parent != Some(1) || child.first != None() || child.last != None() || child.previous != previous || child.next != next { return false }
+      } or { return false }
+    }
+  }
+  true
+}
 pub pure cases(): [testing.TestResult] {
   [testing.expect("large recovered pages extract complete rows within defaults", large_pages(), "recovered capacity"),
    testing.expect("reordered template contents retain isolation and ownership", template_order(), "templates"),
    testing.expect("recovered preparation obeys exact work and storage limits", exact_bounds(), "limits"),
    testing.expect("paged canonical order matches independent breadth-first oracle", breadth_first(), "canonical order"),
-   testing.expect("deep reordered arenas avoid document-depth recursion", deep_order(), "deep order")]
+   testing.expect("deep reordered arenas avoid document-depth recursion", deep_order(), "deep order"),
+   testing.expect("prepared sibling links survive page growth", sibling_pages(), "sibling pages")]
 }
 main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

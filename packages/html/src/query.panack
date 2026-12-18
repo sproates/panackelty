@@ -594,31 +594,35 @@ pure link_tree(canonical: [html.Node], used: Nat, options: Options): Result[Link
   mut work = used
   mut links = slots.empty()
   for index in 0..canonical.len() {
+    node = canonical[index]
+    if node.kind != html.Kind.TemplateContent() {
+      Some(parent) <- node.parent {
+        owner <- slots.read(links, parent, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+        child = slots.Links(Some(parent), None(), None(), owner.links.last, None())
+        // The canonical parent precedes its child. Append the final child links
+        // directly instead of appending an empty slot and immediately rewriting it.
+        inserted <- slots.append(links, child, owner.work, options.work, options.storage) or problem { return Error(preparation_error(problem, index)) }
+        links = inserted.table
+        work = inserted.work
+        Some(previous) <- owner.links.last {
+          sibling <- slots.read(links, previous, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+          changed <- slots.write(links, previous, { ..sibling.links, next: Some(index) }, sibling.work, options.work) or problem { return Error(preparation_error(problem, index)) }
+          links = changed.table
+          work = changed.work
+        }
+        changed <- slots.write(links, parent, { ..owner.links, first: Some(owner.links.first ?? index), last: Some(index) }, work, options.work) or problem {
+          return Error(preparation_error(problem, index))
+        }
+        links = changed.table
+        work = changed.work
+        continue
+      }
+    }
     added <- slots.append(links, slots.detached(), work, options.work, options.storage) or problem {
       return Error(preparation_error(problem, index))
     }
     links = added.table
     work = added.work
-    node = canonical[index]
-    if node.kind == html.Kind.TemplateContent() { continue }
-    Some(parent) <- node.parent {
-      owner <- slots.read(links, parent, work, options.work) or problem { return Error(preparation_error(problem, index)) }
-      child = slots.Links(Some(parent), None(), None(), owner.links.last, None())
-      inserted <- slots.write(links, index, child, owner.work, options.work) or problem { return Error(preparation_error(problem, index)) }
-      links = inserted.table
-      work = inserted.work
-      Some(previous) <- owner.links.last {
-        sibling <- slots.read(links, previous, work, options.work) or problem { return Error(preparation_error(problem, index)) }
-        changed <- slots.write(links, previous, { ..sibling.links, next: Some(index) }, sibling.work, options.work) or problem { return Error(preparation_error(problem, index)) }
-        links = changed.table
-        work = changed.work
-      }
-      changed <- slots.write(links, parent, { ..owner.links, first: Some(owner.links.first ?? index), last: Some(index) }, work, options.work) or problem {
-        return Error(preparation_error(problem, index))
-      }
-      links = changed.table
-      work = changed.work
-    }
   }
   Ok(Linked(links, work))
 }

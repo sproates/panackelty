@@ -1,3 +1,5 @@
+RM#191 / GI#789: [direct navigation construction](docs/roadmap/records/html-direct-navigation-build.md) removes a redundant rewrite for each prepared child, preserving validated parent order, template isolation and bounded operations. Independent page-growth navigation checks and paired extraction measurements accompany the change. Overall performance acceptance remains open.
+
 RM#191 / GI#789: [larger extraction workloads](docs/roadmap/records/html-extraction-scale.md) check all fields from 128–1,024 cards under unchanged public limits. Exact records pass, but the bounded comparison exposes a substantial throughput gap concentrated in public parsing/preparation. Performance acceptance remains open; targeted parsing analysis precedes larger concurrent crawl measurements.
 
 RM#191 / GI#789: [real-site acceptance](docs/roadmap/records/html-real-site-acceptance.md) adds four pinned production responses from three origins, one discovered next-page fetch, exact offline extraction/URL checks and independent parser comparisons. Delivery takes effect on validated integration; wider conformance, larger-workload comparison and release acceptance remain open.

@@ -1,0 +1,206 @@
+import crawl/run as crawl
+import crawl/report as reports
+import html/document as html
+import stdlib/encoding/utf8 as utf8
+import stdlib/state/async as state
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+record Context { id: Nat, mode: Nat }
+record Row { id: Nat, title: Str, body: Str, next: Option[Str] }
+
+async checkpoint(label: Str): Result[Unit,Str] {
+  await console.write_line("checkpoint "+label) or problem { return Error(problem.render()) }
+  input <- await console.read(1) or problem { return Error(problem.render()) }
+  Some(data) <- input {
+    if data.length() == 1 && data.at(0) == 10 { return Ok(()) }
+  }
+  Error("checkpoint acknowledgement missing")
+}
+async handle(page: crawl.Request[Context], output: WorkerEndpoint[Row]): Result[Unit,Str] {
+  response <- await crawl.fetch(page)
+  if response.status != 200 { return Error("unexpected HTTP status") }
+  source <- utf8.decode(response.body) or problem { return Error("invalid UTF-8") }
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  heading <- document.select_first("h1") or problem { return Error(problem.render()) }
+  paragraph <- document.select_first("p.body") or problem { return Error(problem.render()) }
+  following <- document.select_first("a.next") or problem { return Error(problem.render()) }
+  Some(h) <- heading {
+    Some(p) <- paragraph {
+      title <- h.text() or problem { return Error(problem.render()) }
+      body <- p.text() or problem { return Error(problem.render()) }
+      next = match following { Some(link) => link.attribute("href"), None() => None() }
+      await crawl.emit(output,Row(page.context.id,title,body,next)) or return
+      if page.context.mode == 1 { return Error("expected handler failure") }
+      return Ok(())
+    }
+  }
+  Error("missing fields")
+}
+pure valid(row: Row, wrong: Bool): Bool {
+  if row.id >= 32 || row.title != if wrong { "Wrong title" } else { "Page ${row.id}" } { return false }
+  bytes = row.body.encode_utf8()
+  if bytes.length() != 4096 { return false }
+  for index in 0..bytes.length() { if bytes.at(index) != 120 { return false } }
+  row.next == if row.id + 4 < 32 { Some("/page/${row.id+4}") } else { None() }
+}
+
+// No registry, report, state cell, row or callback escapes this function.
+async cycle(base: Str, mode: Nat, label: Str, wrong: Bool): Result[Unit,Str] {
+  url <- crawl.urls.parse(base)
+  registry <- await crawl.registry[Row](crawl.RegistryLimits(1,32,1048576,1048576,4096,65536))
+  route <- await crawl.route(registry,@handle)
+  policy = crawl.FetchPolicy(5000,4096,8192,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())
+  for id in 0..4 {
+    accepted <- await crawl.submit(route,url,"/page/${id}",Context(id,mode),"${id}",policy)
+    if !accepted.accepted { return Error("seed rejected") }
+  }
+  rows = await state.create[[Row]]([])
+  duplicates = await state.create[Nat](0)
+  finalised = await state.create[Nat](0)
+  mismatches = await state.create[Nat](0)
+  sink = async (row: Row): Result[Unit,Str] => {
+    if !valid(row,wrong) {
+      n = await state.update(mismatches,pure (n: Nat): Nat => n+1)
+      return Error("extracted record mismatch")
+    }
+    if mode == 2 { return Error("expected uncertain sink") }
+    prior = await state.read(rows)
+    for item in prior { if item.id == row.id { return Error("duplicate delivered id") } }
+    retained = await state.update(rows,pure (items: [Row]): [Row] => items.append(row))
+    if mode == 0 {
+      Some(reference) <- row.next {
+        accepted <- await crawl.submit(route,url,reference,Context(row.id+4,mode),"${row.id+4}",policy)
+        duplicate <- await crawl.submit(route,url,reference,Context(999,mode),"${row.id+4}",policy)
+        if !accepted.accepted || duplicate.accepted || accepted.request != duplicate.request { return Error("discovery identity failed") }
+        counted = await state.update(duplicates,pure (n: Nat): Nat => n+1)
+      }
+    }
+    Ok(())
+  }
+  finish = async (): Result[Unit,Str] => {
+    n = await state.update(finalised,pure (n: Nat): Nat => n+1)
+    if mode == 3 { Error("expected finalisation failure") } else { Ok(()) }
+  }
+  concurrency = if mode == 0 { 4 } else { 1 }
+  result <- await crawl.run_routes(registry,sink,finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,4096,65536,5000),concurrency,32,30000))
+  if wrong && await state.read(mismatches) > 0 { return Error("deliberately wrong record rejected") }
+  retained = await state.read(rows)
+  count = retained.len()
+  pages = reports.pages(result.schedule)
+  expected_pages = if mode == 0 { 32 } else if mode == 1 || mode == 2 { 1 } else { 4 }
+  expected_rows = if mode == 2 { 0 } else { expected_pages }
+  expected_admitted = if mode == 0 { 32 } else { 4 }
+  if pages.len() != expected_pages || count != expected_rows || await state.read(finalised) != 1 ||
+    !result.registry.closed || result.registry.admitted != expected_admitted || result.registry.dispatched != expected_pages ||
+    result.registry.pending + expected_pages != expected_admitted { return Error("lifetime accounting mismatch: mode=${mode} rows=${count} pages=${pages.len()}") }
+  for id in 0..expected_rows {
+    mut found: Nat = 0
+    for row in retained { if row.id == id { found += 1 } }
+    if found != 1 { return Error("missing expected record") }
+  }
+  for page in pages {
+    delivery = reports.delivery(page)
+    if delivery.accepted != 1 || delivery.rejected != 0 || delivery.failed != 0 ||
+      delivery.acknowledged != if mode == 2 { 0 } else { 1 } || delivery.unknown != if mode == 2 { 1 } else { 0 } {
+      return Error("delivery accounting mismatch")
+    }
+    if mode == 0 {
+      if !reports.complete(page) { return Error("completed page reported failure") }
+    } else if mode == 3 {
+      if reports.handler(page) != reports.HandlerOutcome.Completed() || reports.stop_reason(page) != reports.StopReason.SinkFailure() ||
+        reports.sink(page) != reports.SinkOutcome.FinalisationFailed("expected finalisation failure") || reports.complete(page) {
+        return Error("shared finalisation page report mismatch")
+      }
+    } else if mode == 1 {
+      if reports.handler(page) != reports.HandlerOutcome.Failed("expected handler failure") || reports.stop_reason(page) != reports.StopReason.HandlerFailure() { return Error("handler failure report mismatch") }
+    } else {
+      if reports.stop_reason(page) != reports.StopReason.SinkFailure() { return Error("sink failure report mismatch") }
+    }
+  }
+  expected_sink = if mode == 3 { reports.SinkOutcome.FinalisationFailed("expected finalisation failure") } else { reports.SinkOutcome.Finalised() }
+  if reports.schedule_sink(result.schedule) != expected_sink || reports.schedule_complete(result.schedule) != (mode == 0) {
+    return Error("schedule completion mismatch")
+  }
+  if mode == 0 && await state.read(duplicates) != 28 { return Error("discovery count mismatch") }
+  expected_problem = if mode == 1 { Some("crawl page stopped") } else if mode == 2 { Some("crawl sink item failed") }
+    else { None() }
+  if reports.problem(result.schedule) != expected_problem || reports.offered(result.schedule) != expected_pages ||
+    reports.drained(result.schedule) != (mode == 0 || mode == 3) { return Error("schedule frontier report mismatch") }
+  if !wrong { await checkpoint("held "+label) or return }
+  // Validate the retained values again after the observer releases this checkpoint.
+  for row in retained { if !valid(row,false) { return Error("retained record changed") } }
+  await console.write_line("cycle ${label} pages=${expected_pages} rows=${count} finalised=1") or problem { return Error(problem.render()) }
+  Ok(())
+}
+
+// Registry bounds are checked before running. The provider API exercises the
+// distinct runtime request cap: the third context is offered but never fetched.
+async capped(base: Str): Result[Unit,Str] {
+  url <- crawl.urls.parse(base)
+  policy = crawl.FetchPolicy(5000,4096,8192,crawl.RedirectPolicy.Refuse(),None(),crawl.RetryPolicy.Never())
+  offered = await state.create[Nat](0)
+  rows = await state.create[[Row]]([])
+  finalised = await state.create[Nat](0)
+  next = async (): Result[Option[crawl.Request[Context]],Str] => {
+    id = await state.read(offered)
+    if id >= 4 { return Ok(None()) }
+    count = await state.update(offered,pure (n: Nat): Nat => n+1)
+    address <- crawl.urls.resolve(url,"/page/${id}")
+    Ok(Some(crawl.Request(address,"/page/${id}",Context(id,4),policy)))
+  }
+  sink = async (row: Row): Result[Unit,Str] => {
+    if !valid(row,false) { return Error("capped record mismatch") }
+    retained = await state.update(rows,pure (items: [Row]): [Row] => items.append(row))
+    Ok(())
+  }
+  finish = async (): Result[Unit,Str] => {
+    n = await state.update(finalised,pure (n: Nat): Nat => n+1)
+    Ok(())
+  }
+  result <- await crawl.schedule(@handle,next,sink,finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,4096,65536,5000),1,2,30000))
+  retained = await state.read(rows)
+  pages = reports.pages(result)
+  if retained.len() != 2 || retained[0].id != 0 || retained[1].id != 1 || await state.read(offered) != 3 ||
+    await state.read(finalised) != 1 || pages.len() != 2 || reports.offered(result) != 3 || reports.drained(result) ||
+    reports.schedule_complete(result) || reports.problem(result) != Some("crawl request limit reached") ||
+    reports.schedule_sink(result) != reports.SinkOutcome.Finalised() { return Error("request cap accounting mismatch") }
+  for page in pages {
+    item = reports.delivery(page)
+    if !reports.complete(page) || item.accepted != 1 || item.acknowledged != 1 || item.rejected != 0 || item.failed != 0 || item.unknown != 0 {
+      return Error("request cap delivery mismatch")
+    }
+  }
+  await checkpoint("held failure-4") or return
+  for row in retained { if !valid(row,false) { return Error("capped retained record changed") } }
+  await console.write_line("cycle failure-4 pages=2 rows=2 finalised=1") or problem { return Error(problem.render()) }
+  Ok(())
+}
+async run(arguments: [Str]): Result[Unit,Str] {
+  if arguments.len() == 2 && arguments[1] == "--wrong" { return await cycle(arguments[0],0,"wrong",true) }
+  if arguments.len() != 1 { return Error("expected base URL") }
+  await checkpoint("baseline") or return
+  for iteration in 0..8 {
+    await cycle(arguments[0],0,"normal-${iteration}",false) or return
+    await checkpoint("released normal-${iteration}") or return
+  }
+  for mode in 1..4 {
+    await cycle(arguments[0],mode,"failure-${mode}",false) or return
+    await checkpoint("released failure-${mode}") or return
+  }
+  await capped(arguments[0]) or return
+  await checkpoint("released failure-4") or return
+  await cycle(arguments[0],0,"recovery",false) or return
+  await checkpoint("released recovery") or return
+  await console.write_line("crawl lifetime acceptance passed") or problem { return Error(problem.render()) }
+  Ok(())
+}
+async main(): Unit {
+  await run(await host.arguments()) or problem {
+    await console.write_error_line(problem) or failure { await host.exit(2) }
+    await host.exit(1)
+  }
+  ()
+}

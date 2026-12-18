@@ -1,5 +1,12 @@
 # Next release status
 
+The [crawl lifetime acceptance](roadmap/records/crawl-lifetime-acceptance.md)
+passes repeated concurrent crawling, retained/released output checkpoints,
+deterministic failures and recovery in one process. Source and saved v10 each
+complete 296 application fetches with exact records and reports. Raw RSS readings
+are recorded without claiming leak proof or performance acceptance. On validated
+integration, comparative correctness/usability is the remaining functional gate.
+
 The [supported-conformance audit](roadmap/records/html-supported-conformance.md)
 consolidates parser and tokenizer evidence, corrects stale restrictions and adds
 174 previously unselected trees without parser changes. On validated integration,

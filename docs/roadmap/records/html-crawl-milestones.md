@@ -5,6 +5,12 @@ for the HTML toolkit and crawler programme. It replaces the repeated provisional
 percentage as the progress report. Historical weighted estimates remain in earlier
 delivery records; they are not a current estimate of completion.
 
+[Sustained functional acceptance](crawl-lifetime-acceptance.md) now supplies
+eight repeated concurrent crawls, exact failure/cap outcomes and a recovery crawl
+in one process. Source/saved transcripts agree, each with 296 application fetches;
+retained/released RSS observations and their limits are recorded. On validated
+integration, comparative correctness/usability is the last functional gate.
+
 The [functional-completion plan](html-functional-completion.md) now controls the
 remaining work. Dedicated optimisation is paused; functional crawl/lifetime
 acceptance no longer waits for the speed target. JSON encoding, catalogue JSON Lines and detailed failure reports are delivered
@@ -15,8 +21,7 @@ The [supported-conformance audit](html-supported-conformance.md) consolidates
 all local pinned trees, tokenizer subsets and contract limits. It adds 174
 previously unselected trees without parser changes: 925 of 928 unique tree cases
 are selected, with three versioned instruction exclusions, on validated
-integration. The next functional gates are sustained crawl/lifetime acceptance
-and comparative correctness/usability. Wider upstream conformance is not implied.
+integration. Wider upstream conformance is not implied.
 
 Progress is a usable capability with evidence, not elapsed effort or a PR count.
 A validated internal capability can be delivered while public packaging and

@@ -174,7 +174,11 @@ the page count. Retain an application dispatch ledger when that context matters.
 A request-limit failure stops unfinished pages; it does not replay the context.
 
 Finalisation runs once even with empty input or provider failure. Its shared
-outcome does not erase page acknowledgements. Caller cancellation quiesces the
+outcome does not erase page acknowledgements. A shared finalisation failure is
+also reflected in each page's sink outcome and, unless an earlier stop reason
+already applies, its `SinkFailure` stop reason. A handler can therefore be
+`Completed` with every item acknowledged while `complete(page)` is false.
+Caller cancellation quiesces the
 live callback before tearing down workers; it promises neither a report nor a
 finaliser call. Setup errors return `Error`; catastrophic runtime failures can
 still trap. The pure report constructors record caller-supplied observations,

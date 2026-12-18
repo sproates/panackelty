@@ -1,5 +1,12 @@
 # Specification coverage
 
+The [crawl lifetime gate](crawl_lifetime.sh) runs eight 32-page concurrent crawls,
+deterministic handler/sink/finalisation/request-limit outcomes and a fresh recovery
+crawl in one process. It checks exact retained records, delivery/frontier counts,
+closed registries, one finaliser, HTTP request totals and overlap. Source/saved
+transcripts agree; acknowledged checkpoints record held/released RSS without
+treating resident allocator storage as proof of live memory or a leak.
+
 Prepared navigation now has an independent oracle for every parent, child and sibling link across 32-slot and 1,024-slot table growth. The [recovered-preparation suite](html_recovered_preparation.sh) retains template isolation, recovered/deep ordering, exact work and storage boundary checks alongside the new case.
 
 The opt-in [extraction scale profile](html_extraction_scale.sh) checks every ordered four-field record for 128, 512 and 1,024 generated cards through the public HTML API with unchanged limits. Saved-v10 checks include a deliberately wrong oracle. Optional Beautiful Soup/Parsel comparisons and whole-process RSS are evidence, not normal CI timing gates or general conformance claims.

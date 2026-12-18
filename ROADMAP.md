@@ -1,3 +1,5 @@
+RM#191 / GI#789: [wider tree conformance](docs/roadmap/records/html-wider-conformance.md) checks all 115 cases in tests2/tests6, including 13 fragments, in both scripting modes. The comparison now includes retained doctype identifiers. Delivery takes effect on validated integration; wider corpus and practical/comparative acceptance remain open.
+
 RM#191 / GI#789: [document-tree conformance audit](docs/roadmap/records/html-tree-conformance.md) accounts for all 22 former exclusions: 17 already pass, two stray-end sweeps are fixed, and three use historical instruction expectations. On validated integration, 109 of 112 trees are selected with only those three explained version exclusions. Wider conformance and practical/comparative acceptance remain open.
 
 RM#191 / GI#789: [the recorded fostered-table budget breach](docs/roadmap/records/html-foster-budget.md) is resolved on validated integration. Preorder ancestor lookup removes an unnecessary growing map; the 512-row fixture fits the unchanged allowance, with full-tree and exact-limit regressions. Broader conformance and comparative acceptance remain open.

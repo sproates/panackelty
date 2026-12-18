@@ -1,5 +1,13 @@
 # Specification coverage
 
+The wider tree adapter checks all 115 cases in pinned `tests2.dat`/`tests6.dat`
+(102 documents and 13 fragments), in both scripting modes. These include 17
+previously selected frameset documents. Full-tree comparison now retains doctype
+public/system identifiers, with independent serializer controls for empty, missing
+and wrong values. Source and verified saved-v10 checks exercise deliberately
+wrong document and fragment expectations. Historical diagnostic strings are not
+compared. See the [wider conformance record](../docs/roadmap/records/html-wider-conformance.md).
+
 The pinned document-tree corpus selects 109/112 complete trees. The three
 exclusions are historical processing-instruction expectations, covered by the
 separate 124-tree current corpus. New stray `image`/`plaintext` end-tag checks

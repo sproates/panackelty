@@ -12,7 +12,8 @@ export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 printf '%s\n' '8438d7948b366c77821cff1fc71826a8090759a78ac8a691a5c82a51fc7e5d57  tests/fixtures/html_tree/tests1.dat' | shasum -a 256 -c - > /dev/null
-for entry in html_structure html_tree_corpus; do
+printf '%s\n' '9cf76b5f4890065c04fc82ae828379a55b85cbe76f584fb1ef23dcef0a77b86b  tests/fixtures/html_tree/tests2.dat' 'be16c74d2a9862283262968439c95b9bfce6182ea61055a3c886c28d14f3e01a  tests/fixtures/html_tree/tests6.dat' | shasum -a 256 -c - > /dev/null
+for entry in html_structure html_tree_corpus html_extended_corpus; do
   "$panack" "tests/$entry.panack" > "$work/source.out"
   "$panack" compile "tests/$entry.panack" -o "$work/$entry.bc" > /dev/null
   "$vm" check "$work/$entry.bc" > /dev/null
@@ -21,6 +22,7 @@ for entry in html_structure html_tree_corpus; do
   case "$entry" in
     html_structure) grep -qx 'tests: 25, failures: 0' "$work/source.out" ;;
     html_tree_corpus) grep -qx 'HTML trees: 109 selected, 3 historical instruction cases excluded' "$work/source.out" ;;
+    html_extended_corpus) grep -qx 'HTML extended trees: 115 cases, both scripting modes' "$work/source.out" ;;
   esac
 done
 for mode in source bytecode; do
@@ -30,5 +32,18 @@ for mode in source bytecode; do
     exit 1
   fi
   grep -qx 'Tree oracle mismatches: 1' "$work/wrong.err"
+done
+for mode in source bytecode; do
+  if [ "$mode" = source ]; then set -- tests/html_extended_corpus.panack; else set -- run "$work/html_extended_corpus.bc"; fi
+  if "$panack" "$@" --wrong > "$work/wrong.out" 2> "$work/wrong.err"; then
+    echo 'Mutated extended tree oracle unexpectedly passed' >&2
+    exit 1
+  fi
+  grep -qx 'tests2: Tree oracle mismatches: 1' "$work/wrong.err"
+  if "$panack" "$@" --wrong-fragment > "$work/wrong.out" 2> "$work/wrong.err"; then
+    echo 'Mutated fragment tree oracle unexpectedly passed' >&2
+    exit 1
+  fi
+  grep -qx 'tests6: Tree oracle mismatches: 1' "$work/wrong.err"
 done
 printf '%s\n' 'HTML trees: structure, generated boundaries and pinned oracle passed in source and saved v10.'

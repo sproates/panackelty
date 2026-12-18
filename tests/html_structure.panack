@@ -7,6 +7,18 @@ pub pure options(): html.Options {
   html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
 }
 
+// html5lib prints both identifiers when either is nonempty. Metadata lives on
+// Document, not the doctype node; node-only callers retain their existing form.
+pure doctype_label(name: Str, declaration: Option[html.Declaration]): Str {
+  Some(value) <- declaration {
+    if value.name != name { return "INVALID DOCTYPE NAME" }
+    public_id = value.public_id ?? ""
+    system_id = value.system_id ?? ""
+    if public_id != "" || system_id != "" { return "<!DOCTYPE " + name + " \"" + public_id + "\" \"" + system_id + "\">" }
+  }
+  "<!DOCTYPE " + name + ">"
+}
+
 // Traverse parent links: arena creation order is not necessarily tree order.
 pure lexical_before(first: Str, second: Str): Bool {
   a = first.encode_utf8(); b = second.encode_utf8()
@@ -14,7 +26,7 @@ pure lexical_before(first: Str, second: Str): Bool {
   for index in 0..length { if a.at(index) != b.at(index) { return a.at(index) < b.at(index) } }
   a.length() < b.length()
 }
-pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool): Str {
+pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool, declaration: Option[html.Declaration]): Str {
   mut result = ""
   for index in 1..nodes.len() {
     node = nodes[index]
@@ -24,7 +36,7 @@ pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool): Str {
         html.Kind.Text() => "\"" + node.text + "\"",
         html.Kind.CommentNode() => "<!-- " + node.text + " -->",
         html.Kind.ProcessingInstruction() => "<?" + node.name + " " + node.text + "?>",
-        html.Kind.Doctype() => "<!DOCTYPE " + node.name + ">",
+        html.Kind.Doctype() => doctype_label(node.name, declaration),
         html.Kind.TemplateContent() => "content",
         html.Kind.DocumentRoot() => "INVALID ROOT",
         html.Kind.FragmentRoot() => "INVALID FRAGMENT ROOT"
@@ -44,20 +56,20 @@ pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool): Str {
         } else { attributes = attributes.append(attribute_label) }
       }
       for attribute in attributes { result += "| " + indent + "  " + attribute }
-      result += children(nodes, index, indent + "  ", sorted)
+      result += children(nodes, index, indent + "  ", sorted, declaration)
     }
   }
   result
 }
 
-pub pure tree(nodes: [html.Node], sorted: Bool = false): Str {
+pub pure tree(nodes: [html.Node], sorted: Bool = false, declaration: Option[html.Declaration] = None()): Str {
   if nodes.len() == 0 || (nodes[0].kind != html.Kind.DocumentRoot() && nodes[0].kind != html.Kind.FragmentRoot()) { return "INVALID ROOT" }
   for index in 1..nodes.len() {
     Some(parent) <- nodes[index].parent {
       if parent >= index || nodes[index].depth != nodes[parent].depth + 1 { return "INVALID PARENT" }
     } or { return "MISSING PARENT" }
   }
-  children(nodes, 0, "", sorted)
+  children(nodes, 0, "", sorted, declaration)
 }
 
 // An ignored early end must leave the insertion mode unchanged. In particular,
@@ -140,7 +152,7 @@ pure mutation_controls(): Bool {
   for index in 0..original.len() {
     displaced = displaced.append(if index == 0 { { ..original[index], offset: 1 } } else { original[index] })
   }
-  original != displaced
+  original != displaced && doctype_controls()
 }
 
 pure rejected(source: Str, limits: html.Options, kind: html.Problem): Bool {
@@ -616,4 +628,25 @@ pure ordered_edit_scaling(): Bool {
   b = observed[1]
   c = observed[2]
   b > a && c > b && c + 2 * a == 3 * b
+}
+
+pure doctype_controls(): Bool {
+  nodes = [node(html.Kind.DocumentRoot(), "", "", None(), 0, 0, false),
+    node(html.Kind.Doctype(), "html", "", Some(0), 1, 0, false)]
+  blank = html.Declaration("html", None(), None(), false)
+  plain = "| <!DOCTYPE html>\n"
+  if tree(nodes) != plain || tree(nodes, declaration: Some(blank)) != plain ||
+    tree(nodes, declaration: Some({ ..blank, public_id: Some(""), system_id: Some("") })) != plain { return false }
+  public_only = { ..blank, public_id: Some("public") }
+  system_only = { ..blank, system_id: Some("system") }
+  both = { ..public_only, system_id: Some("system") }
+  wanted = "| <!DOCTYPE html \"public\" \"system\">\n"
+  if tree(nodes, declaration: Some(public_only)) != "| <!DOCTYPE html \"public\" \"\">\n" ||
+    tree(nodes, declaration: Some(system_only)) != "| <!DOCTYPE html \"\" \"system\">\n" ||
+    tree(nodes, declaration: Some(both)) != wanted { return false }
+  for changed in [blank, public_only, system_only, { ..both, public_id: Some("wrong") },
+    { ..both, system_id: Some("wrong") }, { ..both, name: "wrong" }] {
+    if tree(nodes, declaration: Some(changed)) == wanted { return false }
+  }
+  true
 }

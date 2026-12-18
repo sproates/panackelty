@@ -31,7 +31,12 @@ Delivery takes effect on validated integration into `next`.
 The [recorded fostered-table budget breach](roadmap/records/html-foster-budget.md)
 is resolved on validated integration without raising limits.
 
-Remaining programme work is broader parser conformance and
+The [document-tree audit](roadmap/records/html-tree-conformance.md) expands the
+pinned corpus from 90 to 109 selected trees on validated integration. The three
+remaining exclusions are historical processing-instruction expectations; the
+current instruction corpus is checked separately.
+
+Remaining programme work is wider parser conformance and
 practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
 and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)
 is the current detailed status; historical percentages are not current estimates.

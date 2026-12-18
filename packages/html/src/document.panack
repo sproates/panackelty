@@ -654,7 +654,9 @@ pure ordinary_element(name: Str): Bool {
     name != "svg" && name != "template"
 }
 
-pure ordinary_end(name: Str): Bool { name == "noscript" || name == "span" || name == "head" || name == "svg" || name == "math" || option_element(name) || annotation(name) || text_element(name) || ordinary_element(name) }
+// image is only a start-tag alias; plaintext is only a tokenizer switch on start.
+// Their stray closing tags still use ordinary in-body end recovery.
+pure ordinary_end(name: Str): Bool { name == "image" || name == "plaintext" || name == "noscript" || name == "span" || name == "head" || name == "svg" || name == "math" || option_element(name) || annotation(name) || text_element(name) || ordinary_element(name) }
 
 // Namespaces are semantic data, independent of a tag's spelling. Only the
 // specified integration points switch foreign descendants back to HTML rules.

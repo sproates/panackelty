@@ -1,5 +1,11 @@
 # Specification coverage
 
+The pinned document-tree corpus selects 109/112 complete trees. The three
+exclusions are historical processing-instruction expectations, covered by the
+separate 124-tree current corpus. New stray `image`/`plaintext` end-tag checks
+exercise strict mode, diagnostic caps/spans, early document phases and two
+complete body/table closing-tag sweeps.
+
 The fostered-table profile now enforces the unchanged 16,777,216-unit allowance
 at 512 rows, complete-tree parity, exact-budget success and one-short failure.
 Topology tests independently account for eight ancestor inspections and 48 output

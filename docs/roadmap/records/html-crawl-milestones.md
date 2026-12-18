@@ -45,5 +45,6 @@ Comparative application acceptance remains ahead.
 The [package record](html-package.md) retains installed-consumer evidence. Earlier implemented behaviour is documented in the
 [component contract](../../../packages/html/src/README.md), including links to its delivery
 records. [GI#789](https://github.com/sproates/panackelty/issues/789) remains open.
-The existing large-foster work-budget breach and comparative performance
-acceptance also remain open; functional progress does not waive either.
+The [recorded large-foster work-budget breach](html-foster-budget.md) closes on
+validated integration: 13,511,606 work units fit the unchanged 16,777,216 allowance.
+Broader scaling and comparative performance acceptance remain open.

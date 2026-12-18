@@ -103,12 +103,12 @@ pure corrupt(): Bool {
 pure budgets(): Bool {
   // Independent one-node totals: activation 1 + slot append 13;
   // forest check three reads of 4 plus a Visit copy of 2;
-  // materialisation adds walk 6 and position/output copies 15.
+  // materialisation adds walk 6 and visit/output copies 3.
   one <- tree.activate([None()], 7, 1000000, 1, 0) or problem { return false }
   if one.work != 21 { return false }
   if tree.check_forest(one.table, 7, 1000000, 0) != Ok(21) { return false }
   single <- tree.materialise(one.table, 7, 1000000, 0) or problem { return false }
-  if single.work != 42 || single.nodes != [tree.Visit(0, None(), 0)] { return false }
+  if single.work != 30 || single.nodes != [tree.Visit(0, None(), 0)] { return false }
   initial <- sample() or problem { return false }
   table = initial.table
   moved <- tree.insert(table, 1, 4, Some(5), 7, 1000000, 3) or problem { return false }
@@ -128,6 +128,9 @@ pure budgets(): Bool {
   if end == 0 { return false }
   if end > 0 { if tree.materialise(table, 7, end, 10) != Ok(result) || tree.materialise(table, 7, end - 1, 10) != Error(slots.Problem.WorkLimit()) { return false } }
   valid <- tree.check_forest(table, 7, 1000000, 10) or problem { return false }
+  ordered <- tree.walk(table, 0, 0, valid, 1000000, 10) or problem { return false }
+  // Six output copies cost 48; parent lookup examines 0+1+1+2+3+1 ancestors.
+  if result.work != ordered.work + 56 { return false }
   if valid == 0 { return false }
   if valid > 0 { if tree.check_forest(table, 7, valid, 10) != Ok(valid) || tree.check_forest(table, 7, valid - 1, 10) != Error(slots.Problem.WorkLimit()) { return false } }
   table == initial.table

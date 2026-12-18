@@ -2,8 +2,18 @@
 
 [Roadmap](../../../ROADMAP.md#rm-163) · [Roadmap index](../README.md)
 
-Status: **Planned for alpha.17**, by owner decision on 28 November 2026.
+Status: **In design for alpha.17**, selected by the owner on 18 December 2026.
 Implementation has not started. No separate GitHub issue is allocated.
+
+The [install, create and run design](https://github.com/sproates/panackelty/blob/docs/alpha17-ergonomics-status/docs/design/INSTALL_CREATE_RUN.md) defines
+the proposed commands, bundled dependency identity, first-run and locked/offline
+behaviour, mutation recovery, complete journeys and a finite delivery plan.
+Independent review and its addressed findings are recorded there. This builds on
+the 28 November scope below, rather than reopening accepted language work.
+
+The release purpose is [useful tools that are easy to develop, install and
+run](next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026).
+The HTTP service and standalone crawler are the two primary acceptance journeys.
 
 ## Problem and intended outcome
 
@@ -59,6 +69,8 @@ in alpha.17. Reuse relevant work from RM#44: Package management rather than repe
 it. Effort is not yet estimated; the design should identify the smallest complete
 journey and its implementation dependencies before setting delivery slices.
 
-This record changes scope only, with no runtime or build-performance impact.
+This design changes no runtime or build behaviour. The proposed default project
+run will prepare dependencies; it is not yet implemented. The design preserves
+verify-only check/compile and offers a frozen run for existing prepared workflows.
 Website changes are required when the workflow is implemented and reviewed;
 this decision does not itself change or publish website content.

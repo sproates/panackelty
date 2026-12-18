@@ -4,7 +4,7 @@
 
 ## Release plans and decisions
 
-**Current status (4 December 2026): alpha.15 and alpha.16 are released; alpha.17 is planned.**
+**Current status (18 December 2026): alpha.15 and alpha.16 are released; alpha.17 is planned.**
 The owner has closed alpha.16 scope around delivered work. The allocation table below supersedes
 older release assignments in the retained decision history. Earlier planning
 text explains the original decisions, rather than reopening completed gates.
@@ -25,10 +25,53 @@ Implementation and release publication remain separate decisions.
 | alpha.14: methods and HTTP | Released: GI#525 type-owned methods/dot notation, GI#518 routed HTTP framework, and the HTTP reference and runnable examples slice of [GI#552](https://github.com/sproates/panackelty/issues/552). | Release validation passed and native artifacts are published. [GI#555](https://github.com/sproates/panackelty/issues/555) coloured diagnostics was not included. The wider GI#552 standard-library reference remains separate. |
 | alpha.15: strengthen the foundations | Remaining compiler understanding GI#180 (GI#173 provenance and GI#134 explanations); GI#435 validated domain types with multiline, parenthesised conjunctions; GI#409 compiler-facing stdlib assessment; full package-management implementation GI#200, arranged as P01–P04 under RM#44 and tracked as RM#158–RM#161; RM#154 faster coverage, RM#155 selected friction improvements; GI#106 validation-speed milestone. | All previously agreed bounded outcomes remain. Package-management implementation follows the [P01–P04 plan](dependency-management--idea.md#alpha15-implementation-plan); GI#200 stays open through final acceptance. Test-speed acceptance stays here rather than moving with the old alpha.15 theme. |
 | alpha.16: faster tools and more expressive programs | Delivered VM and compiler optimisations, persistent incremental compilation, the ordinary/async stdlib redesign, anonymous functions, immutable closures, explicit State, combined examples and published API/concept/cookbook guidance. | Scope closed on 28 November. Product programmes, packages, installer, browser and final website promotion are accepted and complete. RM#157 and RM#162 delivered batches are credited here; their unfinished scope is allocated to alpha.17. |
-| alpha.17: build useful programs | Completed ER01–ER14 ergonomics and exact decimal formatting, with coordinated website documentation at release; GI#166 typed HTTP exchanges; GI#167 recursive file discovery; GI#168 subprocess examples; GI#169 tiny build tool; GI#138 tested guides with GI#310 examples; GI#170 inference/diagnostics assessment; remaining RM#157 performance review; GI#435 string/collection/record guard alternatives; native-interface/compiler decoupling; coverage approach review; continuing RM#162 real-program fixes; [RM#163: Install and run usability](install-and-run-usability.md). | Every unfinished alpha.16 allocation moves here. Existing acceptance boundaries remain. GI#552 full API-reference completion and GI#553 load profiling remain candidates, not commitments. |
-| alpha.18: improve everyday development | GI#139 one-editor support, GI#136 source-aware runtime errors, GI#147 Homebrew installation. | Previously alpha.17. No full language server/debugger commitment. GI#555 coloured diagnostics remains a candidate. |
+| alpha.17: build useful tools | Accepted ergonomics, native-owned cooperative concurrency, first-version HTML/parser and crawler; HTTP, file-discovery, subprocess and tiny-build demonstrations; practical guides; [RM#163: Install, create and run](install-and-run-usability.md); necessary delivery fixes. | Accepted feature work stays complete. Full release documentation, installed-consumer acceptance and publication remain. Further language expansion and broad assessments/reviews are deferred as set out below. |
+| alpha.18: improve everyday development | GI#139 one-editor support, GI#136 source-aware runtime errors, GI#147 Homebrew installation; deferred GI#170 inference/diagnostics assessment and unfinished broad performance/engineering reviews from alpha.17, for prioritisation. | No full language server/debugger commitment. GI#555 coloured diagnostics remains a candidate. New review work is not started by this allocation. |
 | alpha.19: interactive and connected applications | GI#165 browser event handlers; GI#142 bounded service/library contract testing. | Previously alpha.18. No general DOM/UI framework. Docker images (GI#146) and Linux ARM64 releases (GI#145) remain optional. |
 | alpha.20: improve language ergonomics | Further GI#435 guard families and future ergonomics beyond the delivered ER01–ER14 scope, subject to design/evidence. | Previously alpha.19. Targeted inference and remaining stdlib discoverability remain supporting candidates, not automatic gates. |
+
+### Alpha.17 purpose and scope, 18 December 2026
+
+The owner chose this purpose: **make Panackelty capable of building useful tools,
+and make those tools easy to develop, install and run.** This decision supersedes
+the blanket carry-over of unfinished alpha.16 work and the older allocations
+below. It is a release-scope decision, not permission to publish the release.
+
+| Included work | Current boundary and remaining delivery |
+| --- | --- |
+| Language ergonomics | ER01–ER14 and exact decimal formatting are implemented and accepted; document the full programme, not just formatting |
+| Workers and concurrency | The accepted native-owned cooperative implementation, typed v10 execution and accepted performance work are included; general public worker construction and multicore execution are not newly selected |
+| HTML parser and crawler | The first version is functionally accepted with its known performance limitation; release packaging, installed consumers and documentation remain delivery work |
+| Useful programs | Retain GI#166 typed HTTP exchanges, GI#167 file discovery, GI#168 subprocess examples and GI#169 tiny build tool as concrete demonstrations; check their individual acceptance, reuse completed examples and fill actual gaps |
+| Guides | GI#138/GI#310: explain the new features through complete useful programs, including their errors and cleanup; prepare matching website documentation |
+| Install, create and run | RM#163: design and implement the complete installed-user journey, portable bundled dependencies, reproducible preparation and actionable failures |
+| Delivery engineering | Keep completed engineering improvements credited; include concrete fixes necessary to deliver the scope above |
+
+Ergonomics, the accepted concurrency scope, and first-version parser/crawler
+implementation are complete. Do not reopen them as generic improvement programmes.
+The missing Beautiful Soup speed target remains recorded; first-version acceptance
+does not turn it into a release blocker or a claim of competitive speed.
+
+Further language expansion, the separate GI#170 inference/diagnostics assessment,
+and unfinished broad performance, compiler/native decoupling and coverage reviews
+are outside alpha.17. Under the normal following-release deferral rule, the
+unfinished assessments/reviews move to alpha.18 for prioritisation; no new review
+is started here. Further guard families and unselected future ergonomics retain
+their existing alpha.20 allocation. Completed native-interface contracts and
+engineering assurance remain credited, not deferred or undone. No other previously
+agreed alpha.18/alpha.19 work is silently removed.
+
+The immediate next work is RM#163 design, followed by its agreed implementation,
+remaining demonstration/guide gaps, and release acceptance. Already prepared
+HTML/crawler documentation still needs repository integration; its website source
+is held until release. Use finished release prose without preview/unreleased
+notices. Website publication follows the alpha.17 release and applicable
+installation/browser acceptance; published article edits remain separately reviewed.
+
+Acceptance means the selected programs work from the shipped distribution,
+installation and project commands match the guides, and release checks pass.
+Release packaging and website promotion do not imply another language redesign,
+unbounded optimisation campaign or broad engineering audit.
 
 ### Alpha.17 ergonomics and website documentation — 4 December 2026
 
@@ -139,7 +182,8 @@ scope unchanged. Website PR #74 was closed without merging.
 
 ### Inference assessment allocation, 26 October 2026
 
-GI#170: Inference assessment is allocated to **alpha.17** under the 28 November release boundary. Its bounded assessment
+Historical allocation: GI#170 was assigned to alpha.17 on 28 November. The
+18 December scope decision above defers this separate assessment to alpha.18. Its bounded assessment
 scope and acceptance criteria are unchanged; no inference architecture or
 implementation is selected. GI#134's complete explanations of existing inference
 decisions remain in alpha.15. This allocation changes no other release item.

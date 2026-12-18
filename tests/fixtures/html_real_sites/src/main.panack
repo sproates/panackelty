@@ -1,0 +1,110 @@
+// Opt-in bounded live capture; normal regression tests never invoke this mode.
+import project/check as checks
+import crawl/run as crawl
+import crawl/report as reports
+import html/document as html
+import stdlib/filesystem/async as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/digest/sha256 as sha256
+import stdlib/host/async as host
+import stdlib/console/async as console
+
+record Capture { name: Str, address: Str }
+enum Event { Captured(Str,Bytes,Str,Nat,Nat), Follow(Str,Str) }
+pure captures(): [Capture] {
+  [Capture("python-appetite","https://docs.python.org/3/tutorial/appetite.html"),
+   Capture("w3c-uri","https://www.w3.org/Provider/Style/URI.html"),
+   Capture("rfc2606","https://www.rfc-editor.org/rfc/rfc2606.html")]
+}
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut value = ""
+  for index in 0..data.length() {
+    byte = data.at(index)
+    value += alphabet[byte.divide(16)] + alphabet[byte % 16]
+  }
+  value
+}
+async capture(page: crawl.Request[Capture], output: WorkerEndpoint[Event]): Result[Unit,Str] {
+  response <- await crawl.fetch(page)
+  if response.status != 200 { return Error("${page.context.name}: HTTP ${response.status}") }
+  final_url = crawl.urls.fetch_address(response.final_url)
+  await crawl.emit(output,Captured(page.context.name,response.body,final_url,response.redirects.len(),response.retries)) or return
+  if page.context.name == "python-appetite" {
+    source <- utf8.decode(response.body) or problem { return Error("page is not UTF-8") }
+    document <- html.parse(source) or problem { return Error("HTML ${problem.offset}: ${problem.detail}") }
+    next <- document.select_first("link[rel=\"next\"]") or problem { return Error(problem.render()) }
+    Some(element) <- next {
+      Some(reference) <- element.attribute("href") {
+        target <- crawl.urls.resolve(response.final_url,reference)
+        if crawl.urls.fetch_address(target) != "https://docs.python.org/3/tutorial/interpreter.html" { return Error("unexpected next-page target") }
+        await crawl.emit(output,Follow(final_url,reference)) or return
+      } or { return Error("next link has no href") }
+    } or { return Error("next link is absent") }
+  }
+  Ok(())
+}
+async finish(): Result[Unit,Str] { Ok(()) }
+async run(directory: Str): Result[Unit,Str] {
+  mut sites: [crawl.sites.Site] = []
+  for item in captures() {
+    base <- crawl.urls.parse(item.address)
+    site <- await crawl.sites.load(base,crawl.sites.Policy("Panackelty",1000,20000))
+    sites = sites.append(site)
+  }
+  scope <- crawl.scopes.managed(sites)
+  policy = crawl.FetchPolicy(20000,65536,262144,crawl.RedirectPolicy.SameOrigin(3),Some(scope),crawl.RetryPolicy.Never())
+  registry <- await crawl.registry[Event](crawl.RegistryLimits(1,4,1048576,1048576,4096,65536))
+  route <- await crawl.route(registry,@capture)
+  for item in captures() {
+    base <- crawl.urls.parse(item.address)
+    admitted <- await crawl.submit(route,base,"",item,item.name,policy)
+  }
+  sink = async (event: Event): Result[Unit,Str] => {
+    match event {
+      Captured(name,body,final_url,redirects,retries) => {
+        path <- paths.from_text(directory+"/"+name+".html") or problem { return Error("invalid output path") }
+        await files.write(path,body) or problem { return Error(problem.render()) }
+        await console.write_line("${name}\t${body.length()}\t${hex(sha256.hash(body))}\t${final_url}\tredirects=${redirects} retries=${retries}") or problem { return Error(problem.render()) }
+        Ok(())
+      },
+      Follow(source,reference) => {
+        base <- crawl.urls.parse(source)
+        admitted <- await crawl.submit(route,base,reference,Capture("python-interpreter",""),"python-interpreter",policy)
+        if !admitted.accepted { return Error("unexpected duplicate next page") }
+        Ok(())
+      }
+    }
+  }
+  result <- await crawl.run_routes(registry,sink,@finish,
+    crawl.ScheduleLimits(crawl.Limits(1048576,1048576,4096,65536,30000),3,4,60000))
+  for page in reports.pages(result.schedule) {
+    reports.HandlerOutcome.Failed(detail) <- reports.handler(page) { return Error(detail) }
+    reports.HandlerOutcome.Trapped(detail) <- reports.handler(page) { return Error(detail) }
+  }
+  if !reports.schedule_complete(result.schedule) { return Error("live capture incomplete") }
+  await console.write_line("capture complete: admitted=${result.registry.admitted} pending=${result.registry.pending}") or problem { return Error(problem.render()) }
+  Ok(())
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  if (arguments.len() == 1 || arguments.len() == 2) && arguments[0] == "check" {
+    if arguments.len() == 2 && arguments[1] != "--wrong" { await host.exit(2) }
+    await checks.run(arguments.len() == 2) or problem {
+      reported = await console.write_error_line(problem)
+      await host.exit(1)
+    }
+    return ()
+  }
+  if arguments.len() != 2 || arguments[0] != "capture" {
+
+    reported = await console.write_error_line("Usage: real_sites check [--wrong] | capture EXISTING_OUTPUT_DIRECTORY")
+    await host.exit(2)
+  }
+  await run(arguments[1]) or problem {
+    reported = await console.write_error_line(problem)
+    await host.exit(1)
+  }
+  ()
+}

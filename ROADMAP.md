@@ -1,3 +1,5 @@
+RM#191 / GI#789: [real-site acceptance](docs/roadmap/records/html-real-site-acceptance.md) adds four pinned production responses from three origins, one discovered next-page fetch, exact offline extraction/URL checks and independent parser comparisons. Delivery takes effect on validated integration; wider conformance, larger-workload comparison and release acceptance remain open.
+
 RM#191 / GI#789: [practical catalogue acceptance](docs/roadmap/records/crawl-practical-acceptance.md) adds pagination and CSV export, checked against a reproducible local shop with exact records, overlap, robots, retries and failure outcomes. Delivery takes effect on validated integration; broader comparative and release acceptance remain open.
 
 RM#191 / GI#789: [wider tree conformance](docs/roadmap/records/html-wider-conformance.md) checks all 115 cases in tests2/tests6, including 13 fragments, in both scripting modes. The comparison now includes retained doctype identifiers. Delivery takes effect on validated integration; wider corpus and practical/comparative acceptance remain open.

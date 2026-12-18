@@ -1,5 +1,11 @@
 # Next release status
 
+[Real-site acceptance](roadmap/records/html-real-site-acceptance.md) extends the
+catalogue evidence with four unchanged production responses from three origins,
+one actual next-page traversal, offline source/saved checks and independent
+extraction comparisons on validated integration. Wider conformance, larger-workload
+memory/throughput and release acceptance remain open.
+
 [Practical catalogue acceptance](roadmap/records/crawl-practical-acceptance.md) adds
 pagination and CSV export with an independently specified local-shop fixture.
 Source/saved checks and a bounded Beautiful Soup/Scrapy comparison provide

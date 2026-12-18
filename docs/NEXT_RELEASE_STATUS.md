@@ -1,5 +1,7 @@
 # Next release status
 
+[Larger extraction workloads](roadmap/records/html-extraction-scale.md) now provide exact-output and memory/timing evidence for 128–1,024 cards. All records pass under default budgets, but parsing/preparation dominates a substantial throughput gap against the external backends. Performance is not accepted; the next bounded task targets that cost before concurrent crawl scaling.
+
 [Real-site acceptance](roadmap/records/html-real-site-acceptance.md) extends the
 catalogue evidence with four unchanged production responses from three origins,
 one actual next-page traversal, offline source/saved checks and independent

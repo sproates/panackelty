@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Larger public extraction workloads](records/html-extraction-scale.md)
 - [Literal selector identifier implementation](records/html-identifier-implementation.md)
 - [Public HTML handles and prepared navigation](records/html-public-handles.md)
 - [Opaque record implementation](records/opaque-record-implementation.md)

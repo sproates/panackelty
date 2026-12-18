@@ -1,5 +1,14 @@
 # Next release status
 
+The owner-authorised [bounded performance feasibility pass](roadmap/records/html-performance-feasibility.md)
+has completed its fixed-workload experiment. Ordinary complete extraction has a
+1,549 ms median; costs remain spread across parsing, preparation and extraction.
+The recommendation is no further small HTML-library batch as a credible route to
+the agreed target. Independent review is approved and its feedback addressed;
+the record takes effect on validated integration. Performance
+acceptance and an architecture/release-scope decision remain open; no production
+change or further performance batch is authorised by this pass.
+
 The [comparative correctness/usability assessment](roadmap/records/html-comparative-acceptance.md)
 supplies the final functional-completion evidence on validated integration:
 30 handbook outcomes, four preserved responses and six complete crawl scenarios,

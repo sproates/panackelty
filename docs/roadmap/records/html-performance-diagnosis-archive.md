@@ -69,8 +69,9 @@ for each `html.parser`, `lxml`, `html5lib`, `parsel/lxml` argument. Python is us
 only to measure those external libraries. The recorded environment is below.
 
 Observer totals include four calls, including warm-up. Ordinary medians exclude
-sample zero. The timer starts after schema-call setup and ends before the
-function's own frame release; child release can appear in its parent's time.
+sample zero. The timer starts after initial frame registration, includes
+local-slot and argument setup, and ends before the function's own frame release;
+child release can appear in its parent's time.
 The fixed pointer cache assumes one serial Program and is not a general profiler.
 
 Three-second native samples during the E2 counted processes showed VM dispatch,

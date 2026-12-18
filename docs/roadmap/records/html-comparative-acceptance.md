@@ -151,7 +151,10 @@ would allow one hour to inspect the dominant parse/preparation path on the fixed
 no-go. It would not authorise another benchmark matrix, compiler rewrite or
 production change. Implementation would need its own agreed hypothesis and
 budget. Alternatively, prepare the release with the measured performance limits
-clearly documented. Neither route nor release publication is selected here.
+clearly documented. Neither route nor release publication was selected by this
+comparative batch. The owner subsequently authorised the one-hour
+[feasibility pass](html-performance-feasibility.md); its findings supersede the
+unselected proposal without authorising production implementation.
 
 ## Validation and independent review
 

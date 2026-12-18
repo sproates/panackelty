@@ -9,6 +9,7 @@ import stdlib/state/async as state
 
 record Catalogue { category: Str }
 record Product { category: Str }
+record ProductSelectors { name: Str, price: Str }
 enum Event { Discover(Str,Str,Str), ProductFound(Str,Str,Str), Skipped(Str) }
 
 async catalogue(page: crawl.Request[Catalogue], output: WorkerEndpoint[Event]): Result[Unit,Str] {
@@ -35,7 +36,7 @@ async catalogue(page: crawl.Request[Catalogue], output: WorkerEndpoint[Event]): 
   }
   Ok(())
 }
-async product(page: crawl.Request[Product], output: WorkerEndpoint[Event]): Result[Unit,Str] {
+async product(page: crawl.Request[Product], output: WorkerEndpoint[Event], selectors: ProductSelectors): Result[Unit,Str] {
   outcome <- await crawl.fetch_outcome(page)
   response = match outcome {
     crawl.FetchOutcome.Fetched(value) => value,
@@ -51,8 +52,8 @@ async product(page: crawl.Request[Product], output: WorkerEndpoint[Event]): Resu
   if response.status != 200 { return Error("product HTTP status ${response.status}") }
   source <- utf8.decode(response.body) or problem { return Error("invalid product UTF-8") }
   document <- html.parse(source) or problem { return Error(problem.detail) }
-  title <- document.select_first("h1") or problem { return Error(problem.render()) }
-  price <- document.select_first(".price") or problem { return Error(problem.render()) }
+  title <- document.select_first(selectors.name) or problem { return Error(problem.render()) }
+  price <- document.select_first(selectors.price) or problem { return Error(problem.render()) }
   Some(name) <- title {
     Some(cost) <- price {
       text <- name.text() or problem { return Error(problem.render()) }
@@ -80,7 +81,11 @@ async run(addresses: [Str]): Result[Unit,Str] {
   scope <- crawl.scopes.managed(policies)
   registry <- await crawl.registry[Event](crawl.RegistryLimits(2,128,1048576,1048576,4096,65536))
   catalogues <- await crawl.route(registry,@catalogue)
-  products <- await crawl.route(registry,@product)
+  selectors = ProductSelectors("h1", ".price")
+  product_handler = async (page: crawl.Request[Product], output: WorkerEndpoint[Event]): Result[Unit,Str] => {
+    await product(page, output, selectors)
+  }
+  products <- await crawl.route(registry,product_handler)
   policy = crawl.FetchPolicy(3000,8192,65536,crawl.RedirectPolicy.InScope(8),Some(scope),crawl.RetryPolicy.Transient(2,100,1000))
   seeded <- await crawl.submit(catalogues,base,"",Catalogue("catalogue"),"catalogue",policy)
   duplicates = await state.create[Nat](0)

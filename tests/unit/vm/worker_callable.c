@@ -964,6 +964,64 @@ static void crawl_registry_phantom(VM *vm)
     vm_schema_call_release(nat); vm_schema_call_release(str); vm_schema_call_release(status);
 }
 
+static void crawl_capture_ownership(VM *vm)
+{
+    const char *names[] = {"registry_nat_shape", "capture_route_shape", "capture_admission_shape"};
+    VMSchemaCall *calls[3] = {0};
+    for (size_t i = 0; i < 3; i++)
+        assert(vm_schema_call_create(vm->program->schema_owner,
+            (uint32_t)(crawl_function(vm->program, names[i])-vm->program->functions), NULL, 0, &calls[i]) == SCHEMA_OK);
+    Value *limits = execute(vm, crawl_function(vm->program, "registry_limits"), NULL);
+    Value *original = value_data(V_STR, (const uint8_t *)"original", 8);
+    Value *handler = execute(vm, crawl_function(vm->program, "capture_snapshot_handler"), &original);
+    assert(handler && !vm->error);
+    Value *created = vm_crawl_registry_call(vm, 0, &limits, vm_schema_call_result(calls[0]));
+    assert(created && !strcmp(created->as.named.name, "Ok"));
+    Value *registry = created->as.named.values[0];
+    Value *registration[] = {registry, handler};
+    Value *registered = vm_crawl_registry_call(vm, 1, registration, vm_schema_call_result(calls[1]));
+    assert(registered && !strcmp(registered->as.named.name, "Ok"));
+    memcpy(original->as.bytes.data, "changed!", 8);
+    Value *identity = value_data(V_STR, (const uint8_t *)"identity", 8), *unit = value_unit();
+    Value *submission[] = {registered->as.named.values[0], identity, identity, identity, unit};
+    Value *admitted = vm_crawl_registry_call(vm, 2, submission, vm_schema_call_result(calls[2]));
+    assert(admitted && !strcmp(admitted->as.named.name, "Ok"));
+    const char *error = NULL;
+    VMCrawlRegistry *owner = vm_crawl_registry_claim(vm, registry, 1, &error);
+    Value *owned = NULL, *context = NULL;
+    assert(owner && vm_crawl_registry_take(owner, &owned, &context));
+    assert(owned != handler && owned->as.named.count == 1);
+    text_is(owned->as.named.values[0], "original");
+    VMCrawlInvocationLimits page = {8192, 8192, 128, 4096, UINT64_MAX, false};
+    VMCrawlInvocation *invocation = vm_crawl_invocation_create_callable(vm, owned, context, page, &error);
+    assert(invocation && !error);
+    vm_crawl_registry_commit(owner);
+    vm_crawl_registry_close(owner);
+    release(owned); release(context); release(handler); release(original);
+    release(admitted); release(registered); release(created); release(identity); release(unit); release(limits);
+    vm_crawl_registries_destroy(vm);
+    for (size_t i = 0; i < 3; i++) vm_schema_call_release(calls[i]);
+    /* The page frame is now the only owner of the capture and its reservation. */
+    assert(vm_crawl_invocation_start(invocation));
+    size_t delivered = 0;
+    for (size_t turn = 0; !vm_crawl_invocation_done(invocation); turn++) {
+        assert(turn < 10000 && vm_crawl_invocation_pump(invocation, 0, 2048));
+        VMQueueTicket ticket;
+        Value *item;
+        if (vm_crawl_invocation_take(invocation, &ticket, &item)) {
+            size_t number = 0;
+            assert(value_index(item, &number) && number == 7);
+            delivered++;
+            assert(vm_crawl_invocation_resolve(invocation, ticket, CRAWL_ITEM_ACKNOWLEDGED));
+        }
+    }
+    Value *result = vm_crawl_invocation_result(invocation);
+    assert(delivered == 1 && result && !strcmp(result->as.named.name, "Ok"));
+    assert(vm_crawl_invocation_begin_finalise(invocation));
+    assert(vm_crawl_invocation_finish(invocation, NULL));
+    assert(vm_crawl_invocation_destroy(invocation));
+}
+
 void crawl_batch_artifact(const char *path, const char *base, const char *received)
 {
     FILE *file = fopen(path, "rb");
@@ -1012,6 +1070,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     assert(calls && pacing_calls);
     VM vm = {.program = &loaded};
     crawl_registry_phantom(&vm);
+    crawl_capture_ownership(&vm);
     size_t baseline = http_probe_descriptors();
     Value *check_url = value_data(V_STR, (const uint8_t *)base, strlen(base));
     Value *checked = execute(&vm, crawl_function(&loaded, "checks"), &check_url);

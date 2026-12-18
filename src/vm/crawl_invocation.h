@@ -2,10 +2,11 @@
 #define PANACKELTY_CRAWL_INVOCATION_H
 #include "crawl_emitter.h"
 
-/* Internal single-page invocation owner. A verified, non-generic async handler
+/* Internal single-page invocation owner. A verified async handler
  * takes (Context, WorkerEndpoint[Item]) and returns the standard Result[Unit, Str].
  * The Program outlives the invocation. Context is synchronously snapshotted,
- * never hidden in a closure or borrowed from the admitting caller. */
+ * never borrowed from the admitting caller. Registered immutable captures use
+ * the callable entry point and retain their registry-owned snapshot reservations. */
 typedef struct VMCrawlInvocation VMCrawlInvocation;
 typedef enum {
     CRAWL_STOP_NONE, CRAWL_STOP_REQUESTED, CRAWL_STOP_DEADLINE,
@@ -18,6 +19,10 @@ typedef struct {
     bool network; /* Native all-destination client grant, not a URL policy. */
 } VMCrawlInvocationLimits;
 VMCrawlInvocation *vm_crawl_invocation_create(const VM *, Function *, const Value *,
+    VMCrawlInvocationLimits, const char **error);
+/* Callable captures must already be snapshotted by the registry. Explicit page
+ * context is separately copied under this invocation's budget. */
+VMCrawlInvocation *vm_crawl_invocation_create_callable(const VM *, Value *, const Value *,
     VMCrawlInvocationLimits, const char **error);
 bool vm_crawl_invocation_start(VMCrawlInvocation *);
 bool vm_crawl_invocation_pump(VMCrawlInvocation *, uint64_t now, size_t budget);

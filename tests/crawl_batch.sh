@@ -77,6 +77,7 @@ cp "$project" "$work/wrong/panack.json"
 cp tests/fixtures/crawl_batch/panack.lock.json "$work/wrong/panack.lock.json"
 cp tests/fixtures/crawl_batch/src/routes.panack "$work/wrong/src/routes.panack"
 cp tests/fixtures/crawl_batch/src/scopes.panack "$work/wrong/src/scopes.panack"
+cp tests/fixtures/crawl_batch/src/captures.panack "$work/wrong/src/captures.panack"
 sed -e 's/async discard(item: Nat)/async discard(item: Str)/' -e 's/async finish():/async finish(unexpected: Str):/' tests/fixtures/crawl_batch/src/main.panack > "$work/wrong/src/main.panack"
 if "$panack" compile --project "$work/wrong/panack.json" -o "$work/wrong.bc" > "$work/wrong.out" 2> "$work/wrong.err"; then
   echo 'wrong batch sink signature accepted' >&2

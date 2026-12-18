@@ -184,8 +184,8 @@ The `crawl_site` example uses rolling scheduling with default concurrency four.
 A closed frontier prevents new dispatch while active pages settle. Its final
 application summary checks frontier closure as well as schedule drainage.
 See the [delivery record](../../docs/roadmap/records/crawl-rolling-scheduling.md)
-for ownership, fairness and validation details. Heterogeneous routes and broader
-crawl policy remain future framework work.
+for ownership, fairness and validation details. Typed routes and policies are
+described below.
 
 ## Typed routes and processing identity
 
@@ -193,8 +193,10 @@ Use `registry[Item](RegistryLimits(...))`, then `route(registry, @handler)` for 
 handler. A handler accepts `Request[Context]` and `WorkerEndpoint[Item]`, returning
 `Result[Unit, Str]`. Different routes can use different context types while sharing
 one item type. `Registry` and `Route` are opaque; registration validates transport
-eligibility before accepting contexts. Handlers currently must be named and
-non-generic. Sinks may capture route handles, but route handles and State are not
+eligibility before accepting contexts. Registered handlers may capture immutable
+configuration, including handlers returned by generic factories. Registration
+snapshots each capture once; pages retain those snapshots while they execute.
+Sinks may capture route handles, but route handles and State are not
 transportable worker context. Workers emit discovery messages to the sink.
 
 `submit(route, base, reference, context, key, policy)` resolves the address and
@@ -225,16 +227,23 @@ not resumable contexts. `registry_status` remains available within the root
 invocation. Handles cannot be reused for another run.
 
 `RegistryLimits(routes, requests, context_bytes, key_bytes, max_nodes, max_work)`
-bounds registration to 1–16 routes and 1–4096 requests. Pending-context and key
-budgets are each 1–16 MiB; snapshot limits are 1–4096 nodes and 1–1,048,576 work
-units per admission. Key accounting charges component bytes plus 64 bytes per
+bounds registration to 1–16 routes and 1–4096 requests. Context and key
+budgets are each 1–16 MiB; the context budget also includes retained route captures.
+Snapshot limits are 1–4096 nodes and 1–1,048,576 work units per captured value or
+submitted context. Capture count is bounded by the verified callable arity. Key accounting charges component bytes plus 64 bytes per
 retained key allocation. Request/index metadata is bounded separately by request
 count. At most sixteen registries may remain open and 4,096 registry identities
 may be created within one root invocation. Closed registries retain only their
 small identity/status records until root teardown.
 
 Registration rejects State, callables and other nontransportable context/item
-schemas, even when nested in empty collections. Submission snapshots context
+schemas or captures, even when nested in empty collections. Failed capture
+snapshotting consumes no route slot and releases every partial reservation.
+Registered capture snapshots share the context byte budget with pending requests;
+active pages retain them safely after registry closure, without copying them per page.
+The named, non-generic handler restriction still applies to `run`, `batch` and
+ordinary `schedule`; this extension applies to `route` and `run_routes`.
+Submission snapshots context
 before committing its key; failed admission reserves neither. Pending snapshots
 share the registry budget. Dispatch makes a separate per-page snapshot under
 `ScheduleLimits.page`, then releases the pending snapshot. Active-page storage

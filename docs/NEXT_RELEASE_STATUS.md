@@ -24,8 +24,11 @@ allowlists, destination-specific site policies and bounded in-scope redirects.
 Independent review findings are addressed and focused validation passed; delivery
 takes effect on validated integration into `next`.
 
-Remaining programme work is direct route
-captures, broader parser conformance, the known large-foster budget issue and
+[Direct route captures](roadmap/records/crawl-route-captures.md) let registered
+handlers retain bounded immutable configuration, including generic factory results.
+Delivery takes effect on validated integration into `next`.
+
+Remaining programme work is broader parser conformance, the known large-foster budget issue and
 practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
 and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)
 is the current detailed status; historical percentages are not current estimates.

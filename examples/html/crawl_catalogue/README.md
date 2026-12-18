@@ -28,7 +28,9 @@ summary includes admitted requests and undispatched pending work.
 
 Route handles stay with the orchestrator and sink. Workers receive snapshotted
 request/context data and emit discovery messages; they do not capture or transport
-route handles. The current registered handlers are named, non-generic functions.
+route handles. The product handler captures a `ProductSelectors` configuration
+record, snapshotted once when its route is registered. The catalogue handler
+remains a named function.
 
 `tests/crawl_batch.sh` runs this complete example through source and saved bytecode
 against a local catalogue with two products and a repeated link. The same gate

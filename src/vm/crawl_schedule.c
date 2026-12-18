@@ -102,7 +102,7 @@ static void retire(VMCrawlSchedule *s, size_t i)
     }
     s->pages[i] = NULL; s->active--; s->empty = false;
 }
-static void admit(VMCrawlSchedule *s, Value *context, uint64_t now)
+static void admit(VMCrawlSchedule *s, Value *context, Value *handler, uint64_t now)
 {
     s->offered++;
     if (s->admitted == s->maximum) { stop(s, NULL, "crawl request limit reached"); return; }
@@ -112,7 +112,9 @@ static void admit(VMCrawlSchedule *s, Value *context, uint64_t now)
     VMCrawlInvocationLimits limits = s->limits;
     limits.deadline = now + s->timeout < s->deadline ? now + s->timeout : s->deadline;
     const char *error = NULL;
-    VMCrawlInvocation *p = vm_crawl_invocation_create(&s->template, s->handler, context, limits, &error);
+    VMCrawlInvocation *p = handler
+        ? vm_crawl_invocation_create_callable(&s->template, handler, context, limits, &error)
+        : vm_crawl_invocation_create(&s->template, s->handler, context, limits, &error);
     if (!p) { stop(s, NULL, error ? error : "crawl context admission failed"); return; }
     s->pages[slot] = p; s->page_deadlines[slot] = limits.deadline;
     s->order[slot] = s->admitted++; s->active++; s->empty = false;
@@ -120,13 +122,13 @@ static void admit(VMCrawlSchedule *s, Value *context, uint64_t now)
 }
 static void registry_next(VMCrawlSchedule *s,uint64_t now)
 {
-    Value *context=NULL;
+    Value *context=NULL, *handler=NULL;
     s->prefer_items=true;
-    if(vm_crawl_registry_take(s->registry,&s->handler,&context)) {
+    if(vm_crawl_registry_take(s->registry,&handler,&context)) {
         size_t before=s->admitted;
-        admit(s,context,now);
+        admit(s,context,handler,now);
         if(s->admitted>before) vm_crawl_registry_commit(s->registry);
-        release(context);
+        release(context); release(handler);
     }
     else s->empty=true;
 }
@@ -222,7 +224,7 @@ bool vm_crawl_schedule_poll(VMCrawlSchedule *s)
             if (!ok) stop(s, status == VM_COMPLETED && result ? result->as.named.values[0] : NULL, expired ? "crawl provider deadline expired" : "crawl provider trapped or exited");
             else {
                 Value *option = result->as.named.values[0];
-                if (!strcmp(option->as.named.name, "Some")) admit(s, option->as.named.values[0], now);
+                if (!strcmp(option->as.named.name, "Some")) admit(s, option->as.named.values[0], NULL, now);
                 else s->empty = true;
             }
         } else if (s->kind == CALLBACK_FINISH) {

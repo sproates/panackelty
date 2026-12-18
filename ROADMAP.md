@@ -1,3 +1,5 @@
+RM#191 / GI#789: [larger extraction workloads](docs/roadmap/records/html-extraction-scale.md) check all fields from 128–1,024 cards under unchanged public limits. Exact records pass, but the bounded comparison exposes a substantial throughput gap concentrated in public parsing/preparation. Performance acceptance remains open; targeted parsing analysis precedes larger concurrent crawl measurements.
+
 RM#191 / GI#789: [real-site acceptance](docs/roadmap/records/html-real-site-acceptance.md) adds four pinned production responses from three origins, one discovered next-page fetch, exact offline extraction/URL checks and independent parser comparisons. Delivery takes effect on validated integration; wider conformance, larger-workload comparison and release acceptance remain open.
 
 RM#191 / GI#789: [practical catalogue acceptance](docs/roadmap/records/crawl-practical-acceptance.md) adds pagination and CSV export, checked against a reproducible local shop with exact records, overlap, robots, retries and failure outcomes. Delivery takes effect on validated integration; broader comparative and release acceptance remain open.

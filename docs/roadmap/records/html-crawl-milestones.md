@@ -47,4 +47,4 @@ The [package record](html-package.md) retains installed-consumer evidence. Earli
 records. [GI#789](https://github.com/sproates/panackelty/issues/789) remains open.
 The [recorded large-foster work-budget breach](html-foster-budget.md) closes on
 validated integration: 13,511,606 work units fit the unchanged 16,777,216 allowance.
-Broader scaling and comparative performance acceptance remain open.
+[Larger public extraction workloads](html-extraction-scale.md) now check 128–1,024 cards with exact records and unchanged defaults. The measured throughput gap is concentrated in parsing/preparation; performance is not accepted. Targeted parsing analysis and larger concurrent crawl measurements remain open, alongside wider conformance and publication.

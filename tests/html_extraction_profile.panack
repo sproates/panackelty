@@ -1,0 +1,56 @@
+// Bounded public-API extraction profile. Generation is outside the timed region.
+import project/packages/html/src/html as html
+import stdlib/time as time
+import stdlib/host as host
+
+pure fixture(count: Nat): Str {
+  mut source = "<!doctype html><html><head><title>Catalogue</title></head><body><main>"
+  for index in 0..count {
+    source += "<article data-id=\"${index}\"><h2>Café &amp; tea ${index}</h2><a href=\"/product/${index}\">Details</a><p class=\"price\">£12.50</p></article>"
+  }
+  source + "</main></body></html>"
+}
+pure extract(document: html.Document): Result[[[Str]],Str] {
+  cards <- document.select("article") or problem { return Error(problem.render()) }
+  mut rows: [[Str]] = []
+  for card in cards {
+    title <- card.select_first("h2") or problem { return Error(problem.render()) }
+    link <- card.select_first("a[href]") or problem { return Error(problem.render()) }
+    price <- card.select_first(".price") or problem { return Error(problem.render()) }
+    heading = match title { Some(element) => element, None() => { return Error("missing title") } }
+    anchor = match link { Some(element) => element, None() => { return Error("missing link") } }
+    amount = match price { Some(element) => element, None() => { return Error("missing price") } }
+    name <- heading.text() or problem { return Error(problem.render()) }
+    value <- amount.text() or problem { return Error(problem.render()) }
+    rows = rows.append([card.attribute("data-id") ?? "", name, anchor.attribute("href") ?? "", value])
+  }
+  Ok(rows)
+}
+run(): Result[Unit,Str] {
+  args = host.arguments()
+  if args.len() < 2 || args.len() > 3 { return Error("Usage: html_extraction_profile check|html 128|512|1024 [--wrong]") }
+  mut count = 0
+  for candidate in [128,512,1024] { if args[1] == "${candidate}" { count = candidate } }
+  if count == 0 || (args[0] != "check" && args[0] != "html") || (args.len() == 3 && args[2] != "--wrong") { return Error("invalid profile arguments") }
+  source = fixture(count)
+  if args[0] == "html" { print(source); return Ok(()) }
+  mut expected: [[Str]] = []
+  for index in 0..count { expected = expected.append(["${index}","Café & tea ${index}","/product/${index}","£12.50"]) }
+  if args.len() == 3 { expected = expected.append(["wrong"]) }
+  print("cards,sample,parse_ns,query_extract_ns,total_ns")
+  // Sample zero is a checked warm-up, retained in raw evidence but excluded from medians.
+  for sample in 0..4 {
+    start <- time.now() or problem { return Error("clock unavailable") }
+    document <- html.parse(source) or problem { return Error("parse: ${problem.detail}") }
+    parsed <- time.now() or problem { return Error("clock unavailable") }
+    rows <- extract(document)
+    end <- time.now() or problem { return Error("clock unavailable") }
+    if rows != expected { return Error("extraction oracle mismatch") }
+    elapsed = end.difference(start).as_nanoseconds()
+    parse_ns = parsed.difference(start).as_nanoseconds()
+    query_ns = end.difference(parsed).as_nanoseconds()
+    print("${count},${sample},${parse_ns},${query_ns},${elapsed}")
+  }
+  Ok(())
+}
+main(): Unit { run() or problem { host.stderr(problem); host.exit(1) }; () }

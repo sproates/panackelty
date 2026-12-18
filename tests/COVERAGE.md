@@ -1,5 +1,7 @@
 # Specification coverage
 
+The opt-in [extraction scale profile](html_extraction_scale.sh) checks every ordered four-field record for 128, 512 and 1,024 generated cards through the public HTML API with unchanged limits. Saved-v10 checks include a deliberately wrong oracle. Optional Beautiful Soup/Parsel comparisons and whole-process RSS are evidence, not normal CI timing gates or general conformance claims.
+
 The [real-site gate](html_real_sites.sh) checks four pinned production response
 bodies from three origins. Hand-written title/heading/href/absolute-URL records,
 input caps and a deliberately wrong expected record run in source and saved v10.

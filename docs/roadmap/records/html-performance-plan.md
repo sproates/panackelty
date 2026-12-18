@@ -1,10 +1,10 @@
 # HTML performance recovery plan
 
-RM #191 / GI #789, 18 December 2026. Status: independently reviewed plan; numerical acceptance criteria remain
+RM#191 / GI#789, 18 December 2026. Status: independently reviewed plan; numerical acceptance criteria remain
 unagreed. This plan replaces the open-ended sequence of individual optimisation
 attempts. Do not start another production optimisation until the diagnosis and
 scope decision below are complete. This is an acceptance work package within
-RM #191, not a new language or runtime programme.
+RM#191, not a new language or runtime programme.
 
 ## Problem and baseline
 
@@ -201,6 +201,9 @@ count of attempted fixes.
 PR #900/#901 are baseline evidence and are not counted as new experiments under
 this plan. A changed hypothesis does not reset the ledger. A first-batch target
 miss uses the explicit Phase 3 checkpoint; it does not start the second batch
-automatically. If a correctness contract regresses, or the evidence points outside
-the agreed scope, stop and present the decision rather than carrying on unattended.
+automatically. Correctness regressions block acceptance and must be fixed within
+the batch's effort allowance; routine review/test corrections do not need another
+owner decision. If a proposed route requires weakening a contract, cannot preserve
+it within that allowance, or points outside the agreed scope, stop and present the
+decision rather than carrying on unattended.
 This plan changes no released API or website claim. Performance remains unaccepted.

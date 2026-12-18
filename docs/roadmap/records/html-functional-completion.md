@@ -20,10 +20,16 @@ version with that limitation does not claim competitive speed, full HTML5/CSS
 conformance, general superiority over Beautiful Soup/Scrapy or production-soak
 evidence. Future optimisation is deferred until separately prioritised.
 
-Release allocation, installed-consumer release acceptance and publication remain
-separate. This decision does not publish a release or authorise website changes.
-Keep RM#191 / GI#789 open for that release follow-through, clearly distinguishing
-it from the now-accepted first-version implementation. The evidence below remains
+Owner clarification, 18 December 2026: [high-quality repository and website
+documentation](html-crawl-documentation.md) remains a real delivery requirement.
+Match the stdlib/HTTP reference standard, with full API entries and worked guides.
+The audit, concrete deliverables and documentation acceptance gate are recorded
+separately; the first-version implementation acceptance is unchanged.
+
+Documentation delivery, release allocation, installed-consumer release acceptance
+and publication remain separate from accepted implementation. This decision does
+not publish a release or authorise website publication. Keep RM#191 / GI#789 open
+for documentation and release follow-through. The evidence below remains
 the acceptance record; no new product tests are needed to record this decision.
 
 ## Earlier functional-completion priority
@@ -49,6 +55,7 @@ performance batch, repeated benchmark matrix or compiler side quest.
 | Supported conformance audit: delivered in PR #909 | [Consolidated contract and inventory](html-supported-conformance.md); 174 previously unselected trees pass without parser changes | Maintained source/saved checks and wrong-oracle controls; 925 of 928 unique pinned tree cases selected, with three versioned expectation exclusions; explicit tokenizer and contract boundaries |
 | Sustained functional crawl acceptance: delivered in PR #910 | [Repeated crawl and lifetime workload](crawl-lifetime-acceptance.md) | Eight 32-page runs, deterministic failure/cap outcomes and a recovery run in one process; exact records, retained/released checkpoints and independent HTTP counts; no speed target prerequisite |
 | Comparative usability and correctness: delivered in PR #911 | [Task-level comparison and usability assessment](html-comparative-acceptance.md) | Thirty handbook outcomes, four preserved pages and six complete crawl scenarios; exact backend differences, failure exits/partial output and API/code burden are explicit |
+| User documentation: pending | [Repository and website documentation delivery](html-crawl-documentation.md) | Complete API coverage, parameter/return/error contracts, parser/crawler playbooks, verified examples and matching rendered website references |
 | Release and publication | Development integration is not a released package | Owner-selected release, installed consumer acceptance and public references; keep separate from implementation completion |
 
 The functional-completion checkpoint is reached when the first five rows have
@@ -77,7 +84,7 @@ records the still-unmet speed target and a bounded proposal for any owner-select
 follow-up. The owner subsequently selected the bounded feasibility pass linked
 above. That pass does not authorise production changes or release/publication.
 The subsequent first-version acceptance above resolves the implementation
-decision; RM#191 / GI#789 remains open for release follow-through.
+decision; RM#191 / GI#789 remains open for documentation and release follow-through.
 
 ## Completed export batch (PR #907)
 

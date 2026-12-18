@@ -36,3 +36,5 @@ sh tests/crawl_worker_http.sh
 sh tests/crawl_frontier.sh
 
 sh tests/crawl_batch.sh
+
+sh tests/crawl_acceptance.sh

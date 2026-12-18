@@ -1,0 +1,84 @@
+import http/server as http
+import stdlib/host/async as host
+import stdlib/time/async as time
+import stdlib/state/async as state
+import stdlib/filesystem/async as files
+import stdlib/path as paths
+
+record Observed { retries: Nat, denied: Nat, active: Nat, peak: Nat }
+pure empty(): Observed { Observed(0,0,0,0) }
+
+async fixture(request: http.Request, response: http.ResponseWriter, observed: State[Observed], released: State[Bool]): Result[Unit,Str] {
+  response.header("Content-Type","text/html; charset=utf-8")
+  if request.path == "/ready" { response.send("ready"); return Ok(()) }
+  if request.path == "/reset" { changed = await state.update(observed,pure (prior: Observed): Observed => empty()); response.send("reset"); return Ok(()) }
+  if request.path == "/stats" {
+    value = await state.read(observed)
+    response.send("retries=${value.retries} denied=${value.denied} overlap=${value.peak >= 2}")
+    return Ok(())
+  }
+  if request.path == "/robots.txt" { response.send("User-agent: *\nDisallow: /denied\n"); return Ok(()) }
+  if request.path == "/start" || request.path == "/shop/alias/coffee" {
+    response.status(302)
+    response.header("Location",if request.path == "/start" { "/shop/list/1" } else { "../item/coffee" })
+    response.send("moved"); return Ok(())
+  }
+  if request.path == "/denied" {
+    changed = await state.update(observed,pure (prior: Observed): Observed => Observed(prior.retries,prior.denied+1,prior.active,prior.peak))
+    response.send("<h1>Must not fetch</h1><p class=price>0</p>"); return Ok(())
+  }
+  if request.path == "/release-failure" {
+    changed = await state.update(released,pure (prior: Bool): Bool => true)
+    response.send("released"); return Ok(())
+  }
+  if request.path == "/partial" {
+    changed = await state.update(released,pure (prior: Bool): Bool => false)
+    response.send("<a class=product href=/shop/item/milk>Milk</a><a class=next href=/partial-next>Next</a>")
+    return Ok(())
+  }
+  if request.path == "/partial-next" {
+    mut ready = false
+    for attempt in 0..500 {
+      if await state.read(released) { ready = true; break }
+      await time.sleep(time.milliseconds(5)) or problem { return Error("fixture timer") }
+    }
+    if !ready { response.status(503); response.send("test did not acknowledge the output") }
+    else { response.send("<a class=product href=/broken>Broken</a>") }
+    return Ok(())
+  }
+  if request.path == "/failure" { response.send("<a class=product href=/broken>Broken</a>"); return Ok(()) }
+  if request.path == "/broken" { response.send("<h1>Missing price</h1>"); return Ok(()) }
+  if request.path == "/invalid" { response.send("<a class=product href=/invalid-product>Invalid</a>"); return Ok(()) }
+  if request.path == "/invalid-product" { response.send_bytes(bytes().push(255)); return Ok(()) }
+  if request.path == "/newline" { response.send("<a class=product href=/newline-product>Newline</a>"); return Ok(()) }
+  if request.path == "/newline-product" { response.send("<h1>Line\nTwo</h1><p class=price>£1</p>"); return Ok(()) }
+  name = if request.path == "/shop/list/1" { "list1" } else if request.path == "/shop/list/2" { "list2" }
+    else if request.path == "/shop/item/milk" { "milk" } else if request.path == "/shop/item/tea" { "tea" }
+    else if request.path == "/shop/item/coffee" { "coffee" } else if request.path == "/shop/item/biscuits" { "biscuits" } else { "" }
+  if name == "" { response.status(404); response.send("missing"); return Ok(()) }
+  if name == "coffee" {
+    value = await state.update(observed,pure (prior: Observed): Observed => Observed(prior.retries+1,prior.denied,prior.active,prior.peak))
+    if value.retries == 1 { response.status(503); response.send("try again"); return Ok(()) }
+  }
+  product = request.path.starts_with_at("/shop/item/",0)
+  if product {
+    value = await state.update(observed,pure (prior: Observed): Observed => {
+      Observed(prior.retries,prior.denied,prior.active+1,if prior.active+1 > prior.peak { prior.active+1 } else { prior.peak })
+    })
+    await time.sleep(time.milliseconds(250)) or problem { return Error("fixture timer") }
+  }
+  path <- paths.from_text("tests/fixtures/crawl_acceptance/pages/"+name+".html") or problem { return Error("invalid fixture path") }
+  data <- await files.read(path,65536) or problem { return Error(problem.render()) }
+  response.send_bytes(data)
+  if product { value = await state.update(observed,pure (prior: Observed): Observed => { active = prior.active; Observed(prior.retries,prior.denied,if active > 0 { active-1 } else { 0 },prior.peak) }) }
+  Ok(())
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  observed = await state.create(empty())
+  released = await state.create(false)
+  server = http.create_bound_server("127.0.0.1",arguments[0].parse_nat())
+  server.fallback(async (request: http.Request, response: http.ResponseWriter): Result[Unit,Str] => { await fixture(request,response,observed,released) })
+  await server.listen() or problem { reported = await host.stderr(problem.message); await host.exit(1) }
+  ()
+}

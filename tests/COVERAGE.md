@@ -1,5 +1,13 @@
 # Specification coverage
 
+The [catalogue application gate](crawl_acceptance.sh) checks typed pagination,
+cyclic/repeated links, redirected starts, exact CSV records, robots exclusion,
+retry recovery, actual request overlap, Unicode/quoted/multiline fields, missing
+fields and invalid UTF-8 in source and saved v10. A causally gated later failure
+checks retention of a row already written to stdout. Template decoys precede
+visible fields so exclusion is observable. External Beautiful Soup/Scrapy
+comparison is optional and does not add normal CI dependencies.
+
 The wider tree adapter checks all 115 cases in pinned `tests2.dat`/`tests6.dat`
 (102 documents and 13 fragments), in both scripting modes. These include 17
 previously selected frameset documents. Full-tree comparison now retains doctype

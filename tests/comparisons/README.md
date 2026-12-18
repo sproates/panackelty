@@ -1,0 +1,53 @@
+# Optional catalogue comparison
+
+This comparison is separate from Panackelty's implementation and ordinary test
+dependencies. The fixture HTTP server and application are Panackelty programs.
+Python is used here only to exercise Beautiful Soup and Scrapy against the same
+hand-written expected product records.
+
+From the checkout root, create an isolated environment and run:
+
+```sh
+make build/vm/http_client
+python3 -m venv build/crawl-comparison-python
+build/crawl-comparison-python/bin/pip install -r tests/comparisons/crawl-requirements.txt
+PANACK_COMPARE_PYTHON="$PWD/build/crawl-comparison-python/bin/python" sh tests/crawl_acceptance.sh
+```
+
+The recorded dependency set comes from the comparison environment; install it
+only in a disposable virtual environment. Python 3.15 was used for the initial
+run. The driver prints the actual library versions for every run.
+
+Beautiful Soup extracts the four saved product pages using each explicit backend:
+`html.parser`, `lxml` and `html5lib`. Parser selection matters because these
+backends can construct different trees from malformed markup; see the
+[Beautiful Soup documentation](https://www.crummy.com/software/BeautifulSoup/bs4/doc/#specifying-the-parser-to-use).
+It does not provide a crawler in this comparison.
+
+Scrapy's ordinary `Spider` follows product and pagination links using callbacks,
+as described in its [spider documentation](https://docs.scrapy.org/en/latest/topics/spiders.html).
+It and saved-v10 Panackelty traverse the same local shop, comparing complete
+records, robots exclusion, retry recovery and overlapping requests. Both use four
+request slots, 100 ms pacing, three-second request timeouts and up to two retries.
+Scrapy's timeout/retry defaults do not provide Panackelty's shared chain deadline
+and explicit bounded registry; retry backoff differs. The script therefore reports
+wall times as observations, not a throughput ranking or equivalent resource
+contracts. It does not claim broad superiority from a four-product fixture.
+
+The normal acceptance gate also checks redirected starts, pagination cycles,
+multiline CSV, missing fields, invalid UTF-8 and command usage in source and saved
+bytecode. It does not install or invoke Python unless `PANACK_COMPARE_PYTHON` is set.
+
+The fixture deliberately puts hidden template fields before the real product.
+In the recorded environment, Beautiful Soup 4.15.0 selects the visible heading
+with all three backends; bare Parsel selection includes the hidden one. The
+Scrapy adapter explicitly excludes nodes with a template ancestor to implement
+the same extraction policy. This adapter difference is part of the comparison,
+not a changed expected result.
+
+The recorded html.parser result is a genuine mismatch: an omitted paragraph end
+causes the price to include `Delivery extra`. The driver reports three of four
+records matching and checks that exact known difference, while retaining the
+same four-row oracle for the other implementations. A changed backend result
+requires reviewing this classification, not silently updating expected products.
+See the [recorded comparison](../../docs/roadmap/records/crawl-practical-comparison.txt).

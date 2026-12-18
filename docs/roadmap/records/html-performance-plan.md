@@ -1,6 +1,6 @@
 # HTML performance recovery plan
 
-RM#191 / GI#789, 18 December 2026. Status: independently reviewed plan; numerical acceptance criteria remain
+RM#191 / GI#789, 18 December 2026. Status: [bounded diagnosis complete](html-performance-diagnosis.md); numerical acceptance criteria remain
 unagreed. This plan replaces the open-ended sequence of individual optimisation
 attempts. Do not start another production optimisation until the diagnosis and
 scope decision below are complete. This is an acceptance work package within
@@ -195,8 +195,8 @@ count of attempted fixes.
 
 | Allowance | Used under this plan | Remaining |
 | --- | ---: | ---: |
-| Active diagnosis time | 0 | 2 hours |
-| Diagnostic experiments | 0 | 3 |
+| Active diagnosis time | 20 minutes through report/review | 100 minutes, but no experiment slots remain |
+| Diagnostic experiments | 3; see the diagnosis record | 0 |
 | Implementation batches | 0 | At most 2 after the scope/target decision |
 | Final acceptance batch | 0 | 1 |
 

@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Bounded HTML performance diagnosis](records/html-performance-diagnosis.md)
 - [HTML performance recovery plan](records/html-performance-plan.md)
 - [Direct construction of prepared navigation](records/html-direct-navigation-build.md)
 - [Larger public extraction workloads](records/html-extraction-scale.md)

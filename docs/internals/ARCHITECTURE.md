@@ -3191,3 +3191,12 @@ and schema environments independently of registry closure; immutable capture dat
 is shared across pages, while each page context still gets its own bounded copy.
 State, nested callables and resource handles are rejected recursively, including
 empty capability containers. See the [delivery record](../roadmap/records/crawl-route-captures.md).
+
+## HTML canonical parent remapping
+
+After forest validation and preorder traversal, topology materialisation finds
+each parent on the previous emitted node's ancestor chain. It verifies the original
+ID and depth and emits the parent's canonical output position. Backward output
+parent links bound lookup; inspected ancestors and output copying remain charged.
+This removes the growing ID map without changing recovery or detached-component
+validation. See the [foster budget record](../roadmap/records/html-foster-budget.md).

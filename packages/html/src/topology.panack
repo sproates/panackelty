@@ -246,19 +246,36 @@ pub pure materialise(table: slots.Table, used: Nat, limit: Nat, max_depth: Nat):
   valid <- check_forest(table, used, limit, max_depth)
   ordered <- walk(table, 0, 0, valid, limit, max_depth)
   mut work = ordered.work
-  mut positions: Map[Nat, Nat] = map()
   mut nodes: [Visit] = []
   for node in ordered.nodes {
-    charged <- charge(work, 1 + 12 * (positions.len() + 1) + 2 * (nodes.len() + 1), limit)
+    charged <- charge(work, 1 + 2 * (nodes.len() + 1), limit)
     work = charged
-    parent = match node.parent {
-      None() => None(),
-      Some(id) => {
-        if !positions.has(id) { return Error(slots.Problem.Invalid()) }
-        Some(positions.get(id))
+    mut parent: Option[Nat] = None()
+    Some(original) <- node.parent {
+      if nodes.len() == 0 { return Error(slots.Problem.Invalid()) }
+      mut previous = nodes.len()
+      if previous > 0 { previous -= 1 }
+      // Preorder puts the parent on the previous node's ancestor chain. Each
+      // completed branch is climbed once; no growing original-ID map is needed.
+      while true {
+        observed <- charge(work, 1, limit)
+        work = observed
+        candidate = nodes[previous]
+        if candidate.depth < node.depth {
+          if candidate.id != original || candidate.depth + 1 != node.depth {
+            return Error(slots.Problem.Invalid())
+          }
+          parent = Some(previous)
+          break
+        }
+        previous = match candidate.parent {
+          Some(index) => index,
+          None() => { return Error(slots.Problem.Invalid()) }
+        }
       }
+    } or {
+      if nodes.len() != 0 || node.depth != 0 { return Error(slots.Problem.Invalid()) }
     }
-    positions = positions.put(node.id, nodes.len())
     nodes = nodes.append(Visit(node.id, parent, node.depth))
   }
   Ok(Walk(nodes, work))

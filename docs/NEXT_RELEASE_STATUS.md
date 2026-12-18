@@ -28,7 +28,10 @@ takes effect on validated integration into `next`.
 handlers retain bounded immutable configuration, including generic factory results.
 Delivery takes effect on validated integration into `next`.
 
-Remaining programme work is broader parser conformance, the known large-foster budget issue and
+The [recorded fostered-table budget breach](roadmap/records/html-foster-budget.md)
+is resolved on validated integration without raising limits.
+
+Remaining programme work is broader parser conformance and
 practical/comparative acceptance against Beautiful Soup/Scrapy. Public release
 and website reference publication remain outstanding. The [milestone register](roadmap/records/html-crawl-milestones.md)
 is the current detailed status; historical percentages are not current estimates.

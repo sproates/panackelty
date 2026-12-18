@@ -1,3 +1,5 @@
+RM#191 / GI#789: [the recorded fostered-table budget breach](docs/roadmap/records/html-foster-budget.md) is resolved on validated integration. Preorder ancestor lookup removes an unnecessary growing map; the 512-row fixture fits the unchanged allowance, with full-tree and exact-limit regressions. Broader conformance and comparative acceptance remain open.
+
 RM#191 / GI#789: [direct route captures](docs/roadmap/records/crawl-route-captures.md) let registered handlers retain bounded immutable configuration, including generic factory results. Delivery takes effect on validated integration into `next`. Practical/comparative acceptance remains open.
 
 RM#191 / GI#789: [explicit origin scope](docs/roadmap/records/crawl-scope-policy.md) adds multi-origin allowlists, destination-specific site policies and bounded in-scope redirects. Independent review findings are addressed and focused validation passed. Delivery takes effect on validated integration into `next`. Direct route captures and practical/comparative acceptance remain ahead.

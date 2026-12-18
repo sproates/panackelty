@@ -1,5 +1,11 @@
 # Specification coverage
 
+The fostered-table profile now enforces the unchanged 16,777,216-unit allowance
+at 512 rows, complete-tree parity, exact-budget success and one-short failure.
+Topology tests independently account for eight ancestor inspections and 48 output
+copy units in the six-node remapping sample, alongside malformed/detached forest
+and reordered-ID checks.
+
 Registered route capture tests cover records/arrays, escaped generic factories,
 named-handler coexistence, concurrent dispatch, cancellation, State and nested
 callable rejection, shared byte limits and partial-copy rollback. A native probe

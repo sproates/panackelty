@@ -623,3 +623,12 @@ within the focused HTML cycle; do not run it a second time alongside that cycle.
 Unicode boundaries, exact limits and complete dynamic-ID extraction. The document
 launcher owns this suite too. Identifier assembly is bounded O(B log B), with
 small-cap rejection independent of the unprocessed input suffix.
+
+### Fostered-table materialisation budget
+
+Canonical parent remapping follows the previous output node's ancestor chain
+in validated preorder, avoiding a growing original-ID map. Forest validation and
+output-copy charges remain intact. The recorded 512-row foster fixture now uses
+13,511,606 work units, within its unchanged 16,777,216 allowance. This closes that
+specific breach without claiming generally linear parsing. See the
+[bounded fix](../../../docs/roadmap/records/html-foster-budget.md).

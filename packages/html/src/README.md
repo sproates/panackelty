@@ -632,3 +632,8 @@ output-copy charges remain intact. The recorded 512-row foster fixture now uses
 13,511,606 work units, within its unchanged 16,777,216 allowance. This closes that
 specific breach without claiming generally linear parsing. See the
 [bounded fix](../../../docs/roadmap/records/html-foster-budget.md).
+
+Stray `</image>` and `</plaintext>` use ordinary in-body end-tag recovery; their
+special start-tag behaviour does not apply to closing tags. The pinned document
+corpus now selects 109 trees with three explicitly historical instruction
+exclusions. See the [conformance audit](../../../docs/roadmap/records/html-tree-conformance.md).

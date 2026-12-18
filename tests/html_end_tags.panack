@@ -151,7 +151,7 @@ pure eof_matrix(): Bool {
 }
 
 pure ordinary_end_matrix(): Bool {
-  for name in ["span", "head", "title", "textarea", "style", "xmp", "script"] {
+  for name in ["span", "head", "title", "textarea", "style", "xmp", "script", "image", "plaintext"] {
     if !checked("<p>x</${name}>y", "|     <p>\n|       \"xy\"\n",
       [html.comments.Code.UnexpectedEndTag()], [4]) { return false }
   }
@@ -162,7 +162,7 @@ pure ordinary_end_matrix(): Bool {
   }
   for before in ["<!doctype html>", "<!doctype html><html>",
     "<!doctype html><head>", "<!doctype html><head></head>"] {
-    for name in ["span", "textarea"] {
+    for name in ["span", "textarea", "image", "plaintext"] {
       if !structure.early_end(before, name) { return false }
     }
   }

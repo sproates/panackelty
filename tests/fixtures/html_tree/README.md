@@ -6,59 +6,40 @@ the parent of the commit moving tree-construction tests to WPT. SHA-256:
 `8438d7948b366c77821cff1fc71826a8090759a78ac8a691a5c82a51fc7e5d57`.
 The upstream MIT licence is retained in `LICENSE`.
 
-The adapter selects the first ten cases, cases 22–26, 29, 32, 52–55, 57–61,
-63–76, 81, 82, 95–98 and 104, plus table cases 20, 21, 87, 94 and 106–109 of 112, covering
-implied document structure, omitted paragraph ends, void-element siblings and
-EOF with ordinary/formatting elements still open, stray paragraph ends and nested
-list-item scope, consecutive heading recovery and formatting-end recovery.
-Cases 53 and 58 add removal of a pending formatting entry after paragraph closure
-and an absent formatting end preserving live text. Adoption adds nineteen cases
-for moved blocks, nested anchors, ordinary intervening nodes, repeated repair
-and the expanded formatting family. Six more cases add button adoption, ordinary
-end barriers and marquee/anchor isolation. Eight table cases add omitted rows,
-cells and column groups, repeated groups, formatting isolation and heading scope.
-Foster recovery adds cases 31, 33, 56, 78–80, 91 and 102 for misplaced text,
-formatting, nested anchors and adoption through table contexts. Select recovery
-adds cases 30, 35 and 100, covering nested select starts, pending formatting and
-options outside selects. Their complete trees agree with the current body-based
-select rules despite the historical diagnostic wording. The remaining 46
-cases are excluded, not conformance passes. These selected tree expectations do
-not involve processing instructions or other subsequently changed semantics.
-The historical upstream diagnostic vocabulary is not asserted by this adapter;
-focused document tests assert the current diagnostic contract separately.
+The adapter selects 109 of the 112 complete document trees. Cases 40, 44 and 47
+remain explicitly excluded because this historical corpus treats `<?`,
+`<?COMMENT?>` and `<?COM--MENT?>` as comments. The adopted current processing-
+instruction rules discard the incomplete first token and retain the latter two
+as inert processing-instruction nodes. These are versioned expectation differences,
+not unimplemented recovery. The separately pinned `processing-instructions.dat`
+corpus checks all 124 current trees; the historical expectations are not rewritten.
 
-The adapter compares complete trees by traversing parent links, retaining sibling
-order and text. It does not assume arena creation order equals document order.
-The selected attribute case has one attribute per element; ordering in this helper is not a
-claim about the upstream serializer's sorting convention. The launcher verifies
-the pinned file hash before source and saved-bytecode runs. Its negative control
-adds a node to one expected tree and must fail exactly one comparison.
+The 18 December [conformance audit](../../../docs/roadmap/records/html-tree-conformance.md)
+examined every formerly excluded case:
+
+| Cases | Classification |
+| --- | --- |
+| 28 | Abrupt comment closing; already supported |
+| 36–39 | Tag-open/end-tag-open recovery; already supported |
+| 41–43, 45–46, 48–49 | Malformed instruction/comment fallback; already supported |
+| 50–51 | Style/script termination and EOF; already supported |
+| 62 | Empty document; already supported |
+| 105, 112 | Frameset trees; already supported |
+| 110–111 | Stray-end sweeps; fixed `image` and `plaintext` end recovery |
+| 40, 44, 47 | Historical processing-instruction expectations; excluded as above |
+
+The launcher verifies the pinned file hash before source and saved-bytecode runs.
+Complete trees retain sibling order and text; parent links determine traversal,
+not arena creation order. A deliberately added node must fail exactly one oracle
+comparison. Historical diagnostic wording is not asserted: focused parser tests
+check the current diagnostic contract separately. Selected attribute cases do not
+establish general upstream attribute-serialization conformance.
 
 `html_structure.panack` additionally checks all node fields in a hand-written
 snapshot, mutation sensitivity, generated sibling trees with multibyte text,
-independently calculated node/output/input/depth limits, and every closing-tag
-prefix in title, textarea, style, xmp and script contexts. These are bounded
-acceptance tests for the implemented subset, not full HTML conformance.
-
-Additional local matrices cover list/attribute and late-head/trailing-body tree
-interactions; numeric Unicode and legacy-reference contextual boundaries; NUL
-recovery, exact diagnostic spans and unsupported input locations under both
-policies/caps; generated nested trees; and numeric scanner work limits derived
-from its documented entry/digit/output charges. The adapter preserves input line
-breaks when reading fixtures, including future multiline selections.
-
-Body-element recovery additionally selects cases 34 and 103 for list-parent text
-and nested body elements: 68 selected, 44 excluded. The pinned bytes are unchanged.
-
-Generic-element recovery adds cases 77 and 83 for an unknown name with a long
-attribute and the ordinary obsolete spacer name: 70 selected, 42 excluded.
-
-Head/document recovery adds cases 11–19, 27, 84–86, 89, 90, 92, 93, 99 and 101
-for early ends, head metadata and image recovery: 89 selected, 23 excluded. The
-fixture bytes and historical diagnostic exclusions remain unchanged.
-
-Wrapper-attribute recovery adds case 88 for repeated body starts and body metadata:
-90 selected, 22 excluded. No pinned fixture bytes or tree expectations change.
+independently calculated node/output/input/depth limits, and closing-tag prefixes
+in text modes. These are bounded acceptance tests, not general HTML conformance.
+The adapter preserves input line breaks, including multiline cases.
 
 `noscript01.dat` is also unmodified from revision `9329e64694e7835d0dcff9811e22856ef6ad16f9`.
 [Upstream source](https://github.com/html5lib/html5lib-tests/blob/9329e64694e7835d0dcff9811e22856ef6ad16f9/tree-construction/noscript01.dat).

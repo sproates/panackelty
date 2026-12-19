@@ -1,7 +1,7 @@
 # Install and run applications
 
-An application author publishes an archive containing their program and its
-manifest. Install it once, then run its named tools through `panack` from any
+An application author supplies their program and manifest as an archive, Git
+repository or local directory. Install it once, then run its named tools through `panack` from any
 directory. You don't need to write a manifest, find the installed source files
 or add another executable to PATH.
 
@@ -20,6 +20,20 @@ The URL and tool name above are illustrative. A downloaded archive works too:
 panack install ./my-tools.tar.gz --offline
 panack my-tool input.txt
 ```
+
+You can also install from a project directory or an HTTPS Git repository:
+
+```sh
+panack install --path ./my-tools --offline
+panack install --git https://example.com/my-tools.git --ref v1.0.0
+panack install --git https://example.com/tools.git --ref main --subdir apps/my-tools
+```
+
+These forms take a private copy of the selected project files. Editing the original
+working directory or moving a Git branch doesn't change the installed tool.
+Git records the resolved full commit as well as the requested ref. Git URLs must
+use HTTPS without embedded credentials; acquisition uses the existing isolated
+Git transport. Choose a publisher you trust.
 
 Installation reads the publisher's manifest and dependency lock, restores the
 locked dependencies, and compiles every declared command before making any of
@@ -63,7 +77,12 @@ panack update my-tool
 panack update my-tool --source ./my-tools-2.tar.gz --offline
 ```
 
-The first form rereads the recorded archive location. For a publisher's new URL
+The first form rereads the recorded source: an archive location, the selected
+files in a directory, or the latest commit of the recorded Git ref. For Git,
+`panack update my-tool --ref v2.0.0` selects another ref explicitly.
+`--source` applies only to archive installations; updates cannot change source kind.
+
+For archive installations with a publisher's new URL
 or a moved local archive, use `--source`. Add `--sha256 DIGEST` to constrain the
 new archive bytes. An update must retain the installed package identity, but may
 add or remove commands. All new commands are compiled and checked for collisions
@@ -76,7 +95,13 @@ Offline local-archive updates work when their pinned dependencies are available.
 Offline HTTPS root acquisition is not implemented; it fails without replacement.
 An immutable URL does not discover a newer release automatically.
 
-`panack info my-tool` includes the source and archive digest. Installation and
+Offline Git updates without `--ref` retain the recorded full commit. An offline
+Git install, or an update supplying `--ref`, requires a full commit already
+retained for the same URL and subdirectory. Branches and tags are never resolved
+from stale offline data. Cleanup can remove that retained source; offline Git
+reuse is not a permanent repository mirror.
+
+`panack info my-tool` includes source kind, source digest and Git provenance. Installation and
 invocation never implicitly update an application. Repair and rollback remain
 later work.
 
@@ -156,18 +181,37 @@ they don't create or update the lock. Local dependencies must fit inside the
 published archive. Never include `.panack_modules`. Applications declaring
 commands cannot themselves be imported as library dependencies.
 
-Create a portable tar.gz archive with the manifest at its root. From the
-application directory, for the dependency-free example above:
+From the application directory, inspect the selected files and build an archive:
 
 ```sh
-COPYFILE_DISABLE=1 tar --format ustar -czf ../my-tools.tar.gz panack.json src
+panack pack --list
+panack pack --output ../my-tools.tar.gz
 panack install ../my-tools.tar.gz --offline
 panack my-tool
 ```
 
-Include the lock, vendored dependencies and assets when present. Archives reject
-unsafe paths, links, special files and colliding names. A public `panack pack`
-command and installation directly from Git or a working directory are later work.
+Packing includes `panack.json`, `panack.lock.json` when present, and the declared
+source directory. Add assets and vendored local dependencies with the optional
+manifest field `"files": ["assets", "vendor"]`. These are project-relative paths,
+not globs. The same selection applies to directory and Git installation. Unselected
+files aren't copied. Selected directories exclude Git metadata, `.panack*` managed
+records and `.DS_Store`; the output archive and its checksum are excluded too.
+
+`pack --list` lists the inventory. `pack --output` additionally verifies the
+existing lock and dependency cache, compiles every declared command, and checks
+the archive by extracting it again. It never downloads dependencies or rewrites
+the lock. Restore dependencies before packing if their cache is missing.
+Local dependencies must be wholly included through `files`.
+
+Packing writes `my-tools.tar.gz` and `my-tools.tar.gz.sha256`. Existing outputs
+are refused. The two outputs aren't an atomic pair: if publication is interrupted,
+inspect and remove incomplete outputs before retrying. Share the archive and its
+checksum through your normal release hosting; packing doesn't upload them.
+
+Selected trees are limited to 16,384 entries and 256 MiB. Unsafe paths, links,
+special files and case-colliding names are rejected. Portable ustar path-length
+limits also apply to packed archives. Packing checks for source changes; keep the
+project unchanged until it finishes.
 
 Applications receive `PANACKELTY_APPLICATION_ROOT`, the retained archive root,
 so they can locate bundled assets without changing the caller's directory. Treat

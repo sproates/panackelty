@@ -1,4 +1,4 @@
-RM#163: the installer/toolchain stack is integrated through [PR #923](https://github.com/sproates/panackelty/pull/923), with hosted Ubuntu/macOS checks passed. The [runtime acquisition and release discovery batch](docs/internals/RUNTIME_ACQUISITION_DISCOVERY.md) adds application-driven exact-runtime preparation and explicit stable/alpha discovery and updates. Focused local checks and independent review pass with findings addressed; delivery takes effect on the validated merge of [PR #924](https://github.com/sproates/panackelty/pull/924). Project creation, application publishing and the remaining lifecycle/release gates remain in the [programme record](docs/roadmap/records/install-and-run-usability.md). Website guidance remains gated on alpha.17 release.
+RM#163: runtime acquisition and release discovery are integrated through [PR #924](https://github.com/sproates/panackelty/pull/924), with hosted checks passed. The current [application publishing batch](docs/internals/APPLICATION_PUBLISHING.md) adds pack, directory snapshots and Git installation/update. Delivery takes effect on validated integration. Project creation and the remaining lifecycle/release gates remain in the [programme record](docs/roadmap/records/install-and-run-usability.md). Website guidance remains gated on alpha.17 release.
 
 RM#191 / GI#789: **first-version parser/crawler implementation and functional acceptance are complete**, accepted by the owner on 18 December 2026. The [acceptance decision](docs/roadmap/records/html-functional-completion.md#first-version-acceptance) retains the supported contract and known performance limits. The Beautiful Soup target remains unmet; further optimisation is deferred. **High-quality repository and website documentation remains to be delivered**, following the [stdlib/HTTP quality bar and audited plan](docs/roadmap/records/html-crawl-documentation.md). Documentation, release allocation, installed-consumer release acceptance and publication remain tracked under the open programme issue. No release or website publication is authorised.
 
@@ -1043,15 +1043,17 @@ package build/bootstrap. The [application batch](docs/internals/APPLICATION_INST
 adds local/HTTPS archive installation and named dispatch, with focused acceptance
 and review complete pending integration. The [lifecycle batch](docs/internals/APPLICATION_LIFECYCLE.md)
 adds explicit archive updates, supervised use leases and resumable cleanup.
-Repair/rollback, uncertain-lease recovery, additional root
-sources, project creation and built-in tools remain;
+The current [publishing batch](docs/internals/APPLICATION_PUBLISHING.md) adds pack
+and directory/Git root sources. Repair/rollback, uncertain-lease recovery,
+project creation and built-in tools remain;
 signing/notarisation and clean-Mac installer acceptance are also open.
 The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines installation and default-version upgrades. The
 [exact-version batch](docs/internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
 install/use/local-list with provenance receipts and offline verification,
 pending integration. [Exact updates and rollback](docs/internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
-preserve current application pins and selection history. Discovery remains open.
+preserve current application pins and selection history. Release discovery and
+application runtime acquisition are integrated through PR #924.
 The combined [protected-entry implementation](docs/internals/PROTECTED_ENTRY_COORDINATOR.md)
 adds installer/public-launcher integration, protocol-2 migration and exact journal
 recovery, plus reference-aware runtime uninstall/cleanup and tombstone reinstallation.

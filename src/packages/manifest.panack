@@ -2,7 +2,7 @@
 // remains frozen in the compiler input until a separately reviewed bootstrap
 // cleanup; package commands and their tests use this module exclusively.
 pub import project/src/project_model/package_manifest::{PackageManifestError, PackageManifestExport}
-import project/src/packages/application_metadata::{application_commands, application_description}
+import project/src/packages/application_metadata::{application_commands, application_description, application_files}
 import project/src/packages/lock::{normalize_dependency_path}
 import project/src/project_model/package_manifest::{ManifestJsonValue, ParsedManifestField,
   parse_manifest_json, manifest_json_object_field, manifest_json_string_field,
@@ -29,7 +29,8 @@ pub record PackageManifest {
   exports: [PackageManifestExport],
   dependencies: [PackageManifestDependency],
   commands: [PackageManifestExport],
-  description: Str
+  description: Str,
+  files: [Str]
 }
 
 pure manifest_error(message: Str, offset: Nat): PackageManifestError { PackageManifestError(message, offset) }
@@ -208,7 +209,7 @@ pub pure parse_package_manifest(data: Bytes, supported_toolchain: Str): Result[P
   match parse_manifest_json(data) {
     Error(error) => Error(error),
     Ok(root) => match manifest_object_unknown_field(root,
-      ["schema", "package", "version", "language", "toolchain", "source", "entry", "exports", "dependencies", "commands", "description"]) {
+      ["schema", "package", "version", "language", "toolchain", "source", "entry", "exports", "dependencies", "commands", "description", "files"]) {
       Some(error) => Error(error),
       None() => {
         schema_field: Option[ParsedManifestField] = manifest_json_object_field(root, "schema")
@@ -305,9 +306,13 @@ pub pure parse_package_manifest(data: Bytes, supported_toolchain: Str): Result[P
           Ok(value) => value,
           Error(error) => { if failure == None() { failure = Some(error) }; "" }
         }
+        files = match application_files(root) {
+          Ok(values) => values,
+          Error(error) => { if failure == None() { failure = Some(error) }; [] }
+        }
         match failure {
           Some(error) => Error(error),
-          None() => Ok(PackageManifest(package, version, language, toolchain, source, entry, exports, dependencies, commands, description))
+          None() => Ok(PackageManifest(package, version, language, toolchain, source, entry, exports, dependencies, commands, description, files))
         }
       }
     }

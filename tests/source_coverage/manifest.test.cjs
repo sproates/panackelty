@@ -67,6 +67,7 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'src/packages/application_metadata.panack',
     'src/packages/applications.panack',
     'src/packages/toolchain_versions.panack',
+    'src/packages/application_sources.panack',
   ]);
 });
 

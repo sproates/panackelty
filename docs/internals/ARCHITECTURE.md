@@ -3238,3 +3238,12 @@ ID and depth and emits the parent's canonical output position. Backward output
 parent links bound lookup; inspected ancestors and output copying remain charged.
 This removes the growing ID map without changing recovery or detached-component
 validation. See the [foster budget record](../roadmap/records/html-foster-budget.md).
+
+## Application source publishing
+
+`src/packages/application_sources.panack` owns the selected inventory, bounded
+immutable snapshots, publisher lock verification and isolated Git acquisition.
+The application driver orchestrates commands, portable tar creation and registry
+publication using those policies. Archive, directory and Git sources share the
+existing runtime preparation, compilation and generation lifecycle. See the
+[contract and acceptance record](APPLICATION_PUBLISHING.md).

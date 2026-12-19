@@ -1,11 +1,16 @@
 # Next release status
 
+**Application publishing and source installation, 19 December 2026:** the current
+[batch](internals/APPLICATION_PUBLISHING.md) adds `pack`, explicit asset selection,
+immutable directory/Git installs, source-aware updates and offline Git commit reuse.
+Delivery takes effect on validated integration; no release or website is published.
+
 **Runtime acquisition and release discovery, 19 December 2026:** the current
 [batch](internals/RUNTIME_ACQUISITION_DISCOVERY.md) adds automatic exact-runtime
 preparation for applications, available-release listing and stable/alpha channel
 updates. It preserves application pins and default selection, and refuses missing
 offline runtime inputs. Focused local validation and independent review are complete, with both findings
-addressed. Delivery takes effect on the validated merge of [PR #924](https://github.com/sproates/panackelty/pull/924).
+addressed. Integrated into `next` through [PR #924](https://github.com/sproates/panackelty/pull/924), with hosted checks passed.
 The installer/toolchain stack, PRs #915–#921 and #923, is merged into `next`.
 Published-version interoperability and macOS release acceptance remain open.
 

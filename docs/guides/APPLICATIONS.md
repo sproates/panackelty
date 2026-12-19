@@ -138,6 +138,9 @@ rejected; use `update` to select different archive bytes deliberately.
 
 ## Publish your application
 
+Use [project creation](PROJECTS.md) to generate a working application with its
+manifest and lock, or supply your own structure as described below.
+
 The archive root must contain `panack.json`. A minimal application looks like:
 
 ```text

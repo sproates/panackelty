@@ -1,0 +1,159 @@
+// New projects are prepared privately, including their publisher-owned lock,
+// before exclusive directory publication. No user metadata is edited in place.
+pub import project/src/packages/diagnostic::{PackageProblem}
+import project/src/packages/diagnostic::{package_problem}
+import project/src/project_model/package_manifest::{manifest_package_name, manifest_semver}
+import project/src/packages/application_metadata::{application_command_name}
+import project/src/packages/project_graph::{read_manifest_project}
+import project/src/packages/acquisition::{AcquisitionOptions}
+import project/src/packages/local_lock::{current_local_lock, write_local_lock}
+import project/src/packages/tree_digest::{tree_inventory, hash_tree}
+import stdlib/compiler_paths as paths
+import stdlib/path as path
+import stdlib/filesystem as files
+import stdlib/filesystem/confined as confined
+import stdlib/filesystem_stage as staging
+import stdlib/bounded_filesystem as bounded
+import stdlib/environment as environment
+
+pure problem(message: Str): PackageProblem { package_problem("PROJECT_INIT", message) }
+pure location(text: Str): Path { path.from_text(text).value_or(path.current()) }
+
+pure command_name(leaf: Str): Str {
+  mut result = ""
+  for index in 0..leaf.len() {
+    part = leaf[index]
+    result = result + if part == "_" { "-" } else { part }
+  }
+  result
+}
+
+write_text(handle: Nat, name: Str, text: Str): Result[Unit, PackageProblem] {
+  staging.write(handle, location(name), text.encode_utf8(), 0) or error { return Error(problem(error.code)) }
+  Ok(())
+}
+
+copy_http(root: Str, handle: Nat): Result[Unit, PackageProblem] {
+  before <- hash_tree(root)
+  entries <- tree_inventory(root)
+  staging.directory(handle, location("vendor")) or error { return Error(problem(error.code)) }
+  staging.directory(handle, location("vendor/http")) or error { return Error(problem(error.code)) }
+  for entry in entries {
+    target = location("vendor/http/" + entry.path)
+    if entry.directory {
+      staging.directory(handle, target) or error { return Error(problem(error.code)) }
+    } else {
+      mut offset: Nat = 0
+      while true {
+        bytes <- bounded.read_chunk(location(root + "/" + entry.path), offset, 65536) or error { return Error(problem(error.code)) }
+        if offset + bytes.length() > entry.size { return Error(problem("Bundled HTTP package changed while copying.")) }
+        if bytes.length() > 0 || offset == 0 {
+          staging.write(handle, target, bytes, offset) or error { return Error(problem(error.code)) }
+        }
+        offset += bytes.length()
+        if bytes.length() == 0 { break }
+      }
+      if offset != entry.size { return Error(problem("Bundled HTTP package changed while copying.")) }
+    }
+  }
+  prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
+  text <- prepared.to_text() or error { return Error(problem("Invalid project staging path.")) }
+  copied <- hash_tree(text + "/vendor/http")
+  after <- hash_tree(root)
+  if copied != before || after != before { return Error(problem("Bundled HTTP package changed while copying.")) }
+  Ok(())
+}
+
+pure starter(http: Bool): Str {
+  if !http { return "main(): Void { print(\"Hello from Panackelty!\") }\n" }
+  "import http/server as http\nimport stdlib/host/async as host\n\nasync main(): Unit {\n  arguments = await host.arguments()\n  port = (arguments.first() ?? \"8082\").parse_nat()\n  server = http.create_bound_server(\"127.0.0.1\", port)\n  server.get(\"/status\", async (request, response): Result[Unit,Str] => {\n    response.send(\"Hello from Panackelty!\")\n    Ok(())\n  })\n  await server.listen() or problem {\n    reported = await host.stderr(problem.message)\n    await host.exit(1)\n  }\n  ()\n}\n"
+}
+
+prepare(handle: Nat, package: Str, command: Str, http: Bool, bundle: Str): Result[Unit, PackageProblem] {
+  version = environment.get("PANACKELTY_VERSION").value_or("")
+  if !manifest_semver(version) { return Error(problem("Cannot determine this toolchain's exact version.")) }
+  staging.directory(handle, location("src")) or error { return Error(problem(error.code)) }
+  manifest = "{\"schema\":1,\"package\":\"" + package + "\",\"version\":\"0.1.0\",\"language\":\"modules-v1\",\"toolchain\":\"" + version + "\",\"source\":\"src\",\"entry\":\"main.panack\",\"exports\":{},\"dependencies\":" + if http { "{\"http\":{\"path\":\"vendor/http\"}}" } else { "{}" } + ",\"commands\":{\"" + command + "\":\"main.panack\"},\"files\":" + if http { "[\"vendor\"]" } else { "[]" } + "}\n"
+  write_text(handle, "panack.json", manifest) or return
+  write_text(handle, "src/main.panack", starter(http)) or return
+  if http { copy_http(bundle, handle) or return }
+  prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
+  root <- prepared.to_text() or error { return Error(problem("Invalid project staging path.")) }
+  graph <- read_manifest_project(root + "/panack.json", AcquisitionOptions(root, false, None(), true, false, [], Some(root)))
+  lock <- current_local_lock(graph)
+  write_local_lock(root, lock) or return
+  Ok(())
+}
+
+reject_current_directory(destination: Str): Result[Unit, PackageProblem] {
+  target <- confined.root_identity(location(destination)) or error { return Error(problem(error.render())) }
+  current <- confined.root_identity(location(paths.resolve("."))) or error { return Error(problem(error.render())) }
+  if target == current { return Error(problem("Run init from the parent directory and name the destination; initialising the current directory is not supported.")) }
+  Ok(())
+}
+
+pub initialise_project(arguments: [Str]): Result[Unit, PackageProblem] {
+  if arguments.len() == 2 && arguments[1] == "--help" {
+    print("Usage: panack init DIRECTORY [--name PACKAGE] [--http]\nCreates a runnable application and lock without network access.\n--http includes the bundled HTTP package and a /status service.\nRun from outside the destination, which must be absent or empty; its parent must exist.")
+    return Ok(())
+  }
+  if arguments.len() < 2 || arguments[1] == "" || arguments[1].starts_with_at("-", 0) {
+    return Error(problem("Use panack init DIRECTORY [--name PACKAGE] [--http]."))
+  }
+  destination = paths.resolve(arguments[1])
+  if destination == paths.resolve(".") {
+    return Error(problem("Run init from the parent directory and name the destination; initialising the current directory is not supported."))
+  }
+  parent = paths.parent(destination)
+  leaf = destination.slice(parent.len() + if parent == "/" { 0 } else { 1 }, destination.len())
+  command = command_name(leaf)
+  if !application_command_name(command) { return Error(problem("Directory name must form a non-reserved tool name: lowercase letters, digits or hyphens, starting with a letter (underscores become hyphens).")) }
+  mut identifier = ""
+  for index in 0..command.len() { identifier = identifier + if command[index] == "-" { "_" } else { command[index] } }
+  mut package = "app." + identifier
+  mut http = false
+  mut named = false
+  mut index: Nat = 2
+  while index < arguments.len() {
+    argument = arguments[index]
+    if argument == "--http" && !http { http = true }
+    else if argument == "--name" && !named && index + 1 < arguments.len() {
+      index += 1
+      package = arguments[index]
+      named = true
+    } else { return Error(problem("Unknown, repeated or incomplete init option: " + argument)) }
+    index += 1
+  }
+  if !manifest_package_name(package) { return Error(problem("Invalid package name; use dotted identifiers such as example.my_tool.")) }
+  // Inspect the parent entry instead of treating every metadata error as absence.
+  children <- files.list_directory(location(parent)) or error { return Error(problem(error.render())) }
+  mut exists = false
+  for child in children {
+    name <- child.to_text() or error { return Error(problem("Parent directory contains a non-UTF-8 name.")) }
+    if name == leaf { exists = true }
+  }
+  if exists {
+    metadata <- files.metadata(location(destination)) or error { return Error(problem(error.render())) }
+    if metadata.kind != files.FileKind.Directory() { return Error(problem("Destination must be a real empty directory, not a file or link.")) }
+    reject_current_directory(destination) or return
+    contents <- files.list_directory(location(destination)) or error { return Error(problem(error.render())) }
+    if contents.len() != 0 { return Error(problem("Destination is not empty; nothing changed.")) }
+  }
+  handle <- staging.begin(location(parent)) or error { return Error(problem(error.code)) }
+  prepared = prepare(handle, package, command, http, environment.get("PANACKELTY_BUNDLED_HTTP").value_or(""))
+  Error(error) <- prepared { discarded = staging.close(handle); return Error(error) }
+  if exists {
+    // rmdir refuses a newly populated directory. Publication never replaces a
+    // destination created by another process after this empty-directory removal.
+    checked = reject_current_directory(destination)
+    Error(error) <- checked { discarded = staging.close(handle); return Error(error) }
+    removed = files.remove_directory(location(destination))
+    Error(error) <- removed { discarded = staging.close(handle); return Error(problem(error.render())) }
+  }
+  result = staging.publish(handle, location(leaf), false)
+  Error(error) <- result { discarded = staging.close(handle); return Error(problem(error.code)) }
+  print("Created " + package + " in " + destination)
+  print("Next: change to this directory and run panack run.")
+  if http { print("Open http://127.0.0.1:8082/status after starting the service.") }
+  Ok(())
+}

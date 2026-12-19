@@ -30,6 +30,10 @@ case_name=protected-public-paths-and-source-independence
 "$prefix/releases/$first/bin/panack" --version > "$work/out"; contains "$work/out" 8.0.0
 "$prefix/current/bin/panack-http-server" --help > "$work/out"; contains "$work/out" 'Usage: panack-http-server'
 "$prefix/releases/$first/bin/panack-http-server" --help > "$work/out"; contains "$work/out" 'Usage: panack-http-server'
+"$panack" http-server --version > "$work/out"; contains "$work/out" "panackelty-http-server 1"
+"$panack" info http-server > "$work/out"; contains "$work/out" "Owner: Panackelty distribution"
+"$panack" init "$work/managed-tool" > "$work/out"
+(cd "$work/managed-tool"; "$panack" run) > "$work/out"; contains "$work/out" "Hello from Panackelty!"
 "$root/bin/panack" --version > "$work/out"; contains "$work/out" "$(cat VERSION)"
 printf 'main(): Void { print("source checkout") }\n' > "$work/direct.panack"
 "$root/bin/panack" "$work/direct.panack" > "$work/out"; contains "$work/out" 'source checkout'

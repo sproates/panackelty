@@ -1,5 +1,10 @@
 # Specification coverage
 
+Project creation adds five end-to-end groups, repeated through a relocated
+installation, plus protected-runtime creation and bundled-command checks.
+`project_init.panack` is explicitly unmeasured in the source coverage corpus;
+functional evidence is recorded in [project creation](../docs/internals/PROJECT_CREATION.md).
+
 Application publishing coverage adds six source/pack/Git integration groups,
 relocated installed publishing and directory installation, and manifest file-list
 validation. `application_sources.panack` is explicitly unmeasured in the bounded

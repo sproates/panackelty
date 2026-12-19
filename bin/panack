@@ -27,7 +27,7 @@ if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v10.
   # compilation remains independent of the user's selected distribution.
   if [ -d "${HOME:-}/.local/opt/panackelty-installer/bootstrap-v3" ]; then
     case "${1:-}" in
-      pack|check|compile|run|explain|deps|disasm|coverage-run|coverage-session|coverage-report|coverage-aggregate|inventory|inventory-check|locate|--*|*/*|*.panack|*.bc|'') ;;
+      init|pack|check|compile|run|explain|deps|disasm|coverage-run|coverage-session|coverage-report|coverage-aggregate|inventory|inventory-check|locate|--*|*/*|*.panack|*.bc|'') ;;
       *) exec "$HOME/.local/opt/panackelty-installer/bootstrap-v3/dispatcher" "$@" ;;
     esac
   fi
@@ -70,6 +70,8 @@ export PANACKELTY_STDLIB_PATH
 PANACKELTY_COMPILER_PATH=$compiler
 PANACKELTY_VM_PATH=$vm
 export PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH
+PANACKELTY_BUNDLED_HTTP=$source_root/packages/http
+export PANACKELTY_BUNDLED_HTTP
 
 # Typed listings use the native verifier and never execute the input.
 if [ "${1-}" = disasm ]; then
@@ -152,9 +154,44 @@ if [ "${1-}" = explain ]; then
   fi
 fi
 
+# Bundled commands belong to the selected distribution. Managed entry already
+# pins that runtime before this body is loaded; no application registry mutation.
+case "${1-}:${2-}" in
+  info:http-server)
+    [ "$#" = 2 ] || { echo 'usage: panack info http-server' >&2; exit 2; }
+    printf '%s\n' 'http-server: serve a local directory over HTTP' "Toolchain: $release_version" 'Owner: Panackelty distribution' 'Run: panack http-server --root .' 'Updates follow panack toolchain update; user applications cannot replace this command.'
+    exit 0 ;;
+  update:http-server|uninstall:http-server|rollback:http-server|repair:http-server)
+    echo 'panack: http-server belongs to the Panackelty distribution; use toolchain management to update or restore its runtime.' >&2
+    exit 1 ;;
+esac
+case "${1-}" in
+  http-server|--bundled-http)
+    shift
+    if [ -f "$source_root/bootstrap/compiler-v10.bc" ]; then bundled_http=$source_root/build/tools/http-server.bc
+    else bundled_http=$source_root/share/panackelty/http-server-v1.bc; fi
+    [ -f "$bundled_http" ] || { echo 'panack: bundled HTTP tool is missing; build the HTTP tool or reinstall this runtime.' >&2; exit 1; }
+    exec "$vm" run "$bundled_http" "$@" ;;
+  init)
+    require_package_tool
+    exec "$vm" run "$package_tool" "$@" ;;
+  list)
+    [ "$#" = 1 ] || { echo 'panack: list takes no arguments' >&2; exit 2; }
+    printf '%s\n' 'http-server  Serve a local directory (bundled with Panackelty)'
+    ;;
+esac
+
+# Only the current directory is implicit. Explicit source/bytecode invocation
+# and --project remain unchanged, and application arguments follow --.
+if [ "${1-}" = run ]; then
+  if [ "$#" = 1 ]; then set -- run --project ./panack.json
+  elif [ "${2-}" = -- ]; then shift 2; set -- run --project ./panack.json "$@"; fi
+fi
+
 case "${1-}" in
   --help|"")
     "$vm" run "$compiler" "$@" || exit $?
+    printf '\n%s\n' 'Create and run:' '       panack init DIRECTORY [--name PACKAGE] [--http]' '       panack run [-- ARGUMENTS...]' '       panack http-server --root DIRECTORY'
     printf '\n%s\n' 'Package dependencies:' \
       '       panack deps lock --project PATH' \
       '       panack deps update --project PATH [ALIAS...]' \

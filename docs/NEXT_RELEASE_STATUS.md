@@ -1,9 +1,15 @@
 # Next release status
 
+**Project creation and bundled HTTP, 19 December 2026:** the current
+[batch](internals/PROJECT_CREATION.md) adds `init` with an optional HTTP starter,
+prepared manifests/locks, current-directory run and named bundled-server dispatch.
+Delivery takes effect on validated integration. General dependency editing and
+automatic run preparation remain open; no website or release is published.
+
 **Application publishing and source installation, 19 December 2026:** the current
 [batch](internals/APPLICATION_PUBLISHING.md) adds `pack`, explicit asset selection,
 immutable directory/Git installs, source-aware updates and offline Git commit reuse.
-Delivery takes effect on the validated merge of [PR #925](https://github.com/sproates/panackelty/pull/925); no release or website is published.
+Integrated into `next` through [PR #925](https://github.com/sproates/panackelty/pull/925), with hosted Ubuntu/macOS checks passed; no release or website is published.
 
 **Runtime acquisition and release discovery, 19 December 2026:** the current
 [batch](internals/RUNTIME_ACQUISITION_DISCOVERY.md) adds automatic exact-runtime
@@ -63,9 +69,10 @@ at installation. `panack NAME` runs retained bytecode/runtime from the caller's
 directory; list/info/uninstall and atomic multi-command registration are included.
 Focused tests and independent review are complete, with findings addressed;
 integration is complete through PR #923. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
-Git/working-directory root sources, pack, remaining lifecycle work,
-built-in HTTP registration and project
-creation remain open. RM#163 is still in progress; no release is published.
+Git/working-directory root sources and pack are integrated through PR #925.
+Built-in HTTP dispatch and project creation are addressed by the current batch.
+Remaining lifecycle work, general dependency editing and automatic run preparation
+remain open. RM#163 is still in progress; no release is published.
 
 **Installer foundation, 19 December 2026:** automatic Bash/zsh PATH integration,
 verified local-archive installation and the macOS arm64 `.pkg` build/bootstrap
@@ -184,7 +191,7 @@ takes effect on validated integration into `next`.
 
 [Direct route captures](roadmap/records/crawl-route-captures.md) let registered
 handlers retain bounded immutable configuration, including generic factory results.
-Delivery takes effect on the validated merge of [PR #925](https://github.com/sproates/panackelty/pull/925) into `next`.
+Delivery takes effect on validated integration into `next`.
 
 The [recorded fostered-table budget breach](roadmap/records/html-foster-budget.md)
 is resolved on validated integration without raising limits.

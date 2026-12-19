@@ -1034,7 +1034,9 @@ One `panack` command supports the planned independent-application journey.
 The reviewed installer foundation adds automatic PATH setup and the macOS arm64
 package build/bootstrap. The [application batch](docs/internals/APPLICATION_INSTALLATION.md)
 adds local/HTTPS archive installation and named dispatch, with focused acceptance
-and review complete pending integration. Lifecycle management, additional root
+and review complete pending integration. The [lifecycle batch](docs/internals/APPLICATION_LIFECYCLE.md)
+adds explicit archive updates, supervised use leases and resumable cleanup.
+Repair/rollback, uncertain-lease recovery, additional root
 sources, project creation, built-in tools and shared generations remain;
 signing/notarisation and clean-Mac installer acceptance are also open.
 See the record for focused evidence and remaining delivery boundaries.

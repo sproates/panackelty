@@ -9,7 +9,7 @@ import project/src/packages/acquisition::{AcquisitionOptions, verify_cache_state
 import project/src/packages/git_acquisition::{publish_git}
 import project/src/packages/local_lock::{read_local_lock, verify_local_lock, current_local_lock, locks_match}
 import project/src/packages/project_graph::{read_manifest_project, package_project_from_manifest}
-import project/src/packages/tree_digest::{hash_tree, verify_tree_problem}
+import project/src/packages/tree_digest::{hash_tree, verify_tree_problem, print_tree_entry_digests}
 import project/src/packages/application_metadata::{application_reserved_commands}
 import project/src/project_model/resolved_project::{ResolvedProject, ResolvedPackage, serialize_resolved_project}
 import stdlib/path as path
@@ -128,6 +128,7 @@ pub application_operation(arguments: [Str]): Result[Unit, PackageProblem] {
   if arguments.len() == 3 && arguments[0] == "app-prepare" { return application_prepare(paths.resolve(arguments[1]), arguments[2]) }
   if arguments.len() == 2 && arguments[0] == "app-metadata" { return application_metadata(arguments[1]) }
   if arguments.len() == 2 && arguments[0] == "app-hash" { digest <- hash_tree(arguments[1]); print(digest); return Ok(()) }
+  if arguments.len() == 2 && arguments[0] == "app-entry-digests" { return print_tree_entry_digests(arguments[1]) }
   if arguments.len() == 3 && arguments[0] == "app-verify" { return verify_tree_problem(arguments[1], arguments[2]) }
   if arguments.len() == 1 && arguments[0] == "app-reserved" {
     for command in application_reserved_commands() { print(command) }; return Ok(())

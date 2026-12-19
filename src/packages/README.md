@@ -1,5 +1,10 @@
 # Package tool
 
+`application_runner.c` is the native process adapter for installed tools: signal
+forwarding, child wait/reap and observed-exit lease release. It owns no manifest,
+acquisition or compilation policy. The Panack tree scanner emits per-entry
+identities for [resumable cleanup](../../docs/internals/APPLICATION_LIFECYCLE.md).
+
 `application_metadata.panack` validates application command metadata;
 `applications.panack` acquires a root archive, restores the publisher's locked
 graph within its boundary and emits one compiler descriptor per command. The

@@ -72,7 +72,7 @@ COMPILER_INTEGRATION_GROUPS := \
 export PANACK_PROBE_CACHE := $(abspath $(BUILD_DIR))/probes
 export PANACK_PROBE_SEED := $(abspath $(SEED_COMPILER))
 
-all: native package-tool
+all: native package-tool application-runner
 
 .PHONY: compiler compiler-fresh
 CANDIDATE_COMPILER := $(BUILD_DIR)/compiler/candidate.bc
@@ -269,6 +269,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
 	@$(PROFILE) functional/application-install sh tests/application_install.sh
 	@$(PROFILE) functional/application-https sh tests/application_https.sh
+	@$(PROFILE) functional/application-lifecycle sh tests/application_lifecycle.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh
 	@$(MAKE) --no-print-directory identity-root-audit
@@ -551,10 +552,20 @@ PACKAGE_TOOL_SOURCES := $(wildcard src/packages/*.panack src/project_model/*.pan
 
 .PHONY: package-tool package-tool-check
 .PHONY: application-check
-application-check: package-tool
+application-check: package-tool application-runner
 	sh tests/application_install.sh
 	sh tests/application_https.sh
+	sh tests/application_lifecycle.sh
 package-tool: $(PACKAGE_TOOL_ARTIFACT)
+
+.PHONY: application-runner
+application-runner: $(BUILD_DIR)/tools/application-runner
+$(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c
+	@mkdir -p "$(@D)"
+	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
+
+functional-impl: application-runner
+install: application-runner
 
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
 	@mkdir -p "$(@D)"
@@ -588,6 +599,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -d "$(DESTDIR)$(PREFIX)/share/doc/panackelty"
 	install -m 755 bin/panack "$(DESTDIR)$(PREFIX)/bin/panack"
 	install -m 755 scripts/applications.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/applications.sh"
+	install -m 755 $(BUILD_DIR)/tools/application-runner "$(DESTDIR)$(PREFIX)/libexec/panackelty/application-runner"
 	install -m 755 tools/http-server/launch.sh "$(DESTDIR)$(PREFIX)/bin/panack-http-server"
 	install -m 755 panack-vm "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-vm"
 	install -m 755 build/explain/terminal "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-terminal"

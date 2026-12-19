@@ -40,6 +40,17 @@ if "$root/bin/panack" install "$url/downgrade.tar.gz" > "$work/out" 2> "$work/er
 cmp "$registry" "$work/before" || fail 'failed network acquisition changed registry'
 if "$root/bin/panack" install "$url/lib.tar.gz" --sha256 0000000000000000000000000000000000000000000000000000000000000000 > "$work/out" 2> "$work/error"; then fail 'wrong root digest accepted'; fi
 contains "$work/error" 'checksum mismatch'
+printf 'main(): Void { print("updated downloaded tool") }\n' > "$work/app/src/main.panack"
+COPYFILE_DISABLE=1 tar --format ustar -czf "$work/lib.tar.gz" -C "$work/app" .
+"$root/bin/panack" update https-tool > "$work/out" 2> "$work/error"
+contains "$work/error" 'Updated application'
+"$root/bin/panack" https-tool > "$work/out"
+contains "$work/out" 'updated downloaded tool'
+cp "$registry" "$work/before"
+if "$root/bin/panack" update https-tool --offline > "$work/out" 2> "$work/error"; then fail 'unsupported offline root HTTPS update accepted'; fi
+cmp "$registry" "$work/before" || fail 'offline rejection changed registry'
+if "$root/bin/panack" update https-tool --source "$url/downgrade.tar.gz" > "$work/out" 2> "$work/error"; then fail 'update downgrade accepted'; fi
+cmp "$registry" "$work/before" || fail 'downgrade update changed registry'
 kill "$pid"; wait "$pid" 2>/dev/null || :; pid=
 "$root/bin/panack" https-tool > "$work/out"
 contains "$work/out" 'downloaded tool'

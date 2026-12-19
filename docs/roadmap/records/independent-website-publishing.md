@@ -84,11 +84,12 @@ remain unscheduled/deferred in the website backlog.
 ### Website follow-up register
 
 - **Application installation, 19 December 2026:** after alpha.17 release,
-  publish install/named-run, discovery and publisher-manifest guidance from the
+  publish install/named-run, explicit updates/cleanup, discovery and publisher-manifest guidance from the
   [application guide](../../guides/APPLICATIONS.md). Update the HTTP playbook when
   distribution-owned HTTP registration is delivered; do not advertise that
   command early. Exact-version support and lifecycle limits must match the
-  released implementation. RM#163 owns core prerequisites; the author owns
+  released implementation. Explain cleanup's stopped-tools requirement,
+  previous-revision retention and uncertain leases. RM#163 owns core prerequisites; the author owns
   handover to the website maintainer through the
   [website roadmap](https://github.com/sproates/panackelty-website/blob/main/ROADMAP.md).
   No website or article is changed by this implementation batch.

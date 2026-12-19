@@ -152,3 +152,14 @@ pub hash_tree(root: Str): Result[Str, PackageProblem] {
   inventory <- scan_tree(root, "", TreeInventory([], 0))
   tree_digest(root, inventory.entries)
 }
+
+// A retirement inventory permits missing entries after interrupted deletion,
+// while retaining each survivor's path, kind, length and content identity.
+pub print_tree_entry_digests(root: Str): Result[Unit, PackageProblem] {
+  inventory <- scan_tree(root, "", TreeInventory([], 0))
+  for entry in inventory.entries {
+    digest <- tree_digest(root, [entry])
+    print(digest)
+  }
+  Ok(())
+}

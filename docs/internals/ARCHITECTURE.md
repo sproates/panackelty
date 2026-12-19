@@ -1,5 +1,10 @@
 # Panackelty architecture
 
+[Application lifecycle management](APPLICATION_LIFECYCLE.md) adds atomic updates,
+leased invocation through a native process adapter and explicit resumable cleanup.
+Panack's tree scanner supplies retirement entry identities; cleanup preserves
+active and previous revisions and refuses active or uncertain use.
+
 The [installer foundation](INSTALLER_FOUNDATION.md) keeps system package activation
 separate from per-user runtime preparation. The macOS package installs an owned
 bootstrap and immutable archive; first invocation verifies a private runtime copy

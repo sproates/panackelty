@@ -4,7 +4,10 @@ Application installation has [focused acceptance](../docs/internals/APPLICATION_
 for local/HTTPS archives, publisher locks, command collisions, failed publication,
 concurrent mutations, complete revision integrity, caller process behaviour and
 execution across uninstall. Relocated installed-toolchain coverage verifies the
-real Makefile inventory. Other-runtime acquisition, lifecycle updates/cleanup,
+real Makefile inventory. The [lifecycle suite](application_lifecycle.sh) adds
+updates, previous-revision retention, interrupted-deletion recovery, altered
+retirement contents, signal delivery and uncertain supervisor death.
+Other-runtime acquisition, repair/rollback,
 root Git sources and clean supported-platform acceptance remain open.
 
 Installer foundation checks run through `make installer-check`: existing verified

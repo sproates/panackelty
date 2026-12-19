@@ -1,5 +1,9 @@
 # Application installation and named dispatch
 
+The subsequent [lifecycle batch](APPLICATION_LIFECYCLE.md) adds explicit updates,
+use leases and resumable cleanup. This first-slice record preserves the original
+acceptance evidence; the lifecycle record owns current retention rules.
+
 RM#163's first application slice installs local/HTTPS source archives and runs
 their declared commands through `panack NAME`. It builds on installer foundation
 PR #915. This is an intermediate implementation, pending integration; it does

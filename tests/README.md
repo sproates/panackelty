@@ -1,7 +1,8 @@
 # Tests
 
 `make application-check` tests application archives and named dispatch, including
-local TLS acquisition. `sh tests/application_installed.sh` checks the actual
+local TLS acquisition and lifecycle update/cleanup, signals and interrupted
+retirement recovery. `sh tests/application_installed.sh` checks the actual
 installed inventory and relocated CLI using already-built VM/compiler/helper
 artifacts. The [acceptance record](../docs/internals/APPLICATION_INSTALLATION.md)
 describes its boundaries. Manifest validation also runs through

@@ -1,12 +1,21 @@
 # Next release status
 
+**Application updates and cleanup, 19 December 2026:** explicit archive updates
+replace the complete command set and retain the prior revision. Native supervised
+invocation protects running tools with use leases; explicit cleanup preserves
+active/previous revisions and resumes interrupted deletion while refusing altered
+survivors. Focused tests and independent review pass with findings addressed;
+integration is pending. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
+Repair/rollback, automatic uncertain-lease recovery, offline HTTPS root caching
+and shared installer/application generations remain open.
+
 **Application installation and dispatch, 19 December 2026:** local/HTTPS archives
 can declare named tools, restore publisher-locked dependencies and compile once
 at installation. `panack NAME` runs retained bytecode/runtime from the caller's
 directory; list/info/uninstall and atomic multi-command registration are included.
 Focused tests and independent review are complete, with findings addressed;
 integration remains pending. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
-Git/working-directory root sources, pack, lifecycle updates/cleanup, shared
+Git/working-directory root sources, pack, remaining lifecycle work, shared
 generations, other-runtime acquisition, built-in HTTP registration and project
 creation remain open. RM#163 is still in progress; no release is published.
 

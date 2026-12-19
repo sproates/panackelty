@@ -50,19 +50,60 @@ integrity and the retained source/assets, but does not compile, download or
 restore dependencies. Removing the original downloaded archive or moving the
 author's source directory doesn't affect an installed tool.
 
-## Remove an application
+## Update an application
+
+```sh
+panack update my-tool
+panack update my-tool --source ./my-tools-2.tar.gz --offline
+```
+
+The first form rereads the recorded archive location. For a publisher's new URL
+or a moved local archive, use `--source`. Add `--sha256 DIGEST` to constrain the
+new archive bytes. An update must retain the installed package identity, but may
+add or remove commands. All new commands are compiled and checked for collisions
+before one registry replacement makes the whole set available. Failure preserves
+the working revision and its source record.
+
+Local paths are recorded absolutely, so updates work from another directory.
+Older development installations with relative source records need `--source`.
+Offline local-archive updates work when their pinned dependencies are available.
+Offline HTTPS root acquisition is not implemented; it fails without replacement.
+An immutable URL does not discover a newer release automatically.
+
+`panack info my-tool` includes the source and archive digest. Installation and
+invocation never implicitly update an application. Repair and rollback remain
+later work.
+
+## Remove an application and reclaim space
 
 ```sh
 panack uninstall my-tool
 ```
 
 This removes every command belonging to that application. An already running
-tool can finish. Its retained files remain on disk; automatic cleanup is a later
-part of the application lifecycle work.
+tool can finish. Its retained files remain until explicit cleanup. After stopping
+tools and any background work they started, run:
+
+```sh
+panack cleanup
+```
+
+Cleanup keeps each active revision and one verified previous revision. Once an
+application is uninstalled, all its recognised revisions become eligible for
+removal. Active or uncertain invocations prevent cleanup. A launcher crash leaves
+an uncertain lease even if its PID no longer exists; automatic recovery of those
+leases is not implemented yet. Establish that the tool and its background work
+have stopped before manual recovery.
+
+Interrupted deletion can be retried. Changed or added files in a retired revision
+are preserved and reported. Unrecognised directories, unfinished staging and
+revisions predating the cleanup protocol are retained for inspection. Cleanup
+does not manage arbitrary detached processes or remove user projects. See the
+[lifecycle contract](../internals/APPLICATION_LIFECYCLE.md) for recovery boundaries.
 
 Installing the same archive again is harmless. An existing application with
 different archive bytes, or a command name owned by another application, is
-rejected. Update, repair and rollback commands are not implemented yet.
+rejected; use `update` to select different archive bytes deliberately.
 
 ## Publish your application
 

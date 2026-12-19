@@ -12,7 +12,10 @@ RM#120 / GI#255. The [application batch](../../internals/APPLICATION_INSTALLATIO
 adds local/HTTPS archive installation, publisher locks, compile-once commands,
 retained runtimes, list/info/uninstall and named dispatch. Focused review and
 validation are complete pending integration. This still leaves the complete
-consumer journey and lifecycle work. Signing,
+consumer journey and remaining lifecycle work. The
+[lifecycle batch](../../internals/APPLICATION_LIFECYCLE.md) implements explicit
+archive updates and resumable cleanup with supervised invocation leases;
+review findings are addressed and focused acceptance passes. Signing,
 notarisation and clean-Mac graphical acceptance remain open. The design and wider
 scope correction are recorded in PRs #788 and #787; this slice does not complete
 the programme or publish a release.
@@ -74,7 +77,8 @@ journey and its implementation dependencies before setting delivery slices.
 Application installation adds one-time compilation and bounded integrity I/O on
 invocation. The compiler and VM are unchanged; startup performance at large
 application sizes has not been accepted. Remaining batches cover additional root
-sources, pack, other-runtime acquisition, update/repair/rollback/cleanup, shared
+sources, pack, other-runtime acquisition, repair/rollback, uncertain-lease recovery,
+offline HTTPS root caching, shared
 installer/application generations, distribution-owned HTTP registration and
 project creation. See the acceptance record for concrete tests and limits.
 

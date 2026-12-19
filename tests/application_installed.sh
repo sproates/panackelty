@@ -36,3 +36,14 @@ case_name=application-relocated-publishing-and-directory-install
 "$installed" install "$work/packed.tar.gz" --offline > "$work/out" 2> "$work/error"
 "$installed" relocated-tool > "$work/out"; contains "$work/out" 'relocated application'
 pass
+
+# Repeat the author and bundled-tool journey through the relocated distribution.
+PANACK_CREATION_COMMAND="$installed" sh tests/project_creation.sh
+
+case_name=project-init-missing-bundle-preserves-empty-destination
+mv "$work/relocated runtime/packages/http" "$work/held-http"
+mkdir "$work/missing-http"
+if "$installed" init "$work/missing-http" --http > "$work/out" 2> "$work/error"; then fail 'missing bundled HTTP accepted'; fi
+test -d "$work/missing-http" && test -z "$(ls -A "$work/missing-http")" || fail 'failed preparation changed empty destination'
+mv "$work/held-http" "$work/relocated runtime/packages/http"
+pass

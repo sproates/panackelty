@@ -43,6 +43,9 @@ for bounded parsing, selectors and extraction. Applications import its public
 `html/document` export through a manifest dependency. It is not part of the
 published alpha.16 release.
 
+The [project guide](docs/guides/PROJECTS.md) covers `panack init`, an HTTP starter,
+current-directory `panack run`, and `panack http-server --root .`.
+
 The alpha.17 development work adds [application installation and named tools](docs/guides/APPLICATIONS.md), including `panack pack`, directory snapshots and pinned Git installation:
 install a publisher's archive, then invoke its commands through `panack NAME`.
 Explicit `panack update NAME` and `panack cleanup` manage new revisions and

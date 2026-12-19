@@ -330,6 +330,10 @@
     {
       "path": "src/packages/application_sources.panack",
       "reason": "Application publishing and source snapshot policy is exercised by focused publishing and installed lifecycle checks outside the bounded source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
+      "path": "src/packages/project_init.panack",
+      "reason": "Project creation is exercised by source, relocated-installation and protected-runtime acceptance outside this bounded source coverage corpus."
     }
   ],
   "units": [

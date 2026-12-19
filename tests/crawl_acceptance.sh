@@ -1,14 +1,29 @@
 #!/bin/sh
 # Complete application acceptance; no compiler/VM implementation suite.
 set -eu
+command -v curl >/dev/null || { echo 'catalogue acceptance requires curl on PATH' >&2; exit 1; }
 export PANACKELTY_BOOTSTRAP_ROOT="$PWD"
 work=$(mktemp -d "$PWD/build/crawl-acceptance.XXXXXX")
 client=
 peer=
+phase=setup
+mode=not-started
+format=not-started
+start=not-started
 cleanup() {
+  status=$?
   if [ -n "$client" ]; then kill "$client" 2>/dev/null || :; wait "$client" 2>/dev/null || :; fi
   if [ -n "$peer" ]; then kill "$peer" 2>/dev/null || :; wait "$peer" 2>/dev/null || :; fi
+  if [ "$status" -ne 0 ]; then
+    printf 'Catalogue acceptance failed: phase=%s mode=%s format=%s start=%s status=%s\n' "$phase" "$mode" "$format" "$start" "$status" >&2
+    for evidence in "$work"/*.err "$work"/*.out "$work/summary" "$work/stats" "$work/products.csv"; do
+      [ -f "$evidence" ] || continue
+      printf '\n--- %s (last 40 lines) ---\n' "${evidence##*/}" >&2
+      tail -40 "$evidence" >&2
+    done
+  fi
   rm -r "$work"
+  return "$status"
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
@@ -20,6 +35,7 @@ vm=${PANACK_VM:-./panack-vm}
 # Applications cannot be package dependencies; do not duplicate its logic.
 cp -R tests/fixtures/crawl_diagnostics "$work/reports"
 cp examples/html/crawl_catalogue/src/diagnostics.panack "$work/reports/src/diagnostics.panack"
+phase=diagnostic-reports
 "$panack" run --project "$work/reports/panack.json" > "$work/report-source.out"
 grep -qx 'tests: 4, failures: 0' "$work/report-source.out"
 "$panack" compile --project "$work/reports/panack.json" -o "$work/reports.bc" > /dev/null
@@ -28,6 +44,7 @@ grep -qx 'tests: 4, failures: 0' "$work/report-source.out"
 cmp "$work/report-source.out" "$work/report-saved.out"
 ports=${PANACK_HTTP_CLIENT:-build/vm/http_client}
 project=examples/html/crawl_catalogue/panack.json
+phase=compile-server-and-catalogue
 "$panack" compile --project tests/fixtures/crawl_acceptance/panack.json -o "$work/server.bc" > /dev/null
 "$vm" check "$work/server.bc" > /dev/null
 "$panack" compile --project "$project" -o "$work/catalogue.bc" > /dev/null
@@ -36,6 +53,7 @@ port=$("$ports" port)
 base="http://127.0.0.1:$port"
 "$panack" run "$work/server.bc" "$port" > "$work/server.out" 2> "$work/server.err" &
 peer=$!
+phase=server-readiness
 ready=false
 for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   if curl --silent --fail --max-time 1 "$base/ready" > /dev/null; then ready=true; break; fi
@@ -49,6 +67,7 @@ for mode in source saved; do
   if [ "$mode" = source ]; then set -- run --project "$project"; else set -- run "$work/catalogue.bc"; fi
   for format in csv jsonl; do
   for start in shop/list/1 start; do
+    phase=products-and-server-statistics
     curl --silent --fail "$base/reset" > /dev/null
     "$panack" "$@" "--$format" "$base/$start" > "$work/products.csv" 2> "$work/summary"
     LC_ALL=C sort "$work/products.csv" > "$work/products.sorted"
@@ -60,6 +79,7 @@ for mode in source saved; do
     grep -qx 'retries=2 denied=0 overlap=true' "$work/stats"
   done
   done
+  phase=multiline-records
   "$panack" "$@" --csv "$base/newline" > "$work/newline.csv" 2> "$work/summary"
   printf 'category,name,price\n"catalogue","Line\nTwo","£1"\n' > "$work/newline.expected"
   cmp "$work/newline.expected" "$work/newline.csv"
@@ -68,6 +88,7 @@ for mode in source saved; do
   cmp "$work/newline-json.expected" "$work/newline.jsonl"
   for format in csv jsonl; do
   for failure in failure invalid; do
+    phase=failed-extraction-$failure
     if "$panack" "$@" "--$format" "$base/$failure" > "$work/failure.csv" 2> "$work/failure.err"; then
       echo 'Failed extraction unexpectedly succeeded' >&2; exit 1
     fi
@@ -79,6 +100,7 @@ for mode in source saved; do
     grep -Fx "page 2 failed: $base/$endpoint: $reason" "$work/failure.err" > /dev/null
     grep -qx 'page 2 stop: handler failure' "$work/failure.err"
   done
+  phase=partial-output
   "$panack" "$@" "--$format" "$base/partial" > "$work/partial.csv" 2> "$work/partial.err" &
   client=$!
   if [ "$format" = csv ]; then row='"catalogue","Milk & cream","£2.50"'; else row='{"category":"catalogue","name":"Milk & cream","price":"£2.50"}'; fi
@@ -91,6 +113,7 @@ for mode in source saved; do
     attempts=$((attempts+1))
     sleep 0.05
   done
+  phase=usage
   [ "$observed" = true ] || { cat "$work/partial.err" >&2; exit 1; }
   curl --silent --fail "$base/release-failure" > /dev/null
   if wait "$client"; then echo 'Partial crawl unexpectedly succeeded' >&2; exit 1; fi

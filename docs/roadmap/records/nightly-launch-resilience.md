@@ -1,5 +1,85 @@
 # Nightly reliability investigation
 
+## 19 December: comparison policy and missing fixture tools
+
+[Run 50469479040](https://github.com/sproates/panackelty/actions/runs/50469479040)
+tested `next` commit `5d82962adc148881367fad5a4d02b1a160eef418`. The workflow
+revision shown by the run API is a different commit on `main`; it is not the
+tested source. Comparison with
+[18 December's run](https://github.com/sproates/panackelty/actions/runs/50267915026)
+shows repeated source/test integration failures, not the earlier artifact outage.
+
+All three compiler lanes rejected optional Beautiful Soup/Scrapy comparison
+sources under `tests/no_python.sh`. Those comparisons were explicitly added for
+cross-library acceptance, but the blanket source policy was not reconciled.
+The correction permits only the eight named regular comparison scripts. Other
+sources, unlisted scripts, bytecode caches and symlinks remain rejected. Neither
+normal CI nor product code gains an interpreter dependency.
+
+The isolated runtime logs explicitly report `curl: not found` in
+`crawl_worker_http.sh`. The restricted native-tool PATH contained `curl-config`
+but omitted `curl`; the newer lifetime harness also requires `ps` and `pgrep`.
+These utilities are now included and checked by the isolated dispatch regression.
+Missing utilities fail before cleanup or build work; negative controls prove that
+each missing tool stops the runtime lane at that preflight.
+Worker/crawl acceptance checks prerequisites before compiling fixtures.
+
+The separate full-Linux runtime lane passed catalogue acceptance, then failed
+inside the aggregate worker/crawl phase without an assertion diagnostic. A local
+source/saved lifetime reproduction passed, including exact request counts and
+both wrong-record controls. A subsequent Linux container reproduction failed at
+the first source checkpoint with `checkpoint acknowledgement missing`. The
+launcher backgrounds the project compiler using `<&0`; `dash` replaces stdin
+with `/dev/null` before that self-duplication, whereas Bash preserves the input.
+A minimal shell reproduction confirms the difference. The launcher now saves
+stdin on a separate descriptor before starting either child, restores it as
+child stdin and closes the extra descriptor. Closed stdin stays closed.
+No timeout, retry or expected-result assertion has been relaxed to make it pass.
+
+Catalogue and lifetime exit traps now report phase, mode, original exit status
+and bounded captured output. Nested crawl scripts also receive distinct profile
+labels, so the next failure will not appear only as `functional/worker-dispatch`.
+Injected fixture failures verify evidence reporting and exit-status preservation.
+The first hosted candidate also exposed a clean-checkout assumption in the new
+diagnostic regression: it required an existing build directory. That test now
+creates its own isolated temporary checkout and build directory.
+
+The source-policy and isolated dispatch regressions pass locally, as does the
+full policy target. Documentation/link checks cover the records. Hosted
+confirmation is pending. `tests/project_stdin.sh` exercises the actual launcher
+with a controlled VM under available `sh`, Bash and `dash` shells: file/pipe
+bytes, EOF, closed input, cached/uncached dispatch and preparation/compiler
+failure status. It passes on macOS and Linux. The owner authorised hosted
+validation and merge after the checks pass; candidate run
+[50492366273](https://github.com/sproates/panackelty/actions/runs/50492366273)
+tests immutable source `948c7570cebd76e73d89bde9d5709e9f7277bdc4`, before the
+stdin and clean-checkout corrections. Its successful lanes are not acceptance
+of those later changes.
+
+The corrected launcher passes the complete lifetime fixture in a local Linux
+container, source and saved v10, including both deliberate wrong-record controls.
+The uncorrected launcher failed at the initial source checkpoint in the same
+container image. This establishes a before/after reproduction of the Linux stdin
+defect; the hosted matrix must still confirm its own result.
+
+The broad runtime lane in the original 19 December run spent 4,319 seconds
+before failing. After the direct Linux reproduction, the two manual full-nightly
+runs were stopped, not passed: the initial diagnostic run above and
+[50493296103](https://github.com/sproates/panackelty/actions/runs/50493296103).
+Acceptance for this correction uses the regular PR checks plus a new manual
+`crawl_regression_trial` in the Validation profile workflow. It runs policy and
+clean-checkout controls, native prerequisite builds, and the complete source/saved
+lifetime test on Ubuntu 22.04, Ubuntu 24.04 and macOS 15. Outputs, errors, request
+counts and memory observations are archived. Existing scheduled nightly coverage
+is unchanged; focused acceptance is not a claim that a full nightly passed.
+The final exact-source hosted outcome and integration are recorded in
+[PR #922](https://github.com/sproates/panackelty/pull/922).
+
+Website impact: no new documentation or publication is needed. The launcher
+correction restores the existing stdin contract; commands and APIs are unchanged.
+
+## Earlier investigation
+
 14 December 2026. The scheduled workflow lives on `main`, resolves `next` once,
 then checks out that immutable source SHA in every validation lane. These are
 failures while validating development source, not failures publishing a release.

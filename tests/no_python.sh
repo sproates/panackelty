@@ -11,6 +11,12 @@ trap 'exit 1' HUP INT TERM
 find "$root" \( -path "$root/.git" -o -path "$root/build" -o -path "$root/output" \) -type d -prune -o \( -type f -o -type l \) -print > "$list"
 failed=0
 while IFS= read -r file; do
+    # Explicit third-party comparisons are not implementation or CI dependencies.
+    # Keep this a file allowlist: new scripts, caches and symlinks still fail.
+    case "${file#"$root"/}" in
+        tests/comparisons/catalogue_scrapy.py|tests/comparisons/crawl_acceptance.py|tests/comparisons/crawl_correctness.py|tests/comparisons/html_extraction_scale.py|tests/comparisons/html_pipeline.py|tests/comparisons/html_real_sites.py|tests/comparisons/sections_bs.py|tests/comparisons/sections_compare.py)
+            if [ -f "$file" ] && [ ! -L "$file" ]; then continue; fi ;;
+    esac
     case "$file" in
         *.py|*.pyw|*.pyc|*.pyo|*.PY|*.PYW)
             printf 'policy: forbidden source or cache: %s\n' "$file" >&2

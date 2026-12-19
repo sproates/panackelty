@@ -60,6 +60,21 @@ rm "$work/tree/.github/workflows/check.yml"
 ln -s valid "$work/tree/alias.py"
 reject 'forbidden source or cache'
 rm "$work/tree/alias.py"
+mkdir -p "$work/tree/tests/comparisons"
+for comparison in catalogue_scrapy crawl_acceptance crawl_correctness html_extraction_scale html_pipeline html_real_sites sections_bs sections_compare; do
+    printf '#!/usr/bin/env %s3\n' "$language" > "$work/tree/tests/comparisons/$comparison.py"
+done
+sh "$script" "$work/tree" > "$work/log"
+printf 'unlisted\n' > "$work/tree/tests/comparisons/unlisted.py"
+reject 'forbidden source or cache'
+rm "$work/tree/tests/comparisons/unlisted.py"
+printf 'cache\n' > "$work/tree/tests/comparisons/sections_bs.pyc"
+reject 'forbidden source or cache'
+rm "$work/tree/tests/comparisons/sections_bs.pyc"
+rm "$work/tree/tests/comparisons/sections_bs.py"
+ln -s ../../valid "$work/tree/tests/comparisons/sections_bs.py"
+reject 'forbidden source or cache'
+rm "$work/tree/tests/comparisons/sections_bs.py"
 sh "$script" "$work/tree" > "$work/log"
 if sh "$script" "$work/missing" > "$work/log" 2>&1; then
     echo 'policy accepted a missing tree' >&2; exit 1

@@ -60,6 +60,14 @@ no `.pkg` is published or installed as this Mac's stable toolchain. The applicat
 batch above adds named tools; the shared manager foundation adds generations.
 The foundation does not complete RM#163 or reopen accepted language/library work.
 
+**Nightly regressions, 19 December:** [PR #922](https://github.com/sproates/panackelty/pull/922)
+corrects comparison-source policy, missing isolated fixture tools and lost project
+stdin in the launcher's background `dash` children. Cross-shell controls and a
+Linux before/after lifetime reproduction cover the correction. The PR records
+integration and exact-source hosted acceptance; the
+[investigation](roadmap/records/nightly-launch-resilience.md) distinguishes its
+focused three-platform gate from full scheduled nightly confirmation.
+
 **HTML/crawl documentation remains a delivery task.** The owner requires
 [repository and website documentation](roadmap/records/html-crawl-documentation.md)
 of comparable quality to the stdlib and HTTP references: complete API entries,

@@ -1,0 +1,48 @@
+#!/bin/sh
+# Exercise the actual launcher under each available shell, without rebuilding.
+set -eu
+work=$(mktemp -d "${TMPDIR:-/tmp}/panack-project-stdin.XXXXXX")
+trap 'rm -rf "$work"' 0
+trap 'exit 1' HUP INT TERM
+mkdir -p "$work/bin" "$work/bootstrap" "$work/src/stdlib" "$work/build/tools"
+cp bin/panack "$work/bin/panack"
+touch "$work/bootstrap/compiler-v10.bc" "$work/build/tools/panack-packages.bc"
+printf 'test\n' > "$work/VERSION"
+cat > "$work/panack-vm" <<'VM'
+#!/bin/sh
+set -eu
+case "$2" in
+  */panack-packages.bc)
+    [ "${PROJECT_STDIN_CASE:-}" != prepare-failure ] || exit 17
+    printf 'resolved\n'
+    exit 0 ;;
+esac
+[ "${PROJECT_STDIN_CASE:-}" != compiler-failure ] || exit 23
+if [ "${PROJECT_STDIN_CASE:-}" = closed ]; then
+  if (: 9<&0) 2>/dev/null; then echo 'closed stdin was reopened' >&2; exit 1; fi
+  exit 0
+fi
+cat
+VM
+chmod +x "$work/panack-vm"
+printf 'first line\nsecond line\000\377\n' > "$work/input"
+for interpreter in sh bash dash; do
+  command -v "$interpreter" >/dev/null 2>&1 || continue
+  for cache in '' "$work/cache"; do
+    export PANACKELTY_COMPILE_CACHE_DIR=$cache
+    "$interpreter" "$work/bin/panack" run --project unused < "$work/input" > "$work/out"
+    cmp "$work/input" "$work/out"
+    cat "$work/input" | "$interpreter" "$work/bin/panack" run --project unused > "$work/out"
+    cmp "$work/input" "$work/out"
+    "$interpreter" "$work/bin/panack" run --project unused < /dev/null > "$work/out"
+    test ! -s "$work/out"
+    PROJECT_STDIN_CASE=closed "$interpreter" "$work/bin/panack" run --project unused <&-
+    for failure in prepare-failure compiler-failure; do
+      result=0
+      PROJECT_STDIN_CASE=$failure "$interpreter" "$work/bin/panack" run --project unused < "$work/input" > "$work/out" || result=$?
+      case "$failure" in prepare-failure) expected=17 ;; *) expected=23 ;; esac
+      [ "$result" = "$expected" ] || { echo 'project failure status lost' >&2; exit 1; }
+    done
+  done
+done
+echo 'Project launcher stdin: file, pipe, EOF, closed descriptor, cache and failure controls passed.'

@@ -1,11 +1,17 @@
 #!/bin/sh
 # Repeated public-API crawling with acknowledged lifetime observation points.
 set -eu
+for utility in curl ps pgrep; do
+  command -v "$utility" >/dev/null || { printf 'crawl lifetime requires %s on PATH\n' "$utility" >&2; exit 1; }
+done
 export PANACKELTY_BOOTSTRAP_ROOT="$PWD"
 work=$(mktemp -d "$PWD/build/crawl-lifetime.XXXXXX")
 peer=
 client=
+phase=setup
+mode=not-started
 cleanup() {
+  status=$?
   if [ -n "$client" ]; then
     children=$(pgrep -P "$client" || :)
     kill -TERM "$client" $children 2>/dev/null || :
@@ -14,6 +20,15 @@ cleanup() {
     wait "$client" 2>/dev/null || :
   fi
   if [ -n "$peer" ]; then kill -KILL "$peer" 2>/dev/null || :; wait "$peer" 2>/dev/null || :; fi
+  if [ "$status" -ne 0 ]; then
+    printf 'Crawl lifetime failed: phase=%s mode=%s status=%s evidence=%s\n' "$phase" "$mode" "$status" "$work" >&2
+    for evidence in "$work"/*.err "$work"/*.out "$work"/*.stats; do
+      [ -f "$evidence" ] || continue
+      printf '\n--- %s (last 40 lines) ---\n' "${evidence##*/}" >&2
+      tail -40 "$evidence" >&2
+    done
+  fi
+  return "$status"
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
@@ -23,10 +38,13 @@ panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
 ports=${PANACK_HTTP_CLIENT:-build/vm/http_client}
 project=tests/fixtures/crawl_lifetime/panack.json
+phase=compile-server
 "$panack" compile --project tests/fixtures/crawl_lifetime_server/panack.json -o "$work/server.bc" > "$work/server-compile.out"
 "$vm" check "$work/server.bc" > /dev/null
+phase=compile-client
 "$panack" compile --project "$project" -o "$work/client.bc" > "$work/client-compile.out"
 "$vm" check "$work/client.bc" > /dev/null
+phase=start-server
 port=$("$ports" port)
 base="http://127.0.0.1:$port"
 "$panack" run "$work/server.bc" "$port" > "$work/server.out" 2> "$work/server.err" &
@@ -105,10 +123,12 @@ for mode in source saved; do
   bounded_wait 100 || { cat "$work/$mode.err" >&2; exit 1; }
   client=
   exec 3>&-
+  phase=completed-run-evidence
   test ! -s "$work/$mode.err"
   [ "$(wc -l < "$work/$mode.out" | tr -d ' ')" -eq 41 ]
   curl --silent --fail --max-time 2 "$base/stats" > "$work/$mode.stats"
   grep -Eq '^requests=296 active=0 peak=[234]$' "$work/$mode.stats"
+  phase=wrong-record-oracle
   "$panack" "$@" "$base" --wrong > "$work/$mode.wrong.out" 2> "$work/$mode.wrong.err" &
   client=$!
   status=0

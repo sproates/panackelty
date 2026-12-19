@@ -3,7 +3,7 @@
 **Application publishing and source installation, 19 December 2026:** the current
 [batch](internals/APPLICATION_PUBLISHING.md) adds `pack`, explicit asset selection,
 immutable directory/Git installs, source-aware updates and offline Git commit reuse.
-Delivery takes effect on validated integration; no release or website is published.
+Delivery takes effect on the validated merge of [PR #925](https://github.com/sproates/panackelty/pull/925); no release or website is published.
 
 **Runtime acquisition and release discovery, 19 December 2026:** the current
 [batch](internals/RUNTIME_ACQUISITION_DISCOVERY.md) adds automatic exact-runtime
@@ -184,7 +184,7 @@ takes effect on validated integration into `next`.
 
 [Direct route captures](roadmap/records/crawl-route-captures.md) let registered
 handlers retain bounded immutable configuration, including generic factory results.
-Delivery takes effect on validated integration into `next`.
+Delivery takes effect on the validated merge of [PR #925](https://github.com/sproates/panackelty/pull/925) into `next`.
 
 The [recorded fostered-table budget breach](roadmap/records/html-foster-budget.md)
 is resolved on validated integration without raising limits.

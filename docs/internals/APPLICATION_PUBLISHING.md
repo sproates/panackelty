@@ -3,7 +3,7 @@
 This RM#163 batch lets authors package a tool and users install it from an archive,
 a directory or HTTPS Git. The publisher owns the manifest, command declarations
 and lock. Users continue to invoke the tool through `panack NAME`.
-Delivery takes effect on validated integration into `next`.
+Delivery takes effect on the validated merge of [PR #925](https://github.com/sproates/panackelty/pull/925) into `next`.
 
 ## Source contract
 

@@ -20,7 +20,7 @@ complete the consumer journey or publish a release.
 
 The current [application publishing batch](../../internals/APPLICATION_PUBLISHING.md)
 adds pack, explicit asset selection, directory/Git source snapshots and updates,
-and offline Git reuse by full commit. It takes effect on validated integration.
+and offline Git reuse by full commit. It takes effect on the validated merge of [PR #925](https://github.com/sproates/panackelty/pull/925).
 
 The owner-approved model keeps one `panack` command on PATH. Remaining functional
 work includes application repair/rollback,

@@ -155,3 +155,11 @@ tools/http-server/README.md
 tools/http-server/panack.json
 tools/http-server/panack.lock.json
 tools/http-server/src/main.panack
+libexec/panackelty/application-driver.sh
+libexec/panackelty/command-driver.sh
+libexec/panackelty/driver.sh
+libexec/panackelty/entry-library.sh
+libexec/panackelty/retirement.sh
+libexec/panackelty/protected-migration.sh
+libexec/panackelty/protected-entry.sh
+share/panackelty/runtime-entry

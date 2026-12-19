@@ -1,8 +1,9 @@
 # Toolchain updates and rollback
 
 This RM#163 batch adds `panack toolchain update VERSION [--offline]` and
-`panack toolchain rollback`. Integration is pending. Automatic release discovery,
-runtime removal and application-driven other-runtime acquisition remain open.
+`panack toolchain rollback`. Integration is pending. The subsequent
+[protected-entry batch](PROTECTED_ENTRY_COORDINATOR.md) adds runtime removal.
+Automatic release discovery and application-driven other-runtime acquisition remain open.
 
 ## Update and retention
 

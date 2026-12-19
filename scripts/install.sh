@@ -13,6 +13,7 @@ bin_dir=
 local_archive=
 local_digest=
 migrate=false
+recover=false
 prepare_only=false
 retain_explicit=false
 while [ "$#" -gt 0 ]; do
@@ -22,12 +23,13 @@ while [ "$#" -gt 0 ]; do
         --configure-path) path_mode=yes ;;
         --no-configure-path) path_mode=no ;;
         --migrate-managed-state) migrate=true ;;
+        --recover-managed-state) recover=true; migrate=true ;;
         --prepare-toolchain) prepare_only=true; retain_explicit=true; path_mode=no ;;
         --prepare-update) prepare_only=true; retain_explicit=false; path_mode=no ;;
         --bin-dir) [ "$#" -ge 2 ] || fail '--bin-dir requires a value'; bin_dir=$2; shift ;;
         --archive) [ "$#" -ge 2 ] || fail '--archive requires a value'; local_archive=$2; shift ;;
         --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a value'; local_digest=$2; shift ;;
-        --help) printf '%s\n' 'Usage: sh install.sh [--version VERSION | --uninstall] [--configure-path | --no-configure-path] [--bin-dir PATH]' 'Offline: --archive PATH --sha256 DIGEST --version VERSION' 'Migration: --migrate-managed-state acknowledges that legacy tools and installers have stopped.' 'Uses $HOME/.local/opt/panackelty-installer. Offers Bash/zsh PATH setup; do not run with sudo.'; exit 0 ;;
+        --help) printf '%s\n' 'Usage: sh install.sh [--version VERSION | --uninstall] [--configure-path | --no-configure-path] [--bin-dir PATH]' 'Offline: --archive PATH --sha256 DIGEST --version VERSION' 'Migration: --migrate-managed-state acknowledges that legacy tools and installers have stopped.' 'Recovery: --recover-managed-state requires the same verified archive and all related processes stopped.' 'Uses $HOME/.local/opt/panackelty-installer. Offers Bash/zsh PATH setup; do not run with sudo.'; exit 0 ;;
         *) fail "unknown argument: $1" ;;
     esac
     shift
@@ -64,12 +66,12 @@ command_path=$bin_dir/panack
 if [ "$command_path" = /usr/local/bin/panack ] && [ -L "$command_path" ] &&
     [ "$(readlink "$command_path")" = /Library/Panackelty/current/bootstrap ]; then
     [ "$(cat /Library/Panackelty/.installer 2>/dev/null)" = panackelty-system-v1 ] &&
-        { [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 1 ] || [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 2 ]; } || fail 'update the macOS package before upgrading this user installation'
+        { [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 1 ] || [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 2 ] || [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 3 ]; } || fail 'update the macOS package before upgrading this user installation'
     system_dispatch=true
     path_mode=no
 fi
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
-owned_link() { [ -L "$command_path" ] && { [ "$(readlink "$command_path")" = "$prefix/current/bin/panack" ] || [ "$(readlink "$command_path")" = "$prefix/bootstrap/dispatcher" ]; }; }
+owned_link() { [ -L "$command_path" ] && { [ "$(readlink "$command_path")" = "$prefix/current/bin/panack" ] || [ "$(readlink "$command_path")" = "$prefix/bootstrap/dispatcher" ] || [ "$(readlink "$command_path")" = "$prefix/bootstrap-v3/dispatcher" ]; }; }
 # Never follow user-selected symlink ancestors when creating managed state.
 safe_directory() {
     parent=$1
@@ -92,7 +94,7 @@ if exists "$command_path"; then "$system_dispatch" || owned_link || fail "refusi
 if exists "$prefix"; then
     [ -d "$prefix" ] && [ ! -L "$prefix" ] && [ -O "$prefix" ] || fail "refusing unrelated location: $prefix"
     [ -f "$prefix/.installer" ] && [ ! -L "$prefix/.installer" ] || fail "refusing unmarked location: $prefix"
-    case "$(cat "$prefix/.installer")" in panackelty-installer-v1|panackelty-installer-v2) ;; *) fail "refusing unmarked location: $prefix" ;; esac
+    case "$(cat "$prefix/.installer")" in panackelty-installer-v1|panackelty-installer-v2|panackelty-installer-v3) ;; *) fail "refusing unmarked location: $prefix" ;; esac
 else
     if "$remove"; then
         if owned_link; then rm "$command_path"; fi
@@ -103,13 +105,112 @@ else
     mkdir "$prefix" || fail "cannot create $prefix"
     printf '%s\n' panackelty-installer-v1 > "$prefix/.installer"
 fi
+recovery_committed=false
+installer_admission=false
+if [ -d "$prefix/bootstrap-v3" ]; then
+    for admission_record in "$prefix/bootstrap-v3" "$prefix/bootstrap-v3/supervisor" "$prefix/bootstrap-v3/supervisor.sha256"; do
+        [ ! -L "$admission_record" ] && [ -O "$admission_record" ] || fail 'unsafe admission helper'
+        admission_mode=$(find "$admission_record" -prune \( -perm -002 -o -perm -020 \) -print) || fail 'cannot inspect admission helper'
+        [ -z "$admission_mode" ] || fail 'admission helper writable by another user'
+    done
+    if command -v sha256sum >/dev/null; then admission_hash=$(sha256sum < "$prefix/bootstrap-v3/supervisor"); else admission_hash=$(shasum -a 256 < "$prefix/bootstrap-v3/supervisor"); fi
+    [ "${admission_hash%% *}" = "$(cat "$prefix/bootstrap-v3/supervisor.sha256")" ] || fail 'admission helper changed'
+    [ ! -L "$prefix/.admission-v3" ] || fail 'invalid admission file'
+    exec 8>> "$prefix/.admission-v3"
+    "$prefix/bootstrap-v3/supervisor" --lock-admission "$prefix/.admission-v3" || fail 'entry, installer or recovery is active'
+    installer_admission=true
+fi
+trap 'if "$installer_admission"; then exec 8>&-; fi' 0
+if ! "$recover" && exists "$prefix/migration-v3"; then fail 'finish interrupted migration with --recover-managed-state'; fi
+if "$recover"; then
+    # Explicit owner acknowledgement: every installer, tool and detached child
+    # has stopped. No PID or timeout is treated as evidence of quiescence.
+    journal=$prefix/migration-v3
+    [ -d "$journal" ] && [ ! -L "$journal" ] && [ -O "$journal" ] || fail 'no owned migration journal to recover'
+    for field in old new runtime bundle transaction command current; do
+        [ -f "$journal/$field" ] && [ ! -L "$journal/$field" ] && [ -O "$journal/$field" ] && [ "$(wc -c < "$journal/$field")" -le 4096 ] || fail 'invalid migration recovery record'
+    done
+    recovery_active=
+    if exists "$prefix/active"; then
+        [ -f "$prefix/active" ] && [ ! -L "$prefix/active" ] || fail 'invalid recovery selector'
+        recovery_active=$(cat "$prefix/active")
+    fi
+    if [ "$recovery_active" = "$(cat "$journal/new")" ]; then recovery_committed=true
+    elif [ "$recovery_active" != "$(cat "$journal/old")" ]; then fail 'journal is stale; no recovery changes made'; fi
+    # Validate immutable bundle and committed/prepared records before unlocking
+    # anything. The admission lock excludes both entry and another installer.
+    for recovery_file in manager.sh entry-library.sh dispatcher supervisor entry-protocol; do
+        [ -f "$prefix/bootstrap-v3/$recovery_file" ] && [ ! -L "$prefix/bootstrap-v3/$recovery_file" ] && [ -O "$prefix/bootstrap-v3/$recovery_file" ] || fail 'unsafe recovery bundle'
+        [ -f "$prefix/bootstrap-v3/$recovery_file.sha256" ] && [ ! -L "$prefix/bootstrap-v3/$recovery_file.sha256" ] || fail 'missing recovery bundle identity'
+        if command -v sha256sum >/dev/null; then recovery_hash=$(sha256sum < "$prefix/bootstrap-v3/$recovery_file"); else recovery_hash=$(shasum -a 256 < "$prefix/bootstrap-v3/$recovery_file"); fi
+        [ "${recovery_hash%% *}" = "$(cat "$prefix/bootstrap-v3/$recovery_file.sha256")" ] || fail 'recovery bundle changed'
+    done
+    . "$prefix/bootstrap-v3/manager.sh"
+    manager_root=$prefix
+    recovery_bundle=$(cat "$prefix/bootstrap-v3/"*.sha256 | manager_hash)
+    [ "$recovery_bundle" = "$(cat "$journal/bundle")" ] || fail 'migration bundle identity changed'
+    if [ -n "$recovery_active" ]; then manager_open || fail 'invalid committed recovery generation'; fi
+    recovery_new=$(cat "$journal/new")
+    printf '%s\n' "$recovery_new" | awk 'NR!=1 || $0!~/^gen\.[A-Za-z0-9]+$/ {bad=1} END {exit (bad || NR!=1)}' || fail 'invalid prepared generation name'
+    manager_validate_generation "$prefix/generations/$recovery_new" || fail 'invalid prepared recovery generation'
+    [ "$manager_runtime" = "$(cat "$journal/runtime")" ] || fail 'recovery runtime identity changed'
+    recovery_roots=$(find "$prefix/roots-v3" -mindepth 1 -maxdepth 1 -print) || fail 'cannot enumerate recovery roots'
+    [ -z "$recovery_roots" ] || fail 'active or uncertain roots prevent recovery; resolve them first'
+    recovery_transaction=$(cat "$journal/transaction")
+    printf '%s\n' "$recovery_transaction" | awk 'NR!=1 || $0!~/^\.stage\.[A-Za-z0-9]+$/ {bad=1} END {exit (bad || NR!=1)}' || fail 'invalid recovery transaction'
+    recovery_current=
+    if exists "$prefix/current"; then [ -L "$prefix/current" ] || fail 'current projection changed'; recovery_current=$(readlink "$prefix/current"); fi
+    [ "$recovery_current" = "$(cat "$journal/current")" ] || [ "$recovery_current" = "$(cat "$journal/runtime")" ] || fail 'current projection no longer belongs to this migration'
+    recovery_command=
+    if exists "$command_path"; then [ -L "$command_path" ] || fail 'command projection changed'; recovery_command=$(readlink "$command_path"); fi
+    [ "$recovery_command" = "$(cat "$journal/command")" ] || [ "$recovery_command" = "$prefix/bootstrap-v3/dispatcher" ] || fail 'command projection no longer belongs to this migration'
+    # Validate every lock before removing any. Missing locks are not permission
+    # to steal a replacement transaction's protection.
+    manager_migration_inventory "$journal" || fail 'unexpected migration journal entries'
+    for recovery_lock in "$prefix/.launch-lock-v3" "$prefix/.manager-lock-v3"; do
+        if exists "$recovery_lock"; then
+            manager_migration_lock_owned "$recovery_lock" "$recovery_transaction" || fail 'lock changed or belongs to another transaction'
+        fi
+    done
+    if ! "$recovery_committed"; then
+        for recovery_lock in "$prefix/.lock" "$prefix/.manager-lock" "$HOME/.local/share/panackelty/applications-v1/.lock" "$HOME/.local/share/panackelty/applications-v1/.use-lock"; do
+            if exists "$recovery_lock" && [ ! -e "$recovery_lock/migrated" ]; then
+                manager_migration_lock_owned "$recovery_lock" "$recovery_transaction" || fail 'legacy lock changed or belongs to another transaction'
+            fi
+        done
+    fi
+    manager_migration_retire_lock "$prefix/.launch-lock-v3" "$journal" launch "$recovery_transaction" || fail 'cannot retire interrupted launch lock'
+    manager_migration_retire_lock "$prefix/.manager-lock-v3" "$journal" mutation "$recovery_transaction" || fail 'cannot retire interrupted mutation lock'
+    if exists "$prefix/$recovery_transaction"; then
+        manager_owned_dir "$prefix/$recovery_transaction" || fail 'migration staging changed ownership'
+        rm -rf "$prefix/$recovery_transaction"
+    fi
+    if ! "$recovery_committed"; then
+        for recovery_lock in "$prefix/.lock" "$prefix/.manager-lock" "$HOME/.local/share/panackelty/applications-v1/.lock" "$HOME/.local/share/panackelty/applications-v1/.use-lock"; do
+            if [ -d "$recovery_lock" ] && [ ! -L "$recovery_lock" ] && [ -O "$recovery_lock" ] && [ ! -e "$recovery_lock/migrated" ]; then
+                case "$recovery_lock" in
+                    "$prefix/.lock") recovery_label=legacy-installer ;;
+                    "$prefix/.manager-lock") recovery_label=legacy-manager ;;
+                    */.use-lock) recovery_label=legacy-gate ;;
+                    *) recovery_label=legacy-app ;;
+                esac
+                manager_migration_retire_lock "$recovery_lock" "$journal" "$recovery_label" "$recovery_transaction" || fail 'cannot retire legacy migration lock'
+            fi
+        done
+        manager_migration_archive "$journal" || fail 'cannot archive uncommitted migration'
+    fi
+fi
 install_lock=$prefix/.lock
 if [ "$(cat "$prefix/.installer")" = panackelty-installer-v2 ] || exists "$prefix/active"; then
     [ -f "$prefix/active" ] && [ ! -L "$prefix/active" ] && [ -O "$prefix/active" ] && [ "$(wc -c < "$prefix/active")" -le 80 ] || fail 'invalid committed selector; preserve the installation for repair'
     awk 'NR!=1 || $0!~/^gen\.[A-Za-z0-9]+$/ {bad=1} END {exit (bad || NR!=1)}' "$prefix/active" || fail 'invalid committed selector'
 fi
 if [ -e "$prefix/active" ] || [ -L "$prefix/active" ]; then install_lock=$prefix/.manager-lock; fi
-mkdir "$install_lock" 2>/dev/null || fail "installation locked: $install_lock (see README interruption recovery)"
+if [ "$(cat "$prefix/.installer")" = panackelty-installer-v3 ] || "$recovery_committed"; then install_lock=$prefix/.manager-lock-v3; fi
+if "$recovery_committed"; then
+    manager_migration_create_lock "$install_lock" "$journal" mutation "$recovery_transaction" || fail 'cannot reacquire migration mutation lock'
+else mkdir "$install_lock" 2>/dev/null || fail "installation locked: $install_lock (see README interruption recovery)"; fi
+if ! "$recover"; then installer_admission=false; exec 8>&-; fi
 stage=
 profiles=
 activated=false
@@ -124,8 +225,17 @@ manager_use_lock=false
 manager_command_changed=false
 manager_old_command=
 manager_active_before=
+protected_gate=false
+protected_mutation=false
+protected_legacy_gate=false
+protected_transaction=
 if [ -f "$prefix/active" ] && [ ! -L "$prefix/active" ]; then manager_active_before=$(cat "$prefix/active"); fi
 cleanup() {
+    if [ -n "$protected_transaction" ] && [ ! -d "$prefix/migration-v3" ]; then
+        for owned_lock in "$prefix/.manager-lock-v3" "$prefix/.launch-lock-v3" "$prefix/.lock" "$prefix/.manager-lock" "${app_store:-$prefix}/.lock" "${app_store:-$prefix}/.use-lock"; do
+            if [ -f "$owned_lock/migration" ] && [ ! -L "$owned_lock/migration" ] && [ "$(cat "$owned_lock/migration")" = "$protected_transaction" ]; then rm "$owned_lock/migration"; fi
+        done
+    fi
     if "$manager_started" && [ -f "$prefix/active" ] && [ "$(cat "$prefix/active")" != "$manager_active_before" ]; then activated=true; fi
     if ! "$activated" && "$manager_command_changed"; then
         if [ -n "$manager_old_command" ]; then
@@ -153,14 +263,23 @@ cleanup() {
         done < "$stage/profile-list"
     fi
     [ -z "$stage" ] || rm -rf "$stage"
-    if "$manager_started" && "$activated" && ! "$manager_completed"; then
+    if [ -d "$prefix/migration-v3" ]; then
+        printf 'Protected migration interrupted. Stop all tools, background work and installers, then repeat the same archive with --recover-managed-state. Keep the migration journal and legacy barriers.\n' >&2
+    elif "$manager_completed" && [ "$(cat "$prefix/.installer")" = panackelty-installer-v3 ]; then
+        : # Lock ownership moved atomically into migration history. A new
+          # mutation may already own the original name; never remove it here.
+    elif "$manager_started" && "$activated" && ! "$manager_completed"; then
         printf 'Manager activation committed; completion interrupted. After verifying all installer processes stopped, remove only %s and %s, then repeat the installer. Keep both permanent .lock migration barriers.\n' "$prefix/.manager-lock" "$app_store/.use-lock" >&2
     else
+        if "$protected_gate"; then rmdir "$prefix/.launch-lock-v3" 2>/dev/null || :; fi
+        if "$protected_mutation"; then rmdir "$prefix/.manager-lock-v3" 2>/dev/null || :; fi
+        if "$protected_legacy_gate"; then rmdir "$app_store/.use-lock" 2>/dev/null || :; fi
         if "$manager_use_lock"; then rmdir "$app_store/.use-lock" 2>/dev/null || :; fi
         if "$manager_shared_lock"; then rmdir "$prefix/.manager-lock" 2>/dev/null || :; fi
         if ! "$manager_completed" && "$manager_app_lock"; then rmdir "$app_store/.lock" 2>/dev/null || :; fi
         if ! "$manager_completed" || [ "$install_lock" = "$prefix/.manager-lock" ]; then rmdir "$install_lock" 2>/dev/null || :; fi
     fi
+    if "$installer_admission"; then installer_admission=false; exec 8>&-; fi
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
@@ -355,7 +474,7 @@ tar -xzf "$stage/$archive" -C "$stage/unpack"
 tool=$stage/unpack/panackelty
 if "$prepare_only"; then
     [ -f "$tool/share/panackelty/toolchain-protocol" ] && [ "$(cat "$tool/share/panackelty/toolchain-protocol")" = 1 ] &&
-        [ -f "$tool/share/panackelty/management-protocol" ] && [ "$(cat "$tool/share/panackelty/management-protocol")" = 2 ] || fail 'release does not support the toolchain management protocols; nothing selected'
+        [ -f "$tool/share/panackelty/management-protocol" ] && { [ "$(cat "$tool/share/panackelty/management-protocol")" = 2 ] || [ "$(cat "$tool/share/panackelty/management-protocol")" = 3 ]; } || fail 'release does not support the toolchain management protocols; nothing selected'
 fi
 [ -x "$tool/bin/panack" ] || fail 'archive has no executable panack'
 reported=$("$tool/bin/panack" --version) || fail 'downloaded toolchain cannot run'
@@ -363,6 +482,18 @@ case "$reported" in "panack $version (bytecode "*")") ;; *) fail 'downloaded too
 "$tool/bin/panack" --help >/dev/null || fail 'downloaded toolchain cannot run native compiler'
 slot=$version-$platform-$expected
 destination=$prefix/releases/$slot
+# A retired identity is not silently recreated beside its tombstone. Verify
+# the exact tree before reinstallation and retain its original receipt history.
+reinstall_record=
+for retired_identity in "$prefix/retirement-records/$version-$platform-"*; do
+    exists "$retired_identity" || continue
+    [ "$retired_identity" = "$prefix/retirement-records/$slot" ] || fail 'conflicting archive identity was previously retired'
+    [ -d "$retired_identity" ] && [ ! -L "$retired_identity" ] && [ -O "$retired_identity" ] || fail 'invalid retirement tombstone'
+    [ ! -e "$prefix/retired-runtimes/$slot" ] && [ ! -L "$prefix/retired-runtimes/$slot" ] || fail 'finish interrupted retirement before reinstalling'
+    [ -f "$retired_identity/tree" ] && [ ! -L "$retired_identity/tree" ] || fail 'invalid retirement tree record'
+    "$tool/libexec/panackelty/panack-vm" run "$tool/share/panackelty/panack-packages-v1.bc" app-verify "$tool" "$(cat "$retired_identity/tree")" >/dev/null || fail 'reinstallation differs from retired identity'
+    reinstall_record=$retired_identity
+done
 if [ -f "$prefix/active" ] && [ -f "$tool/share/panackelty/management-protocol" ]; then
     for retained in "$prefix/releases/$version-$platform-"*; do
         if [ "$retained" != "$destination" ] && [ -f "$retained/share/panackelty/management-protocol" ]; then
@@ -373,13 +504,26 @@ fi
 if exists "$destination"; then
     [ -d "$destination" ] && [ ! -L "$destination" ] || fail 'refusing unrelated release destination'
     diff -qr "$tool" "$destination" >/dev/null || fail 'installed release differs; refusing overwrite'
-    [ -x "$destination/bin/panack" ] && [ "$("$destination/bin/panack" --version)" = "$reported" ] || fail 'installed release cannot run; refusing activation'
-    "$destination/bin/panack" --help >/dev/null || fail 'installed release cannot run native compiler; refusing activation'
+    [ -x "$destination/bin/panack" ] || fail 'installed release cannot run; launcher is not executable'
+    if [ "$(cat "$destination/share/panackelty/management-protocol" 2>/dev/null)" = 3 ]; then
+        # This installer owns mutation exclusion. Smoke the pinned internal
+        # driver without recursively entering the public coordinator.
+        installed_report=$(/bin/sh -c '. "$1/libexec/panackelty/command-driver.sh"; command_driver "$1/bin/panack" --version' panack-installer "$destination") || fail 'installed release cannot run; refusing activation'
+        [ "$installed_report" = "$reported" ] || fail 'installed release version differs'
+        "$destination/libexec/panackelty/panack-vm" run "$destination/share/panackelty/compiler-v10.bc" --help >/dev/null || fail 'installed release cannot run native compiler; refusing activation'
+    else
+        [ "$("$destination/bin/panack" --version)" = "$reported" ] || fail 'installed release cannot run; refusing activation'
+        "$destination/bin/panack" --help >/dev/null || fail 'installed release cannot run native compiler; refusing activation'
+    fi
 else
     mv "$tool" "$destination"
 fi
 if [ -f "$destination/share/panackelty/management-protocol" ]; then
-    [ "$(cat "$destination/share/panackelty/management-protocol")" = 2 ] || fail 'unsupported management protocol'
+    candidate_protocol=$(cat "$destination/share/panackelty/management-protocol")
+    case "$candidate_protocol" in 2|3) ;; *) fail 'unsupported management protocol';; esac
+    if [ "$(cat "$prefix/.installer")" = panackelty-installer-v3 ]; then
+        [ "$candidate_protocol" = 3 ] || fail 'candidate lacks protected entry support'
+    fi
     manager_root=$prefix
     [ -f "$destination/libexec/panackelty/runtime-records.sh" ] || fail 'release lacks runtime receipt support; nothing selected'
     . "$destination/libexec/panackelty/manager.sh"
@@ -394,6 +538,14 @@ if [ -f "$destination/share/panackelty/management-protocol" ]; then
     prepare_requested=$prepare_only
     prepare_only=false
     runtime_receipt_publish || fail 'cannot record verified runtime; nothing selected'
+    if [ -n "$reinstall_record" ]; then
+        [ -d "$reinstall_record/receipt" ] && [ ! -L "$reinstall_record/receipt" ] || fail 'retirement lacks original receipt'
+        if ! exists "$prefix/retirement-history"; then mkdir "$prefix/retirement-history"; fi
+        manager_owned_dir "$prefix/retirement-history" || fail 'invalid retirement history'
+        history_record=$(mktemp -d "$prefix/retirement-history/record.XXXXXXXX")
+        printf '%s\n' "$slot" > "$history_record/slot"
+        mv "$reinstall_record" "$history_record/retirement"
+    fi
     prepare_only=$prepare_requested
     if "$prepare_only"; then
         manager_open || fail 'invalid committed generation'
@@ -405,10 +557,15 @@ if [ -f "$destination/share/panackelty/management-protocol" ]; then
         return 0
     fi
     if [ -L /usr/local/bin/panack ] && [ "$(readlink /usr/local/bin/panack)" = /Library/Panackelty/current/bootstrap ]; then
-        [ "$(cat /Library/Panackelty/current/protocol)" = 2 ] || fail 'update the macOS package before manager migration'
+        [ "$(cat /Library/Panackelty/current/protocol)" = "$candidate_protocol" ] || fail 'update the macOS package before manager migration'
     fi
     [ "$path_mode" != yes ] || configure_profiles
     manager_started=true
+    if [ "$candidate_protocol" = 3 ]; then
+        . "$destination/libexec/panackelty/protected-migration.sh"
+        activate_protected
+        return 0
+    fi
     . "$destination/libexec/panackelty/manager-install.sh"
     activate_managed
     return 0

@@ -26,7 +26,11 @@ manager_hash() {
 }
 manager_generation_hash() {
     manager_hash_input=$(mktemp "$manager_root/.hash.XXXXXXXX") || return 1
-    if ! cat "$1/protocol" "$1/runtime" "$1/manager" "$1/previous" "$1/bundled" "$1/registry" > "$manager_hash_input"; then rm -f "$manager_hash_input"; return 1; fi
+    if ! {
+        cat "$1/protocol" &&
+        { [ "$(cat "$1/protocol")" != 3 ] || cat "$1/entry"; } &&
+        cat "$1/runtime" "$1/manager" "$1/previous" "$1/bundled" "$1/registry"
+    } > "$manager_hash_input"; then rm -f "$manager_hash_input"; return 1; fi
     if ! manager_hash_result=$(manager_hash < "$manager_hash_input"); then rm -f "$manager_hash_input"; return 1; fi
     rm "$manager_hash_input" || return 1
     printf '%s\n' "$manager_hash_result"
@@ -35,12 +39,12 @@ manager_open() {
     manager_root=$HOME/.local/opt/panackelty-installer
     manager_owned_dir "$manager_root" || return 1
     manager_file "$manager_root/.installer" || return 1
-    case "$(cat "$manager_root/.installer")" in panackelty-installer-v1|panackelty-installer-v2) ;; *) manager_fail 'unsupported installation ownership'; return 1 ;; esac
+    case "$(cat "$manager_root/.installer")" in panackelty-installer-v1|panackelty-installer-v2|panackelty-installer-v3) ;; *) manager_fail 'unsupported installation ownership'; return 1 ;; esac
     manager_owned_dir "$manager_root/generations" || return 1
     manager_file "$manager_root/active" || return 1
     [ "$(wc -c < "$manager_root/active")" -le 80 ] || return 1
     manager_name=$(cat "$manager_root/active")
-    printf '%s\n' "$manager_name" | grep -Eq '^gen\.[A-Za-z0-9]+$' || return 1
+    printf '%s\n' "$manager_name" | awk 'NR!=1 || $0!~/^gen\.[A-Za-z0-9]+$/ {bad=1} END {exit (bad || NR!=1)}' || return 1
     manager_generation=$manager_root/generations/$manager_name
     manager_validate_generation "$manager_generation"
 }
@@ -51,7 +55,13 @@ manager_validate_generation() {
     for manager_record in protocol runtime manager previous bundled digest; do
         [ "$(wc -c < "$manager_generation/$manager_record")" -le 256 ] || return 1
     done
-    [ "$(cat "$manager_generation/protocol")" = 2 ] || return 1
+    manager_protocol=$(cat "$manager_generation/protocol")
+    case "$manager_protocol" in
+        2) ;;
+        3) manager_file "$manager_generation/entry" || return 1
+           [ "$(wc -c < "$manager_generation/entry")" -eq 13 ] && [ "$(cat "$manager_generation/entry")" = bootstrap-v3 ] || return 1 ;;
+        *) return 1 ;;
+    esac
     [ "$(cat "$manager_generation/bundled")" = runtime ] || return 1
     manager_runtime=$(cat "$manager_generation/runtime")
     manager_slot "$manager_runtime" || return 1
@@ -63,18 +73,21 @@ manager_validate_generation() {
     manager_owned_dir "$manager_root/releases" || return 1
     manager_owned_dir "$manager_root/$manager_runtime" || return 1
     manager_file "$manager_root/$manager_runtime/share/panackelty/management-protocol" || return 1
-    [ "$(cat "$manager_root/$manager_runtime/share/panackelty/management-protocol")" = 2 ] || return 1
+    [ "$(cat "$manager_root/$manager_runtime/share/panackelty/management-protocol")" = "$manager_protocol" ] || return 1
 }
 # Caller holds the shared .manager-lock. The selector rename is the only commit point;
 # completed but unselected generations are retained after interrupted publication.
-manager_publish() {
+manager_stage_generation() {
     manager_new_runtime=$1; manager_new_previous=$2; manager_new_registry=$3
     manager_slot "$manager_new_runtime" || return 1
     [ -z "$manager_new_previous" ] || manager_slot "$manager_new_previous" || return 1
     manager_registry "$manager_new_registry" || return 1
     manager_owned_dir "$manager_root/generations" || return 1
     manager_new=$(mktemp -d "$manager_root/generations/gen.XXXXXXXX") || return 1
-    printf '2\n' > "$manager_new/protocol" || return 1
+    manager_new_protocol=$(cat "$manager_root/$manager_new_runtime/share/panackelty/management-protocol") || return 1
+    case "$manager_new_protocol" in 2|3) ;; *) return 1 ;; esac
+    printf '%s\n' "$manager_new_protocol" > "$manager_new/protocol" || return 1
+    if [ "$manager_new_protocol" = 3 ]; then printf 'bootstrap-v3\n' > "$manager_new/entry" || return 1; fi
     printf '%s\n' "$manager_new_runtime" > "$manager_new/runtime" || return 1
     printf '%s\n' "$manager_new_runtime" > "$manager_new/manager" || return 1
     printf '%s\n' "$manager_new_previous" > "$manager_new/previous" || return 1
@@ -82,7 +95,91 @@ manager_publish() {
     cp "$manager_new_registry" "$manager_new/registry" || return 1
     manager_generation_hash "$manager_new" > "$manager_new/digest" || return 1
     manager_validate_generation "$manager_new" || return 1
+}
+manager_commit_generation() {
     manager_selector=$(mktemp "$manager_root/.active.XXXXXXXX") || return 1
     printf '%s\n' "${manager_new##*/}" > "$manager_selector" || return 1
     mv "$manager_selector" "$manager_root/active"
+}
+manager_publish() {
+    manager_stage_generation "$@" && manager_commit_generation
+}
+
+# Migration records are data, including lock directories moved out of service.
+manager_migration_inventory() {
+    manager_owned_dir "$1" || return 1
+    migration_entries=$(find "$1" -mindepth 1 -maxdepth 1 -print) || return 1
+    while IFS= read -r migration_entry; do
+        [ -n "$migration_entry" ] || continue
+        case "${migration_entry##*/}" in old|new|runtime|bundle|transaction|command|current)
+            manager_file "$migration_entry" || return 1 ;;
+            locks)
+                manager_owned_dir "$migration_entry" || return 1
+                migration_lock_entries=$(find "$migration_entry" -mindepth 1 -maxdepth 1 -print) || return 1
+                while IFS= read -r migration_inactive; do
+                    [ -n "$migration_inactive" ] || continue
+                    case "${migration_inactive##*/}" in launch|mutation|legacy-installer|legacy-manager|legacy-gate|legacy-app|prepared-launch|prepared-mutation) ;; *) return 1;; esac
+                    manager_owned_dir "$migration_inactive" || return 1
+                    migration_children=$(find "$migration_inactive" -mindepth 1 -maxdepth 1 -print) || return 1
+                    [ -z "$migration_children" ] || { [ "$migration_children" = "$migration_inactive/migration" ] && manager_file "$migration_inactive/migration"; } || return 1
+                done <<LOCKS
+$migration_lock_entries
+LOCKS
+                ;;
+            *) return 1 ;;
+        esac
+    done <<EOF
+$migration_entries
+EOF
+}
+manager_migration_lock_owned() {
+    manager_owned_dir "$1" || return 1
+    migration_entries=$(find "$1" -mindepth 1 -maxdepth 1 -print) || return 1
+    [ "$migration_entries" = "$1/migration" ] || return 1
+    manager_file "$1/migration" || return 1
+    [ "$(cat "$1/migration")" = "$2" ]
+}
+manager_migration_retire_lock() {
+    migration_lock=$1; migration_journal=$2; migration_label=$3; migration_token=$4
+    [ -e "$migration_lock" ] || [ -L "$migration_lock" ] || return 0
+    manager_migration_lock_owned "$migration_lock" "$migration_token" || return 1
+    if [ ! -e "$migration_journal/locks" ]; then mkdir "$migration_journal/locks" || return 1; fi
+    manager_owned_dir "$migration_journal/locks" || return 1
+    migration_destination=$migration_journal/locks/$migration_label
+    if [ -e "$migration_destination" ] || [ -L "$migration_destination" ]; then
+        manager_owned_dir "$migration_destination" || return 1
+        migration_inactive_entries=$(find "$migration_destination" -mindepth 1 -maxdepth 1 -print) || return 1
+        if [ -n "$migration_inactive_entries" ]; then
+            manager_migration_lock_owned "$migration_destination" "$migration_token" || return 1
+        fi
+        # This is an inactive, previously retired lock, never an admission name.
+        rm -r "$migration_destination" || return 1
+    fi
+    mv "$migration_lock" "$migration_destination"
+}
+manager_migration_archive() {
+    migration_journal=$1
+    manager_migration_inventory "$migration_journal" || return 1
+    if [ ! -e "$manager_root/migration-history" ]; then mkdir "$manager_root/migration-history" || return 1; fi
+    manager_owned_dir "$manager_root/migration-history" || return 1
+    migration_identity=$(cat "$migration_journal/transaction")
+    printf '%s\n' "$migration_identity" | awk 'NR!=1 || $0!~/^\.stage\.[A-Za-z0-9]+$/ {bad=1} END {exit (bad || NR!=1)}' || return 1
+    [ ! -e "$manager_root/migration-history/$migration_identity" ] && [ ! -L "$manager_root/migration-history/$migration_identity" ] || return 1
+    mv "$migration_journal" "$manager_root/migration-history/$migration_identity"
+}
+manager_migration_create_lock() {
+    migration_target=$1; migration_journal=$2; migration_label=$3; migration_token=$4
+    if [ ! -e "$migration_journal/locks" ]; then mkdir "$migration_journal/locks" || return 1; fi
+    manager_owned_dir "$migration_journal/locks" || return 1
+    migration_prepared=$migration_journal/locks/prepared-$migration_label
+    if [ ! -e "$migration_prepared" ]; then mkdir "$migration_prepared" || return 1; fi
+    manager_owned_dir "$migration_prepared" || return 1
+    migration_prepared_entries=$(find "$migration_prepared" -mindepth 1 -maxdepth 1 -print) || return 1
+    if [ -n "$migration_prepared_entries" ]; then
+        [ "$migration_prepared_entries" = "$migration_prepared/migration" ] && manager_file "$migration_prepared/migration" || return 1
+    fi
+    # An incomplete inactive preparation can be rewritten from the validated
+    # journal. Publication is one no-replace rename, including its ownership.
+    printf '%s\n' "$migration_token" > "$migration_prepared/migration" || return 1
+    "$manager_root/bootstrap-v3/supervisor" --publish-lock "$migration_prepared" "$migration_target"
 }

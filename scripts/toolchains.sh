@@ -10,11 +10,12 @@ fail() { printf 'panack toolchain: %s\n' "$*" >&2; exit 1; }
 usage() {
     printf '%s\n' 'Usage: panack toolchain install VERSION [--offline]' \
       '       panack toolchain use VERSION' '       panack toolchain list' \
-      '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' \
+      '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION' \
       'Install retains a version without changing the default. Use selects offline.' \
       'Installed applications keep their pinned runtimes.' \
       'Update never downgrades. Rollback preserves current installed applications.' \
-      'Automatic release discovery and removal are not implemented yet.'
+      'Uninstall requires stopped tools/background work and no other retention roots.' \
+      'Automatic release discovery is not implemented yet.'
 }
 case "${1:---help}" in --help|help) [ "$#" -le 1 ] || fail 'help takes no arguments'; usage; exit 0 ;; esac
 operation=$1; shift
@@ -53,16 +54,23 @@ if [ "$operation" = install ] && ! "$offline"; then
     # The installer takes the same mutation lock and never selects in this mode.
     exec sh "$library/install.sh" --prepare-toolchain --version "$version"
 fi
-mkdir "$manager_root/.manager-lock" 2>/dev/null || fail 'installation is locked; check for an interrupted operation'
+toolchain_lock=$manager_root/.manager-lock
+toolchain_gate=$HOME/.local/share/panackelty/applications-v1/.use-lock
+if [ "$manager_protocol" = 3 ]; then
+    toolchain_lock=$manager_root/.manager-lock-v3
+    toolchain_gate=$manager_root/.launch-lock-v3
+fi
+mkdir "$toolchain_lock" 2>/dev/null || fail 'installation is locked; check for an interrupted operation'
 stage=; gate=false
 store=$HOME/.local/share/panackelty/applications-v1
 cleanup() {
     [ -z "$stage" ] || rm -rf "$stage"
-    if "$gate"; then rmdir "$store/.use-lock" 2>/dev/null || :; fi
-    rmdir "$manager_root/.manager-lock" 2>/dev/null || :
+    if "$gate"; then gate=false; rmdir "$toolchain_gate" 2>/dev/null || :; fi
+    rmdir "$toolchain_lock" 2>/dev/null || :
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
+[ ! -e "$manager_root/migration-v3" ] && [ ! -L "$manager_root/migration-v3" ] || fail 'finish pending migration before toolchain mutation'
 manager_open || fail 'invalid committed generation'
 if [ "$operation" = update ]; then check_update_order; fi
 if [ "$operation" = rollback ]; then
@@ -77,7 +85,7 @@ verify_slot() {
     candidate=$manager_root/releases/$slot
     manager_file "$candidate/share/panackelty/toolchain-protocol" || fail 'runtime lacks the toolchain command protocol'
     [ "$(cat "$candidate/share/panackelty/toolchain-protocol")" = 1 ] || fail 'unsupported toolchain command protocol'
-    [ "$(cat "$candidate/share/panackelty/management-protocol")" = 2 ] || fail 'unsupported management protocol'
+    [ "$(cat "$candidate/share/panackelty/management-protocol")" = "$manager_protocol" ] || fail 'unsupported management protocol'
     [ "$(cat "$candidate/share/panackelty/VERSION")" = "$version" ] || fail 'runtime version identity mismatch'
 }
 if [ "$operation" = list ]; then
@@ -94,6 +102,13 @@ if [ "$operation" = list ]; then
         if [ ! -e "$manager_root/runtime-records/$slot" ] && [ ! -L "$manager_root/runtime-records/$slot" ]; then
             manager_owned_dir "$candidate" || fail 'unsafe retained runtime'
             printf '%s\t%s\t%s\t-\tunknown\tunrecorded (not selectable)\n' "$version" "$selected" "$previous"
+            continue
+        fi
+        if [ "$(cat "$candidate/share/panackelty/management-protocol")" = 2 ] && [ "$manager_protocol" = 3 ]; then
+            runtime_official_url=https://github.com/sproates/panackelty/releases/download/v$version/panackelty-$version-$platform.tar.gz
+            runtime_receipt_verify "$slot" || fail 'legacy runtime receipt changed'
+            [ ! -f "$receipt/explicit" ] || explicit=yes
+            printf '%s\t%s\t%s\t%s\tunknown\tlegacy (unprotected, not reclaimable)\n' "$version" "$selected" "$previous" "$explicit"
             continue
         fi
         verify_slot
@@ -136,11 +151,16 @@ if [ -e "$manager_root/current" ] || [ -L "$manager_root/current" ]; then
     [ -L "$manager_root/current" ] || fail 'refusing unrelated current projection; preserve it for inspection'
     manager_slot "$(readlink "$manager_root/current")" || fail 'refusing unrelated current projection'
 fi
-mkdir "$store/.use-lock" 2>/dev/null || fail 'application maintenance or launch registration is in progress'
+mkdir "$toolchain_gate" 2>/dev/null || fail 'application maintenance or launch registration is in progress'
 gate=true
-"$candidate/bin/panack" --version > "$stage/version"
+candidate_command() {
+    if [ "$manager_protocol" = 3 ]; then
+        /bin/sh -c '. "$1/libexec/panackelty/command-driver.sh"; p=$1; shift; command_driver "$p/bin/panack" "$@"' panack-candidate "$candidate" "$@"
+    else "$candidate/bin/panack" "$@"; fi
+}
+candidate_command --version > "$stage/version"
 grep -Fxq "panack $version (bytecode 10)" "$stage/version" || fail 'candidate cannot report its version'
-"$candidate/bin/panack" --help >/dev/null || fail 'candidate compiler smoke check failed'
+"$candidate/libexec/panackelty/panack-vm" run "$candidate/share/panackelty/compiler-v10.bc" --help >/dev/null || fail 'candidate compiler smoke check failed'
 "$candidate/libexec/panackelty/panack-vm" run "$candidate/share/panackelty/panack-packages-v1.bc" app-reserved > "$stage/reserved"
 while read -r name revision digest || [ -n "$name" ]; do
     if grep -Fxq "$name" "$stage/reserved"; then fail "application command conflicts with candidate: $name"; fi

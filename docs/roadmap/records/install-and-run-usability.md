@@ -11,15 +11,14 @@ selection, preserving installed application pins. It is a design proposal;
 the [exact-version batch](../../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
 install/use/local-list, with receipts and offline verification, pending integration.
 [Exact updates and rollback](../../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) are
-implemented in the next batch, pending integration. Discovery, removal and
-application-driven other-runtime acquisition remain. Removal depends on the
-[protected-entry requirements](../../design/TOOLCHAIN_REMOVAL_HANDOFF.md) and the
-[explicit entry/migration protocol](../../design/PROTECTED_TOOLCHAIN_ENTRY.md).
-The latter is design work, not implemented removal or a new bytecode version. The
-[shared manager foundation](../../internals/SHARED_MANAGER_FOUNDATION.md) now
-implements generation publication and migration, core use leases and versioned
-manager dispatch. Focused review is complete with findings addressed; integration
-is pending. Runtime reclamation remains follow-on work.
+implemented, pending integration. Discovery and application-driven other-runtime
+acquisition remain. The combined [protected entry, migration and retirement
+implementation](../../internals/PROTECTED_ENTRY_COORDINATOR.md) now covers public
+launchers, explicit migration recovery, reference-aware uninstall/cleanup and
+exact tombstone reinstallation. It uses installation protocol 3, not a new
+bytecode version. Focused acceptance and review accompany this development batch;
+hosted integration, published-version interoperability and clean-Mac release
+acceptance remain separate gates.
 
 The owner-approved application model uses one `panack` command for installed tools.
 The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic

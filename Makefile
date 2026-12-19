@@ -584,6 +584,11 @@ manager-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/h
 toolchain-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
 	sh tests/toolchains.sh
 
+.PHONY: protected-installation-check
+protected-installation-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
+	sh tests/protected_installation.sh
+	sh tests/protected_migration.sh
+
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
 	@mkdir -p "$(@D)"
 	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) package-tool-build ./panack-vm run "$(SEED_COMPILER)" compile src/packages/main.panack -o "$@"
@@ -604,7 +609,11 @@ explain-tool: native
 	$(MAKE) -f tools/explain/build.mk
 
 .PHONY: explain-tool
-install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
+$(BUILD_DIR)/tools/command-driver.sh: bin/panack scripts/build-command-driver.sh
+	@mkdir -p "$(@D)"
+	@sh scripts/build-command-driver.sh bin/panack "$@"
+
+install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc $(BUILD_DIR)/tools/command-driver.sh
 	install -d "$(DESTDIR)$(PREFIX)/bin"
 	install -d "$(DESTDIR)$(PREFIX)/libexec/panackelty"
 	install -d "$(DESTDIR)$(PREFIX)/share/panackelty"
@@ -614,7 +623,13 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -d "$(DESTDIR)$(PREFIX)/packages/html"
 	install -d "$(DESTDIR)$(PREFIX)/tools/http-server/src"
 	install -d "$(DESTDIR)$(PREFIX)/share/doc/panackelty"
-	install -m 755 bin/panack "$(DESTDIR)$(PREFIX)/bin/panack"
+	install -m 755 scripts/installed-launch.sh "$(DESTDIR)$(PREFIX)/bin/panack"
+	install -m 644 $(BUILD_DIR)/tools/command-driver.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/command-driver.sh"
+	sed '$$d' scripts/applications.sh > "$(DESTDIR)$(PREFIX)/libexec/panackelty/application-driver.sh"
+	chmod 644 "$(DESTDIR)$(PREFIX)/libexec/panackelty/application-driver.sh"
+	install -m 644 scripts/managed-driver.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/driver.sh"
+	install -m 644 scripts/entry-library.sh scripts/retirement.sh scripts/protected-migration.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/"
+	install -m 755 scripts/protected-entry.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/protected-entry.sh"
 	install -m 755 scripts/applications.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/applications.sh"
 	install -m 644 scripts/manager.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/manager.sh"
 	install -m 644 scripts/runtime-records.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/runtime-records.sh"
@@ -624,6 +639,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -m 755 scripts/dispatch.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/dispatch.sh"
 	install -m 755 scripts/bootstrap-dispatch.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/bootstrap-dispatch.sh"
 	install -m 644 scripts/management-protocol "$(DESTDIR)$(PREFIX)/share/panackelty/management-protocol"
+	install -m 644 scripts/runtime-entry "$(DESTDIR)$(PREFIX)/share/panackelty/runtime-entry"
 	install -m 644 scripts/toolchain-protocol "$(DESTDIR)$(PREFIX)/share/panackelty/toolchain-protocol"
 	install -m 755 $(BUILD_DIR)/tools/application-runner "$(DESTDIR)$(PREFIX)/libexec/panackelty/application-runner"
 	install -m 755 tools/http-server/launch.sh "$(DESTDIR)$(PREFIX)/bin/panack-http-server"

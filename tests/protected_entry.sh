@@ -19,11 +19,32 @@ umask 077
 root=$HOME/.local/opt/panackelty-installer
 bundle=$root/bootstrap-v3
 mkdir -p "$bundle" "$root/generations" "$root/releases" "$root/roots-v3" "$work/bin"
+printf 'panackelty-installer-v3\n' > "$root/.installer"
 cp scripts/protected-entry.sh "$bundle/dispatcher"
 cp scripts/entry-library.sh "$bundle/entry-library.sh"
 cp scripts/manager.sh "$bundle/manager.sh"
 cp "${PROTECTED_ENTRY_RUNNER:-build/tools/application-runner}" "$bundle/supervisor"
 chmod 700 "$bundle/dispatcher" "$bundle/supervisor"
+sh -c 'exec 8>> "$1"; "$2" --lock-admission "$1" || exit; printf ready > "$3"; exec sleep 60' \
+    admission "$root/admission-test" "$bundle/supervisor" "$work/admission-ready" &
+child=$!
+attempts=0
+while [ ! -f "$work/admission-ready" ] && [ "$attempts" -lt 100 ]; do attempts=$((attempts+1)); sleep 0.01; done
+[ -f "$work/admission-ready" ] || fail 'admission owner did not start'
+if sh -c 'exec 8>> "$1"; "$2" --lock-admission "$1"' admission "$root/admission-test" "$bundle/supervisor" 2> "$work/error"; then fail 'concurrent admission accepted'; fi
+kill -KILL "$child"; wait "$child" 2>/dev/null || :; child=
+sh -c 'exec 8>> "$1"; "$2" --lock-admission "$1"' admission "$root/admission-test" "$bundle/supervisor"
+ln -s "$root/admission-test" "$root/admission-alias"
+if sh -c 'exec 8>> "$1"; "$2" --lock-admission "$1"' admission "$root/admission-alias" "$bundle/supervisor" 2> "$work/error"; then fail 'symlinked admission accepted'; fi
+echo 'PASS admission exclusion and automatic release after killed owner'
+mkdir "$work/prepared-lock" "$work/occupied-lock"
+printf 'transaction\n' > "$work/prepared-lock/migration"
+if "$bundle/supervisor" --publish-lock "$work/prepared-lock" "$work/occupied-lock" 2> "$work/error"; then fail 'lock publication replaced an existing owner'; fi
+[ -f "$work/prepared-lock/migration" ] && [ ! -e "$work/occupied-lock/prepared-lock" ] || fail 'failed publication changed either lock'
+rmdir "$work/occupied-lock"
+"$bundle/supervisor" --publish-lock "$work/prepared-lock" "$work/occupied-lock"
+[ ! -e "$work/prepared-lock" ] && [ -f "$work/occupied-lock/migration" ] || fail 'lock publication lost ownership marker'
+echo 'PASS atomic lock publication refuses replacement and preserves marker'
 printf '3\n' > "$bundle/entry-protocol"
 hash() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi; }
 for file in entry-library.sh manager.sh supervisor entry-protocol; do hash < "$bundle/$file" | awk '{print $1}' > "$bundle/$file.sha256"; done

@@ -54,9 +54,10 @@ entry_cleanup() {
     trap - 0 HUP INT TERM
     if "$entry_gate"; then entry_gate=false; rmdir "$entry_root/.launch-lock-v3" 2>/dev/null || :; fi
     if "$entry_mutation"; then entry_mutation=false; rmdir "$entry_root/.manager-lock-v3" 2>/dev/null || :; fi
+    if "$entry_admission"; then entry_admission=false; exec 8>&-; fi
 }
 entry_main() {
-    entry_gate=false; entry_mutation=false
+    entry_gate=false; entry_mutation=false; entry_admission=false
     trap entry_cleanup 0
     trap 'exit 129' HUP
     trap 'exit 130' INT
@@ -70,6 +71,11 @@ entry_main() {
     fi
     entry_maintenance=false
     case "${1:-}:${2:-}" in cleanup:|toolchain:uninstall) entry_maintenance=true ;; esac
+    [ ! -L "$entry_root/.admission-v3" ] || entry_fail 'invalid admission file'
+    exec 8>> "$entry_root/.admission-v3"
+    "$entry_bundle/supervisor" --lock-admission "$entry_root/.admission-v3" || entry_fail 'entry or explicit recovery is active'
+    entry_admission=true
+    [ ! -e "$entry_root/migration-v3" ] && [ ! -L "$entry_root/migration-v3" ] || entry_fail 'finish interrupted migration with explicit installer recovery'
     if "$entry_maintenance"; then
         [ -z "$entry_exact" ] || entry_fail 'maintenance requires the committed manager'
         mkdir "$entry_root/.manager-lock-v3" 2>/dev/null || entry_fail 'manager mutation is active or uncertain'
@@ -77,6 +83,20 @@ entry_main() {
     fi
     mkdir "$entry_root/.launch-lock-v3" 2>/dev/null || entry_fail 'launch or maintenance is active or uncertain'
     entry_gate=true
+    entry_admission=false; exec 8>&-
+    # The immutable bundle can be published before migration commits. A legacy
+    # generation still owns dispatch until the one active-selector rename.
+    if manager_open && [ "$manager_protocol" = 2 ]; then
+        [ -z "$entry_exact" ] && ! "$entry_maintenance" || entry_fail 'finish migration before protected runtime operations'
+        manager_owned_dir "$entry_root/bootstrap" || entry_fail 'missing legacy entry bundle'
+        for legacy_file in dispatcher manager.sh; do
+            manager_file "$entry_root/bootstrap/$legacy_file" && manager_file "$entry_root/bootstrap/$legacy_file.sha256" || entry_fail 'invalid legacy entry bundle'
+            [ "$(manager_hash < "$entry_root/bootstrap/$legacy_file")" = "$(cat "$entry_root/bootstrap/$legacy_file.sha256")" ] || entry_fail 'legacy entry bundle changed'
+        done
+        entry_gate=false; rmdir "$entry_root/.launch-lock-v3"
+        umask "$entry_umask"
+        exec "$entry_root/bootstrap/dispatcher" "$@"
+    fi
     entry_generation || entry_fail 'invalid protected generation'
     [ -z "$entry_exact" ] || entry_runtime=$entry_exact
     entry_runtime || entry_fail 'runtime lacks protected entry; nothing executed'

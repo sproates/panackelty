@@ -1,16 +1,16 @@
 # Protected toolchain entry and removal
 
-Status: protocol design for the next RM#163 implementation batch, 19 December
-2026. Runtime deletion remains disabled. This makes the prerequisite in
-[the removal handoff](TOOLCHAIN_REMOVAL_HANDOFF.md) concrete; it is not an
-implementation or interoperability acceptance claim.
+Status: agreed protocol design, with the combined implementation on the
+protected-toolchain-removal development branch, 19 December 2026. See the
+[implementation and acceptance record](../internals/PROTECTED_ENTRY_COORDINATOR.md).
+This is installation protocol 3, not a bytecode-version change. Integration and
+release acceptance remain pending.
 
-Independent design review is complete with findings addressed: migration holds
-old and new locks through completion, the function-only driver has an explicit
-supported-entry boundary, and journal replay is constrained by the authoritative
-commit. The [unactivated coordinator foundation](../internals/PROTECTED_ENTRY_COORDINATOR.md)
-now has deterministic paused-process evidence. Public-entry integration, migration,
-retirement and full installed/platform acceptance remain open.
+Recovery additionally serialises admission with an OS-held file lock. It publishes
+marked recovery locks with atomic no-replace rename and archives the journal only
+after retiring its locks. Already-admitted mutations check for a pending journal
+under their mutation lock. These close interruption and replacement-lock gaps found
+during implementation review.
 
 ## Why another entry protocol is needed
 
@@ -102,10 +102,11 @@ conservative cleanup of the coordinator's root; it is not an authorisation servi
 
 Application invocations retain their application-revision protection as well as
 the manager/runtime root. They use the pinned registry for lookup. Mutation
-commands may refresh the current generation only under the mutation lock. If
-that introduces another runtime into their work, register that additional root
-under the launch gate before accessing it. Keep the original executing manager
-protected until the operation exits.
+commands may refresh the current generation only under the mutation lock. The
+original root remains registered until exit, and maintenance refuses every such
+root globally. Together with mutation exclusion, this protects additional helper
+runtimes used during the transaction. A future selective per-runtime collector
+would need explicit additional roots before accessing those helpers.
 
 This extends the existing supervised-child guarantee. It does not prove the
 termination of detached descendants. Cleanup continues to require that users

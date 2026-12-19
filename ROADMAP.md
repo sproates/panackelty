@@ -1049,16 +1049,14 @@ defines installation and default-version upgrades. The
 [exact-version batch](docs/internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
 install/use/local-list with provenance receipts and offline verification,
 pending integration. [Exact updates and rollback](docs/internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
-preserve current application pins and selection history. Discovery and runtime
-removal remain open. The [protected-entry protocol](docs/design/PROTECTED_TOOLCHAIN_ENTRY.md)
-makes the required bootstrap migration and public-entry contracts explicit before
-the combined implementation. Its [coordinator foundation](docs/internals/PROTECTED_ENTRY_COORDINATOR.md)
-now passes deterministic handoff/interruption tests but remains unactivated;
-public-entry integration, migration and retirement still prevent enabling deletion.
-The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
-implements atomic runtime/application generations, migration and leased core
-dispatch, with focused review complete pending integration. Reference-aware
-runtime lifecycle remains follow-on work.
+preserve current application pins and selection history. Discovery remains open.
+The combined [protected-entry implementation](docs/internals/PROTECTED_ENTRY_COORDINATOR.md)
+adds installer/public-launcher integration, protocol-2 migration and exact journal
+recovery, plus reference-aware runtime uninstall/cleanup and tombstone reinstallation.
+Focused installed, interruption and platform checks accompany the implementation;
+integration and clean supported-platform release acceptance remain pending.
+The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md) supplies
+atomic runtime/application generations. No release or website is published.
 See the record for focused evidence and remaining delivery boundaries.
 
 ## Completed programme: engineering assurance

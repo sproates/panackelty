@@ -1,28 +1,19 @@
 # Next release status
 
-**Protected entry coordinator, 19 December 2026:** the
-[unactivated foundation](internals/PROTECTED_ENTRY_COORDINATOR.md) implements
-generation pinning, pre-execution roots, maintenance exclusion and supervised
-handoff. Deterministic tests cover selection races and interruption, with review
-findings addressed. Installer/public-entry integration, migration and retirement
-remain in the combined development batch; no runtime deletion is enabled.
-
-**Protected toolchain removal design, 19 December 2026:** the
-[entry/migration protocol](design/PROTECTED_TOOLCHAIN_ENTRY.md) defines stable
-supervision outside reclaimable releases, pinned generations, maintenance without
-lease exemptions, public launcher routes and recoverable migration. This requires
-installation protocol 3, not a new bytecode version. Legacy unprotected releases
-remain non-reclaimable. Independent design review is complete with findings
-addressed. The combined implementation and deterministic acceptance
-remain outstanding; runtime deletion is still disabled.
+**Protected entry and retirement, 19 December 2026:** the combined
+[implementation](internals/PROTECTED_ENTRY_COORDINATOR.md) routes public launchers
+through stable supervision, pins generations before execution, migrates protocol-2
+state with exact journal recovery, and provides reference-aware runtime uninstall
+and cleanup. Retirement preserves original receipts and supports exact
+reinstallation. Focused installed/interruption evidence is recorded alongside
+remaining hosted and release gates. The batch is pending integration; no release,
+stable local installation or website has been changed.
 
 **Exact updates and rollback, 19 December 2026:** `toolchain update VERSION
 [--offline]` acquires and selects without downgrading or adding explicit retention.
 Rollback preserves the current application registry and toggles retained selections.
 See the [delivery record](internals/TOOLCHAIN_UPDATES_ROLLBACK.md). Integration is
-pending. Removal stays disabled until the
-[protected-entry prerequisite](design/TOOLCHAIN_REMOVAL_HANDOFF.md) closes the
-bootstrap-to-lease handoff. Release discovery and application-driven other-runtime
+pending. Protected removal is covered above. Release discovery and application-driven other-runtime
 acquisition remain open.
 
 **Exact-version toolchain commands, 19 December 2026:** `panack toolchain install
@@ -30,7 +21,7 @@ VERSION [--offline]`, `use VERSION` and local `list` are implemented, pending
 integration. Receipts preserve official/local provenance and explicit retention;
 selection verifies contents, executable permissions and capabilities while keeping
 application pins unchanged. See the [acceptance record](internals/EXACT_TOOLCHAIN_COMMANDS.md).
-Update and rollback are covered above. Removal, release discovery and
+Update, rollback and protected removal are covered above. Release discovery and
 application-driven acquisition of another runtime remain open.
 Published-version interoperability is not yet proven.
 
@@ -39,7 +30,7 @@ Published-version interoperability is not yet proven.
 runtime/application generations, legacy migration, versioned manager dispatch
 and supervised core-command leases. Focused acceptance and independent review
 are complete with findings addressed; integration is pending. Exact-version
-commands are covered above; discovery and reference-aware runtime removal remain.
+commands and protected runtime removal are covered above; discovery remains.
 
 **Toolchain installation/upgrades design, 19 December 2026:** the
 [proposal](design/TOOLCHAIN_INSTALL_UPGRADES.md) separates `panack toolchain`

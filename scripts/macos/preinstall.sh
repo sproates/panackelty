@@ -38,7 +38,7 @@ fi
 if [ -e "$root/current" ] || [ -L "$root/current" ]; then
     [ -L "$root/current" ] || fail 'unrelated current selection'
     case "$(readlink "$root/current")" in payloads/*) ;; *) fail 'unrelated current selection' ;; esac
-    case "$(cat "$root/current/protocol")" in 1|2) ;; *) fail 'package downgrade would lose bootstrap compatibility' ;; esac
+    case "$(cat "$root/current/protocol")" in 1|2|3) ;; *) fail 'package downgrade would lose bootstrap compatibility' ;; esac
 fi
 mkdir -p "$root/payloads"
 chmod 755 "$root" "$root/payloads"

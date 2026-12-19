@@ -3,9 +3,10 @@
 The [protected-entry protocol design](PROTECTED_TOOLCHAIN_ENTRY.md) specifies the
 new stable entry, protocol capabilities, public launch routes, migration states
 and combined implementation acceptance. The requirements below remain the safety
-boundary; neither document enables runtime deletion.
+boundary. The [combined implementation record](../internals/PROTECTED_ENTRY_COORDINATOR.md)
+now describes protected removal and its evidence, pending integration.
 
-Runtime removal remains disabled. The current stable bootstrap reads a generation
+The protocol-2 baseline left runtime removal disabled. Its stable bootstrap reads a generation
 and then executes its versioned dispatcher. Core invocation leases start inside
 that dispatcher. A reader paused between those operations has no lease, so an
 empty lease directory alone cannot authorise deleting the runtime it has read.

@@ -110,9 +110,9 @@ for executable in dispatch.sh panack-terminal; do
     test "$(cat "$prefix/active")" = "$before" || fail 'permission failure changed default'
     chmod +x "$prefix/$slot/libexec/panackelty/$executable"
 done
-mkdir "$prefix/.manager-lock"
+mkdir "$prefix/.manager-lock-v3"
 if "$panack" toolchain use "$second" > "$work/out" 2> "$work/error"; then fail 'lock bypassed'; fi
-rmdir "$prefix/.manager-lock"
+rmdir "$prefix/.manager-lock-v3"
 pass
 case_name=toolchain-official-promotion-and-conflict
 projection=$(readlink "$prefix/current")
@@ -213,7 +213,7 @@ mkdir "$work/pause-bin"
 cat > "$work/pause-bin/mkdir" <<'SH'
 #!/bin/sh
 for argument do
-    case "$argument" in */.manager-lock)
+    case "$argument" in */.manager-lock-v3)
         : > "$UPDATE_READY"
         n=0
         while [ ! -e "$UPDATE_RELEASE" ] && [ "$n" -lt 300 ]; do n=$((n+1)); sleep 0.05; done

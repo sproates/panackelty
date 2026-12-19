@@ -16,6 +16,12 @@ runtime_receipt_verify() {
         [ "$(wc -c < "$receipt/$record")" -le 512 ] || return 1
     done
     [ "$(cat "$receipt/protocol")" = 2 ] || return 1
+    if [ -e "$receipt/entry" ] || [ -L "$receipt/entry" ]; then
+        manager_file "$receipt/entry" || return 1
+        [ "$(cat "$receipt/entry")" = 1 ] || return 1
+        manager_file "$manager_root/releases/$receipt_slot/share/panackelty/runtime-entry" || return 1
+        [ "$(cat "$manager_root/releases/$receipt_slot/share/panackelty/runtime-entry")" = 1 ] || return 1
+    fi
     receipt_origin=$(cat "$receipt/origin")
     case "$receipt_origin" in installer-local|"$runtime_official_url") ;; *) return 1 ;; esac
     receipt_tree=$(cat "$receipt/tree")
@@ -47,6 +53,11 @@ runtime_receipt_publish() {
         printf '2\n' > "$stage/receipt/protocol" || return 1
         printf '%s\n' "$runtime_origin" > "$stage/receipt/origin" || return 1
         printf '%s\n' "$receipt_tree" > "$stage/receipt/tree" || return 1
+        if [ "$(cat "$destination/share/panackelty/management-protocol")" = 3 ]; then
+            manager_file "$destination/share/panackelty/runtime-entry" || return 1
+            [ "$(cat "$destination/share/panackelty/runtime-entry")" = 1 ] || return 1
+            printf '1\n' > "$stage/receipt/entry" || return 1
+        fi
         mv "$stage/receipt" "$receipt" || return 1
     fi
 }

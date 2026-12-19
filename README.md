@@ -51,7 +51,7 @@ The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
 keeps default runtime and application selection consistent during installation
 and updates. [Exact-version commands](docs/guides/TOOLCHAIN.md#manage-installed-versions)
 now support installing, listing and selecting compatible versions. Exact updates
-and rollback preserve application pins; release discovery and removal remain open.
+and rollback preserve application pins. [Protected runtime retirement](docs/internals/PROTECTED_ENTRY_COORDINATOR.md) adds reference-aware uninstall and cleanup, pending integration. Release discovery remains open.
 See the [delivery record](docs/internals/APPLICATION_INSTALLATION.md) for supported
 sources, validation and remaining lifecycle work.
 

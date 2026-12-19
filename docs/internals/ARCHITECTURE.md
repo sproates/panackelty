@@ -2,9 +2,10 @@
 
 `src/packages/toolchain_versions.panack` owns exact stable/alpha ordering for
 updates. The adapter rechecks ordering under the mutation lock and uses the
-current application registry for rollback. Runtime reclamation remains disabled
-until [protected entry](../design/TOOLCHAIN_REMOVAL_HANDOFF.md) covers bootstrap,
-dispatch, maintenance and supported direct-launch paths.
+current application registry for rollback. [Protected entry](PROTECTED_ENTRY_COORDINATOR.md)
+pins generations before runtime access, with stable supervision, journalled
+migration and reference-aware retirement. Native OS admission locking and atomic
+lock publication support interrupted recovery; the compiler and VM are unchanged.
 
 [Exact-version management](EXACT_TOOLCHAIN_COMMANDS.md) reuses the installed
 installer for official acquisition without selection. The toolchain adapter

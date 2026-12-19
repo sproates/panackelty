@@ -1,7 +1,8 @@
 #!/bin/sh
 . tests/unit/harness/common.sh
 core_pid=
-trap 'status=$?; if [ -n "$core_pid" ]; then kill "$core_pid" 2>/dev/null || :; wait "$core_pid" 2>/dev/null || :; fi; if [ "$status" -ne 0 ]; then cat "$work/out" "$work/error" >&2 2>/dev/null || :; fi; rm -rf "$work"' 0
+mutation_pid=; installer_pid=
+trap 'status=$?; for pid in "$core_pid" "$mutation_pid" "$installer_pid"; do if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi; done; if [ "$status" -ne 0 ]; then cat "$work/out" "$work/error" >&2 2>/dev/null || :; fi; rm -rf "$work"' 0
 version=$(cat VERSION)
 case $(uname -s)-$(uname -m) in Darwin-arm64) platform=macos-arm64 ;; Linux-x86_64) platform=linux-x86_64 ;; *) fail 'unsupported test platform' ;; esac
 make -o panack-vm -o explain-tool -o build/tools/http-server.bc install DESTDIR="$work/stage" PREFIX=/panackelty > "$work/install.log"
@@ -16,14 +17,14 @@ install_runtime() { env -u SUDO_USER sh scripts/install.sh --version "$version" 
 case_name=manager-first-install-and-generation-dispatch
 install_runtime
 panack=$HOME/.local/bin/panack
-test "$(readlink "$panack")" = "$prefix/bootstrap/dispatcher" || fail 'not using stable dispatcher'
-test "$(cat "$prefix/.installer")" = panackelty-installer-v2 || fail 'old installer still authorised'
-test "$(cat "$store/.owner")" = panackelty-applications-v2 || fail 'old app manager still authorised'
+test "$(readlink "$panack")" = "$prefix/bootstrap-v3/dispatcher" || fail 'not using stable dispatcher'
+test "$(cat "$prefix/.installer")" = panackelty-installer-v3 || fail 'old installer still authorised'
+test "$(cat "$store/.owner")" = panackelty-applications-v3 || fail 'old app manager still authorised'
 "$panack" --version > "$work/out"; contains "$work/out" "$version"
 first=$(cat "$prefix/active")
 install_runtime
 test "$(cat "$prefix/active")" = "$first" || fail 'repeat selected a new generation'
-test -z "$(find "$store/leases" -mindepth 1 -maxdepth 1 -print)" || fail 'core invocation retained lease'
+test -z "$(find "$prefix/roots-v3" -mindepth 1 -maxdepth 1 -print)" || fail 'core invocation retained lease'
 pass
 case_name=manager-conflicting-identity-does-not-poison-retry
 cp "$work/runtime.tar.gz" "$work/original.tar.gz"
@@ -54,10 +55,10 @@ test "$second" != "$first" || fail 'app install did not publish generation'
 cmp "$prefix/generations/$first/runtime" "$prefix/generations/$second/runtime" || fail 'app install changed default'
 test ! -s "$store/registry" || fail 'legacy registry mutated'
 "$panack" managed-tool > "$work/out"; contains "$work/out" 'managed application'
-mkdir "$prefix/.manager-lock"
+mkdir "$prefix/.manager-lock-v3"
 if "$panack" uninstall managed-tool > "$work/out" 2> "$work/error"; then fail 'shared lock bypassed'; fi
 contains "$work/error" 'installation is locked'
-rmdir "$prefix/.manager-lock"
+rmdir "$prefix/.manager-lock-v3"
 # A stale projection cannot change authoritative dispatch.
 rm "$prefix/current"; ln -s releases/not-selected "$prefix/current"
 "$panack" --version > "$work/out"; contains "$work/out" "$version"
@@ -143,10 +144,10 @@ old_version=$version
 version=0.1.0-alpha.17
 printf '%s\n' "$version" > "$work/stage/panackelty/share/panackelty/VERSION"
 printf '\n# Compatible manager implementation fixture.\n' >> "$work/stage/panackelty/libexec/panackelty/manager.sh"
-sed '2a\
+sed '/driver_context=ordinary/a\
 printf "selected versioned dispatcher\\n" > "$HOME/dispatch-proof"\
-' "$work/stage/panackelty/libexec/panackelty/dispatch.sh" > "$work/dispatch-new"
-cp "$work/dispatch-new" "$work/stage/panackelty/libexec/panackelty/dispatch.sh"
+' "$work/stage/panackelty/libexec/panackelty/driver.sh" > "$work/dispatch-new"
+cp "$work/dispatch-new" "$work/stage/panackelty/libexec/panackelty/driver.sh"
 COPYFILE_DISABLE=1 tar --format ustar -czf "$work/runtime.tar.gz" -C "$work/stage" panackelty
 if command -v sha256sum >/dev/null; then digest=$(sha256sum "$work/runtime.tar.gz"); else digest=$(shasum -a 256 "$work/runtime.tar.gz"); fi
 digest=${digest%% *}
@@ -170,19 +171,19 @@ fi
 pass
 case_name=manager-reader-refreshes-after-lease-registration
 mkdir "$work/reader-bin"
-cat > "$work/reader-bin/mkdir" <<'SH'
+cat > "$work/reader-bin/find" <<'SH'
 #!/bin/sh
 for argument do
-    case "$argument" in */.use-lock)
+    case "$argument" in */panackelty-installer/bootstrap-v3)
         : > "$MANAGER_READY"
         n=0
         while [ ! -e "$MANAGER_RELEASE" ] && [ "$n" -lt 100 ]; do n=$((n+1)); sleep 0.05; done
         [ -e "$MANAGER_RELEASE" ] || exit 1 ;;
     esac
 done
-exec /bin/mkdir "$@"
+exec /usr/bin/find "$@"
 SH
-chmod +x "$work/reader-bin/mkdir"
+chmod +x "$work/reader-bin/find"
 MANAGER_READY=$work/reader-ready; MANAGER_RELEASE=$work/reader-release
 export MANAGER_READY MANAGER_RELEASE
 PATH="$work/reader-bin:$PATH" "$panack" managed-tool > "$work/reader-out" 2> "$work/reader-error" &
@@ -202,14 +203,14 @@ mkdir -p "$HOME" "$work/copy-bin"
 cat > "$work/copy-bin/cp" <<'SH'
 #!/bin/sh
 for argument do
-    case "$argument" in */bootstrap/manager.sh) /bin/cp "$@"; exit 1 ;; esac
+    case "$argument" in */bootstrap-v3/manager.sh) /bin/cp "$@"; exit 1 ;; esac
 done
 exec /bin/cp "$@"
 SH
 chmod +x "$work/copy-bin/cp"
 if (PATH="$work/copy-bin:$PATH"; export PATH; install_runtime); then fail 'bootstrap copy failure accepted'; fi
 prefix=$HOME/.local/opt/panackelty-installer
-test ! -e "$prefix/active" && test ! -e "$prefix/bootstrap" || fail 'incomplete bootstrap published'
+test ! -e "$prefix/active" && test ! -e "$prefix/bootstrap-v3" || fail 'incomplete bootstrap published'
 install_runtime --migrate-managed-state
 "$HOME/.local/bin/panack" --version > "$work/out"; contains "$work/out" "$version"
 pass
@@ -226,11 +227,11 @@ if (PATH="$work/commit-bin:$PATH"; export PATH; install_runtime); then fail 'com
 prefix=$HOME/.local/opt/panackelty-installer
 store=$HOME/.local/share/panackelty/applications-v1
 test -f "$prefix/active" || fail 'fault did not reach commit'
-contains "$work/error" 'Keep both permanent .lock'
+contains "$work/error" '--recover-managed-state'
 test -d "$prefix/.lock" && test -d "$store/.lock" || fail 'legacy barriers missing'
-rmdir "$prefix/.manager-lock" "$store/.use-lock"
+: # Recovery owns exact matching lock reconciliation.
 selected=$(cat "$prefix/active")
-install_runtime
+install_runtime --recover-managed-state
 test "$(cat "$prefix/active")" = "$selected" || fail 'recovery changed committed selection'
 test -f "$prefix/.lock/migrated" && test -f "$store/.lock/migrated" || fail 'recovery lost legacy barriers'
 "$HOME/.local/bin/panack" --version > "$work/out"; contains "$work/out" "$version"
@@ -265,3 +266,130 @@ if wait "$old_pid"; then fail 'paused old installer removed migrated state'; fi
 contains "$work/old-error" 'installation locked'
 "$HOME/.local/bin/panack" --version > "$work/out"; contains "$work/out" "$version"
 pass
+
+case_name=manager-precommit-recovery-preserves-unknown-records
+HOME="$work/precommit-home"; export HOME
+mkdir -p "$HOME"
+cat > "$work/commit-bin/mv" <<'SH'
+#!/bin/sh
+for argument do case "$argument" in */active) exit 1 ;; esac; done
+exec /bin/mv "$@"
+SH
+if (PATH="$work/commit-bin:$PATH"; export PATH; install_runtime); then fail 'precommit fault accepted'; fi
+prefix=$HOME/.local/opt/panackelty-installer
+test ! -e "$prefix/active" && test -f "$prefix/migration-v3/new" || fail 'fault did not leave prepared migration'
+printf 'unknown\n' > "$prefix/migration-v3/addition"
+cp -R "$prefix/migration-v3" "$work/journal-before"
+if install_runtime --recover-managed-state; then fail 'unknown journal entry accepted'; fi
+diff -r "$work/journal-before" "$prefix/migration-v3" || fail 'refusal modified journal'
+test -f "$prefix/.launch-lock-v3/migration" || fail 'refusal removed lock ownership'
+rm "$prefix/migration-v3/addition"
+printf 'unknown\n' > "$prefix/.launch-lock-v3/addition"
+if install_runtime --recover-managed-state; then fail 'unknown lock entry accepted'; fi
+test -f "$prefix/.launch-lock-v3/migration" && test -f "$prefix/.launch-lock-v3/addition" || fail 'refusal modified lock records'
+rm "$prefix/.launch-lock-v3/addition"
+install_runtime --recover-managed-state
+"$HOME/.local/bin/panack" --version > "$work/out"; contains "$work/out" "$version"
+pass
+
+case_name=manager-recovery-resumes-after-atomic-lock-retirement
+HOME="$work/recovery-interruption-home"; export HOME
+mkdir -p "$HOME"
+cat > "$work/commit-bin/mv" <<'SH'
+#!/bin/sh
+for argument do case "$argument" in */.installer) exit 1 ;; esac; done
+exec /bin/mv "$@"
+SH
+if (PATH="$work/commit-bin:$PATH"; export PATH; install_runtime); then fail 'completion fault accepted'; fi
+prefix=$HOME/.local/opt/panackelty-installer
+selected=$(cat "$prefix/active")
+cat > "$work/commit-bin/mv" <<'SH'
+#!/bin/sh
+for argument do case "$argument" in */migration-v3/locks/launch) /bin/mv "$@"; exit 1 ;; esac; done
+exec /bin/mv "$@"
+SH
+if (PATH="$work/commit-bin:$PATH"; export PATH; install_runtime --recover-managed-state); then fail 'recovery interruption accepted'; fi
+test -f "$prefix/migration-v3/locks/launch/migration" || fail 'retired lock lost ownership'
+install_runtime --recover-managed-state
+test "$(cat "$prefix/active")" = "$selected" || fail 'recovery republished selection'
+"$HOME/.local/bin/panack" --version > "$work/out"; contains "$work/out" "$version"
+pass
+
+case_name=manager-completion-retains-journal-until-unlocked
+HOME="$work/final-journal-home"; export HOME
+mkdir -p "$HOME"
+cat > "$work/commit-bin/mv" <<'SH'
+#!/bin/sh
+for argument do case "$argument" in */migration-history/*) exit 1 ;; esac; done
+exec /bin/mv "$@"
+SH
+if (PATH="$work/commit-bin:$PATH"; export PATH; install_runtime); then fail 'final journal fault accepted'; fi
+prefix=$HOME/.local/opt/panackelty-installer
+test -f "$prefix/migration-v3/new" || fail 'completion lost journal'
+test ! -e "$prefix/.launch-lock-v3" && test ! -e "$prefix/.manager-lock-v3" || fail 'fault did not reach final unlock'
+install_runtime --recover-managed-state
+"$HOME/.local/bin/panack" --version > "$work/out"; contains "$work/out" "$version"
+pass
+
+mkdir "$work/mutation-bin" "$work/completion-bin"
+cat > "$work/mutation-bin/mkdir" <<'SH'
+#!/bin/sh
+set -eu
+for argument do case "$argument" in */.manager-lock-v3)
+    : > "$MUTATION_TEST/before-lock"
+    n=0; while [ ! -e "$MUTATION_TEST/acquire" ] && [ "$n" -lt 300 ]; do n=$((n+1)); sleep 0.05; done
+    [ -e "$MUTATION_TEST/acquire" ] || exit 1
+    /bin/mkdir "$@"
+    if [ "$MUTATION_MODE" = after ]; then
+        : > "$MUTATION_TEST/locked"
+        n=0; while [ ! -e "$MUTATION_TEST/continue" ] && [ "$n" -lt 300 ]; do n=$((n+1)); sleep 0.05; done
+        [ -e "$MUTATION_TEST/continue" ] || exit 1
+    fi
+    exit 0 ;;
+esac; done
+exec /bin/mkdir "$@"
+SH
+cat > "$work/completion-bin/mv" <<'SH'
+#!/bin/sh
+set -eu
+for argument do case "$argument" in */migration-history/*)
+    if [ "$MUTATION_MODE" = after ]; then /bin/mv "$@"; fi
+    : > "$MUTATION_TEST/completion"
+    n=0; while [ ! -e "$MUTATION_TEST/finish-installer" ] && [ "$n" -lt 300 ]; do n=$((n+1)); sleep 0.05; done
+    [ -e "$MUTATION_TEST/finish-installer" ] || exit 1
+    if [ "$MUTATION_MODE" = before ]; then /bin/mv "$@"; fi
+    exit 0 ;;
+esac; done
+exec /bin/mv "$@"
+SH
+chmod +x "$work/mutation-bin/mkdir" "$work/completion-bin/mv"
+wait_marker() {
+    attempt=0
+    while [ ! -e "$1" ] && [ "$attempt" -lt 300 ]; do attempt=$((attempt+1)); sleep 0.05; done
+    test -e "$1" || fail "did not reach $1"
+}
+for MUTATION_MODE in before after; do
+    case_name=manager-already-admitted-mutation-$MUTATION_MODE-completion
+    MUTATION_TEST=$work/mutation-$MUTATION_MODE; mkdir "$MUTATION_TEST"
+    export MUTATION_TEST MUTATION_MODE
+    PATH="$work/mutation-bin:$PATH" "$HOME/.local/bin/panack" toolchain use "$version" > "$work/mutation-out" 2> "$work/mutation-error" &
+    mutation_pid=$!
+    wait_marker "$MUTATION_TEST/before-lock"
+    (PATH="$work/completion-bin:$PATH"; export PATH; install_runtime) &
+    installer_pid=$!
+    wait_marker "$MUTATION_TEST/completion"
+    : > "$MUTATION_TEST/acquire"
+    if [ "$MUTATION_MODE" = before ]; then
+        if wait "$mutation_pid"; then fail 'mutation bypassed pending journal'; fi
+        mutation_pid=
+        contains "$work/mutation-error" 'pending migration'
+    else wait_marker "$MUTATION_TEST/locked"; fi
+    : > "$MUTATION_TEST/finish-installer"
+    wait "$installer_pid"; installer_pid=
+    if [ "$MUTATION_MODE" = after ]; then
+        test -d "$prefix/.manager-lock-v3" || fail 'installer removed replacement mutation lock'
+        : > "$MUTATION_TEST/continue"
+        wait "$mutation_pid"; mutation_pid=
+    fi
+    pass
+done

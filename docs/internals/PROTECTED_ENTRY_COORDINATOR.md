@@ -1,64 +1,98 @@
-# Protected entry coordinator: implementation progress
+# Protected entry, migration and runtime retirement
 
-The protocol-3 coordinator and native supervisor modes are implemented on the
-protected-toolchain-removal development branch. They are **not activated or
-installed by the current installer**. Public launchers and managed generations
-still use protocol 2; runtime removal remains unavailable. This is the first
-implementation portion of the combined
-[entry, migration and retirement design](../design/PROTECTED_TOOLCHAIN_ENTRY.md),
-not completion of that batch.
+The combined protocol-3 implementation is on the protected-toolchain-removal
+branch, pending integration. New archives include payload-free public launchers,
+function-only command/application drivers and runtime-entry capability 1. This
+changes installation protocols, not compiler, VM or bytecode semantics.
 
-`scripts/protected-entry.sh` verifies the owned stable bundle and capability,
-then loads its function-only coordinator. The coordinator acquires the launch
-gate before reading the generation, validates and pins its runtime, and registers
-an execution root before handing off to the stable native supervisor. An exact
-runtime request still takes the gate and registers protection. Function arguments
-carry the pinned paths; user arguments are never interpolated into shell source.
+The stable `bootstrap-v3` bundle lives outside reclaimable releases. It verifies
+its owned files, takes admission and launch exclusion, pins one generation and
+registers an execution root before starting runtime code. PATH, `current`, exact
+retained runtimes, the HTTP launcher, macOS bootstrap and source-checkout managed
+commands enter this route. Ordinary source compilation remains independent.
+Application lookup uses the pinned registry; mutations refresh selection only
+under mutation exclusion and refuse a pending migration journal.
 
-Maintenance acquires mutation then launch exclusion, refuses every ordinary or
-uncertain root, and calls its internal function without creating a self-blocking
-lease. The supervisor preserves those locks on interrupted or failed handoff.
-Signals and exit statuses 126/127 conservatively retain protected roots/locks;
-they are not automatically treated as proof that all helpers stopped. The legacy
-supervisor invocation retains its existing behaviour.
+The native process adapter forwards signals and preserves input and exit status.
+Interrupted or failed handoffs retain protection. Maintenance takes mutation and
+launch exclusion, refuses every ordinary or uncertain root, and creates no exempt
+self lease. It retains both locks if child termination is uncertain. Detached
+background work must still be stopped explicitly before cleanup.
 
-Release clears local cleanup ownership before removing the gate name. This
-prevents an interrupted old launcher from removing a replacement gate already
-acquired by another process. Failure to enumerate roots refuses maintenance;
-it cannot be interpreted as an empty store. Malformed selection, capability or
-generation integrity prevents runtime execution.
+## Migration and recovery
 
-## Focused evidence
+Protocol-2 migration requires `--migrate-managed-state`, acknowledging that legacy
+tools, installers and background work have stopped. Old mutation/launch barriers
+remain permanently occupied after commit. Before commit, a published new entry
+bundle can still dispatch the verified protocol-2 generation. Old runtime bytes
+remain unmodified, legacy and non-reclaimable.
 
-`make protected-entry-check` builds only the process adapter and exercises owned
-fixture generations and function-only drivers. Deterministic filesystem wrappers
-pause before gate acquisition, while selection is protected and after registration.
-There are no production test hooks.
+The journal records the old/new generation, runtime, bundle identity, original
+command/current projections and transaction identity. `active` is the only commit
+point. Recovery validates the exact journal, bundle, generations, projections and
+lock ownership before changing state. Unknown records are preserved on refusal.
 
-The checks cover two selection changes before entry and after registration,
-original-generation retention, replacement-gate ownership under interruption,
-exact-slot selection, idle maintenance, uncertain roots, failed enumeration,
-malformed selector/protocol/digest, failed exec, stdin/arguments/status, legacy
-supervisor cleanup, and interrupted maintenance retaining both locks.
+Use the same verified archive and installer arguments with
+`--recover-managed-state` only after stopping all relevant work. Precommit recovery
+archives the uncommitted transaction and retries installation. Postcommit recovery
+completes only the matching generation's projections; it never republishes an old
+registry or selects a different runtime.
 
-The suite passes locally on macOS and in a Linux ARM64 container using `dash`.
-The supervisor also passed the focused cases with AddressSanitizer and UBSan.
-This is not hosted Ubuntu x86_64 acceptance or a complete installed-toolchain test.
-Independent review found the gate-release race and multi-record selector gap;
-both are fixed and covered by regressions, with the corrections reviewed.
+Admission uses an owned regular file and an OS `flock` held through a shell file
+descriptor. Closing the final descriptor releases it, including after process
+termination. Runtime entry releases admission after taking the launch gate;
+recovery holds admission throughout. This is separate from conservative execution
+roots and maintenance locks, which must not be cleared from PID/timeout guesses.
 
-## Remaining before activation
+Recovery locks are prepared with their ownership marker and published by an atomic
+no-replace directory rename (`renamex_np` on macOS, `renameat2` on Linux). Retired
+locks move into the journal without losing ownership evidence. The journal moves
+to migration history only after lock reconciliation. Installer cleanup never
+removes a replacement lock acquired under the old name.
 
-- Generate/install the actual function-only command drivers and route every public
-  entry, including applications, HTTP and source-checkout management.
-- Verify complete runtime receipts and ownership/migration journals, not only the
-  generation/capability checks exercised by the coordinator fixture.
-- Implement protocol-2 migration, old/new barriers and exact recovery replay.
-- Integrate application-revision protection and mutations that refresh selection.
-- Implement root-aware retirement, interrupted deletion and tombstones.
-- Run the combined installed-layout, migration, application and platform acceptance,
-  then obtain review of the complete integration before enabling deletion.
+If interruption happens before a migration journal exists, retain the existing
+installer's conservative stopped-process/manual inspection procedure. Unknown
+execution roots or interrupted maintenance are not cleared by migration recovery.
+No command automatically concludes that detached work has stopped.
 
-The fixture driver deliberately supplies no retirement implementation. It proves
-the coordinator's locking and handoff contract, not the remaining reclamation
-policy. No stable installation, release or website publication changes here.
+## Retirement
+
+`panack toolchain uninstall VERSION` removes an eligible exact runtime;
+`panack cleanup` also retires unused non-explicit runtimes. Both retain current
+and previous selections, the executing manager/helpers, current and previous
+application runtime pins, preparation state, legacy and unknown data. Refused
+uninstall preserves explicit-install intent.
+
+The package tool verifies the complete receipt and produces entry identities.
+An inventory, intent and generation record precede the atomic move into retirement.
+Retry accepts only unchanged surviving entries. Original receipts move out of the
+live receipt namespace and remain in tombstones. Exact reinstallation verifies
+the retired tree and archive identity, then archives the old retirement record;
+conflicting bytes cannot reuse that identity.
+
+## Focused evidence and limits
+
+- `make protected-entry-check`: deterministic selection/gate races, pinned roots,
+  exact requests, input/arguments/status, signals, failed handoff, conservative
+  interruption, OS admission release after a killed owner and atomic lock publish.
+- `make manager-check`: installed generations, application publication, migration,
+  pre/postcommit faults, unknown-record preservation, recovery interruption and
+  already-admitted mutation races around completion.
+- `make protected-installation-check`: real installed public paths, source
+  independence, retention/explicit intent, uninstall, tombstone reinstallation,
+  before/after-move recovery, changed survivors, application inventory failure,
+  protocol-2 migration, precommit macOS fallback and legacy retention.
+- Existing toolchain, application lifecycle, relocated inventory, installer,
+  macOS package and project-stdin checks cover their affected consumers.
+
+The native coordinator passes on local macOS and a Linux ARM64 `dash` container,
+including macOS AddressSanitizer/UBSan checks. The package fixture builds and
+expands a genuine unsigned macOS package without installing it on this machine.
+These checks do not establish hosted Ubuntu x86_64 acceptance, signed/notarised
+clean-Mac installation or interoperability between two published compatible
+releases. Those remain release gates. No stable installation or website is changed.
+
+Independent implementation review found and resolved error-propagation,
+interrupted recovery, lock ownership, source-routing and legacy-listing gaps.
+The final review found no remaining integration blockers after the deterministic
+completion-race tests and relocated installation passed.

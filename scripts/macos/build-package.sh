@@ -65,7 +65,7 @@ cp "$source_root/scripts/macos/bootstrap.sh" "$payload/bootstrap"
 cp "$source_root/scripts/macos/uninstall.sh" "$payload/uninstall"
 printf '%s\n' "$version" > "$payload/version"
 printf '%s\n' "$archive_digest" > "$payload/archive.sha256"
-printf '2\n' > "$payload/protocol"
+printf '3\n' > "$payload/protocol"
 find "$payload" -type f -exec chmod 644 {} +
 chmod 755 "$payload/bootstrap" "$payload/uninstall"
 find "$work/component" -type d -exec chmod 755 {} +

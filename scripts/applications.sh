@@ -1,7 +1,9 @@
 #!/bin/sh
 # Process/permission adapter. Manifest, archive, graph and digest policy are
 # implemented by the self-hosted package tool; no JSON is parsed in shell.
+application_main() {
 set -eu
+application_context=$1; application_generation=$2; application_library=$3; shift 3
 caller_umask=$(umask)
 umask 077
 vm=$1
@@ -25,8 +27,11 @@ registry=$store/registry
 managed=false
 manager_root=$HOME/.local/opt/panackelty-installer
 if [ -e "$manager_root/active" ] || [ -L "$manager_root/active" ]; then
-    . "$(dirname "$0")/manager.sh"
+    . "$application_library/manager.sh"
     manager_open || fail 'invalid committed manager generation'
+    if [ -n "$application_generation" ]; then
+        manager_validate_generation "$application_generation" || fail 'invalid pinned generation'
+    fi
     managed=true
     registry=$manager_generation/registry
 fi
@@ -53,7 +58,7 @@ if exists "$store"; then
     regular_owned "$store/.owner"
     case "$(cat "$store/.owner")" in
         panackelty-applications-v1) ;;
-        panackelty-applications-v2) "$managed" || fail 'application storage requires the managed dispatcher' ;;
+        panackelty-applications-v2|panackelty-applications-v3) "$managed" || fail 'application storage requires the managed dispatcher' ;;
         *) fail 'unrecognised application storage' ;;
     esac
     secure_directory "$store/versions"
@@ -82,6 +87,14 @@ validate_registry "$registry"
 lock=false
 mutation_lock=$store/.lock
 if "$managed"; then mutation_lock=$manager_root/.manager-lock; fi
+application_gate=$store/.use-lock
+application_leases=$store/leases
+if [ "${manager_protocol:-2}" = 3 ]; then
+    [ "$application_context" != legacy ] || fail 'use the protected panack dispatcher'
+    mutation_lock=$manager_root/.manager-lock-v3
+    application_gate=$manager_root/.launch-lock-v3
+    application_leases=$manager_root/roots-v3
+fi
 stage=
 registry_stage=
 committed=false
@@ -98,7 +111,7 @@ cleanup() {
     if [ -n "$lease" ] && ! "$run_started"; then lease_end; fi
     [ -z "$registry_stage" ] || rm -f "$registry_stage"
     if "$lock"; then rmdir "$mutation_lock" 2>/dev/null || :; fi
-    if "$use_lock"; then rmdir "$store/.use-lock" 2>/dev/null || :; fi
+    if "$use_lock"; then use_lock=false; rmdir "$application_gate" 2>/dev/null || :; fi
 }
 trap cleanup 0
 interrupted() {
@@ -110,9 +123,14 @@ trap 'interrupted HUP 129' HUP
 trap 'interrupted INT 130' INT
 trap 'interrupted TERM 143' TERM
 mutate() {
+    if [ "$application_context" = maintenance ]; then
+        [ "$operation" = cleanup ] || fail 'invalid maintenance operation'
+        return
+    fi
     mkdir "$mutation_lock" 2>/dev/null || fail 'application installation is locked; check for an interrupted operation'
     lock=true
     if "$managed"; then
+        [ ! -e "$manager_root/migration-v3" ] && [ ! -L "$manager_root/migration-v3" ] || fail 'finish pending migration before application mutation'
         manager_open || fail 'invalid committed manager generation'
         registry=$manager_generation/registry
         validate_registry "$registry"
@@ -126,20 +144,23 @@ publish_registry() {
     registry_stage=
 }
 use_gate() {
-    mkdir "$store/.use-lock" 2>/dev/null || fail 'application maintenance or launch registration is in progress'
+    [ "$application_context" != maintenance ] || return 0
+    mkdir "$application_gate" 2>/dev/null || fail 'application maintenance or launch registration is in progress'
     use_lock=true
 }
-release_gate() { rmdir "$store/.use-lock"; use_lock=false; }
+release_gate() { use_lock=false; rmdir "$application_gate"; }
 lease_begin() {
     use_gate
     if "$managed"; then
-        manager_open || fail 'invalid committed manager generation'
+        if [ -n "$application_generation" ]; then
+            manager_validate_generation "$application_generation" || fail 'invalid pinned manager generation'
+        else manager_open || fail 'invalid committed manager generation'; fi
         registry=$manager_generation/registry
         validate_registry "$registry"
     fi
-    if ! exists "$store/leases"; then mkdir "$store/leases"; fi
-    secure_directory "$store/leases"
-    lease=$(mktemp -d "$store/leases/use.XXXXXXXX")
+    if ! exists "$application_leases"; then mkdir "$application_leases"; fi
+    secure_directory "$application_leases"
+    lease=$(mktemp -d "$application_leases/use.XXXXXXXX")
     # Random directory identity, never reusable PID-based liveness inference.
     printf '%s\n' "$$" > "$lease/supervisor"
     release_gate
@@ -269,6 +290,9 @@ case "$operation" in
         [ -n "$runner" ] && [ -x "$runner" ] || fail 'application runner is unavailable; reinstall the toolchain'
         unset PANACKELTY_APPLICATION_RUNNER
         run_started=true
+        if [ "${manager_protocol:-2}" = 3 ]; then
+            exec "$runner" --protected "$lease" "$revision_path/runtime/panack-vm" run "$revision_path/commands-bytecode/$name.bc" "$@"
+        fi
         exec "$runner" "$lease" "$revision_path/runtime/panack-vm" run "$revision_path/commands-bytecode/$name.bc" "$@"
         ;;
     list|help)
@@ -307,7 +331,8 @@ case "$operation" in
         use_gate
         if exists "$store/leases"; then
             secure_directory "$store/leases"
-            [ -z "$(find "$store/leases" -mindepth 1 -maxdepth 1 -print)" ] || fail 'active or uncertain application leases; stop tools and resolve interrupted invocations before cleanup'
+            cleanup_leases=$(find "$store/leases" -mindepth 1 -maxdepth 1 -print) || fail 'cannot enumerate application leases'
+            [ -z "$cleanup_leases" ] || fail 'active or uncertain application leases; stop tools and resolve interrupted invocations before cleanup'
         fi
         # Complete the plan before removing anything. Registry contents remain
         # the authority; directory age or a reusable PID never permits deletion.
@@ -373,7 +398,8 @@ case "$operation" in
             tool app-entry-digests "$directory" > "$candidates"
             LC_ALL=C sort "$inventory" > "$registry_stage"
             LC_ALL=C sort -o "$candidates" "$candidates"
-            [ -z "$(LC_ALL=C comm -23 "$candidates" "$registry_stage")" ] || fail 'retired application has changed or new entries; nothing removed from it'
+            cleanup_difference=$(LC_ALL=C comm -23 "$candidates" "$registry_stage") || fail 'cannot compare retirement inventory'
+            [ -z "$cleanup_difference" ] || fail 'retired application has changed or new entries; nothing removed from it'
             rm -rf "$directory"
             rm "$store/receipts/$revision"
             rm "$inventory"
@@ -385,3 +411,5 @@ case "$operation" in
         ;;
     *) fail 'unknown application operation' ;;
 esac
+}
+application_main legacy '' "$(dirname "$0")" "$@"

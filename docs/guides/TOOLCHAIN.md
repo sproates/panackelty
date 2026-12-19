@@ -45,7 +45,30 @@ If a diagnostic says selection committed but the `current` projection failed,
 run the stated `panack toolchain use VERSION` to repair it. Do not repeat rollback
 as a recovery step, since it would change the selection again.
 
-Available-release discovery, automatic update and removal remain unimplemented.
+Stop tools and their detached background work before reclaiming runtimes:
+
+```sh
+panack toolchain uninstall 0.1.0-alpha.17
+panack cleanup
+```
+
+Uninstall refuses a selected or previous runtime, an application runtime pin,
+active or uncertain use, unfinished preparation, or legacy/unrecorded state.
+A refusal preserves explicit-install intent. Cleanup retains explicit installs;
+uninstall can remove that intent only when no other root retains the version.
+Legacy protocol-2 releases remain listed as unprotected and non-reclaimable.
+An interrupted retirement can be retried when surviving files are unchanged.
+Changed files are preserved for inspection.
+
+Migration from protocol 2 requires the installer flag `--migrate-managed-state`,
+after stopping legacy tools, installers and background work. If the installer
+reports an interrupted migration, repeat the same verified archive and arguments
+with `--recover-managed-state` after stopping all relevant processes. Recovery
+checks the journal's exact committed state; never remove permanent legacy barriers
+or clear uncertain execution roots based on process IDs or age. See the
+[recovery contract](../internals/PROTECTED_ENTRY_COORDINATOR.md#migration-and-recovery).
+
+Available-release discovery and automatic update remain unimplemented.
 Use `panack toolchain --help` for the implemented forms and see the
 [exact-command contract](../internals/EXACT_TOOLCHAIN_COMMANDS.md) and
 [update/rollback contract](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) for limits.

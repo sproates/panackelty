@@ -1,13 +1,22 @@
 /* Process-only adapter: preserve stdio, forward termination signals, and retain
  * the use lease unless waitpid establishes that the launched VM has exited. */
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE
+#define _DEFAULT_SOURCE
+#define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#ifdef __linux__
+#include <sys/syscall.h>
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -21,6 +30,36 @@ static void forward_signal(int signal_number) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 4 && !strcmp(argv[1], "--publish-lock")) {
+        struct stat source;
+        if (lstat(argv[2], &source) != 0 || !S_ISDIR(source.st_mode) ||
+            source.st_uid != getuid() || (source.st_mode & 0022) != 0) return 1;
+        int result;
+#ifdef __APPLE__
+        result = renamex_np(argv[2], argv[3], RENAME_EXCL);
+#elif defined(__linux__)
+        result = (int)syscall(SYS_renameat2, AT_FDCWD, argv[2], AT_FDCWD, argv[3], 1 /* RENAME_NOREPLACE */);
+#else
+        errno = ENOTSUP; result = -1;
+#endif
+        if (result != 0) { perror("application runner lock publication"); return 1; }
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "--lock-admission")) {
+        /* The shell opens descriptor 8; flock belongs to that shared open-file
+         * description and survives this helper's exit, but not the last close.
+         * No pathname or environment string asserts that a lock is held. */
+        struct stat opened, named;
+        if (fstat(8, &opened) != 0 || lstat(argv[2], &named) != 0 ||
+            !S_ISREG(opened.st_mode) || !S_ISREG(named.st_mode) ||
+            opened.st_dev != named.st_dev || opened.st_ino != named.st_ino ||
+            opened.st_uid != getuid() || opened.st_nlink != 1 ||
+            (opened.st_mode & 0022) != 0 || flock(8, LOCK_EX | LOCK_NB) != 0) {
+            fputs("application runner: entry or recovery admission unavailable\n", stderr);
+            return 1;
+        }
+        return 0;
+    }
     enum { LEGACY, PROTECTED, MAINTENANCE } mode = LEGACY;
     int first = 1;
     if (argc > 1 && !strcmp(argv[1], "--protected")) { mode = PROTECTED; first++; }

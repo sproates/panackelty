@@ -23,6 +23,14 @@ if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v10.
   applications="$source_root/scripts/applications.sh"
   toolchains="$source_root/scripts/toolchains.sh"
   PANACKELTY_APPLICATION_RUNNER="$source_root/build/tools/application-runner"
+  # Managed operations must enter before using any installed payload. Source
+  # compilation remains independent of the user's selected distribution.
+  if [ -d "${HOME:-}/.local/opt/panackelty-installer/bootstrap-v3" ]; then
+    case "${1:-}" in
+      check|compile|run|explain|deps|disasm|coverage-run|coverage-session|coverage-report|coverage-aggregate|inventory|inventory-check|locate|--*|*/*|*.panack|*.bc|'') ;;
+      *) exec "$HOME/.local/opt/panackelty-installer/bootstrap-v3/dispatcher" "$@" ;;
+    esac
+  fi
 else
   prefix=$(CDPATH= cd -- "$directory/.." && pwd)
   vm="$prefix/libexec/panackelty/panack-vm"
@@ -155,7 +163,7 @@ case "${1-}" in
       'Project check, compile and run never fetch or restore dependencies.'
     printf '\n%s\n' 'Applications:' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE] [--sha256 DIGEST] [--offline]' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
     printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
-    printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback'
+    printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION'
     if [ -f "$applications" ]; then
       sh "$applications" "$vm" "$package_tool" "$compiler" help || printf '%s\n' 'Installed application listing is unavailable; core help is shown above.' >&2
     fi

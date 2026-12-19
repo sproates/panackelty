@@ -12,7 +12,11 @@ prefix=$HOME/.local/opt/panackelty-installer
 if [ -e "$prefix" ] || [ -L "$prefix" ]; then
     [ -d "$prefix" ] && [ ! -L "$prefix" ] && [ -O "$prefix" ] || fail 'unowned user installation'
     [ -f "$prefix/.installer" ] && [ ! -L "$prefix/.installer" ] || fail 'unsupported user installation; use its matching installer'
-    case "$(cat "$prefix/.installer")" in panackelty-installer-v1|panackelty-installer-v2) ;; *) fail 'unsupported user installation; use its matching installer' ;; esac
+    case "$(cat "$prefix/.installer")" in panackelty-installer-v1|panackelty-installer-v2|panackelty-installer-v3) ;; *) fail 'unsupported user installation; use its matching installer' ;; esac
+fi
+if [ -d "$prefix/bootstrap-v3" ]; then
+    if [ "$caller_path_set" = x ]; then PATH=$caller_path; export PATH; else unset PATH; fi
+    exec "$prefix/bootstrap-v3/dispatcher" "$@"
 fi
 if [ -e "$prefix/active" ] || [ -L "$prefix/active" ]; then
     [ -f "$prefix/bootstrap/dispatcher" ] && [ ! -L "$prefix/bootstrap/dispatcher" ] && [ -O "$prefix/bootstrap/dispatcher" ] || fail 'missing managed dispatcher'
@@ -27,6 +31,10 @@ if [ ! -L "$prefix/current" ]; then
     if ! sh "$payload/install.sh" --version "$version" --archive "$payload/runtime.tar.gz" --sha256 "$digest" --bin-dir /usr/local/bin --no-configure-path >&2; then
         fail 'user preparation failed; retry after package installation finishes, or reinstall the macOS package'
     fi
+fi
+if [ -d "$prefix/bootstrap-v3" ]; then
+    if [ "$caller_path_set" = x ]; then PATH=$caller_path; export PATH; else unset PATH; fi
+    exec "$prefix/bootstrap-v3/dispatcher" "$@"
 fi
 if [ -e "$prefix/active" ] || [ -L "$prefix/active" ]; then
     if [ "$caller_path_set" = x ]; then PATH=$caller_path; export PATH; else unset PATH; fi

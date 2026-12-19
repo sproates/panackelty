@@ -1,16 +1,16 @@
 # Specification coverage
 
-The unactivated protected-entry coordinator has deterministic gate/selection
-and replacement-gate interruption regressions, malformed-state refusal,
-conservative root/lock retention, and legacy supervisor compatibility. These
-fixture checks do not establish installed migration or runtime retirement;
-[remaining acceptance](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md) is explicit.
+Protected-entry coverage now includes installed public launchers, protocol-2
+migration, exact pre/postcommit recovery, unknown-record preservation,
+already-admitted mutation races, OS admission release and atomic marked-lock
+publication. Runtime retirement tests cover retained roots, explicit intent,
+before/after-move retry, changed survivors, tombstone reinstallation and failing
+application inventories. See [focused evidence and limits](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md).
 
 Exact update and rollback coverage adds no-op history, retention intent, current
 application preservation, downgrade refusal, selector/projection faults and
 concurrent selection revalidation. The pure version-order probe has 18 assertions.
-Runtime removal is deliberately not covered as implemented; see its
-[handoff acceptance requirements](../docs/design/TOOLCHAIN_REMOVAL_HANDOFF.md).
+Protected runtime removal is covered above; published-release interoperability remains open.
 
 `toolchains.sh` covers exact-version install/use/list, official and local receipts,
 offline hits/misses, explicit retention, pin/history preservation, executable-mode
@@ -22,8 +22,7 @@ preservation and conflicting/unsupported releases. See the
 core leases, versioned dispatch, conflicting release identity and retry,
 interrupted completion and stale-reader/legacy-installer races. See the
 [scope and limits](../docs/internals/SHARED_MANAGER_FOUNDATION.md). It uses real
-installed artifacts in temporary homes; published-version interoperability and
-runtime reclamation remain future acceptance.
+installed artifacts in temporary homes; published-version interoperability remains a release gate.
 
 Application installation has [focused acceptance](../docs/internals/APPLICATION_INSTALLATION.md)
 for local/HTTPS archives, publisher locks, command collisions, failed publication,

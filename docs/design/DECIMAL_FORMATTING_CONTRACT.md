@@ -3,7 +3,7 @@
 Agreed design, 3 December 2026. This is an informational implementation contract,
 not an available API. The owner agreed the behaviour below after completion of
 ER01–ER14. Implementation, compiler feasibility checks and executable acceptance
-remain outstanding. Release allocation is unagreed. This separate workstream does
+remain outstanding. Release allocation is alpha.17. This separate workstream does
 not reopen or enlarge the completed syntax programme's 100-point denominator.
 
 The [decision history](LANGUAGE_ERGONOMICS_DISCUSSION.md) records the earlier
@@ -192,7 +192,9 @@ alignment, scientific notation, significant figures, parsing and rounded numeric
 conversion are outside this contract. This work does not introduce finally,
 automatic cleanup, exceptions or a formatting mini-language inside strings.
 
-A future release containing the implementation is a prerequisite for promoting
-website syntax/API examples. The maintainer must separately review any proposed
+Alpha.17 is the release containing this implementation. Website documentation
+belongs to that release and must cover the whole ER01–ER14 ergonomics programme
+as well as this separate numeric-to-text API, not only interpolation examples.
+The supporting toolchain must be published before the live website is updated. The maintainer must separately review any proposed
 change to the published HTTP State article, including its rendered preview.
 This record neither changes nor authorises publication of articles or website pages.

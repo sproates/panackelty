@@ -1,9 +1,24 @@
 # Next release status
 
+**Install/run correction, 19 December:** RM#163 now centres on one PATH command,
+`panack`, with installer-managed shell integration and independent application
+installation, named invocation, runtime selection and update/removal. Users do not
+initialise a project or write manifests to use someone else's tool. The
+[revised design](roadmap/records/install-and-run-usability.md) is not yet implemented.
+
+**Current alpha.17 scope, 18 December:** useful tools that are easy to develop,
+install and run. Ergonomics, accepted native-owned cooperative concurrency and
+first-version parser/crawler implementation are complete. RM#163 is now in design;
+its implementation, retained practical-program gaps, guides and release acceptance
+are the remaining delivery work. The [current scope decision](roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026)
+supersedes older blanket carry-over and unallocated statements below. Further
+language expansion, the separate inference/diagnostics assessment and broad
+engineering reviews do not block alpha.17. Website publication waits until release.
+
 The [live status on the integration branch](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md) is authoritative.
 This main-branch copy is a snapshot. Read the linked next copy for current progress.
 
-Updated: 28 November 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
+Updated: 4 December 2026. Next release: **v0.1.0-alpha.17 (planned)**. Integration branch: **next**.
 Native release: **v0.1.0-alpha.16**, published and verified. The default installer and matching browser v0.4.2 are also published and verified. The complete rollout is finished: website publication and live verification passed.
 
 The owner closed alpha.16 scope around completed work on 28 November. The
@@ -27,17 +42,19 @@ preserves detailed test and integration evidence.
 
 ## Alpha.17 scope
 
-All unfinished alpha.16 work is explicitly allocated to **alpha.17**: GI#166
-Typed HTTP exchanges; GI#167 Recursive file discovery; GI#168 Subprocess examples;
-GI#169 Tiny build tool; GI#138/GI#310 Tested guides and examples; GI#170 Inference
-and diagnostics assessment; remaining RM#157 Performance review; GI#435 Guard
-alternatives; native-interface/compiler decoupling; coverage approach review;
-continuing RM#162 Real-program fixes; and [RM#163: Install and run usability](roadmap/records/install-and-run-usability.md).
-RM#163 is planned, with implementation not started: simplify installation, project
-creation and running third-party programs, retaining locks and reproducibility.
-The clean-install HTTP status service is its acceptance case. Completed RM#157/RM#162 batches remain
-credited to alpha.16. GI#552 Full API reference and GI#553 Load profiling remain
-candidates, not extra commitments.
+The owner confirmed on 4 December that completed ER01–ER14 ergonomics and exact
+decimal formatting are included in alpha.17. Document the complete programme on
+the website at release, after the supporting toolchain is published; no early
+website or article update is selected. The [release record](roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026)
+sets out the full reference, guidance and example scope.
+
+
+The 18 December scope retains GI#166 typed HTTP exchanges, GI#167 file discovery,
+GI#168 subprocess examples, GI#169 tiny build tool and GI#138/GI#310 practical guides.
+[RM#163: Install and run usability](roadmap/records/install-and-run-usability.md) is
+in design, with implementation not started. Completed engineering work stays
+credited. The separate GI#170 assessment and unfinished broad reviews are deferred
+to alpha.18; further unselected language work retains its later allocation.
 
 Previous alpha.17 scope is now **alpha.18**, previous alpha.18 is **alpha.19**,
 and previous alpha.19 is **alpha.20**. See the [allocation table](roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
@@ -63,7 +80,7 @@ PRs #780–#784, ending at `945989a1` on 3 December 2026. The
 [implementation register](https://github.com/sproates/panackelty/blob/945989a10780a4b6cd966e90de9666b7b6e1f3dc/docs/roadmap/records/language-ergonomics-implementation.md)
 records ER01–ER14, the provisional 100/100 accepted baseline and validation evidence.
 These features are unreleased; alpha.16 does not support the new syntax.
-Release allocation remains unagreed. The separate [decimal formatting contract](design/DECIMAL_FORMATTING_CONTRACT.md)
+Release allocation is alpha.17. The separate [decimal formatting contract](design/DECIMAL_FORMATTING_CONTRACT.md)
 is agreed, with implementation and DF01–DF09 acceptance pending. No finally or
 automatic cleanup is introduced.
 The integration-branch release summary remains authoritative for delivered work.

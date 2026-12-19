@@ -1,4 +1,11 @@
+**Alpha.17 scope, 18 December:** build useful tools and make them easy to develop, install and run. Accepted ergonomics, native-owned cooperative concurrency and first-version HTML/parser/crawler work stay complete. Next: RM#163 install/create/run design and implementation, the retained demonstrations and guides, then release acceptance. Further language expansion and broad reviews are deferred. See the [current scope and boundaries](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026).
+
 # Roadmap
+
+**Alpha.17 documentation decision, 4 December:** the completed ER01–ER14 ergonomics
+programme and exact decimal formatting ship in alpha.17. The website update belongs
+to that release and covers the whole programme, not only formatting. See the
+[scope and publication requirements](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026).
 
 Panackelty **0.1.0-alpha.16 is released**. Native packages, the default installer,
 matching browser playground and website are published and verified. See
@@ -63,21 +70,22 @@ released. See the [current allocation and boundaries](docs/roadmap/records/next-
 - **alpha.16:** delivered VM/compiler optimisations and incremental compilation;
   redesigned ordinary/async stdlib; anonymous functions, closures and State;
   tested combined examples and API/concept/cookbook documentation. Published and verified.
-- **alpha.17:** the unfinished useful-program work: GI#166 typed HTTP exchanges,
-  GI#167 file discovery, GI#168 subprocess examples, GI#169 tiny build tool,
-  GI#138/GI#310 tested guides/examples, GI#170 inference assessment, remaining
-  RM#157 performance review, GI#435 guard alternatives, native-interface/compiler
-  decoupling, coverage approach review, continuing RM#162 real-program fixes and
-  [RM#163: Install and run usability](#rm-163).
+- **alpha.17:** accepted ergonomics and concurrency, first-version HTML/parser and
+  crawler; GI#166 HTTP, GI#167 file discovery, GI#168 subprocess and GI#169 tiny-build
+  demonstrations; GI#138/GI#310 guides; [RM#163: Install and run usability](#rm-163);
+  necessary delivery fixes and release acceptance. Accepted implementation is not
+  reopened. Website publication waits until alpha.17 has been released.
 - **alpha.18:** everyday development: GI#139 editor support, GI#136 source-aware
-  runtime errors and GI#147 Homebrew installation.
+  runtime errors and GI#147 Homebrew installation; the separate GI#170 assessment
+  and unfinished broad performance/engineering reviews deferred from alpha.17.
 - **alpha.19:** interactive/connected applications: GI#165 browser event handlers
   and GI#142 service contract testing; Docker images/Linux ARM64 remain optional.
-- **alpha.20:** language ergonomics: GI#274 error propagation and further GI#435
-  guard families, subject to design/evidence.
+- **alpha.20:** further GI#435 guard families and future ergonomics beyond the
+  delivered ER01–ER14 scope, subject to design/evidence.
 
-Existing alpha.17–alpha.19 allocations each move one release later. GI#552 full
-API-reference completion and GI#553 load profiling remain candidates in alpha.17;
+The earlier release renumbering is retained in the history. Required alpha.17
+references and guides follow the current scope above. Broader
+GI#552 expansion and GI#553 load profiling are not additional release gates;
 GI#555 coloured diagnostics remains a candidate in alpha.18. No additional
 implementation scope is created. Completed work stays credited to its release.
 
@@ -152,11 +160,12 @@ usability is independently tracked as RM#163 below.
 
 <a id="rm-163"></a>
 
-**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** Planned for alpha.17.
-Simplify installation, project creation and running third-party programs while
-preserving dependency locks and reproducibility. The clean-install HTTP status
-service walkthrough is the end-to-end acceptance case. Implementation has not
-started; the record defines the agreed outcomes and boundaries.
+**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In design for alpha.17, revised 19 December.
+Establish one `panack` command on PATH and install/launch independently authored
+applications through it. The bundled HTTP server uses the same application model.
+Include matching runtimes, predictable update/removal and supporting author tools.
+The revised design replaces the project-setup-only proposal; implementation has
+not started.
 
 ## Selected programme: engineering assurance
 

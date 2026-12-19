@@ -1,5 +1,32 @@
 # Package tool
 
+`toolchain_versions.panack` compares canonical stable/alpha versions without host
+numeric conversions. The internal `toolchain-compare` operation supplies update
+ordering; the adapter checks both before acquisition and under its mutation lock.
+
+The toolchain manager also reuses `app-hash`/`app-verify` for runtime tree receipts.
+Its shell adapter separately checks executable permissions and management
+capabilities; the tree digest records paths, entry types and contents, not modes.
+
+The shell adapters share `scripts/manager.sh` for protocol-2 generation validation
+and publication. `manager-install.sh` owns migration; `bootstrap-dispatch.sh`
+selects versioned `dispatch.sh`, which leases core invocations. Package manifests,
+archive acquisition and compilation policy remain in Panackelty. See the
+[manager contract](../../docs/internals/SHARED_MANAGER_FOUNDATION.md).
+
+`application_runner.c` is the native process adapter for installed tools: signal
+forwarding, child wait/reap and observed-exit lease release. It owns no manifest,
+acquisition or compilation policy. The Panack tree scanner emits per-entry
+identities for [resumable cleanup](../../docs/internals/APPLICATION_LIFECYCLE.md).
+
+`application_metadata.panack` validates application command metadata;
+`applications.panack` acquires a root archive, restores the publisher's locked
+graph within its boundary and emits one compiler descriptor per command. The
+installed shell adapter owns only process/filesystem publication. The
+[application contract](../../docs/internals/APPLICATION_INSTALLATION.md) records
+runtime retention, atomic registration and validation. No compiler or VM policy
+is duplicated here.
+
 `main.panack` is the independent Panackelty package-tool entry point. Make
 builds it as `build/tools/panack-packages.bc` with the saved compiler seed.
 Package-tool source edits rebuild that artifact only. The launcher routes

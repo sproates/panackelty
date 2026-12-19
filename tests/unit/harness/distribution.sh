@@ -17,7 +17,7 @@ cp "$root/panack-vm" "$work/shared-vm-bytes"
 case_name=checksum-from-spaced-checkout
 checkout=$work/'checkout with spaces (test)'
 mkdir "$checkout"
-for name in Makefile VERSION bin bootstrap src tests examples packages tools docs README.md ROADMAP.md CONTRIBUTING.md LICENSE CHANGELOG.md SECURITY.md; do
+for name in Makefile VERSION bin bootstrap src scripts tests examples packages tools docs README.md ROADMAP.md CONTRIBUTING.md LICENSE CHANGELOG.md SECURITY.md; do
     # Source compilation checks physical containment, including bootstrap tools.
     # A real copied checkout also tests packaging without borrowing source roots.
     cp -R "$root/$name" "$checkout/$name"

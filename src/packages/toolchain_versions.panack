@@ -1,0 +1,58 @@
+// Canonical stable/alpha identifiers. Decimal components remain strings so
+// ordering does not depend on host integer width or floating-point precision.
+pure version_number(value: Str): Bool {
+  if value == "" || (value.len() > 1 && value.slice(0, 1) == "0") { return false }
+  for index in 0..value.len() {
+    digit = value.slice(index, index + 1)
+    if digit < "0" || digit > "9" { return false }
+  }
+  true
+}
+
+pure version_parts(value: Str): Result[[Str], Str] {
+  if value.len() > 128 { return Error("Version identifier is too long.") }
+  mut end = value.len()
+  mut alpha = ""
+  for index in 0..value.len() {
+    if value.slice(index, index + 1) == "-" {
+      if !value.starts_with_at("-alpha.", index) { return Error("Unsupported release identifier.") }
+      end = index
+      alpha = value.slice(index + 7, value.len())
+      if !version_number(alpha) { return Error("Invalid alpha release number.") }
+      break
+    }
+  }
+  mut parts: [Str] = []
+  mut start: Nat = 0
+  for index in 0..end {
+    if value.slice(index, index + 1) == "." {
+      parts = parts.append(value.slice(start, index))
+      start = index + 1
+    }
+  }
+  parts = parts.append(value.slice(start, end))
+  if parts.len() != 3 { return Error("Version must have major.minor.patch components.") }
+  for part in parts { if !version_number(part) { return Error("Invalid version number.") } }
+  Ok(parts.append(alpha))
+}
+
+pure number_order(left: Str, right: Str): Str {
+  if left.len() < right.len() { "older" }
+  else if left.len() > right.len() { "newer" }
+  else if left < right { "older" }
+  else if left > right { "newer" }
+  else { "equal" }
+}
+
+pub pure compare_toolchain_versions(left: Str, right: Str): Result[Str, Str] {
+  a <- version_parts(left)
+  b <- version_parts(right)
+  for index in 0..3 {
+    order = number_order(a[index], b[index])
+    if order != "equal" { return Ok(order) }
+  }
+  if a[3] == b[3] { Ok("equal") }
+  else if a[3] == "" { Ok("newer") }
+  else if b[3] == "" { Ok("older") }
+  else { Ok(number_order(a[3], b[3])) }
+}

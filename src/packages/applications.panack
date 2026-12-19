@@ -1,0 +1,137 @@
+// Application policy stays in Panackelty. The shell adapter only owns process
+// execution, executable permissions, mutation locking and atomic registry rename.
+pub import project/src/packages/diagnostic::{PackageProblem}
+import project/src/packages/diagnostic::{package_problem, diagnostic_text, explain_problem}
+import project/src/packages/manifest::{PackageManifest, parse_package_manifest, manifest_https_archive_url}
+import project/src/packages/archive::{stage_archive}
+import project/src/packages/remote_archive::{stage_remote_archive}
+import project/src/packages/acquisition::{AcquisitionOptions, verify_cache_state, publish_archives}
+import project/src/packages/git_acquisition::{publish_git}
+import project/src/packages/local_lock::{read_local_lock, verify_local_lock, current_local_lock, locks_match}
+import project/src/packages/project_graph::{read_manifest_project, package_project_from_manifest}
+import project/src/packages/tree_digest::{hash_tree, verify_tree_problem, print_tree_entry_digests}
+import project/src/packages/application_metadata::{application_reserved_commands}
+import project/src/project_model/resolved_project::{ResolvedProject, ResolvedPackage, serialize_resolved_project}
+import stdlib/path as path
+import stdlib/filesystem_stage as staging
+import stdlib/package_filesystem as confined
+import stdlib/compiler_paths as paths
+import stdlib/environment as environment
+
+pure application_problem(message: Str): PackageProblem {
+  explain_problem(package_problem("APP_INVALID", message), "",
+    "Check the installation arguments or obtain a corrected application package from its publisher. Existing installed commands have not been replaced.")
+}
+
+pure application_path(value: Str): Result[Path, PackageProblem] {
+  converted <- path.from_text(value) or error { return Error(application_problem("Invalid application path.")) }
+  Ok(converted)
+}
+
+application_manifest(root: Str): Result[PackageManifest, PackageProblem] {
+  directory <- application_path(root)
+  relative <- application_path("panack.json")
+  read <- confined.read_beneath(directory, relative, 65536) or error {
+    return Error(application_problem("Cannot read the publisher's panack.json: " + error.code))
+  }
+  manifest <- parse_package_manifest(read.contents, environment.get("PANACKELTY_VERSION").value_or("")) or error {
+    return Error(application_problem(error.message))
+  }
+  Ok(manifest)
+}
+
+application_extract(source: Str, parent: Str, expected: Str, offline: Bool): Result[Unit, PackageProblem] {
+  remote = source.starts_with_at("https://", 0)
+  if remote && (!manifest_https_archive_url(source) || offline) {
+    return Error(application_problem("HTTPS application acquisition requires online installation and a supported URL."))
+  }
+  archive <- if remote { stage_remote_archive(parent, source) } else { stage_archive(parent, paths.resolve(source)) }
+  if expected != "" && archive.compressed_sha256 != expected {
+    return Error(application_problem("Application archive checksum mismatch; nothing activated."))
+  }
+  for entry in archive.entries {
+    if entry.path == ".panack_modules" || entry.path.starts_with_at(".panack_modules/", 0) {
+      return Error(application_problem("Publish source and lock files, not a .panack_modules cache."))
+    }
+  }
+  manifest <- application_manifest(archive.root)
+  if manifest.commands.len() == 0 { return Error(application_problem("The publisher must declare application commands in panack.json.")) }
+  // The reader will restore only the author's pins; it never creates a lock.
+  existing <- read_local_lock(archive.root)
+  if manifest.dependencies.len() > 0 && existing == None() {
+    return Error(application_problem("The publisher must include panack.lock.json for this application's dependencies."))
+  }
+  name <- application_path("source")
+  staging.publish(archive.handle, name, false) or error {
+    return Error(application_problem("Cannot publish the private source snapshot: " + error.code))
+  }
+  print(archive.compressed_sha256)
+  Ok(())
+}
+
+application_restore(root: Str, offline: Bool): Result[Unit, PackageProblem] {
+  manifest <- application_manifest(root)
+  existing <- read_local_lock(root)
+  if manifest.dependencies.len() > 0 && existing == None() {
+    return Error(application_problem("The publisher must include a dependency lockfile."))
+  }
+  project <- read_manifest_project(root + "/panack.json", AcquisitionOptions(root, true, existing, offline, false, [], Some(root)))
+  verify_local_lock(project) or return
+  current <- current_local_lock(project)
+  match existing {
+    Some(lock) => if !locks_match(lock, current) { return Error(application_problem("The publisher's lockfile does not match this application.")) },
+    None() => {}
+  }
+  publish_git(root, project.gits) or return
+  publish_archives(root, project.archives, current) or return
+  Ok(())
+}
+
+application_prepare(root: Str, command: Str): Result[Unit, PackageProblem] {
+  manifest <- application_manifest(root)
+  mut selected: Option[Str] = None()
+  for entry in manifest.commands { if entry.module == command { selected = Some(entry.path) } }
+  entry = match selected { Some(value) => value, None() => { return Error(application_problem("Unknown application command.")) } }
+  existing <- read_local_lock(root)
+  match existing { Some(lock) => { verify_cache_state(root, lock) or return }, None() => {} }
+  project <- read_manifest_project(root + "/panack.json", AcquisitionOptions(root, false, existing, true, false, [], Some(root)))
+  verify_local_lock(project) or return
+  resolved = package_project_from_manifest(project, project.dependencies, manifest.toolchain)
+  mut packages: [ResolvedPackage] = []
+  for package in resolved.packages {
+    packages = packages.append(if package.package_root == root {
+      ResolvedPackage(package.id, package.name, package.version, package.package_root,
+        package.source_root, Some(paths.join(package.source_root, entry)), package.exports,
+        package.identity, package.dependencies)
+    } else { package })
+  }
+  print(serialize_resolved_project(ResolvedProject(resolved.root, resolved.toolchain, packages)))
+  Ok(())
+}
+
+application_metadata(root: Str): Result[Unit, PackageProblem] {
+  manifest <- application_manifest(root)
+  if manifest.commands.len() == 0 { return Error(application_problem("Application has no commands.")) }
+  print(manifest.package)
+  print(manifest.version)
+  print(manifest.toolchain)
+  print(diagnostic_text(if manifest.description == "" { manifest.package } else { manifest.description }))
+  for entry in manifest.commands { print(entry.module) }
+  Ok(())
+}
+
+pub application_operation(arguments: [Str]): Result[Unit, PackageProblem] {
+  if arguments.len() == 5 && arguments[0] == "app-extract" {
+    return application_extract(arguments[1], arguments[2], arguments[3], arguments[4] == "offline")
+  }
+  if arguments.len() == 3 && arguments[0] == "app-restore" { return application_restore(paths.resolve(arguments[1]), arguments[2] == "offline") }
+  if arguments.len() == 3 && arguments[0] == "app-prepare" { return application_prepare(paths.resolve(arguments[1]), arguments[2]) }
+  if arguments.len() == 2 && arguments[0] == "app-metadata" { return application_metadata(arguments[1]) }
+  if arguments.len() == 2 && arguments[0] == "app-hash" { digest <- hash_tree(arguments[1]); print(digest); return Ok(()) }
+  if arguments.len() == 2 && arguments[0] == "app-entry-digests" { return print_tree_entry_digests(arguments[1]) }
+  if arguments.len() == 3 && arguments[0] == "app-verify" { return verify_tree_problem(arguments[1], arguments[2]) }
+  if arguments.len() == 1 && arguments[0] == "app-reserved" {
+    for command in application_reserved_commands() { print(command) }; return Ok(())
+  }
+  Error(application_problem("Invalid internal application operation."))
+}

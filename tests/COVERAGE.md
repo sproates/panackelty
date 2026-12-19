@@ -1,5 +1,53 @@
 # Specification coverage
 
+The report inventory explicitly accounts for the application metadata,
+application installation and toolchain version-ordering modules as unmeasured
+in the bounded source-execution corpus. Their package-tool and installed
+lifecycle checks provide functional evidence without a coverage percentage.
+Existing measured files, exclusions and assertion sessions are unchanged.
+
+Protected-entry coverage now includes installed public launchers, protocol-2
+migration, exact pre/postcommit recovery, unknown-record preservation,
+already-admitted mutation races, OS admission release and atomic marked-lock
+publication. Runtime retirement tests cover retained roots, explicit intent,
+before/after-move retry, changed survivors, tombstone reinstallation and failing
+application inventories. See [focused evidence and limits](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md).
+
+Exact update and rollback coverage adds no-op history, retention intent, current
+application preservation, downgrade refusal, selector/projection faults and
+concurrent selection revalidation. The pure version-order probe has 18 assertions.
+Protected runtime removal is covered above; published-release interoperability remains open.
+
+`toolchains.sh` covers exact-version install/use/list, official and local receipts,
+offline hits/misses, explicit retention, pin/history preservation, executable-mode
+and content corruption, shared locks, retained legacy listings, projection-file
+preservation and conflicting/unsupported releases. See the
+[acceptance limits](../docs/internals/EXACT_TOOLCHAIN_COMMANDS.md).
+
+`manager_generation.sh` covers shared runtime/application publication, migration,
+core leases, versioned dispatch, conflicting release identity and retry,
+interrupted completion and stale-reader/legacy-installer races. See the
+[scope and limits](../docs/internals/SHARED_MANAGER_FOUNDATION.md). It uses real
+installed artifacts in temporary homes; published-version interoperability remains a release gate.
+
+Application installation has [focused acceptance](../docs/internals/APPLICATION_INSTALLATION.md)
+for local/HTTPS archives, publisher locks, command collisions, failed publication,
+concurrent mutations, complete revision integrity, caller process behaviour and
+execution across uninstall. Relocated installed-toolchain coverage verifies the
+real Makefile inventory. The [lifecycle suite](application_lifecycle.sh) adds
+updates, previous-revision retention, interrupted-deletion recovery, altered
+retirement contents, signal delivery and uncertain supervisor death.
+Other-runtime acquisition, repair/rollback,
+root Git sources and clean supported-platform acceptance remain open.
+
+Installer foundation checks run through `make installer-check`: existing verified
+download/rollback cases, Bash/zsh PATH configuration, shell/ZDOTDIR changes,
+quoted paths, local archives, abrupt interruption and failed-lookup rollback.
+On macOS arm64, [package tests](macos_installer.sh) build/expand a real unsigned
+product package and test its scripts in a disposable filesystem, including
+restrictive build permissions and isolated first use. This does not establish
+signed Gatekeeper, graphical installation or real administrator acceptance.
+
 Nightly harness controls cover the exact comparison-source allowlist, excluded
 unlisted/cache/symlink cases, required native tools inside the isolated PATH and
 failure-phase/output/status reporting for catalogue and lifetime fixtures. These

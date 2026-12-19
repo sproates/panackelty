@@ -2,6 +2,12 @@
 
 ## Start writing Panackelty
 
+For development distributions using management protocol 2, the
+[shared-manager migration guide](../internals/SHARED_MANAGER_FOUNDATION.md#migration-and-recovery)
+explains upgrading an existing managed installation and recovering interruptions.
+Stop legacy tools and installers before acknowledging `--migrate-managed-state`.
+This does not change the published alpha.16 installation below.
+
 The developer preview is designed to be downloaded and run directly. The
 download contains everything needed to check, compile, and run programs: the
 `panack` command, native VM, self-hosted compiler, and standard library.
@@ -97,17 +103,18 @@ commit ID. No `sudo` is needed. The dedicated directory
 programs elsewhere. The command link is `~/.local/bin/panack`. An existing manual
 installation or another command at that path causes a safe refusal; keep using
 that installation or move/remove it yourself before choosing this alternative.
-The script never edits shell startup files. Use the printed absolute command
-path, or explicitly opt in for the current shell:
+The installer in this source revision offers automatic Bash/zsh PATH setup.
+Accept the prompt, then open a new terminal and use `panack`. For an unattended
+installation, pass `--configure-path`; use `--no-configure-path` to leave shell
+configuration unchanged. Custom command directories use `--bin-dir /absolute/path`.
+The currently published installer may predate these options; use a reviewed copy
+of this revision until release promotion updates the public installer.
 
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Add that line to your chosen shell startup file only if you want a persistent
-PATH change. `command -v panack` shows which installation your shell finds. After
-installation, use the Hello World program below, replacing
-`./panackelty/bin/panack` with `"$HOME/.local/bin/panack"`.
+Configuration respects zsh's `ZDOTDIR` and Bash's selected login profile. Existing
+text and permissions are preserved. Repeat installation does not duplicate the
+managed block. `command -v panack` shows which installation your shell finds.
+Use the Hello World program below with `panack` in place of
+`./panackelty/bin/panack` once command discovery is configured.
 
 With your downloaded, reviewed `install.sh`, select a published version, repeat
 an installation, upgrade (or return to a retained version), and remove:
@@ -122,12 +129,15 @@ checks it against a fresh verified download and refuses locally modified files.
 Activation switches a symlink atomically after verification and version and native compiler smoke
 tests. Upgrades retain older toolchains until uninstall; uninstall removes the
 entire dedicated installer directory and its owned command link. It refuses
-unrelated command links. It does not remove projects or edit PATH configuration.
+unrelated command links. It does not remove projects. The source-revision installer
+restores unchanged managed shell configuration on removal; externally edited
+profiles are preserved with an explanation.
 
 Handled interruptions clean the staging directory and lock. After a power loss
 or uncatchable kill, first ensure no installer is still running, then remove only
 `~/.local/opt/panackelty-installer/.lock` and any `.stage.*` directories inside
-that dedicated directory, and rerun. A completed release left before activation
+that dedicated directory, and rerun. Keep `profiles/`: it contains recovery records
+for shell edits and is needed for safe retry/removal. A completed release left before activation
 is reused after verification; the previously active command stays usable until
 activation. If a first-ever installation stopped before creating `.installer`,
 remove the empty dedicated directory before retrying. Network, checksum, layout

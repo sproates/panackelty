@@ -18,6 +18,7 @@ in the [performance archive](../history/performance/README.md).
 - [GI#162: generic static HTTP service and website previews](GI162_STATIC_HTTP_PLAN.md)
 - [GI#518: routed HTTP server implementation plan](GI518_ROUTED_HTTP_SERVER_PLAN.md)
 - [Module, package and HTTP design](MODULE_PACKAGE_DESIGN.md)
+- [Toolchain installation and upgrades](TOOLCHAIN_INSTALL_UPGRADES.md): proposed commands, selection, runtime retention and migration.
 - [Package management contract — Alpha.15 P01](PACKAGE_MANAGEMENT_CONTRACT.md)
 - [Package management implementation boundaries](PACKAGE_MANAGEMENT_IMPLEMENTATION.md)
 - [Native HTTP client design (P5)](NATIVE_HTTP_CLIENT_DESIGN.md)

@@ -1,0 +1,415 @@
+#!/bin/sh
+# Process/permission adapter. Manifest, archive, graph and digest policy are
+# implemented by the self-hosted package tool; no JSON is parsed in shell.
+application_main() {
+set -eu
+application_context=$1; application_generation=$2; application_library=$3; shift 3
+caller_umask=$(umask)
+umask 077
+vm=$1
+package_tool=$2
+compiler=$3
+shift 3
+runner=${PANACKELTY_APPLICATION_RUNNER:-}
+fail() { printf 'panack: %s\n' "$*" >&2; exit 1; }
+tool() { "$vm" run "$package_tool" "$@"; }
+operation=${1:-}
+[ "$#" -eq 0 ] || shift
+if [ "$#" -eq 1 ] && [ "$1" = --help ]; then
+    printf '%s\n' 'Usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE] [--sha256 DIGEST] [--offline]' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first; active or uncertain leases prevent cleanup.'
+    exit 0
+fi
+case "${HOME:-}" in /*) ;; *) fail 'HOME must be absolute for application commands' ;; esac
+case "$HOME" in *'
+'*|*"$(printf '\t')"*) fail 'HOME must not contain line separators' ;; esac
+store=$HOME/.local/share/panackelty/applications-v1
+registry=$store/registry
+managed=false
+manager_root=$HOME/.local/opt/panackelty-installer
+if [ -e "$manager_root/active" ] || [ -L "$manager_root/active" ]; then
+    . "$application_library/manager.sh"
+    manager_open || fail 'invalid committed manager generation'
+    if [ -n "$application_generation" ]; then
+        manager_validate_generation "$application_generation" || fail 'invalid pinned generation'
+    fi
+    managed=true
+    registry=$manager_generation/registry
+fi
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+safe_parents() {
+    checked=$1
+    while [ "$checked" != / ]; do
+        if [ -L "$checked" ]; then
+            case "$checked:$(readlink "$checked")" in /var:private/var|/var:/private/var|/tmp:private/tmp|/tmp:/private/tmp) ;; *) fail "symlinked application storage ancestor: $checked" ;; esac
+        fi
+        if [ -e "$checked" ] && [ ! -d "$checked" ]; then fail "application storage ancestor is not a directory: $checked"; fi
+        checked=${checked%/*}; [ -n "$checked" ] || checked=/
+    done
+}
+secure_directory() {
+    [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] || fail 'application storage is not an owned directory'
+    [ -z "$(find "$1" -prune \( -perm -002 -o -perm -020 \) -print)" ] || fail 'application storage is writable by another user'
+}
+regular_owned() { [ -f "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] || fail 'invalid application record'; }
+safe_parents "$store"
+if exists "$store"; then
+    for directory in "$HOME" "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/panackelty"; do secure_directory "$directory"; done
+    secure_directory "$store"
+    regular_owned "$store/.owner"
+    case "$(cat "$store/.owner")" in
+        panackelty-applications-v1) ;;
+        panackelty-applications-v2|panackelty-applications-v3) "$managed" || fail 'application storage requires the managed dispatcher' ;;
+        *) fail 'unrecognised application storage' ;;
+    esac
+    secure_directory "$store/versions"
+else
+    case "$operation" in
+        install)
+            for directory in "$HOME" "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/panackelty"; do
+                if ! exists "$directory"; then mkdir "$directory"; fi
+                secure_directory "$directory"
+            done
+            mkdir "$store"
+            printf '%s\n' panackelty-applications-v1 > "$store/.owner"
+            mkdir "$store/versions"
+            : > "$registry" ;;
+        list|help|cleanup) exit 0 ;;
+        *) fail 'no installed applications; use panack install ARCHIVE' ;;
+    esac
+fi
+validate_registry() {
+    regular_owned "$1"
+    [ "$(wc -c < "$1")" -le 1048576 ] || fail 'application registry exceeds its size limit'
+    # The line protocol contains only bounded ASCII names and opaque revision ids.
+    awk 'NF != 3 || $1 !~ /^[a-z][a-z0-9-]*$/ || length($1)>64 || $2 !~ /^app\.[A-Za-z0-9]+$/ || length($2)>80 || length($3)!=64 || $3 ~ /[^0-9a-f]/ || seen[$1]++ {bad=1} END {exit bad}' "$1" || fail 'invalid application registry; nothing executed'
+}
+validate_registry "$registry"
+lock=false
+mutation_lock=$store/.lock
+if "$managed"; then mutation_lock=$manager_root/.manager-lock; fi
+application_gate=$store/.use-lock
+application_leases=$store/leases
+if [ "${manager_protocol:-2}" = 3 ]; then
+    [ "$application_context" != legacy ] || fail 'use the protected panack dispatcher'
+    mutation_lock=$manager_root/.manager-lock-v3
+    application_gate=$manager_root/.launch-lock-v3
+    application_leases=$manager_root/roots-v3
+fi
+stage=
+registry_stage=
+committed=false
+use_lock=false
+lease=
+candidates=
+run_started=false
+cleanup() {
+    if [ -n "$stage" ] && ! "$committed"; then
+        rm -rf "$stage"
+        rm -f "$store/receipts/${stage##*/}"
+    fi
+    [ -z "$candidates" ] || rm -f "$candidates"
+    if [ -n "$lease" ] && ! "$run_started"; then lease_end; fi
+    [ -z "$registry_stage" ] || rm -f "$registry_stage"
+    if "$lock"; then rmdir "$mutation_lock" 2>/dev/null || :; fi
+    if "$use_lock"; then use_lock=false; rmdir "$application_gate" 2>/dev/null || :; fi
+}
+trap cleanup 0
+interrupted() {
+    # After handing off, the native supervisor owns signal forwarding and lease
+    # release. Before that point interruption cannot establish VM termination.
+    exit "$2"
+}
+trap 'interrupted HUP 129' HUP
+trap 'interrupted INT 130' INT
+trap 'interrupted TERM 143' TERM
+mutate() {
+    if [ "$application_context" = maintenance ]; then
+        [ "$operation" = cleanup ] || fail 'invalid maintenance operation'
+        return
+    fi
+    mkdir "$mutation_lock" 2>/dev/null || fail 'application installation is locked; check for an interrupted operation'
+    lock=true
+    if "$managed"; then
+        [ ! -e "$manager_root/migration-v3" ] && [ ! -L "$manager_root/migration-v3" ] || fail 'finish pending migration before application mutation'
+        manager_open || fail 'invalid committed manager generation'
+        registry=$manager_generation/registry
+        validate_registry "$registry"
+    fi
+}
+publish_registry() {
+    if "$managed"; then
+        manager_publish "$manager_runtime" "$manager_previous" "$registry_stage" || fail 'generation publication failed'
+        rm "$registry_stage"
+    else mv "$registry_stage" "$registry"; fi
+    registry_stage=
+}
+use_gate() {
+    [ "$application_context" != maintenance ] || return 0
+    mkdir "$application_gate" 2>/dev/null || fail 'application maintenance or launch registration is in progress'
+    use_lock=true
+}
+release_gate() { use_lock=false; rmdir "$application_gate"; }
+lease_begin() {
+    use_gate
+    if "$managed"; then
+        if [ -n "$application_generation" ]; then
+            manager_validate_generation "$application_generation" || fail 'invalid pinned manager generation'
+        else manager_open || fail 'invalid committed manager generation'; fi
+        registry=$manager_generation/registry
+        validate_registry "$registry"
+    fi
+    if ! exists "$application_leases"; then mkdir "$application_leases"; fi
+    secure_directory "$application_leases"
+    lease=$(mktemp -d "$application_leases/use.XXXXXXXX")
+    # Random directory identity, never reusable PID-based liveness inference.
+    printf '%s\n' "$$" > "$lease/supervisor"
+    release_gate
+}
+lease_end() { rm "$lease/supervisor"; rmdir "$lease"; lease=; }
+verify_revision() {
+    revision_path=$store/versions/$revision
+    secure_directory "$revision_path"
+    tool app-verify "$revision_path" "$digest" >/dev/null || fail 'installed application changed; reinstall from its publisher before running it'
+    [ -x "$revision_path/runtime/panack-vm" ] || fail 'installed runtime is not executable'
+}
+lookup() {
+    record=$(awk -v name="$1" '$1==name {print $2 " " $3}' "$registry")
+    [ -n "$record" ] || fail 'unknown installed command; use panack list or panack install ARCHIVE'
+    revision=${record%% *}
+    digest=${record#* }
+    if [ "${2:-verify}" = verify ]; then verify_revision; fi
+}
+case "$operation" in
+    install|update)
+        source= expected= offline=online target= old_revision= old_digest= old_package=
+        if [ "$operation" = update ]; then
+            # Options may precede NAME, matching install --offline conventions.
+            target_pending=true
+        else target_pending=false; fi
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --offline) offline=offline ;;
+                --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a digest'; expected=$2; shift
+                    printf '%s\n' "$expected" | grep -Eq '^[0-9a-fA-F]{64}$' || fail 'invalid SHA-256 digest'
+                    expected=$(printf '%s' "$expected" | tr A-F a-f) ;;
+                --source) [ "$operation" = update ] && [ "$#" -ge 2 ] || fail '--source requires an update archive'; source=$2; shift ;;
+                --*) fail 'supported install form: panack install ARCHIVE [--sha256 DIGEST] [--offline]' ;;
+                *) if "$target_pending"; then target=$1; target_pending=false
+                   elif [ "$operation" = update ]; then fail 'update accepts one command name'
+                   else [ -z "$source" ] || fail 'install accepts one archive'; source=$1; fi ;;
+            esac
+            shift
+        done
+        mutate
+        if [ "$operation" = update ]; then
+            [ -n "$target" ] || fail 'usage: panack update NAME [--source ARCHIVE] [--sha256 DIGEST] [--offline]'
+            lookup "$target"
+            old_revision=$revision; old_digest=$digest
+            old_package=$(sed -n '1p' "$revision_path/metadata")
+            if [ -z "$source" ]; then
+                source=$(cat "$revision_path/source-location")
+                case "$source" in /*|https://*) ;; *) fail 'old installation has a relative source; specify update --source ARCHIVE' ;; esac
+            fi
+        fi
+        [ -n "$source" ] || fail 'usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]'
+        case "$source" in *'
+'*) fail 'application source must not contain newlines' ;; esac
+        case "$source" in https://*) ;; *) source=$(CDPATH= cd -- "$(dirname -- "$source")" && pwd -P)/$(basename -- "$source") ;; esac
+        stage=$(mktemp -d "$store/versions/app.XXXXXXXX")
+        printf '%s\n' 'Preparing application...' >&2
+        tool app-extract "$source" "$stage" "$expected" "$offline" > "$stage/archive-digest"
+        tool app-metadata "$stage/source" > "$stage/metadata"
+        package=$(sed -n '1p' "$stage/metadata")
+        if [ "$operation" = update ]; then
+            [ "$package" = "$old_package" ] || fail 'updated archive must retain the installed package identity'
+            printf '%s %s\n' "$old_revision" "$old_digest" > "$stage/previous"
+        fi
+        # Same publisher bytes are idempotent. Different versions require the
+        # explicit lifecycle command, not an implicit replacement through install.
+        for previous in $(awk '{print $2}' "$registry" | sort -u); do
+            [ "$previous" != "$old_revision" ] || continue
+            revision=$previous
+            digest=$(awk -v rev="$revision" '$2==rev {print $3; exit}' "$registry")
+            verify_revision
+            if [ "$(sed -n '1p' "$revision_path/metadata")" = "$package" ]; then
+                if cmp -s "$stage/archive-digest" "$revision_path/archive-digest"; then
+                    printf 'Already installed: %s\n' "$package" >&2
+                    exit 0
+                fi
+                fail 'this application is already installed with different bytes; use panack update NAME'
+            fi
+        done
+        sed '1,4d' "$stage/metadata" > "$stage/commands"
+        while IFS= read -r name; do
+            if awk -v name="$name" -v old="$old_revision" '$1==name && $2!=old {found=1} END {exit !found}' "$registry"; then fail "command already installed: $name"; fi
+        done < "$stage/commands"
+        tool app-restore "$stage/source" "$offline" >&2
+        mkdir "$stage/commands-bytecode" "$stage/runtime"
+        cp "$vm" "$stage/runtime/panack-vm"
+        chmod 700 "$stage/runtime/panack-vm"
+        while IFS= read -r name; do
+            tool app-prepare "$stage/source" "$name" > "$stage/resolved.json"
+            "$vm" run "$compiler" compile --resolved-project "$stage/resolved.json" -o "$stage/commands-bytecode/$name.bc" >&2
+            "$stage/runtime/panack-vm" check "$stage/commands-bytecode/$name.bc" >&2
+        done < "$stage/commands"
+        rm "$stage/resolved.json"
+        printf '%s\n' "$source" > "$stage/source-location"
+        printf '%s\n' application-lifecycle-v1 > "$stage/lifecycle"
+        digest=$(tool app-hash "$stage")
+        revision=${stage##*/}
+        if ! exists "$store/receipts"; then mkdir "$store/receipts"; fi
+        secure_directory "$store/receipts"
+        printf '%s\n' "$digest" > "$store/receipts/$revision"
+        registry_stage=$(mktemp "$store/.registry.XXXXXX")
+        awk -v old="$old_revision" '$2!=old {print}' "$registry" > "$registry_stage"
+        while IFS= read -r name; do printf '%s %s %s\n' "$name" "$revision" "$digest" >> "$registry_stage"; done < "$stage/commands"
+        validate_registry "$registry_stage"
+        # From this point retain the immutable revision even if interrupted:
+        # deleting it after an uncertain registry rename could break readers.
+        committed=true
+        publish_registry
+        if [ "$operation" = update ]; then
+            printf '%s\n' 'Updated application; previous revision retained.' >&2
+            while IFS= read -r name; do
+                if ! grep -Fqx "$name" "$stage/commands"; then printf 'Removed: panack %s\n' "$name" >&2; fi
+            done < "$store/versions/$old_revision/commands"
+        fi
+        while IFS= read -r name; do printf 'Installed: panack %s\n' "$name" >&2; done < "$stage/commands"
+        ;;
+    invoke)
+        [ "$#" -ge 1 ] || fail 'missing command name'
+        name=$1; shift
+        lease_begin
+        lookup "$name"
+        PANACKELTY_APPLICATION_ROOT=$revision_path/source
+        PANACKELTY_VM_PATH=$revision_path/runtime/panack-vm
+        PANACKELTY_VERSION=$(sed -n '3p' "$revision_path/metadata")
+        unset PANACKELTY_COMPILER_PATH PANACKELTY_STDLIB_PATH
+        export PANACKELTY_APPLICATION_ROOT PANACKELTY_VM_PATH PANACKELTY_VERSION
+        umask "$caller_umask"
+        [ -n "$runner" ] && [ -x "$runner" ] || fail 'application runner is unavailable; reinstall the toolchain'
+        unset PANACKELTY_APPLICATION_RUNNER
+        run_started=true
+        if [ "${manager_protocol:-2}" = 3 ]; then
+            exec "$runner" --protected "$lease" "$revision_path/runtime/panack-vm" run "$revision_path/commands-bytecode/$name.bc" "$@"
+        fi
+        exec "$runner" "$lease" "$revision_path/runtime/panack-vm" run "$revision_path/commands-bytecode/$name.bc" "$@"
+        ;;
+    list|help)
+        [ "$#" -eq 0 ] || fail 'list takes no arguments'
+        lease_begin
+        while read -r name revision digest || [ -n "$name" ]; do
+            verify_revision
+            description=$(sed -n '4p' "$revision_path/metadata")
+            printf '%s  %s\n' "$name" "$description"
+        done < "$registry"
+        lease_end
+        ;;
+    info)
+        [ "$#" -eq 1 ] || fail 'usage: panack info NAME'
+        lease_begin
+        lookup "$1"
+        sed -n '1,4p' "$revision_path/metadata"
+        printf 'Commands:\n'
+        cat "$revision_path/commands"
+        printf 'Source: '; cat "$revision_path/source-location"
+        printf 'Archive SHA-256: '; cat "$revision_path/archive-digest"
+        lease_end
+        ;;
+    uninstall)
+        [ "$#" -eq 1 ] || fail 'usage: panack uninstall NAME'
+        mutate
+        lookup "$1" remove
+        registry_stage=$(mktemp "$store/.registry.XXXXXX")
+        awk -v rev="$revision" '$2!=rev' "$registry" > "$registry_stage"
+        publish_registry
+        printf '%s\n' 'Application commands removed. Stop tools and their background work before panack cleanup.' >&2
+        ;;
+    cleanup)
+        [ "$#" -eq 0 ] || fail 'usage: panack cleanup (stop tools and their background work first)'
+        mutate
+        use_gate
+        if exists "$store/leases"; then
+            secure_directory "$store/leases"
+            cleanup_leases=$(find "$store/leases" -mindepth 1 -maxdepth 1 -print) || fail 'cannot enumerate application leases'
+            [ -z "$cleanup_leases" ] || fail 'active or uncertain application leases; stop tools and resolve interrupted invocations before cleanup'
+        fi
+        # Complete the plan before removing anything. Registry contents remain
+        # the authority; directory age or a reusable PID never permits deletion.
+        registry_stage=$(mktemp "$store/.registry.XXXXXX")
+        for revision in $(awk '{print $2}' "$registry" | sort -u); do
+            digest=$(awk -v rev="$revision" '$2==rev {print $3; exit}' "$registry")
+            verify_revision
+            printf '%s\n' "$revision" >> "$registry_stage"
+            if exists "$revision_path/previous"; then
+                regular_owned "$revision_path/previous"
+                previous=$(cat "$revision_path/previous")
+                printf 'previous %s\n' "$previous" | awk 'NF!=3 || $2!~/^app\.[A-Za-z0-9]+$/ || length($2)>80 || length($3)!=64 || $3~/[^0-9a-f]/ {exit 1}' || fail 'invalid retained previous revision'
+                revision=${previous%% *}; digest=${previous#* }
+                verify_revision
+                printf '%s\n' "$revision" >> "$registry_stage"
+            fi
+        done
+        candidates=$(mktemp "$store/.cleanup.XXXXXX")
+        for directory in "$store/versions"/*; do
+            exists "$directory" || continue
+            revision=${directory##*/}
+            if grep -Fqx "$revision" "$registry_stage"; then continue; fi
+            if ! exists "$store/receipts/$revision"; then
+                printf 'Retained unrecognised or unfinished revision: %s\n' "$revision" >&2
+                continue
+            fi
+            secure_directory "$store/receipts"
+            regular_owned "$store/receipts/$revision"
+            digest=$(cat "$store/receipts/$revision")
+            printf 'candidate %s %s\n' "$revision" "$digest" | awk 'NF!=3 || $2!~/^app\.[A-Za-z0-9]+$/ || length($3)!=64 || $3~/[^0-9a-f]/ {exit 1}' || fail 'invalid cleanup receipt'
+            verify_revision
+            [ "$(cat "$revision_path/lifecycle")" = application-lifecycle-v1 ] || fail 'unknown application lifecycle'
+            printf '%s\n' "$revision" >> "$candidates"
+        done
+        if ! exists "$store/retired"; then mkdir "$store/retired"; fi
+        secure_directory "$store/retired"
+        if ! exists "$store/retirement-inventories"; then mkdir "$store/retirement-inventories"; fi
+        secure_directory "$store/retirement-inventories"
+        if exists "$store/receipts"; then secure_directory "$store/receipts"; fi
+        while IFS= read -r revision; do
+            ! exists "$store/retired/$revision" || fail 'duplicate retired revision'
+            # Only a completely verified, unreferenced revision enters retired.
+            # Its atomic move records deletion authority before removing bytes.
+            inventory=$store/retirement-inventories/$revision
+            ! exists "$inventory" || regular_owned "$inventory"
+            tool app-entry-digests "$store/versions/$revision" > "$inventory"
+            # Recheck the original pin after inventory creation before retirement.
+            digest=$(cat "$store/receipts/$revision")
+            verify_revision
+            mv "$store/versions/$revision" "$store/retired/$revision"
+        done < "$candidates"
+        for directory in "$store/retired"/*; do
+            exists "$directory" || continue
+            revision=${directory##*/}
+            printf '%s\n' "$revision" | grep -Eq '^app\.[A-Za-z0-9]+$' || fail 'unrecognised retired revision'
+            secure_directory "$directory"
+            regular_owned "$store/receipts/$revision"
+            grep -Eq '^[0-9a-f]{64}$' "$store/receipts/$revision" || fail 'invalid retired revision receipt'
+            inventory=$store/retirement-inventories/$revision
+            regular_owned "$inventory"
+            [ "$(wc -c < "$inventory")" -le 1064960 ] || fail 'invalid retirement inventory size'
+            awk 'length($0)!=64 || $0~/[^0-9a-f]/ {exit 1}' "$inventory" || fail 'invalid retirement inventory'
+            tool app-entry-digests "$directory" > "$candidates"
+            LC_ALL=C sort "$inventory" > "$registry_stage"
+            LC_ALL=C sort -o "$candidates" "$candidates"
+            cleanup_difference=$(LC_ALL=C comm -23 "$candidates" "$registry_stage") || fail 'cannot compare retirement inventory'
+            [ -z "$cleanup_difference" ] || fail 'retired application has changed or new entries; nothing removed from it'
+            rm -rf "$directory"
+            rm "$store/receipts/$revision"
+            rm "$inventory"
+            printf 'Removed inactive revision: %s\n' "$revision" >&2
+        done
+        rm "$candidates"
+        candidates=
+        printf '%s\n' 'Cleanup complete; active and previous application revisions retained.' >&2
+        ;;
+    *) fail 'unknown application operation' ;;
+esac
+}
+application_main legacy '' "$(dirname "$0")" "$@"

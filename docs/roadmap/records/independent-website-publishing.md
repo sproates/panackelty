@@ -83,6 +83,32 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Toolchain management proposal, 19 December 2026:** RM#163's
+  [design](../../design/TOOLCHAIN_INSTALL_UPGRADES.md) will require installation
+  and toolchain guides covering default selection versus application pins,
+  explicit upgrades and channel/offline behaviour. The author owns handover to
+  the website maintainer through the existing website roadmap. Implementation,
+  release acceptance and alpha.17 publication are prerequisites; do not advertise
+  proposed commands as available. No live content changes in this design batch.
+
+- **Application installation, 19 December 2026:** after alpha.17 release,
+  publish install/named-run, explicit updates/cleanup, discovery and publisher-manifest guidance from the
+  [application guide](../../guides/APPLICATIONS.md). Update the HTTP playbook when
+  distribution-owned HTTP registration is delivered; do not advertise that
+  command early. Exact-version support and lifecycle limits must match the
+  released implementation. Explain cleanup's stopped-tools requirement,
+  previous-revision retention and uncertain leases. RM#163 owns core prerequisites; the author owns
+  handover to the website maintainer through the
+  [website roadmap](https://github.com/sproates/panackelty-website/blob/main/ROADMAP.md).
+  No website or article is changed by this implementation batch.
+
+- **Installer foundation, 19 December 2026:** after alpha.17 release acceptance,
+  document automatic PATH setup and the macOS arm64 `.pkg` alongside the terminal
+  installer. Explain system versus per-user upgrades/removal and verify the actual
+  signed artifact and clean-Mac journey before adding download links. Keep the
+  eventual one-command application journey aligned with RM#163. This batch changes
+  no live pages, published articles or release pins.
+
 - Owner requirement, 18 December 2026: HTML and crawler documentation must match
   the existing stdlib/HTTP quality bar in both the repository and website. The
   [audited documentation delivery plan](html-crawl-documentation.md) defines

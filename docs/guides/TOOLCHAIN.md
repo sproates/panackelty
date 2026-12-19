@@ -1,5 +1,78 @@
 # Using the toolchain
 
+## Manage installed versions
+
+The alpha.17 development implementation supports exact-version management after
+establishing a managed installation with the supported installer:
+
+```sh
+panack toolchain install 0.1.0-alpha.17
+panack toolchain list
+panack toolchain use 0.1.0-alpha.17
+```
+
+These examples require a published release supporting the management protocols;
+they do not imply alpha.17 is already published. `install` obtains and retains the
+version without changing the default. `use` selects an already verified version
+for subsequent commands and never downloads anything. Installed applications keep
+their pinned runtimes. Repeating `use` does not change selection history.
+
+Use `install VERSION --offline` only when that exact runtime has already been
+verified from the official release source. A local archive installed with the
+installer can be selected, but needs an online official install before it qualifies
+for offline official acquisition. Missing or altered inputs fail without selection.
+
+`list` is local. It shows default, previous and explicit-install status, active
+applications declaring that version, and official or local provenance. Legacy
+copies without receipts appear as unrecorded and cannot be selected. `panack info
+NAME` provides the individual application's details. Versions use exact stable or
+alpha identifiers; aliases such as `latest` are not accepted.
+
+To acquire and select a particular newer release, use:
+
+```sh
+panack toolchain update 0.1.0-alpha.17
+panack toolchain rollback
+```
+
+Update refuses a downgrade, including if another command selects a newer version
+while acquisition is in progress. `update VERSION --offline` requires that exact
+official runtime to be cached and verified. Repeating an equal update preserves
+history. Rollback selects the retained previous toolchain while preserving all
+currently installed applications; repeating it toggles the two selections.
+
+If a diagnostic says selection committed but the `current` projection failed,
+run the stated `panack toolchain use VERSION` to repair it. Do not repeat rollback
+as a recovery step, since it would change the selection again.
+
+Stop tools and their detached background work before reclaiming runtimes:
+
+```sh
+panack toolchain uninstall 0.1.0-alpha.17
+panack cleanup
+```
+
+Uninstall refuses a selected or previous runtime, an application runtime pin,
+active or uncertain use, unfinished preparation, or legacy/unrecorded state.
+A refusal preserves explicit-install intent. Cleanup retains explicit installs;
+uninstall can remove that intent only when no other root retains the version.
+Legacy protocol-2 releases remain listed as unprotected and non-reclaimable.
+An interrupted retirement can be retried when surviving files are unchanged.
+Changed files are preserved for inspection.
+
+Migration from protocol 2 requires the installer flag `--migrate-managed-state`,
+after stopping legacy tools, installers and background work. If the installer
+reports an interrupted migration, repeat the same verified archive and arguments
+with `--recover-managed-state` after stopping all relevant processes. Recovery
+checks the journal's exact committed state; never remove permanent legacy barriers
+or clear uncertain execution roots based on process IDs or age. See the
+[recovery contract](../internals/PROTECTED_ENTRY_COORDINATOR.md#migration-and-recovery).
+
+Available-release discovery and automatic update remain unimplemented.
+Use `panack toolchain --help` for the implemented forms and see the
+[exact-command contract](../internals/EXACT_TOOLCHAIN_COMMANDS.md) and
+[update/rollback contract](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) for limits.
+
 ## Use the toolchain
 
 Panack source files use the `.panack` extension. Compiled programs use `.bc`.

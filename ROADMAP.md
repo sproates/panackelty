@@ -1034,11 +1034,31 @@ usability is independently tracked as RM#163 below.
 
 <a id="rm-163"></a>
 
-**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** Planned for alpha.17.
-Simplify installation, project creation and running third-party programs while
-preserving dependency locks and reproducibility. The clean-install HTTP status
-service walkthrough is the end-to-end acceptance case. Implementation has not
-started; the record defines the agreed outcomes and boundaries.
+**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In progress for alpha.17.
+One `panack` command supports the planned independent-application journey.
+The reviewed installer foundation adds automatic PATH setup and the macOS arm64
+package build/bootstrap. The [application batch](docs/internals/APPLICATION_INSTALLATION.md)
+adds local/HTTPS archive installation and named dispatch, with focused acceptance
+and review complete pending integration. The [lifecycle batch](docs/internals/APPLICATION_LIFECYCLE.md)
+adds explicit archive updates, supervised use leases and resumable cleanup.
+Repair/rollback, uncertain-lease recovery, additional root
+sources, project creation and built-in tools remain;
+signing/notarisation and clean-Mac installer acceptance are also open.
+The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
+defines installation and default-version upgrades. The
+[exact-version batch](docs/internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
+install/use/local-list with provenance receipts and offline verification,
+pending integration. [Exact updates and rollback](docs/internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
+preserve current application pins and selection history. Discovery remains open.
+The combined [protected-entry implementation](docs/internals/PROTECTED_ENTRY_COORDINATOR.md)
+adds installer/public-launcher integration, protocol-2 migration and exact journal
+recovery, plus reference-aware runtime uninstall/cleanup and tombstone reinstallation.
+Focused installed, interruption and platform checks accompany the implementation;
+PR #923 delivers this batch to `next`, including focused hosted checks on both
+supported operating systems. Clean supported-platform release acceptance remains pending.
+The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md) supplies
+atomic runtime/application generations. No release or website is published.
+See the record for focused evidence and remaining delivery boundaries.
 
 ## Completed programme: engineering assurance
 
@@ -1114,7 +1134,7 @@ alongside Check and bounded bytecode fuzzing for PR #767.
 **Done:** GI#577 is complete, with no acceptance remaining. Comparable fixed host
 operations now extend one shared declaration and their runtime implementation.
 Specialised type, callback/capture and runtime resource semantics remain explicit.
-RM#163 install/run usability remains planned. The completed
+RM#163 install/run usability is tracked separately. The completed
 E1–E9 programme retains its original scope.
 
 ## Engineering quality follow-up

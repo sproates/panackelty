@@ -1,5 +1,72 @@
 # Next release status
 
+**Protected entry and retirement, 19 December 2026:** the combined
+[implementation](internals/PROTECTED_ENTRY_COORDINATOR.md) routes public launchers
+through stable supervision, pins generations before execution, migrates protocol-2
+state with exact journal recovery, and provides reference-aware runtime uninstall
+and cleanup. Retirement preserves original receipts and supports exact
+reinstallation. Focused installed/interruption evidence is recorded alongside
+remaining release gates. PR #923 delivers the batch with focused Ubuntu/macOS checks; no release,
+stable local installation or website has been changed.
+
+**Exact updates and rollback, 19 December 2026:** `toolchain update VERSION
+[--offline]` acquires and selects without downgrading or adding explicit retention.
+Rollback preserves the current application registry and toggles retained selections.
+See the [delivery record](internals/TOOLCHAIN_UPDATES_ROLLBACK.md). Integration is
+pending. Protected removal is covered above. Release discovery and application-driven other-runtime
+acquisition remain open.
+
+**Exact-version toolchain commands, 19 December 2026:** `panack toolchain install
+VERSION [--offline]`, `use VERSION` and local `list` are implemented, pending
+integration. Receipts preserve official/local provenance and explicit retention;
+selection verifies contents, executable permissions and capabilities while keeping
+application pins unchanged. See the [acceptance record](internals/EXACT_TOOLCHAIN_COMMANDS.md).
+Update, rollback and protected removal are covered above. Release discovery and
+application-driven acquisition of another runtime remain open.
+Published-version interoperability is not yet proven.
+
+**Shared manager foundation, 19 December 2026:** the
+[implementation record](internals/SHARED_MANAGER_FOUNDATION.md) covers atomic
+runtime/application generations, legacy migration, versioned manager dispatch
+and supervised core-command leases. Focused acceptance and independent review
+are complete with findings addressed; integration is pending. Exact-version
+commands and protected runtime removal are covered above; discovery remains.
+
+**Toolchain installation/upgrades design, 19 December 2026:** the
+[proposal](design/TOOLCHAIN_INSTALL_UPGRADES.md) separates `panack toolchain`
+commands from application updates and specifies pinned runtimes, shared-generation
+activation, migration, rollback and release discovery. The implemented subset
+is recorded above; the remaining lifecycle and discovery commands are planned.
+
+**Application updates and cleanup, 19 December 2026:** explicit archive updates
+replace the complete command set and retain the prior revision. Native supervised
+invocation protects running tools with use leases; explicit cleanup preserves
+active/previous revisions and resumes interrupted deletion while refusing altered
+survivors. Focused tests and independent review pass with findings addressed;
+integration is pending. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
+Repair/rollback, automatic uncertain-lease recovery, offline HTTPS root caching
+remain open. Shared generations are covered by the foundation above.
+
+**Application installation and dispatch, 19 December 2026:** local/HTTPS archives
+can declare named tools, restore publisher-locked dependencies and compile once
+at installation. `panack NAME` runs retained bytecode/runtime from the caller's
+directory; list/info/uninstall and atomic multi-command registration are included.
+Focused tests and independent review are complete, with findings addressed;
+integration remains pending. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
+Git/working-directory root sources, pack, remaining lifecycle work,
+other-runtime acquisition, built-in HTTP registration and project
+creation remain open. RM#163 is still in progress; no release is published.
+
+**Installer foundation, 19 December 2026:** automatic Bash/zsh PATH integration,
+verified local-archive installation and the macOS arm64 `.pkg` build/bootstrap
+are implemented on the development branch. Focused tests cover shell migration,
+interruption and sandboxed package activation. Independent review is complete and
+all findings are addressed. See [foundation contracts and acceptance](internals/INSTALLER_FOUNDATION.md).
+Signing/notarisation credentials and clean-Mac graphical acceptance remain open;
+no `.pkg` is published or installed as this Mac's stable toolchain. The application
+batch above adds named tools; the shared manager foundation adds generations.
+The foundation does not complete RM#163 or reopen accepted language/library work.
+
 **Nightly regressions, 19 December:** [PR #922](https://github.com/sproates/panackelty/pull/922)
 corrects comparison-source policy, missing isolated fixture tools and lost project
 stdin in the launcher's background `dash` children. Cross-shell controls and a

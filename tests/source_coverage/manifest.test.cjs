@@ -64,6 +64,9 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'packages/html/src/topology_slots.panack',
     'packages/html/src/tools/entity_data.panack',
     'src/stdlib/json.panack',
+    'src/packages/application_metadata.panack',
+    'src/packages/applications.panack',
+    'src/packages/toolchain_versions.panack',
   ]);
 });
 

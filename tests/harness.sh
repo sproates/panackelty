@@ -16,3 +16,4 @@ esac
 for group in $groups; do
     sh tests/profile_command.sh "harness/$group" sh "$root/tests/unit/harness/$group.sh"
 done
+sh tests/profile_command.sh harness/macos_installer sh "$root/tests/macos_installer.sh"

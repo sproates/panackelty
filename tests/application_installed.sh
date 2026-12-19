@@ -1,0 +1,29 @@
+#!/bin/sh
+# Reuse unchanged, already-built VM/compiler/helper artifacts. This exercises the
+# actual Makefile inventory without rebuilding unrelated native components.
+. tests/unit/harness/common.sh
+trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/out" "$work/error" >&2 2>/dev/null || :; fi; rm -rf "$work"' 0
+for artifact in panack-vm build/tools/panack-packages.bc build/explain/terminal build/explain/explorer.bc build/tools/http-server.bc; do
+    test -f "$artifact" || fail "build required artifact first: $artifact"
+done
+make -o panack-vm -o explain-tool -o build/tools/http-server.bc install DESTDIR="$work/stage" PREFIX=/runtime > "$work/install.log"
+(cd "$work/stage/runtime" && find . -type f | sed 's|^./||' | sort) > "$work/files"
+sort tests/unit/harness/installed-files.txt > "$work/expected"
+cmp "$work/files" "$work/expected" || fail 'installed inventory differs'
+mv "$work/stage/runtime" "$work/relocated runtime"
+installed=$work/relocated\ runtime/bin/panack
+HOME="$work/home"; export HOME
+mkdir -p "$HOME" "$work/app/src"
+version=$(cat VERSION)
+cat > "$work/app/panack.json" <<JSON
+{"schema":1,"package":"example.installed","version":"1.0.0","language":"modules-v1","toolchain":"$version","source":"src","exports":{},"dependencies":{},"commands":{"relocated-tool":"main.panack"}}
+JSON
+printf 'main(): Void { print("relocated application") }\n' > "$work/app/src/main.panack"
+COPYFILE_DISABLE=1 tar --format ustar -czf "$work/application.tar.gz" -C "$work/app" .
+case_name=application-relocated-installed-toolchain
+PANACKELTY_VM_PATH=/not-the-vm PANACKELTY_COMPILER_PATH=/not-the-compiler "$installed" install "$work/application.tar.gz" --offline > "$work/out" 2> "$work/error"
+mv "$work/app" "$work/author-moved"
+(cd "$work" && "$installed" relocated-tool > "$work/out")
+contains "$work/out" 'relocated application'
+"$installed" uninstall relocated-tool > "$work/out" 2> "$work/error"
+pass

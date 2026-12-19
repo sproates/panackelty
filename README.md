@@ -43,6 +43,18 @@ for bounded parsing, selectors and extraction. Applications import its public
 `html/document` export through a manifest dependency. It is not part of the
 published alpha.16 release.
 
+The alpha.17 development work adds [application installation and named tools](docs/guides/APPLICATIONS.md):
+install a publisher's archive, then invoke its commands through `panack NAME`.
+Explicit `panack update NAME` and `panack cleanup` manage new revisions and
+retained files while protecting running tools.
+The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
+keeps default runtime and application selection consistent during installation
+and updates. [Exact-version commands](docs/guides/TOOLCHAIN.md#manage-installed-versions)
+now support installing, listing and selecting compatible versions. Exact updates
+and rollback preserve application pins. [Protected runtime retirement](docs/internals/PROTECTED_ENTRY_COORDINATOR.md) adds reference-aware uninstall and cleanup. Release discovery remains open.
+See the [delivery record](docs/internals/APPLICATION_INSTALLATION.md) for supported
+sources, validation and remaining lifecycle work.
+
 ## Alpha.16
 
 Alpha.16 adds anonymous functions and immutable retained

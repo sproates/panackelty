@@ -1,5 +1,31 @@
 # Tests
 
+`make protected-entry-check` builds the native supervisor and runs deterministic
+protocol-3 coordinator fixtures: selection races, interruption, idle/blocked
+maintenance, malformed records and process behaviour. See the
+[evidence and activation limits](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md).
+
+The toolchain suite includes exact updates, rollback, postcommit recovery and
+concurrent selection ordering. `toolchain_versions_unit.panack` checks stable/alpha
+comparison, large components and invalid identifiers through the normal probe runner.
+
+`make toolchain-check` tests exact install/use/list with complete installed
+artifacts, controlled official-download fixtures, offline provenance and selection
+failures. It does not require network access or modify the user's installation.
+
+`make manager-check` tests installed shared-generation dispatch, legacy migration,
+application publication, core leases and interruption recovery in temporary homes.
+The [acceptance record](../docs/internals/SHARED_MANAGER_FOUNDATION.md) describes
+fault injection, the frozen v1 installer fixture and remaining platform limits.
+
+`make application-check` tests application archives and named dispatch, including
+local TLS acquisition and lifecycle update/cleanup, signals and interrupted
+retirement recovery. `sh tests/application_installed.sh` checks the actual
+installed inventory and relocated CLI using already-built VM/compiler/helper
+artifacts. The [acceptance record](../docs/internals/APPLICATION_INSTALLATION.md)
+describes its boundaries. Manifest validation also runs through
+`tests/runner/package_manifest_unit.panack`.
+
 The source policy permits only the named optional third-party comparison scripts
 under `tests/comparisons`; it still rejects other interpreter sources and caches.
 The isolated native environment includes `curl`, `ps` and `pgrep` for crawl

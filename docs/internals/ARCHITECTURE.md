@@ -1,5 +1,35 @@
 # Panackelty architecture
 
+`src/packages/toolchain_versions.panack` owns exact stable/alpha ordering for
+updates. The adapter rechecks ordering under the mutation lock and uses the
+current application registry for rollback. [Protected entry](PROTECTED_ENTRY_COORDINATOR.md)
+pins generations before runtime access, with stable supervision, journalled
+migration and reference-aware retirement. Native OS admission locking and atomic
+lock publication support interrupted recovery; the compiler and VM are unchanged.
+
+[Exact-version management](EXACT_TOOLCHAIN_COMMANDS.md) reuses the installed
+installer for official acquisition without selection. The toolchain adapter
+validates Panack tree-digest receipts and capability metadata, records retention
+intent and publishes selection through the shared generation. No compiler or VM
+policy is added to the shell adapters.
+
+[Application lifecycle management](APPLICATION_LIFECYCLE.md) adds atomic updates,
+leased invocation through a native process adapter and explicit resumable cleanup.
+Panack's tree scanner supplies retirement entry identities; cleanup preserves
+active and previous revisions and refuses active or uncertain use.
+
+The [installer foundation](INSTALLER_FOUNDATION.md) keeps system package activation
+separate from per-user runtime preparation. The macOS package installs an owned
+bootstrap and immutable archive; first invocation verifies a private runtime copy
+through the same installer used by the terminal route. Warm invocation executes
+the user's pinned runtime. The [application installation layer](APPLICATION_INSTALLATION.md)
+adds a separate per-user command registry with retained VM/bytecode revisions.
+Panack owns manifests, acquisition and graph policy; a shell adapter publishes
+the registry and executes named commands. The
+[shared manager](SHARED_MANAGER_FOUNDATION.md) publishes runtime and registry
+selection in one generation. A stable bootstrap reader loads versioned manager
+logic; supervised leases cover core commands and application invocations.
+
 `crawl.batch` reuses one single-page owner per context and coordinates up to sixteen owners through the shared native bridge. Owners progress cooperatively, share one serial sink and finalise once. Context admission is atomic before execution; failure stops unfinished peers. See the [concurrent group contract](../roadmap/records/crawl-concurrent-groups.md).
 
 `http/url` provides pure HTTP reference resolution. The local `crawl/frontier` package owns immutable same-origin admission and fetch-key retention; `examples/html/crawl_site` composes that frontier with one existing owned `crawl/run` invocation per page. Parsing, admission and execution remain separate. See the [delivery record](../roadmap/records/crawl-frontier-links.md).

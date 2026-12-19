@@ -62,6 +62,19 @@ The uncorrected launcher failed at the initial source checkpoint in the same
 container image. This establishes a before/after reproduction of the Linux stdin
 defect; the hosted matrix must still confirm its own result.
 
+The broad runtime lane in the original 19 December run spent 4,319 seconds
+before failing. After the direct Linux reproduction, the two manual full-nightly
+runs were stopped, not passed: the initial diagnostic run above and
+[50493296103](https://github.com/sproates/panackelty/actions/runs/50493296103).
+Acceptance for this correction uses the regular PR checks plus a new manual
+`crawl_regression_trial` in the Validation profile workflow. It runs policy and
+clean-checkout controls, native prerequisite builds, and the complete source/saved
+lifetime test on Ubuntu 22.04, Ubuntu 24.04 and macOS 15. Outputs, errors, request
+counts and memory observations are archived. Existing scheduled nightly coverage
+is unchanged; focused acceptance is not a claim that a full nightly passed.
+The final exact-source hosted outcome and integration are recorded in
+[PR #922](https://github.com/sproates/panackelty/pull/922).
+
 Website impact: no new documentation or publication is needed. The launcher
 correction restores the existing stdin contract; commands and APIs are unchanged.
 

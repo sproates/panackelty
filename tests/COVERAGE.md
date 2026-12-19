@@ -5,8 +5,9 @@ unlisted/cache/symlink cases, required native tools inside the isolated PATH and
 failure-phase/output/status reporting for catalogue and lifetime fixtures. These
 checks include a clean temporary checkout. Project launcher controls reproduce
 and prevent lost background-child stdin under `dash`, covering file/pipe bytes,
-EOF, closed input, cache dispatch and child failures. Hosted acceptance remains
-pending.
+EOF, closed input, cache dispatch and child failures. The manual crawl-regression
+profile covers the affected nightly platforms; PR #922 records its exact-source
+hosted result separately from full-nightly acceptance.
 
 The [crawl lifetime gate](crawl_lifetime.sh) runs eight 32-page concurrent crawls,
 deterministic handler/sink/finalisation/request-limit outcomes and a fresh recovery

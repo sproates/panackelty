@@ -10,6 +10,10 @@ output, and nested crawl suites have separate validation-profile labels.
 available shell, including `dash`: file/pipe input, EOF, closed stdin, cache
 dispatch and child failure statuses. Both harness regressions own their temporary
 directories and work before a compiler build.
+The manual Validation profile workflow accepts `crawl_regression_trial=true`
+to run policy/preflight controls and source/saved lifetime acceptance on Ubuntu
+22.04, Ubuntu 24.04 and macOS 15. It retains fixture output, errors, server counts
+and memory observations without running unrelated profiling campaigns.
 
 `string_updates` and `string_updates_async` cover expression interpolation,
 multiline whitespace and local updates in source and saved bytecode. Checker

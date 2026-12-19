@@ -4604,3 +4604,13 @@ checks, and multi-origin catalogue extraction. The final gate passed, including
 64-origin admission under the native key limit, exact excluded-discovery counts
 in source/saved catalogue runs, existing native lifecycle checks and negative
 compilation cases. See the [scope record](../docs/roadmap/records/crawl-scope-policy.md).
+
+## Runtime acquisition and release discovery
+
+The toolchain policy runner covers semantic version ordering and bounded release
+metadata validation. `tests/toolchains.sh` retains the installed selection,
+rollback and integrity cases and adds automatic application runtime preparation,
+offline runtime hit/miss, runtime-specific stdlib compilation, pinned invocation,
+channel selection, unsupported newest release refusal, pagination, malformed later
+pages, rate limits and no-network invalid arguments. These are controlled complete
+build fixtures, not evidence of two published compatible release versions.

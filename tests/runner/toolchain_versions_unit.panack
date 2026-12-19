@@ -1,4 +1,4 @@
-import project/src/packages/toolchain_versions::{compare_toolchain_versions}
+import project/src/packages/toolchain_versions::{compare_toolchain_versions, ToolchainRelease, release_page, releases_in_page, merge_releases}
 import stdlib/testing as testing
 import stdlib/testing::{TestResult}
 import stdlib/host as host
@@ -23,5 +23,51 @@ main(): Void {
     rejected = match compare_toolchain_versions(invalid, "1.2.3") { Error(problem) => true, Ok(order) => false }
     results = results.append(testing.expect("invalid version rejected", rejected, invalid))
   }
+  json_cases: [[Str]] = [
+    ["[]", "ok"],
+    ["{}", "bad"],
+    ["[{\"draft\":true}]", "ok"],
+    ["[{\"draft\":false,\"tag_name\":\"v1.2.3-beta.1\"}]", "ok"],
+    ["[{\"draft\":false,\"tag_name\":\"v1.2.3\",\"prerelease\":true,\"assets\":[]}]", "bad"],
+    ["[{\"draft\":false,\"tag_name\":\"v1.2.3\",\"prerelease\":false,\"assets\":{}}]", "bad"],
+    ["[{\"draft\":false,\"tag_name\":\"v1.2.3\",\"prerelease\":false,\"assets\":[]}]", "ok"],
+    ["[{\"draft\":false,\"draft\":true}]", "bad"]
+  ]
+  for entry in json_cases {
+    outcome = match release_page(entry[0]) {
+      Error(problem) => false,
+      Ok(page) => match releases_in_page(page, "linux-x86_64", "alpha") {
+        Error(problem) => false,
+        Ok(releases) => true
+      }
+    }
+    results = results.append(testing.expect("release metadata validation", outcome == (entry[1] == "ok"), entry[0]))
+  }
+  asset = "{\"name\":\"panackelty-1.0.0-linux-x86_64.tar.gz\",\"state\":\"uploaded\",\"browser_download_url\":\"https://example.invalid/runtime.tar.gz\"}"
+  forged = "[{\"draft\":false,\"prerelease\":false,\"tag_name\":\"v1.0.0\",\"assets\":[" + asset + "]}]"
+  rejected_asset = match release_page(forged) {
+    Error(problem) => false,
+    Ok(page) => match releases_in_page(page, "linux-x86_64", "alpha") {
+      Error(problem) => true,
+      Ok(values) => false
+    }
+  }
+  results = results.append(testing.expect("official asset path required", rejected_asset, "foreign asset URL accepted"))
+  mut oversized = "["
+  for index in 0..26 {
+    if index > 0 { oversized += "," }
+    oversized += "{\"draft\":true}"
+  }
+  oversized += "]"
+  bounded = match release_page(oversized) { Error(problem) => true, Ok(page) => false }
+  results = results.append(testing.expect("release page count bounded", bounded, "oversized page accepted"))
+  ordered = merge_releases([], [ToolchainRelease("1.0.0-alpha.9", "a"),
+    ToolchainRelease("1.0.0", "b"), ToolchainRelease("1.0.0-alpha.10", "c")])
+  results = results.append(testing.expect("semantic discovery ordering", ordered == Ok([
+    ToolchainRelease("1.0.0", "b"), ToolchainRelease("1.0.0-alpha.10", "c"),
+    ToolchainRelease("1.0.0-alpha.9", "a")]), "wrong release order"))
+  duplicate = merge_releases([ToolchainRelease("1.0.0", "a")], [ToolchainRelease("1.0.0", "b")])
+  rejected = match duplicate { Error(problem) => true, Ok(values) => false }
+  results = results.append(testing.expect("duplicate page identity", rejected, "duplicate accepted"))
   if testing.report(results) > 0 { host.exit(1) }
 }

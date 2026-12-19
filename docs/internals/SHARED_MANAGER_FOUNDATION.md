@@ -1,12 +1,17 @@
 # Shared installation manager
 
+Integrated into `next` through PR #923 on 19 December 2026. This record preserves
+the original batch boundaries; subsequent runtime acquisition and discovery are
+described in [the current delivery record](RUNTIME_ACQUISITION_DISCOVERY.md).
+
+
 The subsequent [exact-version command batch](EXACT_TOOLCHAIN_COMMANDS.md) adds
 install/use/list and runtime receipts. The boundaries below describe the original
-foundation batch; runtime reclamation and the remaining commands are still open.
+foundation batch; later records cover runtime reclamation and the remaining commands.
 
 This first implementation batch for RM#163 gives the installer, application
 manager and command dispatcher one committed view of the user's installation.
-Integration is pending. It does not yet implement the proposed `panack toolchain`
+Integration is complete. It does not yet implement the proposed `panack toolchain`
 commands, release discovery, runtime removal or user-facing rollback.
 
 ## One committed selection

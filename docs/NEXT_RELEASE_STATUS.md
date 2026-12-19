@@ -1,5 +1,14 @@
 # Next release status
 
+**Runtime acquisition and release discovery, 19 December 2026:** the current
+[batch](internals/RUNTIME_ACQUISITION_DISCOVERY.md) adds automatic exact-runtime
+preparation for applications, available-release listing and stable/alpha channel
+updates. It preserves application pins and default selection, and refuses missing
+offline runtime inputs. Focused local validation and independent review are complete, with both findings
+addressed. Hosted checks and integration remain pending.
+The installer/toolchain stack, PRs #915–#921 and #923, is merged into `next`.
+Published-version interoperability and macOS release acceptance remain open.
+
 **Protected entry and retirement, 19 December 2026:** the combined
 [implementation](internals/PROTECTED_ENTRY_COORDINATOR.md) routes public launchers
 through stable supervision, pins generations before execution, migrates protocol-2
@@ -12,38 +21,34 @@ stable local installation or website has been changed.
 **Exact updates and rollback, 19 December 2026:** `toolchain update VERSION
 [--offline]` acquires and selects without downgrading or adding explicit retention.
 Rollback preserves the current application registry and toggles retained selections.
-See the [delivery record](internals/TOOLCHAIN_UPDATES_ROLLBACK.md). Integration is
-pending. Protected removal is covered above. Release discovery and application-driven other-runtime
-acquisition remain open.
+See the [delivery record](internals/TOOLCHAIN_UPDATES_ROLLBACK.md). Integrated into `next` through PR #923. Protected removal is covered above. Release discovery and application runtime acquisition are covered by the batch above.
 
 **Exact-version toolchain commands, 19 December 2026:** `panack toolchain install
-VERSION [--offline]`, `use VERSION` and local `list` are implemented, pending
-integration. Receipts preserve official/local provenance and explicit retention;
+VERSION [--offline]`, `use VERSION` and local `list` are integrated into `next` through PR #923. Receipts preserve official/local provenance and explicit retention;
 selection verifies contents, executable permissions and capabilities while keeping
 application pins unchanged. See the [acceptance record](internals/EXACT_TOOLCHAIN_COMMANDS.md).
-Update, rollback and protected removal are covered above. Release discovery and
-application-driven acquisition of another runtime remain open.
+Update, rollback and protected removal are covered above. Release discovery and application runtime acquisition are covered by the current batch.
 Published-version interoperability is not yet proven.
 
 **Shared manager foundation, 19 December 2026:** the
 [implementation record](internals/SHARED_MANAGER_FOUNDATION.md) covers atomic
 runtime/application generations, legacy migration, versioned manager dispatch
 and supervised core-command leases. Focused acceptance and independent review
-are complete with findings addressed; integration is pending. Exact-version
-commands and protected runtime removal are covered above; discovery remains.
+are complete with findings addressed; integration is complete through PR #923. Exact-version
+commands and protected runtime removal are covered above; discovery is covered by the batch above.
 
 **Toolchain installation/upgrades design, 19 December 2026:** the
 [proposal](design/TOOLCHAIN_INSTALL_UPGRADES.md) separates `panack toolchain`
 commands from application updates and specifies pinned runtimes, shared-generation
 activation, migration, rollback and release discovery. The implemented subset
-is recorded above; the remaining lifecycle and discovery commands are planned.
+is recorded above; the current batch adds discovery and application runtime acquisition.
 
 **Application updates and cleanup, 19 December 2026:** explicit archive updates
 replace the complete command set and retain the prior revision. Native supervised
 invocation protects running tools with use leases; explicit cleanup preserves
 active/previous revisions and resumes interrupted deletion while refusing altered
 survivors. Focused tests and independent review pass with findings addressed;
-integration is pending. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
+integration is complete through PR #923. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
 Repair/rollback, automatic uncertain-lease recovery, offline HTTPS root caching
 remain open. Shared generations are covered by the foundation above.
 
@@ -52,14 +57,14 @@ can declare named tools, restore publisher-locked dependencies and compile once
 at installation. `panack NAME` runs retained bytecode/runtime from the caller's
 directory; list/info/uninstall and atomic multi-command registration are included.
 Focused tests and independent review are complete, with findings addressed;
-integration remains pending. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
+integration is complete through PR #923. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
 Git/working-directory root sources, pack, remaining lifecycle work,
-other-runtime acquisition, built-in HTTP registration and project
+built-in HTTP registration and project
 creation remain open. RM#163 is still in progress; no release is published.
 
 **Installer foundation, 19 December 2026:** automatic Bash/zsh PATH integration,
 verified local-archive installation and the macOS arm64 `.pkg` build/bootstrap
-are implemented on the development branch. Focused tests cover shell migration,
+are integrated into `next` through PR #923. Focused tests cover shell migration,
 interruption and sandboxed package activation. Independent review is complete and
 all findings are addressed. See [foundation contracts and acceptance](internals/INSTALLER_FOUNDATION.md).
 Signing/notarisation credentials and clean-Mac graphical acceptance remain open;

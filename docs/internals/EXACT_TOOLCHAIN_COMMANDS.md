@@ -1,12 +1,16 @@
 # Exact-version toolchain commands
 
+Integrated into `next` through PR #923 on 19 December 2026. This record preserves
+the original batch boundaries; subsequent runtime acquisition and discovery are
+described in [the current delivery record](RUNTIME_ACQUISITION_DISCOVERY.md).
+
+
 The follow-on [update/rollback batch](TOOLCHAIN_UPDATES_ROLLBACK.md) adds exact
 update and rollback. The original batch boundaries below are historical; discovery
-and removal are still open.
+and removal were outside that original batch.
 
 This RM#163 batch implements `panack toolchain install VERSION [--offline]`,
-`use VERSION` and local `list` on the shared manager foundation. Integration is
-pending. Exact update, rollback/removal, release discovery and application-driven
+`use VERSION` and local `list` on the shared manager foundation. Integration is complete. Exact update, rollback/removal, release discovery and application-driven
 acquisition of a different runtime remain follow-on work.
 
 ## Acquisition and provenance

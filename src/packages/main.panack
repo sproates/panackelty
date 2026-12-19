@@ -1,6 +1,6 @@
 import project/src/packages/command_diagnostic::{validate_package_command}
 import project/src/packages/applications::{application_operation}
-import project/src/packages/toolchain_versions::{compare_toolchain_versions}
+import project/src/packages/toolchain_versions::{compare_toolchain_versions, toolchain_discovery_command}
 import project/src/packages/diagnostic::{PackageProblem, package_problem, render_problem}
 import project/src/packages/git_acquisition::{publish_git}
 import project/src/packages/selective_update::{validate_selective_update}
@@ -143,6 +143,13 @@ package_tool_command(arguments: [Str]): Nat {
 
 main(): Void {
   arguments = host.arguments()
+  if arguments.len() > 0 && (arguments[0] == "toolchain-page-count" || arguments[0] == "toolchain-catalog") {
+    match toolchain_discovery_command(arguments) {
+      Ok(done) => {},
+      Error(message) => { host.exit(package_tool_error(package_problem("TOOLCHAIN_DISCOVERY", message))) }
+    }
+    host.exit(0)
+  }
   if arguments.len() > 0 && arguments[0] == "toolchain-compare" {
     if arguments.len() != 3 { host.exit(package_tool_error(package_problem("TOOLCHAIN_VERSION", "Expected two exact versions."))) }
     match compare_toolchain_versions(arguments[1], arguments[2]) {

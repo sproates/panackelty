@@ -1,9 +1,14 @@
 # Toolchain updates and rollback
 
+Integrated into `next` through PR #923 on 19 December 2026. This record preserves
+the original batch boundaries; subsequent runtime acquisition and discovery are
+described in [the current delivery record](RUNTIME_ACQUISITION_DISCOVERY.md).
+
+
 This RM#163 batch adds `panack toolchain update VERSION [--offline]` and
-`panack toolchain rollback`. Integration is pending. The subsequent
+`panack toolchain rollback`. Integration is complete. The subsequent
 [protected-entry batch](PROTECTED_ENTRY_COORDINATOR.md) adds runtime removal.
-Automatic release discovery and application-driven other-runtime acquisition remain open.
+Automatic release discovery and application runtime acquisition are covered by the current delivery record linked above.
 
 ## Update and retention
 

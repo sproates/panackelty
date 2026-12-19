@@ -1,6 +1,14 @@
 # Panackelty architecture
 
-`src/packages/toolchain_versions.panack` owns exact stable/alpha ordering for
+[Application runtime acquisition](RUNTIME_ACQUISITION_DISCOVERY.md) inspects the
+manifest requirement before acquisition, then restores and compiles with that
+exact retained runtime. Protected invocation prevents retirement while the
+installer prepares a missing runtime outside the mutation lock. Reacquisition
+rechecks the registry and currently selected runtime's reserved commands before
+publication. It does not change the user's default selection.
+
+`src/packages/toolchain_versions.panack` owns bounded official-release JSON validation,
+channel discovery and exact stable/alpha ordering for
 updates. The adapter rechecks ordering under the mutation lock and uses the
 current application registry for rollback. [Protected entry](PROTECTED_ENTRY_COORDINATOR.md)
 pins generations before runtime access, with stable supervision, journalled

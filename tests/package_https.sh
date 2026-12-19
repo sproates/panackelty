@@ -270,3 +270,36 @@ expect ok deps restore --project "$manifest" --offline
 expect 49 run --project "$manifest"
 test "$(requests)" = "$before"
 printf '%s\n' 'PASS nested local archives retain remote confinement and valid nested packages restore offline'
+
+# Automatic preparation acquires only missing bytes, never a new archive pin.
+mkdir -p "$work/add-library/src"
+cat > "$work/add-library/panack.json" <<JSON
+{"schema":1,"package":"example.https","version":"1.0.0","language":"modules-v1","toolchain":"$version","source":"src","exports":{"api":"api.panack"},"dependencies":{}}
+JSON
+printf 'pub pure answer(): Nat { 99 }\n' > "$work/add-library/src/api.panack"
+COPYFILE_DISABLE=1 tar --format ustar -czf "$work/lib.tar.gz" -C "$work/add-library" .
+"$panack" init "$work/add-tool" > "$work/out" 2> "$work/err"
+add_manifest=$work/add-tool/panack.json
+before=$(connections)
+reject deps add remote --archive "https://localhost:$port/redirect.tar.gz" --project "$add_manifest" --offline
+test "$(connections)" = "$before"
+"$panack" deps add remote --archive "https://localhost:$port/redirect.tar.gz" --project "$add_manifest" > "$work/out" 2> "$work/err"
+printf '%s\n' 'import remote/api as remote' 'main(): Void { print(remote.answer()) }' > "$work/add-tool/src/main.panack"
+expect 99 run --project "$add_manifest" --frozen
+cp "$work/add-tool/panack.lock.json" "$work/add-pinned.lock"
+rm -rf "$work/add-tool/.panack_modules"
+before=$(connections)
+reject run --project "$add_manifest" --locked --offline
+test "$(connections)" = "$before"
+"$panack" run --project "$add_manifest" --locked > "$work/out" 2> "$work/err"
+test "$(cat "$work/out")" = 99
+cmp "$work/add-tool/panack.lock.json" "$work/add-pinned.lock"
+rm -rf "$work/add-tool/.panack_modules"
+printf 'pub pure answer(): Nat { 100 }\n' > "$work/add-library/src/api.panack"
+COPYFILE_DISABLE=1 tar --format ustar -czf "$work/lib.tar.gz" -C "$work/add-library" .
+# This intentional network attempt is outside the legacy network-free helper.
+if "$panack" run --project "$add_manifest" > "$work/out" 2> "$work/err"; then
+    echo 'changed HTTPS archive silently repinned' >&2; exit 1
+fi
+cmp "$work/add-tool/panack.lock.json" "$work/add-pinned.lock"
+printf '%s\n' 'PASS HTTPS addition, offline refusal, missing-cache preparation and changed remote archive refusal'

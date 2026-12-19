@@ -91,7 +91,7 @@ rm "$app/.panack_modules/.state"
 mv "$work/saved-state-directory" "$app/.panack_modules/.state"
 expect 42 run --project "$manifest"
 mv "$app/.panack_modules/demo.library" "$work/cache"
-reject missing-cache PKG_CACHE_MISSING run --project "$manifest"
+reject missing-cache PKG_CACHE_MISSING check --project "$manifest"
 grep -F "dependency 'lib' (package 'demo.library')" "$work/err" >/dev/null
 recover
 cmp "$lock" "$work/good.lock"

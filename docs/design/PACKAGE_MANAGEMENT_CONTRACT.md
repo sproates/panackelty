@@ -1,5 +1,10 @@
 # Package management contract
 
+For alpha.17, [project preparation](../internals/PROJECT_PREPARATION.md) supersedes
+this historical contract's verify-only ordinary-run policy. Check and compile
+remain verify-only; run can create a lock or acquire missing dependencies without
+moving existing pins. The existing source, graph and integrity contracts remain.
+
 This is the Alpha.15 implementation contract for [RM#44: Dependency
 management](../roadmap/records/dependency-management--idea.md#rm-44) and
 [GI#200](https://github.com/sproates/panackelty/issues/200). It completes

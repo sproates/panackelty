@@ -445,8 +445,8 @@ cmp "$lock" "$work/four-source.lock"
 test "$(relocated_tree)" = "$original_tree"
 cp "$work/child.manifest" "$work/relocated project/live/child/panack.json"
 
-# Missing locks/caches never cause implicit restore. A local archive can be
-# restored offline; a missing remote package cannot, even in this mixed graph.
+# Check and compile remain verify-only. Run restores a missing local archive
+# offline, while frozen mode refuses any missing materialisation.
 mv "$lock" "$work/absent.lock"
 reject check --project "$manifest"
 grep -F 'PKG_LOCK_MISSING' "$work/err" >/dev/null
@@ -454,10 +454,9 @@ test ! -e "$lock"
 test "$(relocated_tree)" = "$original_tree"
 mv "$work/absent.lock" "$lock"
 mv "$project/.panack_modules/local.archive" "$work/local.saved"
-reject run --project "$manifest"
-grep -F 'PKG_CACHE_MISSING' "$work/err" >/dev/null
+reject run --project "$manifest" --frozen
 test ! -e "$project/.panack_modules/local.archive"
-expect ok deps restore --project "$manifest" --offline
+expect 56 run --project "$manifest" --locked --offline
 expect 56 run --project "$manifest"
 test "$(relocated_tree)" = "$original_tree"
 mv "$project/.panack_modules/remote.archive" "$work/remote.saved"
@@ -480,9 +479,45 @@ cmp "$lock" "$work/four-source.lock"
 test "$(relocated_tree)" = "$original_tree"
 test "$(requests)" = "$count"
 cmp "$work/git-invocations" "$work/four-source.git"
-printf '%s\n' 'PASS mixed-source stale/missing locks and missing/corrupt caches fail without mutation; explicit local offline restore recovers'
+printf '%s\n' 'PASS mixed-source stale locks and corrupt caches refuse; frozen refuses missing files and locked offline run restores local archives'
 
 # Saved bytecode is independent of the complete source/cache tree.
 mv "$work/relocated project" "$work/removed project"
 expect 55 "$work/final.bc"
 printf '%s\n' 'PASS four-source saved bytecode runs after project sources and caches are removed'
+
+# Author-facing addition preserves shared transitive pins even after a ref moves.
+rm "$work/port"
+node tests/package_git_fixture.cjs "$work" >> "$work/server.log" 2>&1 &
+pid=$!
+attempt=0
+while [ ! -s "$work/port" ] && [ "$attempt" -lt 100 ]; do
+  kill -0 "$pid"
+  attempt=$((attempt + 1))
+  sleep .1
+done
+port=$(cat "$work/port")
+url="https://localhost:$port/repo.git"
+commit=$(/usr/bin/git -C "$work/source" rev-list --max-parents=0 HEAD)
+"$panack" init "$work/add-tool" > "$work/out" 2> "$work/err"
+add_manifest=$work/add-tool/panack.json
+before=$(requests)
+reject deps add left --git "$url" --ref "$commit" --subdir packages/left --project "$add_manifest" --offline
+test "$(requests)" = "$before"
+"$panack" deps add left --git "$url" --ref "$commit" --subdir packages/left --project "$add_manifest" > "$work/out" 2> "$work/err"
+cp "$work/add-tool/panack.lock.json" "$work/add-pinned.lock"
+cp "$add_manifest" "$work/add-pinned.manifest"
+reject deps add right --git "$url" --ref release --subdir packages/right --project "$add_manifest"
+cmp "$add_manifest" "$work/add-pinned.manifest"
+cmp "$work/add-tool/panack.lock.json" "$work/add-pinned.lock"
+"$panack" deps add right --git "$url" --ref "$commit" --subdir packages/right --project "$add_manifest" > "$work/out" 2> "$work/err"
+printf '%s\n' 'import left/api as left' 'import right/api as right' 'main(): Void { print(left.answer() + right.answer()) }' > "$work/add-tool/src/main.panack"
+expect 42 run --project "$add_manifest" --frozen
+cp "$work/add-tool/panack.lock.json" "$work/add-complete.lock"
+rm -rf "$work/add-tool/.panack_modules"
+before=$(requests)
+reject run --project "$add_manifest" --locked --offline
+test "$(requests)" = "$before"
+expect 42 run --project "$add_manifest" --locked
+cmp "$work/add-tool/panack.lock.json" "$work/add-complete.lock"
+printf '%s\n' 'PASS Git addition, offline refusal before ref discovery, shared-pin conflict and automatic exact-commit restoration'

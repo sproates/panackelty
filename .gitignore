@@ -4,3 +4,5 @@
 /build/
 /output/
 .obsidian/
+.panack-project.lock
+.panack-project-transaction/

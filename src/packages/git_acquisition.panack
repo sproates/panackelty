@@ -148,6 +148,7 @@ acquire_snapshot(options: AcquisitionOptions, source: GitSource, selector: Str,
 
 pub acquire_git(options: AcquisitionOptions, declaration: PackageManifestDependency,
     owner: Str, previous: [AcquiredGit]): Result[AcquiredGit, PackageProblem] {
+  if options.refresh && options.offline { return Error(package_problem("PKG_OFFLINE", "Offline Git preparation requires an existing pinned dependency; no ref discovery was attempted.")) }
   mut known: Option[GitSource] = None()
   for candidate in previous {
     if candidate.refreshed && candidate.source.url == declaration.path && candidate.selector == declaration.selector {

@@ -560,7 +560,11 @@ application-check: package-tool application-runner
 	sh tests/application_install.sh
 	sh tests/application_https.sh
 	sh tests/application_lifecycle.sh
-package-tool: $(PACKAGE_TOOL_ARTIFACT)
+package-tool: $(PACKAGE_TOOL_ARTIFACT) application-runner
+
+.PHONY: project-dependencies-check
+project-dependencies-check: package-tool application-runner
+	sh tests/project_dependencies.sh
 
 .PHONY: application-runner
 .PHONY: protected-entry-check
@@ -655,9 +659,14 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc $(BU
 	  install -d "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib/$$(dirname "$$relative")"; \
 	  install -m 644 "$$source" "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib/$$relative"; \
 	done
+	@for package in http static_http html; do \
+	  test ! -e "packages/$$package/.panack-project-transaction" && test ! -L "packages/$$package/.panack-project-transaction" || \
+	    { echo "Recover the interrupted packages/$$package project before installation" >&2; exit 1; }; \
+	done
 	cp -R packages/http/. "$(DESTDIR)$(PREFIX)/packages/http/"
 	cp -R packages/static_http/. "$(DESTDIR)$(PREFIX)/packages/static_http/"
 	cp -R packages/html/. "$(DESTDIR)$(PREFIX)/packages/html/"
+	rm -f "$(DESTDIR)$(PREFIX)/packages/http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/static_http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/html/.panack-project.lock"
 	install -m 644 docs/reference/html.md "$(DESTDIR)$(PREFIX)/packages/html/API.md"
 	install -m 644 tools/http-server/panack.json tools/http-server/panack.lock.json tools/http-server/README.md "$(DESTDIR)$(PREFIX)/tools/http-server/"
 	install -m 644 tools/http-server/src/*.panack "$(DESTDIR)$(PREFIX)/tools/http-server/src/"
@@ -729,7 +738,7 @@ docs:
 ci-check:
 	@bash tests/ci_scope.sh
 
-policy:
+policy: application-runner
 	@sh tests/fixture_inventory_test.sh
 	@sh tests/build_baseline.sh
 	@bash tests/ci_scope.sh

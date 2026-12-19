@@ -183,21 +183,50 @@ esac
 
 # Only the current directory is implicit. Explicit source/bytecode invocation
 # and --project remain unchanged, and application arguments follow --.
+run_mode=default; run_offline=online
 if [ "${1-}" = run ]; then
-  if [ "$#" = 1 ]; then set -- run --project ./panack.json
-  elif [ "${2-}" = -- ]; then shift 2; set -- run --project ./panack.json "$@"; fi
+  case "${2-}" in
+    ''|--project|--locked|--offline|--frozen|--)
+      shift
+      run_project=./panack.json; project_given=false
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --project) [ "$#" -ge 2 ] && ! "$project_given" || { echo 'panack: --project requires one manifest path' >&2; exit 2; }
+            run_project=$2; project_given=true; shift 2 ;;
+          --locked) [ "$run_mode" = default ] || { echo 'panack: choose --locked or --frozen once' >&2; exit 2; }; run_mode=locked; shift ;;
+          --frozen) [ "$run_mode" = default ] || { echo 'panack: choose --locked or --frozen once' >&2; exit 2; }; run_mode=frozen; shift ;;
+          --offline) [ "$run_offline" = online ] || { echo 'panack: repeated --offline' >&2; exit 2; }; run_offline=offline; shift ;;
+          --) shift; break ;;
+          *) break ;;
+        esac
+      done
+      [ "$run_mode" != frozen ] || run_offline=offline
+      set -- run --project "$run_project" "$@"
+      ;;
+  esac
 fi
+
+# The native process adapter holds an OS lock only while preparing the graph.
+# No project lock is retained while the compiler or application executes.
+project_tool() {
+  selected_manifest=$1; shift
+  project_root=$(CDPATH= cd -- "$(dirname -- "$selected_manifest")" && pwd -P) || return 1
+  [ -x "$PANACKELTY_APPLICATION_RUNNER" ] || { echo 'panack: project coordinator is missing; build application-runner or reinstall' >&2; return 1; }
+  exec "$PANACKELTY_APPLICATION_RUNNER" --project-exec "$project_root" "$vm" run "$package_tool" "$@"
+}
 
 case "${1-}" in
   --help|"")
     "$vm" run "$compiler" "$@" || exit $?
-    printf '\n%s\n' 'Create and run:' '       panack init DIRECTORY [--name PACKAGE] [--http]' '       panack run [-- ARGUMENTS...]' '       panack http-server --root DIRECTORY'
+    printf '\n%s\n' 'Create and run:' '       panack init DIRECTORY [--name PACKAGE] [--http]' '       panack run [--locked | --frozen] [--offline] [-- ARGUMENTS...]' '       panack http-server --root DIRECTORY'
     printf '\n%s\n' 'Package dependencies:' \
+      '       panack deps add ALIAS --path DIRECTORY [--project PATH]' \
+      '       panack deps add http [--project PATH]' \
       '       panack deps lock --project PATH' \
       '       panack deps update --project PATH [ALIAS...]' \
       '       panack deps restore --project PATH [--offline]' \
       '       panack deps --help' \
-      'Project check, compile and run never fetch or restore dependencies.'
+      'Check and compile never fetch. Run prepares missing dependencies without changing existing pins.'
     printf '\n%s\n' 'Applications:' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
     printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
     printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION'
@@ -209,7 +238,14 @@ case "${1-}" in
   deps)
     require_package_tool
     shift
-    exec "$vm" run "$package_tool" deps "$@"
+    if { [ "$#" = 1 ] && [ "$1" = --help ]; } || { [ "$#" = 2 ] && [ "$2" = --help ]; }; then exec "$vm" run "$package_tool" deps "$@"; fi
+    selected_manifest=./panack.json; previous=
+    for argument do
+      if [ "$previous" = --project ]; then selected_manifest=$argument; fi
+      previous=$argument
+    done
+    project_tool "$selected_manifest" deps "$@"
+    exit $?
     ;;
   toolchain)
     shift
@@ -229,6 +265,7 @@ case "${1-}" in
       fi
       require_package_tool
       shift 3
+      project_root=$(CDPATH= cd -- "$(dirname -- "$project")" && pwd -P) || exit 1
       descriptor=$(mktemp "${TMPDIR:-/tmp}/panack-resolved.XXXXXX") || {
         echo "panack: cannot create a temporary resolved-project descriptor" >&2
         exit 1
@@ -254,7 +291,11 @@ case "${1-}" in
       # Save it separately, then close the saved descriptor in each child.
       project_input=-
       if (: 9<&0) 2>/dev/null; then exec 9<&0; project_input=9; fi
-      "$vm" run "$package_tool" prepare --project "$project" <&"$project_input" 9<&- > "$descriptor" &
+      if [ "$command" = run ]; then
+        "$PANACKELTY_APPLICATION_RUNNER" --project-exec "$project_root" "$vm" run "$package_tool" prepare-run --project "$project" "$run_mode" "$run_offline" <&"$project_input" 9<&- > "$descriptor" &
+      else
+        "$vm" run "$package_tool" prepare --project "$project" <&"$project_input" 9<&- > "$descriptor" &
+      fi
       child=$!
       wait "$child" || status=$?
       child=

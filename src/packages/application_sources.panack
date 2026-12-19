@@ -4,7 +4,9 @@ import project/src/packages/applications::{application_manifest}
 import project/src/packages/manifest::{PackageManifest, manifest_https_archive_url, manifest_git_ref}
 pub import project/src/packages/diagnostic::{PackageProblem}
 import project/src/packages/diagnostic::{package_problem}
-import project/src/packages/tree_digest::{ArchiveEntry, tree_digest, hash_tree}
+pub import project/src/packages/tree_digest::{ArchiveEntry}
+import project/src/packages/tree_digest::{tree_digest, tree_inventory, hash_tree}
+import project/src/packages/project_guard::{project_ready}
 import project/src/packages/tar_header::{normalize_package_path}
 import project/src/packages/case_fold::{CaseFolder, case_folder, fold_path}
 import project/src/packages/git_refs::{git_executable, resolve_git_ref}
@@ -20,6 +22,24 @@ import stdlib/environment as environment
 import stdlib/path as path
 
 record Inventory { entries: [ArchiveEntry], bytes: Nat, names: Set[Str], folded: Set[Str] }
+
+// Trusted bundled source may have been inspected with dependency commands.
+// Its local process-coordination inode is not part of the portable package.
+pub bundled_entries(root: Str): Result[[ArchiveEntry], PackageProblem] {
+  project_ready(root) or return
+  entries <- tree_inventory(root)
+  mut selected: [ArchiveEntry] = []
+  for entry in entries {
+    if entry.path != ".panack-project.lock" { selected = selected.append(entry) }
+    else if entry.directory { return Error(package_problem("PKG_CACHE_INVALID", "Bundled coordinator must be an ordinary file.")) }
+  }
+  Ok(selected)
+}
+
+pub bundled_digest(root: Str): Result[Str, PackageProblem] {
+  entries <- bundled_entries(root)
+  tree_digest(root, entries)
+}
 
 pure problem(message: Str): PackageProblem { package_problem("APP_SOURCE", message) }
 pure location(text: Str): Path { path.from_text(text).value_or(path.current()) }
@@ -120,7 +140,7 @@ inventory(root: Str, excluded: Str): Result[[ArchiveEntry], PackageProblem] {
   Ok(state.entries.sort_by(@entry_less))
 }
 
-copy_entries(root: Str, stage: Nat, entries: [ArchiveEntry]): Result[Unit, PackageProblem] {
+pub copy_entries(root: Str, stage: Nat, entries: [ArchiveEntry]): Result[Unit, PackageProblem] {
   for entry in entries {
     target = location(entry.path)
     if entry.directory {

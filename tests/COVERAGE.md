@@ -1,5 +1,13 @@
 # Specification coverage
 
+Dependency preparation adds ten focused CLI groups repeated through a relocated
+installation, plus HTTPS/Git integration cases for automatic pinned restoration,
+offline refusal and shared-pin conflicts. These include interruption boundaries,
+external edits, invalid project selection and exclusive process coordination.
+The three new package-policy modules are explicitly unmeasured in the bounded
+source corpus; [the delivery record](../docs/internals/PROJECT_PREPARATION.md)
+describes their functional evidence without claiming a coverage percentage.
+
 Project creation adds five end-to-end groups, repeated through a relocated
 installation, plus protected-runtime creation and bundled-command checks.
 `project_init.panack` is explicitly unmeasured in the source coverage corpus;

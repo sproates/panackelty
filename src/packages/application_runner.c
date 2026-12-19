@@ -30,6 +30,26 @@ static void forward_signal(int signal_number) {
 }
 
 int main(int argc, char **argv) {
+    if (argc >= 5 && !strcmp(argv[1], "--project-exec")) {
+        /* Persistent inode, ephemeral OS lock. Never unlink a lock file: another
+         * process could already be waiting on that inode. Exec retains the lock. */
+        int root = open(argv[2], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (root < 0) { perror("project directory"); return 1; }
+        int lock = openat(root, ".panack-project.lock", O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
+        struct stat held, named;
+        if (lock < 0 || fstat(lock, &held) || !S_ISREG(held.st_mode) ||
+            held.st_uid != getuid() || held.st_nlink != 1 || (held.st_mode & 0022) ||
+            flock(lock, LOCK_EX | LOCK_NB) ||
+            fstatat(root, ".panack-project.lock", &named, AT_SYMLINK_NOFOLLOW) ||
+            named.st_dev != held.st_dev || named.st_ino != held.st_ino) {
+            fputs("panack: project is busy or its coordination file is unsafe\n", stderr);
+            if (lock >= 0) close(lock);
+            close(root); return 1;
+        }
+        close(root);
+        execv(argv[3], argv + 3);
+        perror("project package tool"); close(lock); return 127;
+    }
     if (argc == 4 && !strcmp(argv[1], "--publish-lock")) {
         struct stat source;
         if (lstat(argv[2], &source) != 0 || !S_ISDIR(source.st_mode) ||

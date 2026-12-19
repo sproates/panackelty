@@ -1,4 +1,4 @@
-RM#163: application publishing and Git/directory installation are integrated through [PR #925](https://github.com/sproates/panackelty/pull/925), with hosted checks passed. The current [project creation and bundled HTTP batch](docs/internals/PROJECT_CREATION.md) adds init, prepared HTTP projects, current-directory run and named file-server dispatch. Delivery takes effect on validated integration. General dependency editing/run preparation and remaining lifecycle/release gates stay in the [programme record](docs/roadmap/records/install-and-run-usability.md). Website guidance remains gated on alpha.17 release.
+RM#163: project creation and bundled HTTP are integrated through [PR #926](https://github.com/sproates/panackelty/pull/926), with hosted checks passed. The current [dependency preparation batch](docs/internals/PROJECT_PREPARATION.md) adds dependency editing, automatic run preparation, strict/offline modes and interrupted-change recovery. Delivery takes effect on validated integration. Remaining lifecycle/release gates stay in the [programme record](docs/roadmap/records/install-and-run-usability.md). Website guidance remains gated on alpha.17 release.
 
 RM#191 / GI#789: **first-version parser/crawler implementation and functional acceptance are complete**, accepted by the owner on 18 December 2026. The [acceptance decision](docs/roadmap/records/html-functional-completion.md#first-version-acceptance) retains the supported contract and known performance limits. The Beautiful Soup target remains unmet; further optimisation is deferred. **High-quality repository and website documentation remains to be delivered**, following the [stdlib/HTTP quality bar and audited plan](docs/roadmap/records/html-crawl-documentation.md). Documentation, release allocation, installed-consumer release acceptance and publication remain tracked under the open programme issue. No release or website publication is authorised.
 
@@ -1044,9 +1044,11 @@ adds local/HTTPS archive installation and named dispatch, with focused acceptanc
 and review complete pending integration. The [lifecycle batch](docs/internals/APPLICATION_LIFECYCLE.md)
 adds explicit archive updates, supervised use leases and resumable cleanup.
 The integrated [publishing batch](docs/internals/APPLICATION_PUBLISHING.md) adds pack
-and directory/Git root sources. The current [project creation batch](docs/internals/PROJECT_CREATION.md)
-adds init, prepared HTTP projects and named bundled-server dispatch. Repair/rollback,
-uncertain-lease recovery and general dependency editing/run preparation remain;
+and directory/Git root sources. The integrated [project creation batch](docs/internals/PROJECT_CREATION.md)
+adds init, prepared HTTP projects and named bundled-server dispatch. The current
+[dependency preparation batch](docs/internals/PROJECT_PREPARATION.md) adds source-aware
+dependency editing and automatic run preparation. Repair/rollback and
+uncertain-lease recovery remain;
 signing/notarisation and clean-Mac installer acceptance are also open.
 The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines installation and default-version upgrades. The

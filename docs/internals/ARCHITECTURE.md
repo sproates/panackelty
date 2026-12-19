@@ -406,6 +406,11 @@ the compiler descriptor nor the bootstrap inputs.
 
 Project package resolution now has a separate Panackelty package tool under
 `src/packages/`, built as `build/tools/panack-packages.bc` from the saved seed.
+Dependency addition and automatic run preparation reuse that graph through
+candidate root metadata. Panackelty modules own pin preservation and a recoverable
+manifest/lock/cache-state transaction; the native process adapter supplies only
+exclusive OS locking during mutation. Check and compile remain verify-only.
+See [project preparation](PROJECT_PREPARATION.md) for publication and recovery.
 The tool and compiler share records, generic JSON/path validation and the strict
 resolved-project descriptor under `src/project_model/`. For a project command,
 `bin/panack` asks the package tool to prepare a temporary descriptor, then gives

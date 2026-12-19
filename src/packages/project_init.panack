@@ -7,7 +7,8 @@ import project/src/packages/application_metadata::{application_command_name}
 import project/src/packages/project_graph::{read_manifest_project}
 import project/src/packages/acquisition::{AcquisitionOptions}
 import project/src/packages/local_lock::{current_local_lock, write_local_lock}
-import project/src/packages/tree_digest::{tree_inventory, hash_tree}
+import project/src/packages/tree_digest::{hash_tree}
+import project/src/packages/application_sources::{bundled_entries, bundled_digest}
 import stdlib/compiler_paths as paths
 import stdlib/path as path
 import stdlib/filesystem as files
@@ -34,8 +35,8 @@ write_text(handle: Nat, name: Str, text: Str): Result[Unit, PackageProblem] {
 }
 
 copy_http(root: Str, handle: Nat): Result[Unit, PackageProblem] {
-  before <- hash_tree(root)
-  entries <- tree_inventory(root)
+  before <- bundled_digest(root)
+  entries <- bundled_entries(root)
   staging.directory(handle, location("vendor")) or error { return Error(problem(error.code)) }
   staging.directory(handle, location("vendor/http")) or error { return Error(problem(error.code)) }
   for entry in entries {
@@ -59,7 +60,7 @@ copy_http(root: Str, handle: Nat): Result[Unit, PackageProblem] {
   prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
   text <- prepared.to_text() or error { return Error(problem("Invalid project staging path.")) }
   copied <- hash_tree(text + "/vendor/http")
-  after <- hash_tree(root)
+  after <- bundled_digest(root)
   if copied != before || after != before { return Error(problem("Bundled HTTP package changed while copying.")) }
   Ok(())
 }

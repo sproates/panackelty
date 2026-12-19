@@ -176,7 +176,8 @@ one. Automatic source-aware runtime errors remain future work.
 
 ## Locked local dependencies on next
 
-Projects with dependencies require `panack.lock.json`. Create it explicitly:
+Projects with dependencies require `panack.lock.json`. `panack run` creates it
+when missing, or you can prepare it explicitly before verification:
 
 ```sh
 panack deps lock --project panack.json
@@ -195,9 +196,12 @@ Run `panack deps --help` for the command reference.
 
 `panack deps restore --project panack.json --offline` verifies the locked local
 archives and rebuilds missing or corrupt materialization without rewriting the
-lock. Ordinary check, compile and run commands verify the existing lock and cache;
-they never extract archives or repair a cache implicitly. A project without
-dependencies needs no lock.
+lock. Check and compile only verify the existing lock and cache. Run can create
+a missing lock and restore genuinely missing files, without changing existing
+pins or replacing altered files. `--frozen` requires complete preparation;
+`--locked` requires an existing lock, and `--offline` forbids network acquisition.
+A project without dependencies needs no lock for check/compile; run creates one
+for a consistent project workflow. See [dependency addition and run modes](PROJECTS.md).
 
 ### Package diagnostics on next
 
@@ -207,8 +211,8 @@ operation, failed phase and available dependency context. Transitive failures
 show the declaring chain. Failures go to stderr with status 1; successful command
 output is unchanged.
 
-A missing or corrupt cache normally calls for `deps restore`, which preserves
-pins. An integrity mismatch is different: investigate the source or recover the
+A corrupt cache calls for explicit `deps restore`, which preserves
+pins. An integrity mismatch requires investigation: recover the
 original content before deliberately accepting an update. Git failures include
 exit status and the requested identity, but do not expose raw stderr or pretend
 an ambiguous failure proves a particular server problem. See the
@@ -224,8 +228,9 @@ local archive. URLs and redirect targets cannot contain credentials, queries or
 fragments. Up to five HTTPS redirects are allowed; the lock retains the original
 URL and compressed SHA-256.
 
-Initial `deps lock` downloads and verifies the package. Later `deps lock` and
-ordinary project commands only verify existing state. `deps restore` reuses a
+Initial `deps lock` or an unlocked first run downloads and verifies the package.
+Later `deps lock`, check and compile only verify existing state. Run restores
+missing entries at the existing pins. `deps restore` reuses a
 verified cache or downloads the pinned bytes when repair is needed. Changed
 remote bytes fail without changing the lock. Use `deps update [ALIAS...]` to
 accept a deliberate change; unselected remote dependencies retain their pins.

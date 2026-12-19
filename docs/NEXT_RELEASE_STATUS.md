@@ -6,7 +6,7 @@ through stable supervision, pins generations before execution, migrates protocol
 state with exact journal recovery, and provides reference-aware runtime uninstall
 and cleanup. Retirement preserves original receipts and supports exact
 reinstallation. Focused installed/interruption evidence is recorded alongside
-remaining hosted and release gates. The batch is pending integration; no release,
+remaining release gates. PR #923 delivers the batch with focused Ubuntu/macOS checks; no release,
 stable local installation or website has been changed.
 
 **Exact updates and rollback, 19 December 2026:** `toolchain update VERSION

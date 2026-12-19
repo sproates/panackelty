@@ -17,8 +17,9 @@ implementation](../../internals/PROTECTED_ENTRY_COORDINATOR.md) now covers publi
 launchers, explicit migration recovery, reference-aware uninstall/cleanup and
 exact tombstone reinstallation. It uses installation protocol 3, not a new
 bytecode version. Focused acceptance and review accompany this development batch;
-hosted integration, published-version interoperability and clean-Mac release
-acceptance remain separate gates.
+[PR #923](https://github.com/sproates/panackelty/pull/923) delivers the batch with
+focused Ubuntu/macOS checks. Published-version interoperability and clean-Mac
+release acceptance remain separate gates.
 
 The owner-approved application model uses one `panack` command for installed tools.
 The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic

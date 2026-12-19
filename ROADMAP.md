@@ -1054,7 +1054,8 @@ The combined [protected-entry implementation](docs/internals/PROTECTED_ENTRY_COO
 adds installer/public-launcher integration, protocol-2 migration and exact journal
 recovery, plus reference-aware runtime uninstall/cleanup and tombstone reinstallation.
 Focused installed, interruption and platform checks accompany the implementation;
-integration and clean supported-platform release acceptance remain pending.
+PR #923 delivers this batch to `next`, including focused hosted checks on both
+supported operating systems. Clean supported-platform release acceptance remains pending.
 The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md) supplies
 atomic runtime/application generations. No release or website is published.
 See the record for focused evidence and remaining delivery boundaries.

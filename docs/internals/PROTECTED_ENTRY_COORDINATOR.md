@@ -1,7 +1,7 @@
 # Protected entry, migration and runtime retirement
 
-The combined protocol-3 implementation is on the protected-toolchain-removal
-branch, pending integration. New archives include payload-free public launchers,
+The combined protocol-3 implementation is delivered to `next` by
+[PR #923](https://github.com/sproates/panackelty/pull/923). New archives include payload-free public launchers,
 function-only command/application drivers and runtime-entry capability 1. This
 changes installation protocols, not compiler, VM or bytecode semantics.
 
@@ -88,9 +88,10 @@ conflicting bytes cannot reuse that identity.
 The native coordinator passes on local macOS and a Linux ARM64 `dash` container,
 including macOS AddressSanitizer/UBSan checks. The package fixture builds and
 expands a genuine unsigned macOS package without installing it on this machine.
-These checks do not establish hosted Ubuntu x86_64 acceptance, signed/notarised
-clean-Mac installation or interoperability between two published compatible
-releases. Those remain release gates. No stable installation or website is changed.
+The `Installed toolchain checks` workflow runs the focused installed suites on
+Ubuntu 22.04, Ubuntu 24.04 and macOS 15. Its results are recorded on PR #923.
+Signed/notarised clean-Mac installation and interoperability between two published
+compatible releases remain release gates. No stable installation or website is changed.
 
 Independent implementation review found and resolved error-propagation,
 interrupted recovery, lock ownership, source-routing and legacy-listing gaps.

@@ -1,5 +1,11 @@
 # Specification coverage
 
+The report inventory explicitly accounts for the application metadata,
+application installation and toolchain version-ordering modules as unmeasured
+in the bounded source-execution corpus. Their package-tool and installed
+lifecycle checks provide functional evidence without a coverage percentage.
+Existing measured files, exclusions and assertion sessions are unchanged.
+
 Protected-entry coverage now includes installed public launchers, protocol-2
 migration, exact pre/postcommit recovery, unknown-record preservation,
 already-admitted mutation races, OS admission release and atomic marked-lock

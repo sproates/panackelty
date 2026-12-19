@@ -1,12 +1,22 @@
 # Next release status
 
+**Exact updates and rollback, 19 December 2026:** `toolchain update VERSION
+[--offline]` acquires and selects without downgrading or adding explicit retention.
+Rollback preserves the current application registry and toggles retained selections.
+See the [delivery record](internals/TOOLCHAIN_UPDATES_ROLLBACK.md). Integration is
+pending. Removal stays disabled until the
+[protected-entry prerequisite](design/TOOLCHAIN_REMOVAL_HANDOFF.md) closes the
+bootstrap-to-lease handoff. Release discovery and application-driven other-runtime
+acquisition remain open.
+
 **Exact-version toolchain commands, 19 December 2026:** `panack toolchain install
 VERSION [--offline]`, `use VERSION` and local `list` are implemented, pending
 integration. Receipts preserve official/local provenance and explicit retention;
 selection verifies contents, executable permissions and capabilities while keeping
 application pins unchanged. See the [acceptance record](internals/EXACT_TOOLCHAIN_COMMANDS.md).
-Update, rollback/removal, release discovery and application-driven acquisition of
-another runtime remain open. Published-version interoperability is not yet proven.
+Update and rollback are covered above. Removal, release discovery and
+application-driven acquisition of another runtime remain open.
+Published-version interoperability is not yet proven.
 
 **Shared manager foundation, 19 December 2026:** the
 [implementation record](internals/SHARED_MANAGER_FOUNDATION.md) covers atomic

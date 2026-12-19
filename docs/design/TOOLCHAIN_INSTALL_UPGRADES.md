@@ -4,7 +4,9 @@ Status: reviewed command contract for RM#163, 19 December 2026. The
 [shared manager foundation](../internals/SHARED_MANAGER_FOUNDATION.md) implements
 the first migration/publication batch, pending integration. The
 [exact-version batch](../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
-install/use/local-list; the remaining commands below are still planned. This extends the
+install/use/local-list. [Exact updates and rollback](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
+are implemented in the next batch, pending integration. Removal requires the
+[protected-entry handoff](TOOLCHAIN_REMOVAL_HANDOFF.md); discovery remains planned. This extends the
 application model in design PR #788 and the implementation in PRs #915–#917.
 This document authorises no release,
 website publication, system installation or change to a developer checkout.

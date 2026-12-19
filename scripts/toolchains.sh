@@ -10,21 +10,24 @@ fail() { printf 'panack toolchain: %s\n' "$*" >&2; exit 1; }
 usage() {
     printf '%s\n' 'Usage: panack toolchain install VERSION [--offline]' \
       '       panack toolchain use VERSION' '       panack toolchain list' \
+      '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' \
       'Install retains a version without changing the default. Use selects offline.' \
       'Installed applications keep their pinned runtimes.' \
-      'Update, discovery, rollback and removal are not implemented yet.'
+      'Update never downgrades. Rollback preserves current installed applications.' \
+      'Automatic release discovery and removal are not implemented yet.'
 }
 case "${1:---help}" in --help|help) [ "$#" -le 1 ] || fail 'help takes no arguments'; usage; exit 0 ;; esac
 operation=$1; shift
 version=; offline=false
 case "$operation" in
-    install|use)
+    install|use|update)
         [ "$#" -ge 1 ] || fail 'an exact VERSION is required'
         version=$1; shift
         printf '%s\n' "$version" | awk 'NR!=1 || $0!~/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-alpha\.(0|[1-9][0-9]*))?$/ {bad=1} END {exit (bad || NR!=1)}' || fail 'VERSION must be an exact stable or alpha release identifier'
-        if [ "$operation" = install ] && [ "${1:-}" = --offline ]; then offline=true; shift; fi
+        if [ "$operation" != use ] && [ "${1:-}" = --offline ]; then offline=true; shift; fi
         [ "$#" = 0 ] || fail 'unsupported arguments; use panack toolchain --help' ;;
     list) [ "$#" = 0 ] || fail 'available release discovery is not implemented; use toolchain list without arguments' ;;
+    rollback) [ "$#" = 0 ] || fail 'rollback takes no arguments' ;;
     *) fail 'unsupported operation; use panack toolchain --help' ;;
 esac
 [ -z "${SUDO_USER:-}" ] || fail 'run as your own user without sudo'
@@ -36,6 +39,16 @@ manager_root=$HOME/.local/opt/panackelty-installer
 for directory in "$HOME" "$HOME/.local" "$HOME/.local/opt" "$manager_root"; do manager_owned_dir "$directory" || fail 'unsafe managed installation'; done
 manager_open || fail 'invalid committed generation'
 case $(uname -s)-$(uname -m) in Darwin-arm64) platform=macos-arm64 ;; Linux-x86_64) platform=linux-x86_64 ;; *) fail 'unsupported platform' ;; esac
+check_update_order() {
+    current_version=${manager_runtime#releases/}
+    current_version=${current_version%-$platform-*}
+    order=$("$runtime_vm" run "$runtime_package_tool" toolchain-compare "$version" "$current_version") || fail 'cannot compare toolchain versions'
+    case "$order" in equal|newer) ;; older) fail 'update cannot downgrade; install then use an older version explicitly' ;; *) fail 'invalid version comparison result' ;; esac
+}
+if [ "$operation" = update ]; then
+    check_update_order
+    if ! "$offline"; then sh "$library/install.sh" --prepare-update --version "$version" >&2; fi
+fi
 if [ "$operation" = install ] && ! "$offline"; then
     # The installer takes the same mutation lock and never selects in this mode.
     exec sh "$library/install.sh" --prepare-toolchain --version "$version"
@@ -51,6 +64,12 @@ cleanup() {
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
 manager_open || fail 'invalid committed generation'
+if [ "$operation" = update ]; then check_update_order; fi
+if [ "$operation" = rollback ]; then
+    [ -n "$manager_previous" ] || fail 'no previous toolchain selection is available'
+    rollback_slot=${manager_previous#releases/}
+    version=${rollback_slot%-$platform-*}
+fi
 stage=$(mktemp -d "$manager_root/.toolchain.XXXXXXXX")
 verify_slot() {
     runtime_official_url=https://github.com/sproates/panackelty/releases/download/v$version/panackelty-$version-$platform.tar.gz
@@ -98,7 +117,11 @@ for candidate in "$manager_root/releases/$version-$platform-"*; do
     slot=${candidate##*/}
 done
 [ -n "$slot" ] || fail "toolchain $version is not installed; install it online first"
+if [ "$operation" = rollback ]; then [ "$slot" = "$rollback_slot" ] || fail 'previous runtime identity has changed'; fi
 verify_slot
+if [ "$operation" = update ]; then
+    [ "$receipt_origin" = "$runtime_official_url" ] || fail 'update requires verified official provenance; run update online first'
+fi
 if [ "$operation" = install ]; then
     [ "$receipt_origin" = "$runtime_official_url" ] || fail 'offline install requires verified official provenance; run install online first'
     printf 'yes\n' > "$stage/explicit"
@@ -127,7 +150,12 @@ if [ "$manager_runtime" != "releases/$slot" ]; then
 fi
 # Projection failure does not roll back the committed selection; a repeated use
 # repairs it without overwriting history.
-ln -s "releases/$slot" "$stage/current"
-if [ "$platform" = linux-x86_64 ]; then mv -fT "$stage/current" "$manager_root/current"
-else mv -fh "$stage/current" "$manager_root/current"; fi
+reconcile_projection() {
+    ln -s "releases/$slot" "$stage/current" || return 1
+    if [ "$platform" = linux-x86_64 ]; then mv -fT "$stage/current" "$manager_root/current"
+    else mv -fh "$stage/current" "$manager_root/current"; fi
+}
+if ! reconcile_projection; then
+    fail "selection committed to $version, but current projection was not updated. Run 'panack toolchain use $version' to repair it. Do not repeat rollback: that switches versions again."
+fi
 printf 'Selected toolchain %s. Installed applications are unchanged.\n' "$version"

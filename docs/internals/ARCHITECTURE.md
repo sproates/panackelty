@@ -1,5 +1,11 @@
 # Panackelty architecture
 
+`src/packages/toolchain_versions.panack` owns exact stable/alpha ordering for
+updates. The adapter rechecks ordering under the mutation lock and uses the
+current application registry for rollback. Runtime reclamation remains disabled
+until [protected entry](../design/TOOLCHAIN_REMOVAL_HANDOFF.md) covers bootstrap,
+dispatch, maintenance and supported direct-launch paths.
+
 [Exact-version management](EXACT_TOOLCHAIN_COMMANDS.md) reuses the installed
 installer for official acquisition without selection. The toolchain adapter
 validates Panack tree-digest receipts and capability metadata, records retention

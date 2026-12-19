@@ -49,8 +49,4 @@ runtime_receipt_publish() {
         printf '%s\n' "$receipt_tree" > "$stage/receipt/tree" || return 1
         mv "$stage/receipt" "$receipt" || return 1
     fi
-    if [ "$prepare_only" = true ]; then
-        printf 'yes\n' > "$stage/explicit" || return 1
-        mv "$stage/explicit" "$receipt/explicit" || return 1
-    fi
 }

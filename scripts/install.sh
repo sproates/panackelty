@@ -14,6 +14,7 @@ local_archive=
 local_digest=
 migrate=false
 prepare_only=false
+retain_explicit=false
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --version) [ "$#" -ge 2 ] || fail '--version requires a value'; version=$2; shift ;;
@@ -21,7 +22,8 @@ while [ "$#" -gt 0 ]; do
         --configure-path) path_mode=yes ;;
         --no-configure-path) path_mode=no ;;
         --migrate-managed-state) migrate=true ;;
-        --prepare-toolchain) prepare_only=true; path_mode=no ;;
+        --prepare-toolchain) prepare_only=true; retain_explicit=true; path_mode=no ;;
+        --prepare-update) prepare_only=true; retain_explicit=false; path_mode=no ;;
         --bin-dir) [ "$#" -ge 2 ] || fail '--bin-dir requires a value'; bin_dir=$2; shift ;;
         --archive) [ "$#" -ge 2 ] || fail '--archive requires a value'; local_archive=$2; shift ;;
         --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a value'; local_digest=$2; shift ;;
@@ -387,9 +389,18 @@ if [ -f "$destination/share/panackelty/management-protocol" ]; then
     runtime_official_url=$url/$archive
     runtime_origin=$runtime_official_url
     if [ -n "$local_archive" ]; then runtime_origin=installer-local; fi
+    # Older compatible receipt helpers used prepare_only to add retention.
+    # Keep that false during publication; the invoking installer owns intent.
+    prepare_requested=$prepare_only
+    prepare_only=false
     runtime_receipt_publish || fail 'cannot record verified runtime; nothing selected'
+    prepare_only=$prepare_requested
     if "$prepare_only"; then
         manager_open || fail 'invalid committed generation'
+        if "$retain_explicit"; then
+            printf 'yes\n' > "$stage/explicit"
+            mv "$stage/explicit" "$receipt/explicit"
+        fi
         printf 'Installed toolchain %s (default unchanged).\n' "$version"
         return 0
     fi

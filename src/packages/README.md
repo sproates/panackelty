@@ -1,5 +1,9 @@
 # Package tool
 
+`toolchain_versions.panack` compares canonical stable/alpha versions without host
+numeric conversions. The internal `toolchain-compare` operation supplies update
+ordering; the adapter checks both before acquisition and under its mutation lock.
+
 The toolchain manager also reuses `app-hash`/`app-verify` for runtime tree receipts.
 Its shell adapter separately checks executable permissions and management
 capabilities; the tree digest records paths, entry types and contents, not modes.

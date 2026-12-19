@@ -1043,7 +1043,9 @@ The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines installation and default-version upgrades. The
 [exact-version batch](docs/internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
 install/use/local-list with provenance receipts and offline verification,
-pending integration. Update, discovery and runtime removal remain open.
+pending integration. [Exact updates and rollback](docs/internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
+preserve current application pins and selection history. Discovery and runtime
+removal remain open; removal first requires the reviewed protected-entry handoff.
 The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
 implements atomic runtime/application generations, migration and leased core
 dispatch, with focused review complete pending integration. Reference-aware

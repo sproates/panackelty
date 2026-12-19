@@ -1,5 +1,9 @@
 # Tests
 
+The toolchain suite includes exact updates, rollback, postcommit recovery and
+concurrent selection ordering. `toolchain_versions_unit.panack` checks stable/alpha
+comparison, large components and invalid identifiers through the normal probe runner.
+
 `make toolchain-check` tests exact install/use/list with complete installed
 artifacts, controlled official-download fixtures, offline provenance and selection
 failures. It does not require network access or modify the user's installation.

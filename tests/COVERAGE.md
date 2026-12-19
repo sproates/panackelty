@@ -1,5 +1,11 @@
 # Specification coverage
 
+Exact update and rollback coverage adds no-op history, retention intent, current
+application preservation, downgrade refusal, selector/projection faults and
+concurrent selection revalidation. The pure version-order probe has 18 assertions.
+Runtime removal is deliberately not covered as implemented; see its
+[handoff acceptance requirements](../docs/design/TOOLCHAIN_REMOVAL_HANDOFF.md).
+
 `toolchains.sh` covers exact-version install/use/list, official and local receipts,
 offline hits/misses, explicit retention, pin/history preservation, executable-mode
 and content corruption, shared locks, retained legacy listings, projection-file

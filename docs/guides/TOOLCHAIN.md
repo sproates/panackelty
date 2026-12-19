@@ -28,9 +28,27 @@ copies without receipts appear as unrecorded and cannot be selected. `panack inf
 NAME` provides the individual application's details. Versions use exact stable or
 alpha identifiers; aliases such as `latest` are not accepted.
 
-`update`, available-release discovery, rollback and removal remain unimplemented.
+To acquire and select a particular newer release, use:
+
+```sh
+panack toolchain update 0.1.0-alpha.17
+panack toolchain rollback
+```
+
+Update refuses a downgrade, including if another command selects a newer version
+while acquisition is in progress. `update VERSION --offline` requires that exact
+official runtime to be cached and verified. Repeating an equal update preserves
+history. Rollback selects the retained previous toolchain while preserving all
+currently installed applications; repeating it toggles the two selections.
+
+If a diagnostic says selection committed but the `current` projection failed,
+run the stated `panack toolchain use VERSION` to repair it. Do not repeat rollback
+as a recovery step, since it would change the selection again.
+
+Available-release discovery, automatic update and removal remain unimplemented.
 Use `panack toolchain --help` for the implemented forms and see the
-[delivery contract](../internals/EXACT_TOOLCHAIN_COMMANDS.md) for limits and recovery.
+[exact-command contract](../internals/EXACT_TOOLCHAIN_COMMANDS.md) and
+[update/rollback contract](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) for limits.
 
 ## Use the toolchain
 

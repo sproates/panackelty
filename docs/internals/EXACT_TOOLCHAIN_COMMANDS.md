@@ -1,5 +1,9 @@
 # Exact-version toolchain commands
 
+The follow-on [update/rollback batch](TOOLCHAIN_UPDATES_ROLLBACK.md) adds exact
+update and rollback. The original batch boundaries below are historical; discovery
+and removal are still open.
+
 This RM#163 batch implements `panack toolchain install VERSION [--offline]`,
 `use VERSION` and local `list` on the shared manager foundation. Integration is
 pending. Exact update, rollback/removal, release discovery and application-driven

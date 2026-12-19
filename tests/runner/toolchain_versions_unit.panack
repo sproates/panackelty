@@ -1,0 +1,27 @@
+import project/src/packages/toolchain_versions::{compare_toolchain_versions}
+import stdlib/testing as testing
+import stdlib/testing::{TestResult}
+import stdlib/host as host
+
+main(): Void {
+  mut results: [TestResult] = []
+  cases: [[Str]] = [
+    ["1.2.3", "1.2.3", "equal"],
+    ["1.2.3-alpha.9", "1.2.3-alpha.10", "older"],
+    ["1.2.3-alpha.10", "1.2.3-alpha.9", "newer"],
+    ["1.2.3-alpha.99", "1.2.3", "older"],
+    ["1.2.3", "1.2.3-alpha.99", "newer"],
+    ["1.2.4-alpha.0", "1.2.3", "newer"],
+    ["1.10.0", "1.9.99", "newer"],
+    ["2.0.0-alpha.1", "1.999.999", "newer"],
+    ["99999999999999999999.0.0", "100000000000000000000.0.0", "older"]
+  ]
+  for entry in cases {
+    results = results.append(testing.expect("exact version order", compare_toolchain_versions(entry[0], entry[1]) == Ok(entry[2]), "incorrect ordering"))
+  }
+  for invalid in ["", "latest", "1.2", "01.2.3", "1.2.3-beta.1", "1.2.3-alpha.01", "1.2.3-alpha.", "1.2.3\n4.5.6", "1.2.3.4"] {
+    rejected = match compare_toolchain_versions(invalid, "1.2.3") { Error(problem) => true, Ok(order) => false }
+    results = results.append(testing.expect("invalid version rejected", rejected, invalid))
+  }
+  if testing.report(results) > 0 { host.exit(1) }
+}

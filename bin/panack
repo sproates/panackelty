@@ -155,6 +155,7 @@ case "${1-}" in
       'Project check, compile and run never fetch or restore dependencies.'
     printf '\n%s\n' 'Applications:' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE] [--sha256 DIGEST] [--offline]' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
     printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
+    printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback'
     if [ -f "$applications" ]; then
       sh "$applications" "$vm" "$package_tool" "$compiler" help || printf '%s\n' 'Installed application listing is unavailable; core help is shown above.' >&2
     fi

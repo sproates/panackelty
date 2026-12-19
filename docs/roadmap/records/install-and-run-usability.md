@@ -10,8 +10,10 @@ defines a separate `panack toolchain` namespace for runtime acquisition and defa
 selection, preserving installed application pins. It is a design proposal;
 the [exact-version batch](../../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
 install/use/local-list, with receipts and offline verification, pending integration.
-Update, discovery, rollback/removal and application-driven other-runtime acquisition
-remain. The
+[Exact updates and rollback](../../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) are
+implemented in the next batch, pending integration. Discovery, removal and
+application-driven other-runtime acquisition remain. Removal depends on the
+[protected-entry design](../../design/TOOLCHAIN_REMOVAL_HANDOFF.md). The
 [shared manager foundation](../../internals/SHARED_MANAGER_FOUNDATION.md) now
 implements generation publication and migration, core use leases and versioned
 manager dispatch. Focused review is complete with findings addressed; integration
@@ -101,5 +103,6 @@ Explain shared-manager migration and interruption recovery when alpha.17 ships;
 keep the permanent legacy lock barriers distinct from active-operation locks.
 Document exact install/use/list, local versus official provenance and offline
 requirements from the toolchain guide at the same release gate.
+Include exact update, rollback and its postcommit recovery instructions.
 Use the [repository application guide](../../guides/APPLICATIONS.md) as the source.
 This batch prepares repository documentation; it changes no live website content.

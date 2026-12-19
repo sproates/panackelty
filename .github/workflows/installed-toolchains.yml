@@ -1,0 +1,68 @@
+name: Installed toolchain checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/installed-toolchains.yml'
+      - 'Makefile'
+      - 'bin/panack'
+      - 'scripts/*install*.sh'
+      - 'scripts/*driver*.sh'
+      - 'scripts/*launch*.sh'
+      - 'scripts/*entry*.sh'
+      - 'scripts/*migration*.sh'
+      - 'scripts/*dispatch*.sh'
+      - 'scripts/applications.sh'
+      - 'scripts/manager.sh'
+      - 'scripts/runtime-records.sh'
+      - 'scripts/retirement.sh'
+      - 'scripts/toolchains.sh'
+      - 'scripts/management-protocol'
+      - 'scripts/runtime-entry'
+      - 'scripts/macos/**'
+      - 'src/packages/application_runner.c'
+      - 'tests/application*.sh'
+      - 'tests/manager_generation.sh'
+      - 'tests/toolchains.sh'
+      - 'tests/protected*.sh'
+      - 'tests/macos_installer.sh'
+      - 'tests/project_stdin.sh'
+      - 'tests/unit/harness/installed-files.txt'
+      - 'tests/unit/harness/installer.sh'
+      - 'tools/http-server/launch.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installed-toolchains-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installed:
+    name: Installed toolchains (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Build installation prerequisites
+        run: make native package-tool application-runner explain-tool build/tools/http-server.bc
+      - name: Check protected entry, installed managers and recovery
+        run: make protected-entry-check manager-check toolchain-check protected-installation-check
+      - name: Check application lifecycle and relocated installation
+        run: |
+          sh tests/application_lifecycle.sh
+          sh tests/application_installed.sh
+      - name: Check installers and project stdin
+        run: |
+          make installer-check
+          sh tests/project_stdin.sh

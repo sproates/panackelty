@@ -12,8 +12,10 @@ through the same installer used by the terminal route. Warm invocation executes
 the user's pinned runtime. The [application installation layer](APPLICATION_INSTALLATION.md)
 adds a separate per-user command registry with retained VM/bytecode revisions.
 Panack owns manifests, acquisition and graph policy; a shell adapter publishes
-the registry and executes named commands. Shared installer/application generations
-remain later work.
+the registry and executes named commands. The
+[shared manager](SHARED_MANAGER_FOUNDATION.md) publishes runtime and registry
+selection in one generation. A stable bootstrap reader loads versioned manager
+logic; supervised leases cover core commands and application invocations.
 
 `crawl.batch` reuses one single-page owner per context and coordinates up to sixteen owners through the shared native bridge. Owners progress cooperatively, share one serial sink and finalise once. Context admission is atomic before execution; failure stops unfinished peers. See the [concurrent group contract](../roadmap/records/crawl-concurrent-groups.md).
 

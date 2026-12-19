@@ -8,7 +8,11 @@ Implementation started on 19 December 2026. No separate GitHub issue is allocate
 The [toolchain installation and upgrade proposal](../../design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines a separate `panack toolchain` namespace for runtime acquisition and default
 selection, preserving installed application pins. It is a design proposal;
-the command surface and shared-generation migration are not implemented.
+the command surface is not implemented. The
+[shared manager foundation](../../internals/SHARED_MANAGER_FOUNDATION.md) now
+implements generation publication and migration, core use leases and versioned
+manager dispatch. Focused review is complete with findings addressed; integration
+is pending. Runtime acquisition, selection commands and reclamation remain next.
 
 The owner-approved application model uses one `panack` command for installed tools.
 The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic
@@ -83,13 +87,14 @@ Application installation adds one-time compilation and bounded integrity I/O on
 invocation. The compiler and VM are unchanged; startup performance at large
 application sizes has not been accepted. Remaining batches cover additional root
 sources, pack, other-runtime acquisition, repair/rollback, uncertain-lease recovery,
-offline HTTPS root caching, shared
-installer/application generations, distribution-owned HTTP registration and
+offline HTTPS root caching, distribution-owned HTTP registration and
 project creation. See the acceptance record for concrete tests and limits.
 
 Website follow-up: after alpha.17 is released, the website maintainer must update
 installation, toolchain/package guidance and the HTTP playbook to use verified
 install and named-run commands. Cover supported archive sources, publisher-owned
 manifests/locks, exact runtime requirements, discovery and lifecycle limits.
+Explain shared-manager migration and interruption recovery when alpha.17 ships;
+keep the permanent legacy lock barriers distinct from active-operation locks.
 Use the [repository application guide](../../guides/APPLICATIONS.md) as the source.
 This batch prepares repository documentation; it changes no live website content.

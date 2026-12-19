@@ -1,5 +1,12 @@
 # Specification coverage
 
+`manager_generation.sh` covers shared runtime/application publication, migration,
+core leases, versioned dispatch, conflicting release identity and retry,
+interrupted completion and stale-reader/legacy-installer races. See the
+[scope and limits](../docs/internals/SHARED_MANAGER_FOUNDATION.md). It uses real
+installed artifacts in temporary homes; published-version interoperability and
+runtime reclamation remain future acceptance.
+
 Application installation has [focused acceptance](../docs/internals/APPLICATION_INSTALLATION.md)
 for local/HTTPS archives, publisher locks, command collisions, failed publication,
 concurrent mutations, complete revision integrity, caller process behaviour and

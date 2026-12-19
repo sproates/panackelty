@@ -7,7 +7,7 @@ root=/Library/Panackelty
 [ "${3:-/}" = / ] || exit 1
 [ "$(cat "$root/.mutation/slot")" = '@SLOT@' ] || exit 1
 payload=$root/payloads/@SLOT@
-[ -x "$payload/bootstrap" ] && [ "$(cat "$payload/protocol")" = 1 ] || exit 1
+[ -x "$payload/bootstrap" ] && [ "$(cat "$payload/protocol")" = 2 ] || exit 1
 actual=$(shasum -a 256 < "$payload/runtime.tar.gz"); actual=${actual%% *}
 [ "$actual" = "$(cat "$payload/archive.sha256")" ] || exit 1
 mkdir -p /usr/local/bin /etc/paths.d

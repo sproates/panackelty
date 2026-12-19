@@ -1,5 +1,11 @@
 # Package tool
 
+The shell adapters share `scripts/manager.sh` for protocol-2 generation validation
+and publication. `manager-install.sh` owns migration; `bootstrap-dispatch.sh`
+selects versioned `dispatch.sh`, which leases core invocations. Package manifests,
+archive acquisition and compilation policy remain in Panackelty. See the
+[manager contract](../../docs/internals/SHARED_MANAGER_FOUNDATION.md).
+
 `application_runner.c` is the native process adapter for installed tools: signal
 forwarding, child wait/reap and observed-exit lease release. It owns no manifest,
 acquisition or compilation policy. The Panack tree scanner emits per-entry

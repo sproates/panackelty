@@ -11,8 +11,13 @@ case "${HOME:-}" in /*) ;; *) fail 'HOME must be absolute' ;; esac
 prefix=$HOME/.local/opt/panackelty-installer
 if [ -e "$prefix" ] || [ -L "$prefix" ]; then
     [ -d "$prefix" ] && [ ! -L "$prefix" ] && [ -O "$prefix" ] || fail 'unowned user installation'
-    [ -f "$prefix/.installer" ] && [ ! -L "$prefix/.installer" ] &&
-        [ "$(cat "$prefix/.installer")" = panackelty-installer-v1 ] || fail 'unsupported user installation; use its matching installer'
+    [ -f "$prefix/.installer" ] && [ ! -L "$prefix/.installer" ] || fail 'unsupported user installation; use its matching installer'
+    case "$(cat "$prefix/.installer")" in panackelty-installer-v1|panackelty-installer-v2) ;; *) fail 'unsupported user installation; use its matching installer' ;; esac
+fi
+if [ -e "$prefix/active" ] || [ -L "$prefix/active" ]; then
+    [ -f "$prefix/bootstrap/dispatcher" ] && [ ! -L "$prefix/bootstrap/dispatcher" ] && [ -O "$prefix/bootstrap/dispatcher" ] || fail 'missing managed dispatcher'
+    if [ "$caller_path_set" = x ]; then PATH=$caller_path; export PATH; else unset PATH; fi
+    exec "$prefix/bootstrap/dispatcher" "$@"
 fi
 if [ ! -L "$prefix/current" ]; then
     # Resolve current once. The immutable identity cannot change beneath the copy.
@@ -22,6 +27,10 @@ if [ ! -L "$prefix/current" ]; then
     if ! sh "$payload/install.sh" --version "$version" --archive "$payload/runtime.tar.gz" --sha256 "$digest" --bin-dir /usr/local/bin --no-configure-path >&2; then
         fail 'user preparation failed; retry after package installation finishes, or reinstall the macOS package'
     fi
+fi
+if [ -e "$prefix/active" ] || [ -L "$prefix/active" ]; then
+    if [ "$caller_path_set" = x ]; then PATH=$caller_path; export PATH; else unset PATH; fi
+    exec "$prefix/bootstrap/dispatcher" "$@"
 fi
 [ "$(cat "$prefix/.installer")" = panackelty-installer-v1 ] || fail 'unsupported installation protocol'
 case "$(readlink "$prefix/current")" in releases/*) ;; *) fail 'invalid user release selection' ;; esac

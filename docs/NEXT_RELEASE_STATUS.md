@@ -1,5 +1,12 @@
 # Next release status
 
+**Shared manager foundation, 19 December 2026:** the
+[implementation record](internals/SHARED_MANAGER_FOUNDATION.md) covers atomic
+runtime/application generations, legacy migration, versioned manager dispatch
+and supervised core-command leases. Focused acceptance and independent review
+are complete with findings addressed; integration is pending. Exact-version
+toolchain commands, discovery and reference-aware runtime removal remain next.
+
 **Toolchain installation/upgrades design, 19 December 2026:** the
 [proposal](design/TOOLCHAIN_INSTALL_UPGRADES.md) separates `panack toolchain`
 commands from application updates and specifies pinned runtimes, shared-generation
@@ -13,7 +20,7 @@ active/previous revisions and resumes interrupted deletion while refusing altere
 survivors. Focused tests and independent review pass with findings addressed;
 integration is pending. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
 Repair/rollback, automatic uncertain-lease recovery, offline HTTPS root caching
-and shared installer/application generations remain open.
+remain open. Shared generations are covered by the foundation above.
 
 **Application installation and dispatch, 19 December 2026:** local/HTTPS archives
 can declare named tools, restore publisher-locked dependencies and compile once
@@ -21,8 +28,8 @@ at installation. `panack NAME` runs retained bytecode/runtime from the caller's
 directory; list/info/uninstall and atomic multi-command registration are included.
 Focused tests and independent review are complete, with findings addressed;
 integration remains pending. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
-Git/working-directory root sources, pack, remaining lifecycle work, shared
-generations, other-runtime acquisition, built-in HTTP registration and project
+Git/working-directory root sources, pack, remaining lifecycle work,
+other-runtime acquisition, built-in HTTP registration and project
 creation remain open. RM#163 is still in progress; no release is published.
 
 **Installer foundation, 19 December 2026:** automatic Bash/zsh PATH integration,
@@ -32,7 +39,7 @@ interruption and sandboxed package activation. Independent review is complete an
 all findings are addressed. See [foundation contracts and acceptance](internals/INSTALLER_FOUNDATION.md).
 Signing/notarisation credentials and clean-Mac graphical acceptance remain open;
 no `.pkg` is published or installed as this Mac's stable toolchain. The application
-batch above adds named tools; shared application generations remain later work.
+batch above adds named tools; the shared manager foundation adds generations.
 The foundation does not complete RM#163 or reopen accepted language/library work.
 
 **HTML/crawl documentation remains a delivery task.** The owner requires

@@ -1,5 +1,10 @@
 # Installer foundation
 
+This records the original installer batch. The
+[shared manager foundation](SHARED_MANAGER_FOUNDATION.md) supersedes its v1
+selection and removal behaviour for protocol-2 distributions: runtime/application
+generations become authoritative, and whole-installation removal is deferred.
+
 The installer work implements automatic Bash/zsh PATH setup and the macOS arm64
 package foundation for RM#163 / RM#120 (GI#255). Application command registration,
 named-tool dispatch and the shared application generation are later batches.

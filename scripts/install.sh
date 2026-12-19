@@ -12,16 +12,18 @@ path_mode=ask
 bin_dir=
 local_archive=
 local_digest=
+migrate=false
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --version) [ "$#" -ge 2 ] || fail '--version requires a value'; version=$2; shift ;;
         --uninstall) remove=true ;;
         --configure-path) path_mode=yes ;;
         --no-configure-path) path_mode=no ;;
+        --migrate-managed-state) migrate=true ;;
         --bin-dir) [ "$#" -ge 2 ] || fail '--bin-dir requires a value'; bin_dir=$2; shift ;;
         --archive) [ "$#" -ge 2 ] || fail '--archive requires a value'; local_archive=$2; shift ;;
         --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a value'; local_digest=$2; shift ;;
-        --help) printf '%s\n' 'Usage: sh install.sh [--version VERSION | --uninstall] [--configure-path | --no-configure-path] [--bin-dir PATH]' 'Offline: --archive PATH --sha256 DIGEST --version VERSION' 'Uses $HOME/.local/opt/panackelty-installer. Offers Bash/zsh PATH setup; do not run with sudo.'; exit 0 ;;
+        --help) printf '%s\n' 'Usage: sh install.sh [--version VERSION | --uninstall] [--configure-path | --no-configure-path] [--bin-dir PATH]' 'Offline: --archive PATH --sha256 DIGEST --version VERSION' 'Migration: --migrate-managed-state acknowledges that legacy tools and installers have stopped.' 'Uses $HOME/.local/opt/panackelty-installer. Offers Bash/zsh PATH setup; do not run with sudo.'; exit 0 ;;
         *) fail "unknown argument: $1" ;;
     esac
     shift
@@ -53,12 +55,12 @@ command_path=$bin_dir/panack
 if [ "$command_path" = /usr/local/bin/panack ] && [ -L "$command_path" ] &&
     [ "$(readlink "$command_path")" = /Library/Panackelty/current/bootstrap ]; then
     [ "$(cat /Library/Panackelty/.installer 2>/dev/null)" = panackelty-system-v1 ] &&
-        [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 1 ] || fail 'update the macOS package before upgrading this user installation'
+        { [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 1 ] || [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 2 ]; } || fail 'update the macOS package before upgrading this user installation'
     system_dispatch=true
     path_mode=no
 fi
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
-owned_link() { [ -L "$command_path" ] && [ "$(readlink "$command_path")" = "$prefix/current/bin/panack" ]; }
+owned_link() { [ -L "$command_path" ] && { [ "$(readlink "$command_path")" = "$prefix/current/bin/panack" ] || [ "$(readlink "$command_path")" = "$prefix/bootstrap/dispatcher" ]; }; }
 # Never follow user-selected symlink ancestors when creating managed state.
 safe_directory() {
     parent=$1
@@ -80,8 +82,8 @@ safe_directory "$bin_dir"
 if exists "$command_path"; then "$system_dispatch" || owned_link || fail "refusing unrelated command: $command_path"; fi
 if exists "$prefix"; then
     [ -d "$prefix" ] && [ ! -L "$prefix" ] && [ -O "$prefix" ] || fail "refusing unrelated location: $prefix"
-    [ -f "$prefix/.installer" ] && [ ! -L "$prefix/.installer" ] &&
-        [ "$(cat "$prefix/.installer")" = 'panackelty-installer-v1' ] || fail "refusing unmarked location: $prefix"
+    [ -f "$prefix/.installer" ] && [ ! -L "$prefix/.installer" ] || fail "refusing unmarked location: $prefix"
+    case "$(cat "$prefix/.installer")" in panackelty-installer-v1|panackelty-installer-v2) ;; *) fail "refusing unmarked location: $prefix" ;; esac
 else
     if "$remove"; then
         if owned_link; then rm "$command_path"; fi
@@ -92,14 +94,36 @@ else
     mkdir "$prefix" || fail "cannot create $prefix"
     printf '%s\n' panackelty-installer-v1 > "$prefix/.installer"
 fi
-mkdir "$prefix/.lock" 2>/dev/null || fail "installation locked: $prefix/.lock (see README interruption recovery)"
+install_lock=$prefix/.lock
+if [ "$(cat "$prefix/.installer")" = panackelty-installer-v2 ] || exists "$prefix/active"; then
+    [ -f "$prefix/active" ] && [ ! -L "$prefix/active" ] && [ -O "$prefix/active" ] && [ "$(wc -c < "$prefix/active")" -le 80 ] || fail 'invalid committed selector; preserve the installation for repair'
+    awk 'NR!=1 || $0!~/^gen\.[A-Za-z0-9]+$/ {bad=1} END {exit (bad || NR!=1)}' "$prefix/active" || fail 'invalid committed selector'
+fi
+if [ -e "$prefix/active" ] || [ -L "$prefix/active" ]; then install_lock=$prefix/.manager-lock; fi
+mkdir "$install_lock" 2>/dev/null || fail "installation locked: $install_lock (see README interruption recovery)"
 stage=
 profiles=
 activated=false
 current_changed=false
 created_link=false
 previous_current=
+manager_started=false
+manager_completed=false
+manager_app_lock=false
+manager_shared_lock=false
+manager_use_lock=false
+manager_command_changed=false
+manager_old_command=
+manager_active_before=
+if [ -f "$prefix/active" ] && [ ! -L "$prefix/active" ]; then manager_active_before=$(cat "$prefix/active"); fi
 cleanup() {
+    if "$manager_started" && [ -f "$prefix/active" ] && [ "$(cat "$prefix/active")" != "$manager_active_before" ]; then activated=true; fi
+    if ! "$activated" && "$manager_command_changed"; then
+        if [ -n "$manager_old_command" ]; then
+            ln -s "$manager_old_command" "$stage/old-command"
+            if [ "$platform" = linux-x86_64 ]; then mv -fT "$stage/old-command" "$command_path"; else mv -fh "$stage/old-command" "$command_path"; fi
+        elif owned_link; then rm "$command_path"; fi
+    fi
     if ! "$activated" && "$current_changed"; then
         if [ -n "$previous_current" ]; then
             ln -s "$previous_current" "$stage/rollback"
@@ -120,11 +144,19 @@ cleanup() {
         done < "$stage/profile-list"
     fi
     [ -z "$stage" ] || rm -rf "$stage"
-    rmdir "$prefix/.lock" 2>/dev/null || :
+    if "$manager_started" && "$activated" && ! "$manager_completed"; then
+        printf 'Manager activation committed; completion interrupted. After verifying all installer processes stopped, remove only %s and %s, then repeat the installer. Keep both permanent .lock migration barriers.\n' "$prefix/.manager-lock" "$app_store/.use-lock" >&2
+    else
+        if "$manager_use_lock"; then rmdir "$app_store/.use-lock" 2>/dev/null || :; fi
+        if "$manager_shared_lock"; then rmdir "$prefix/.manager-lock" 2>/dev/null || :; fi
+        if ! "$manager_completed" && "$manager_app_lock"; then rmdir "$app_store/.lock" 2>/dev/null || :; fi
+        if ! "$manager_completed" || [ "$install_lock" = "$prefix/.manager-lock" ]; then rmdir "$install_lock" 2>/dev/null || :; fi
+    fi
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
 if "$remove"; then
+    [ ! -e "$prefix/active" ] && [ "$(cat "$prefix/.installer")" = panackelty-installer-v1 ] || fail 'managed generations require reference-aware removal; whole-install removal is not yet implemented'
     if [ -d "$prefix/profiles" ]; then
         for record in "$prefix"/profiles/*; do
             [ -d "$record" ] && [ ! -L "$record" ] || continue
@@ -318,6 +350,13 @@ case "$reported" in "panack $version (bytecode "*")") ;; *) fail 'downloaded too
 "$tool/bin/panack" --help >/dev/null || fail 'downloaded toolchain cannot run native compiler'
 slot=$version-$platform-$expected
 destination=$prefix/releases/$slot
+if [ -f "$prefix/active" ] && [ -f "$tool/share/panackelty/management-protocol" ]; then
+    for retained in "$prefix/releases/$version-$platform-"*; do
+        if [ "$retained" != "$destination" ] && [ -f "$retained/share/panackelty/management-protocol" ]; then
+            fail 'conflicting archive bytes for a retained release identity; nothing selected'
+        fi
+    done
+fi
 if exists "$destination"; then
     [ -d "$destination" ] && [ ! -L "$destination" ] || fail 'refusing unrelated release destination'
     diff -qr "$tool" "$destination" >/dev/null || fail 'installed release differs; refusing overwrite'
@@ -326,6 +365,18 @@ if exists "$destination"; then
 else
     mv "$tool" "$destination"
 fi
+if [ -f "$destination/share/panackelty/management-protocol" ]; then
+    [ "$(cat "$destination/share/panackelty/management-protocol")" = 2 ] || fail 'unsupported management protocol'
+    if [ -L /usr/local/bin/panack ] && [ "$(readlink /usr/local/bin/panack)" = /Library/Panackelty/current/bootstrap ]; then
+        [ "$(cat /Library/Panackelty/current/protocol)" = 2 ] || fail 'update the macOS package before manager migration'
+    fi
+    [ "$path_mode" != yes ] || configure_profiles
+    manager_started=true
+    . "$destination/libexec/panackelty/manager-install.sh"
+    activate_managed
+    return 0
+fi
+[ ! -e "$prefix/active" ] && [ "$(cat "$prefix/.installer")" = panackelty-installer-v1 ] || fail 'runtime lacks the active management protocol; nothing selected'
 ln -s "releases/$slot" "$stage/current"
 [ "$path_mode" != yes ] || configure_profiles
 # Rename the symlink itself, never follow the existing directory symlink.

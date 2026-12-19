@@ -26,7 +26,7 @@ component=$work/expanded/component.pkg
 payload=$(find "$component/Payload/Library/Panackelty/payloads" -mindepth 1 -maxdepth 1 -type d)
 test -f "$payload/runtime.tar.gz" || fail 'runtime omitted'
 test -f "$payload/install.sh" && test -x "$payload/bootstrap" || fail 'bootstrap omitted'
-test "$(cat "$payload/protocol")" = 1 || fail 'protocol omitted'
+test "$(cat "$payload/protocol")" = 2 || fail 'protocol omitted'
 for readable in runtime.tar.gz install.sh version archive.sha256 protocol; do
     test "$(stat -f %Lp "$payload/$readable")" = 644 || fail "package not readable by ordinary users: $readable"
 done
@@ -65,10 +65,10 @@ first=$(readlink "$sandbox/Library/Panackelty/current")
 sh "$work/preinstall" x x /
 sh "$work/postinstall" x x /
 test "$(readlink "$sandbox/Library/Panackelty/current")" = "$first" || fail 'repeat changed identity'
-printf '2\n' > "$sandbox/Library/Panackelty/current/protocol"
+printf '3\n' > "$sandbox/Library/Panackelty/current/protocol"
 if sh "$work/preinstall" x x / > "$work/out" 2> "$work/error"; then fail 'incompatible downgrade accepted'; fi
 contains "$work/error" 'bootstrap compatibility'
-printf '1\n' > "$sandbox/Library/Panackelty/current/protocol"
+printf '2\n' > "$sandbox/Library/Panackelty/current/protocol"
 pass
 case_name=macos-package-first-user-and-existing-user
 system_payload=$sandbox/Library/Panackelty/$first
@@ -126,7 +126,7 @@ if [ -n "${PANACK_PACKAGE_TEST_RUNTIME:-}" ]; then
     HOME="$work/native-user" sh "$native_payload/install.sh" --version "$(cat "$native_payload/version")" --archive "$native_payload/runtime.tar.gz" --sha256 "$(cat "$native_payload/archive.sha256")" --no-configure-path > "$work/native-install.log"
     native_command=$work/native-user/.local/bin/panack
     printf 'main(): Void { print("installer smoke") }\n' > "$work/hello.panack"
-    "$native_command" run "$work/hello.panack" > "$work/native-result"
+    HOME="$work/native-user" "$native_command" run "$work/hello.panack" > "$work/native-result"
     contains "$work/native-result" 'installer smoke'
     "$work/native-user/.local/opt/panackelty-installer/current/bin/panack-http-server" --help > "$work/http-help"
     contains "$work/http-help" '--root'

@@ -22,6 +22,14 @@ case "$HOME" in *'
 '*|*"$(printf '\t')"*) fail 'HOME must not contain line separators' ;; esac
 store=$HOME/.local/share/panackelty/applications-v1
 registry=$store/registry
+managed=false
+manager_root=$HOME/.local/opt/panackelty-installer
+if [ -e "$manager_root/active" ] || [ -L "$manager_root/active" ]; then
+    . "$(dirname "$0")/manager.sh"
+    manager_open || fail 'invalid committed manager generation'
+    managed=true
+    registry=$manager_generation/registry
+fi
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
 safe_parents() {
     checked=$1
@@ -43,7 +51,11 @@ if exists "$store"; then
     for directory in "$HOME" "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/panackelty"; do secure_directory "$directory"; done
     secure_directory "$store"
     regular_owned "$store/.owner"
-    [ "$(cat "$store/.owner")" = panackelty-applications-v1 ] || fail 'unrecognised application storage'
+    case "$(cat "$store/.owner")" in
+        panackelty-applications-v1) ;;
+        panackelty-applications-v2) "$managed" || fail 'application storage requires the managed dispatcher' ;;
+        *) fail 'unrecognised application storage' ;;
+    esac
     secure_directory "$store/versions"
 else
     case "$operation" in
@@ -68,6 +80,8 @@ validate_registry() {
 }
 validate_registry "$registry"
 lock=false
+mutation_lock=$store/.lock
+if "$managed"; then mutation_lock=$manager_root/.manager-lock; fi
 stage=
 registry_stage=
 committed=false
@@ -83,7 +97,7 @@ cleanup() {
     [ -z "$candidates" ] || rm -f "$candidates"
     if [ -n "$lease" ] && ! "$run_started"; then lease_end; fi
     [ -z "$registry_stage" ] || rm -f "$registry_stage"
-    if "$lock"; then rmdir "$store/.lock" 2>/dev/null || :; fi
+    if "$lock"; then rmdir "$mutation_lock" 2>/dev/null || :; fi
     if "$use_lock"; then rmdir "$store/.use-lock" 2>/dev/null || :; fi
 }
 trap cleanup 0
@@ -96,8 +110,20 @@ trap 'interrupted HUP 129' HUP
 trap 'interrupted INT 130' INT
 trap 'interrupted TERM 143' TERM
 mutate() {
-    mkdir "$store/.lock" 2>/dev/null || fail 'application installation is locked; check for an interrupted operation'
+    mkdir "$mutation_lock" 2>/dev/null || fail 'application installation is locked; check for an interrupted operation'
     lock=true
+    if "$managed"; then
+        manager_open || fail 'invalid committed manager generation'
+        registry=$manager_generation/registry
+        validate_registry "$registry"
+    fi
+}
+publish_registry() {
+    if "$managed"; then
+        manager_publish "$manager_runtime" "$manager_previous" "$registry_stage" || fail 'generation publication failed'
+        rm "$registry_stage"
+    else mv "$registry_stage" "$registry"; fi
+    registry_stage=
 }
 use_gate() {
     mkdir "$store/.use-lock" 2>/dev/null || fail 'application maintenance or launch registration is in progress'
@@ -106,6 +132,11 @@ use_gate() {
 release_gate() { rmdir "$store/.use-lock"; use_lock=false; }
 lease_begin() {
     use_gate
+    if "$managed"; then
+        manager_open || fail 'invalid committed manager generation'
+        registry=$manager_generation/registry
+        validate_registry "$registry"
+    fi
     if ! exists "$store/leases"; then mkdir "$store/leases"; fi
     secure_directory "$store/leases"
     lease=$(mktemp -d "$store/leases/use.XXXXXXXX")
@@ -215,8 +246,7 @@ case "$operation" in
         # From this point retain the immutable revision even if interrupted:
         # deleting it after an uncertain registry rename could break readers.
         committed=true
-        mv "$registry_stage" "$registry"
-        registry_stage=
+        publish_registry
         if [ "$operation" = update ]; then
             printf '%s\n' 'Updated application; previous revision retained.' >&2
             while IFS= read -r name; do
@@ -268,8 +298,7 @@ case "$operation" in
         lookup "$1" remove
         registry_stage=$(mktemp "$store/.registry.XXXXXX")
         awk -v rev="$revision" '$2!=rev' "$registry" > "$registry_stage"
-        mv "$registry_stage" "$registry"
-        registry_stage=
+        publish_registry
         printf '%s\n' 'Application commands removed. Stop tools and their background work before panack cleanup.' >&2
         ;;
     cleanup)

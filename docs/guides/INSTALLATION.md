@@ -2,6 +2,12 @@
 
 ## Start writing Panackelty
 
+For development distributions using management protocol 2, the
+[shared-manager migration guide](../internals/SHARED_MANAGER_FOUNDATION.md#migration-and-recovery)
+explains upgrading an existing managed installation and recovering interruptions.
+Stop legacy tools and installers before acknowledging `--migrate-managed-state`.
+This does not change the published alpha.16 installation below.
+
 The developer preview is designed to be downloaded and run directly. The
 download contains everything needed to check, compile, and run programs: the
 `panack` command, native VM, self-hosted compiler, and standard library.

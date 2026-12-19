@@ -47,7 +47,7 @@ main(): Void {
   mut results: [TestResult] = []
   application = replace_first(manifest_fixture(), "{", "{\"commands\":{\"demo-tool\":\"main.panack\"},\"description\":\"A useful tool\",")
   results = results.append(std_testing.expect("application metadata accepted", manifest_accepts(application), "commands rejected"))
-  for invalid in ["run", "install", "coverage-report", "coverage-aggregate", "inventory", "inventory-check", "locate", "http-server", "Upper", "-option", "with space"] {
+  for invalid in ["run", "install", "coverage-report", "coverage-aggregate", "inventory", "inventory-check", "locate", "http-server", "toolchain", "Upper", "-option", "with space"] {
     results = results.append(std_testing.expect("reserved or invalid command rejected", manifest_rejects(replace_first(application, "demo-tool", invalid)), "invalid command accepted"))
   }
   results = results.append(std_testing.expect("non-string description rejected", manifest_rejects(replace_first(application, "\"A useful tool\"", "7")), "numeric description accepted"))

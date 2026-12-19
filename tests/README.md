@@ -1,5 +1,10 @@
 # Tests
 
+`make manager-check` tests installed shared-generation dispatch, legacy migration,
+application publication, core leases and interruption recovery in temporary homes.
+The [acceptance record](../docs/internals/SHARED_MANAGER_FOUNDATION.md) describes
+fault injection, the frozen v1 installer fixture and remaining platform limits.
+
 `make application-check` tests application archives and named dispatch, including
 local TLS acquisition and lifecycle update/cleanup, signals and interrupted
 retirement recovery. `sh tests/application_installed.sh` checks the actual

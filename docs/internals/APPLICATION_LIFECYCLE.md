@@ -1,5 +1,10 @@
 # Application updates and cleanup
 
+The [shared manager foundation](SHARED_MANAGER_FOUNDATION.md) now publishes
+application registries through the shared runtime/application generation and
+extends supervised leases to core commands. Its migration and recovery contract
+supersedes the separate-registry publication described by this original batch.
+
 This RM#163 batch extends application installation PR #916 with archive updates,
 running-use leases and explicit cleanup. It remains an intermediate delivery,
 pending integration on top of the installer and application-installation PRs.

@@ -2,6 +2,10 @@ bin/panack
 bin/panack-http-server
 libexec/panackelty/application-runner
 libexec/panackelty/applications.sh
+libexec/panackelty/bootstrap-dispatch.sh
+libexec/panackelty/dispatch.sh
+libexec/panackelty/manager-install.sh
+libexec/panackelty/manager.sh
 libexec/panackelty/panack-terminal
 libexec/panackelty/panack-vm
 packages/html/API.md
@@ -65,6 +69,7 @@ share/doc/panackelty/Unicode-License.txt
 share/panackelty/VERSION
 share/panackelty/compiler-v10.bc
 share/panackelty/http-server-v1.bc
+share/panackelty/management-protocol
 share/panackelty/panack-explain.bc
 share/panackelty/panack-packages-v1.bc
 share/panackelty/stdlib/async_filesystem.panack

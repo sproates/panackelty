@@ -9,7 +9,7 @@ pub pure application_reserved_commands(): [Str] {
   ["check", "compile", "run", "deps", "explain", "disasm", "coverage-run", "coverage-session",
    "coverage-report", "coverage-aggregate", "inventory", "inventory-check", "locate",
    "install", "update", "repair", "rollback", "cleanup", "uninstall", "list", "info", "init", "pack",
-   "http-server"]
+   "http-server", "toolchain"]
 }
 
 pub pure application_command_name(value: Str): Bool {

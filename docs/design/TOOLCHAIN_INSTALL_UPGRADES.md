@@ -1,6 +1,9 @@
 # Toolchain installation and upgrades
 
-Status: proposed command contract for RM#163, 19 December 2026. This extends the
+Status: reviewed command contract for RM#163, 19 December 2026. The
+[shared manager foundation](../internals/SHARED_MANAGER_FOUNDATION.md) implements
+the first migration/publication batch, pending integration. Toolchain commands
+remain unimplemented. This extends the
 application model in design PR #788 and the implementation in PRs #915–#917.
 The commands below are not implemented. This document authorises no release,
 website publication, system installation or change to a developer checkout.

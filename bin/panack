@@ -162,6 +162,10 @@ case "${1-}" in
     shift
     exec "$vm" run "$package_tool" deps "$@"
     ;;
+  toolchain)
+    echo 'panack: toolchain selection commands are not yet implemented; use the supported installer' >&2
+    exit 2
+    ;;
   install|update|cleanup|list|info|uninstall)
     require_package_tool
     exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"

@@ -270,6 +270,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/application-install sh tests/application_install.sh
 	@$(PROFILE) functional/application-https sh tests/application_https.sh
 	@$(PROFILE) functional/application-lifecycle sh tests/application_lifecycle.sh
+	@$(PROFILE) functional/manager-generation sh tests/manager_generation.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh
 	@$(MAKE) --no-print-directory identity-root-audit
@@ -565,7 +566,12 @@ $(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
 
 functional-impl: application-runner
+functional-impl: explain-tool $(BUILD_DIR)/tools/http-server.bc
 install: application-runner
+
+.PHONY: manager-check
+manager-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
+	sh tests/manager_generation.sh
 
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
 	@mkdir -p "$(@D)"
@@ -599,6 +605,11 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -d "$(DESTDIR)$(PREFIX)/share/doc/panackelty"
 	install -m 755 bin/panack "$(DESTDIR)$(PREFIX)/bin/panack"
 	install -m 755 scripts/applications.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/applications.sh"
+	install -m 644 scripts/manager.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/manager.sh"
+	install -m 644 scripts/manager-install.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/manager-install.sh"
+	install -m 755 scripts/dispatch.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/dispatch.sh"
+	install -m 755 scripts/bootstrap-dispatch.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/bootstrap-dispatch.sh"
+	install -m 644 scripts/management-protocol "$(DESTDIR)$(PREFIX)/share/panackelty/management-protocol"
 	install -m 755 $(BUILD_DIR)/tools/application-runner "$(DESTDIR)$(PREFIX)/libexec/panackelty/application-runner"
 	install -m 755 tools/http-server/launch.sh "$(DESTDIR)$(PREFIX)/bin/panack-http-server"
 	install -m 755 panack-vm "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-vm"

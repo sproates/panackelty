@@ -47,6 +47,9 @@ The alpha.17 development work adds [application installation and named tools](do
 install a publisher's archive, then invoke its commands through `panack NAME`.
 Explicit `panack update NAME` and `panack cleanup` manage new revisions and
 retained files while protecting running tools.
+The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
+keeps default runtime and application selection consistent during installation
+and updates. The proposed `panack toolchain` commands remain the next delivery.
 See the [delivery record](docs/internals/APPLICATION_INSTALLATION.md) for supported
 sources, validation and remaining lifecycle work.
 

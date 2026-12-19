@@ -1037,10 +1037,14 @@ adds local/HTTPS archive installation and named dispatch, with focused acceptanc
 and review complete pending integration. The [lifecycle batch](docs/internals/APPLICATION_LIFECYCLE.md)
 adds explicit archive updates, supervised use leases and resumable cleanup.
 Repair/rollback, uncertain-lease recovery, additional root
-sources, project creation, built-in tools and shared generations remain;
+sources, project creation and built-in tools remain;
 signing/notarisation and clean-Mac installer acceptance are also open.
 The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines installation and default-version upgrades; these commands remain design work.
+The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
+implements atomic runtime/application generations, migration and leased core
+dispatch, with focused review complete pending integration. Exact-version commands
+and reference-aware runtime lifecycle remain follow-on work.
 See the record for focused evidence and remaining delivery boundaries.
 
 ## Completed programme: engineering assurance

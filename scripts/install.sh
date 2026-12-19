@@ -8,11 +8,20 @@ umask 077
 fail() { printf 'panack installer: %s\n' "$*" >&2; exit 1; }
 version=0.1.0-alpha.16
 remove=false
+path_mode=ask
+bin_dir=
+local_archive=
+local_digest=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --version) [ "$#" -ge 2 ] || fail '--version requires a value'; version=$2; shift ;;
         --uninstall) remove=true ;;
-        --help) printf '%s\n' 'Usage: sh install.sh [--version 0.1.0-alpha.16 | --uninstall]' 'Uses $HOME/.local/opt/panackelty-installer and $HOME/.local/bin/panack.' 'Never edits shell startup files; do not run with sudo.'; exit 0 ;;
+        --configure-path) path_mode=yes ;;
+        --no-configure-path) path_mode=no ;;
+        --bin-dir) [ "$#" -ge 2 ] || fail '--bin-dir requires a value'; bin_dir=$2; shift ;;
+        --archive) [ "$#" -ge 2 ] || fail '--archive requires a value'; local_archive=$2; shift ;;
+        --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a value'; local_digest=$2; shift ;;
+        --help) printf '%s\n' 'Usage: sh install.sh [--version VERSION | --uninstall] [--configure-path | --no-configure-path] [--bin-dir PATH]' 'Offline: --archive PATH --sha256 DIGEST --version VERSION' 'Uses $HOME/.local/opt/panackelty-installer. Offers Bash/zsh PATH setup; do not run with sudo.'; exit 0 ;;
         *) fail "unknown argument: $1" ;;
     esac
     shift
@@ -23,12 +32,54 @@ case "$HOME" in *'
 '*) fail 'HOME must not contain a newline' ;; esac
 [ -z "${SUDO_USER:-}" ] || fail 'run as your own user without sudo'
 prefix=$HOME/.local/opt/panackelty-installer
-command_path=$HOME/.local/bin/panack
+system_dispatch=false
+if [ -z "$bin_dir" ]; then
+    if [ -f "$prefix/command-directory" ] && [ ! -L "$prefix/command-directory" ]; then
+        bin_dir=$(cat "$prefix/command-directory")
+    elif [ -L "$HOME/.local/bin/panack" ] && [ "$(readlink "$HOME/.local/bin/panack")" = "$prefix/current/bin/panack" ]; then
+        # Older terminal installs predate command-directory metadata. Preserve
+        # their owned link even when a system package has since been installed.
+        bin_dir=$HOME/.local/bin
+    elif [ -L /usr/local/bin/panack ] && [ "$(readlink /usr/local/bin/panack)" = /Library/Panackelty/current/bootstrap ]; then
+        bin_dir=/usr/local/bin
+    else
+        bin_dir=$HOME/.local/bin
+    fi
+fi
+case "$bin_dir" in /*) ;; *) fail '--bin-dir must be absolute' ;; esac
+case "$bin_dir" in *:*|*'
+'*) fail 'command directory must not contain colon or newline' ;; esac
+command_path=$bin_dir/panack
+if [ "$command_path" = /usr/local/bin/panack ] && [ -L "$command_path" ] &&
+    [ "$(readlink "$command_path")" = /Library/Panackelty/current/bootstrap ]; then
+    [ "$(cat /Library/Panackelty/.installer 2>/dev/null)" = panackelty-system-v1 ] &&
+        [ "$(cat /Library/Panackelty/current/protocol 2>/dev/null)" = 1 ] || fail 'update the macOS package before upgrading this user installation'
+    system_dispatch=true
+    path_mode=no
+fi
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
 owned_link() { [ -L "$command_path" ] && [ "$(readlink "$command_path")" = "$prefix/current/bin/panack" ]; }
-if exists "$command_path"; then owned_link || fail "refusing unrelated command: $command_path"; fi
+# Never follow user-selected symlink ancestors when creating managed state.
+safe_directory() {
+    parent=$1
+    while [ "$parent" != / ]; do
+        if [ -L "$parent" ]; then
+            case "$parent:$(readlink "$parent")" in
+                /var:private/var|/var:/private/var|/tmp:private/tmp|/tmp:/private/tmp) ;;
+                *) fail "refusing symlinked directory: $parent" ;;
+            esac
+        fi
+        if [ -e "$parent" ]; then
+            [ -d "$parent" ] || fail "not a directory: $parent"
+        fi
+        parent=${parent%/*}; [ -n "$parent" ] || parent=/
+    done
+}
+safe_directory "$prefix"
+safe_directory "$bin_dir"
+if exists "$command_path"; then "$system_dispatch" || owned_link || fail "refusing unrelated command: $command_path"; fi
 if exists "$prefix"; then
-    [ -d "$prefix" ] && [ ! -L "$prefix" ] || fail "refusing unrelated location: $prefix"
+    [ -d "$prefix" ] && [ ! -L "$prefix" ] && [ -O "$prefix" ] || fail "refusing unrelated location: $prefix"
     [ -f "$prefix/.installer" ] && [ ! -L "$prefix/.installer" ] &&
         [ "$(cat "$prefix/.installer")" = 'panackelty-installer-v1' ] || fail "refusing unmarked location: $prefix"
 else
@@ -43,13 +94,48 @@ else
 fi
 mkdir "$prefix/.lock" 2>/dev/null || fail "installation locked: $prefix/.lock (see README interruption recovery)"
 stage=
+profiles=
+activated=false
+current_changed=false
+created_link=false
+previous_current=
 cleanup() {
+    if ! "$activated" && "$current_changed"; then
+        if [ -n "$previous_current" ]; then
+            ln -s "$previous_current" "$stage/rollback"
+            if [ "$platform" = linux-x86_64 ]; then mv -fT "$stage/rollback" "$prefix/current"; else mv -fh "$stage/rollback" "$prefix/current"; fi
+        else
+            rm "$prefix/current"
+        fi
+        if "$created_link" && owned_link; then rm "$command_path"; fi
+    fi
+    if ! "$activated" && [ -n "$stage" ] && [ -f "$stage/profile-list" ]; then
+        while IFS= read -r index; do
+            record=$prefix/profiles/$index
+            target=$(cat "$record/path")
+            if [ -f "$target" ] && [ ! -L "$target" ] && cmp -s "$target" "$record/new"; then
+                if [ -f "$record/existed" ]; then cp -p "$record/old" "$target"; else rm "$target"; fi
+                rm -rf "$record"
+            fi
+        done < "$stage/profile-list"
+    fi
     [ -z "$stage" ] || rm -rf "$stage"
     rmdir "$prefix/.lock" 2>/dev/null || :
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
 if "$remove"; then
+    if [ -d "$prefix/profiles" ]; then
+        for record in "$prefix"/profiles/*; do
+            [ -d "$record" ] && [ ! -L "$record" ] || continue
+            target=$(cat "$record/path")
+            if [ -f "$target" ] && [ ! -L "$target" ] && cmp -s "$target" "$record/new"; then
+                if [ -f "$record/existed" ]; then cp -p "$record/old" "$target"; else rm "$target"; fi
+            else
+                printf 'Preserved changed shell configuration: %s\n' "$target" >&2
+            fi
+        done
+    fi
     # The marker dedicates this entire tree to this installer. Do not store projects here.
     if owned_link; then rm "$command_path"; fi
     rm -rf "$prefix"
@@ -78,19 +164,117 @@ case "$(uname -s)-$(uname -m)" in
         ;;
     *) fail 'supported targets: Ubuntu 22.04+ x86_64 and macOS on Apple silicon' ;;
 esac
-for utility in curl tar mktemp; do command -v "$utility" >/dev/null || fail "missing command: $utility"; done
+for utility in tar mktemp; do command -v "$utility" >/dev/null || fail "missing command: $utility"; done
 if [ "$platform" = linux-x86_64 ]; then
     command -v sha256sum >/dev/null || fail 'missing command: sha256sum'
 else
     command -v shasum >/dev/null || fail 'missing command: shasum'
 fi
 [ ! -L "$prefix/releases" ] || fail 'refusing symlinked releases directory'
-mkdir -p "$prefix/releases" "$HOME/.local/bin"
+mkdir -p "$prefix/releases"
+if ! "$system_dispatch"; then mkdir -p "$bin_dir"; fi
 if exists "$prefix/current"; then
     [ -L "$prefix/current" ] || fail 'refusing unrelated current path'
     case "$(readlink "$prefix/current")" in releases/*) ;; *) fail 'refusing unrelated current link' ;; esac
+    previous_current=$(readlink "$prefix/current")
 fi
 stage=$(mktemp -d "$prefix/.stage.XXXXXX")
+# Persist the selected command location; changing it needs explicit removal first.
+if [ -f "$prefix/command-directory" ]; then
+    [ "$(cat "$prefix/command-directory")" = "$bin_dir" ] || fail 'command directory differs from existing installation'
+fi
+# Fresh shells deliberately start with a minimal PATH, not the agent's session.
+shell=${SHELL:-/bin/sh}
+shell_kind=${shell##*/}
+fresh_lookup() {
+    case "$shell_kind" in bash|zsh) ;; *) return 1 ;; esac
+    for mode in -lc -ic; do
+        found=$(PATH=/usr/bin:/bin:/usr/sbin:/sbin "$shell" "$mode" 'command -v panack' </dev/null 2>/dev/null) || return 1
+        [ "$found" = "$command_path" ] || return 1
+    done
+}
+if [ "$path_mode" = ask ] && ! fresh_lookup; then
+    case "$shell_kind" in
+        bash) profile_one=$HOME/.bashrc; profile_two=$HOME/.bash_profile
+              for candidate in .bash_profile .bash_login .profile; do
+                  if exists "$HOME/$candidate"; then profile_two=$HOME/$candidate; break; fi
+              done ;;
+        zsh) profile_one=${ZDOTDIR:-$HOME}/.zshrc; profile_two=${ZDOTDIR:-$HOME}/.zprofile ;;
+        *) fail 'unsupported shell: use Bash/zsh or --no-configure-path' ;;
+    esac
+    printf 'Add %s to PATH in %s and %s? [y/N] ' "$bin_dir" "$profile_one" "$profile_two" >&2
+    if [ -t 2 ] && answer=$( (IFS= read -r reply </dev/tty && printf '%s' "$reply") 2>/dev/null); then
+        case "$answer" in y|Y|yes|YES) path_mode=yes ;; *) path_mode=no ;; esac
+    else
+        fail 'choose --configure-path or --no-configure-path for noninteractive installation'
+    fi
+fi
+configure_profiles() {
+    case "$shell_kind" in
+        bash) profile_one=$HOME/.bashrc; profile_two=$HOME/.bash_profile
+              for candidate in .bash_profile .bash_login .profile; do
+                  if exists "$HOME/$candidate"; then profile_two=$HOME/$candidate; break; fi
+              done ;;
+        zsh) profile_one=${ZDOTDIR:-$HOME}/.zshrc; profile_two=${ZDOTDIR:-$HOME}/.zprofile ;;
+        *) fail '--configure-path supports Bash and zsh only' ;;
+    esac
+    case "$profile_one:$profile_two" in *'
+'*) fail 'shell configuration paths must not contain newlines' ;; esac
+    case "$profile_one" in /*) ;; *) fail 'ZDOTDIR must be absolute' ;; esac
+    # Single-quote paths as shell literals, including embedded quotes and dollars.
+    quoted=$(printf '%s' "$bin_dir" | sed "s/'/'\\\\''/g")
+    {
+        printf '\n%s\n' '# >>> panackelty PATH >>>'
+        printf "case :\$PATH: in *:'%s':*) ;; *) PATH='%s':\$PATH ;; esac\n" "$quoted" "$quoted"
+        printf '%s\n' 'export PATH' '# <<< panackelty PATH <<<'
+    } > "$stage/block"
+    [ ! -L "$prefix/profiles" ] || fail 'refusing symlinked profile records'
+    mkdir -p "$prefix/profiles"
+    for target in "$profile_one" "$profile_two"; do
+        if [ "$platform" = linux-x86_64 ]; then
+            index=$(printf '%s' "$target" | sha256sum)
+        else
+            index=$(printf '%s' "$target" | shasum -a 256)
+        fi
+        index=${index%% *}
+        safe_directory "${target%/*}"
+        mkdir -p "${target%/*}"
+        record=$prefix/profiles/$index
+        if exists "$record"; then
+            [ -d "$record" ] && [ ! -L "$record" ] && [ "$(cat "$record/path")" = "$target" ] || fail 'shell selection differs from recorded configuration'
+            if [ -f "$target" ] && [ ! -L "$target" ] && cmp -s "$target" "$record/new"; then continue; fi
+            if [ -f "$target" ] && [ ! -L "$target" ] && cmp -s "$target" "$record/old"; then
+                printf '%s\n' "$index" >> "$stage/profile-list"
+                cp -p "$record/new" "$target"
+                continue
+            fi
+            if ! exists "$target" && [ ! -f "$record/existed" ]; then
+                printf '%s\n' "$index" >> "$stage/profile-list"
+                cp -p "$record/new" "$target"
+                continue
+            fi
+            fail "shell configuration changed; preserve and review: $target"
+        fi
+        if exists "$target"; then
+            [ -f "$target" ] && [ ! -L "$target" ] && [ -O "$target" ] || fail "refusing unsafe shell configuration: $target"
+            if grep -Fq '# >>> panackelty PATH >>>' "$target"; then
+                fail "unrecorded managed block; preserve and review: $target"
+            fi
+        fi
+        record=$stage/profile-$index
+        mkdir "$record"
+        printf '%s\n' "$target" > "$record/path"
+        if exists "$target"; then cp -p "$target" "$record/old"; : > "$record/existed"; else : > "$record/old"; fi
+        cp -p "$record/old" "$record/new"
+        cat "$stage/block" >> "$record/new"
+        # Publish recovery data before touching the profile. A killed installer
+        # leaves an exact old/new record for retry or conservative uninstall.
+        mv "$record" "$prefix/profiles/$index"
+        record=$prefix/profiles/$index
+        printf '%s\n' "$index" >> "$stage/profile-list"
+        cp -p "$record/new" "$target"
+    done
+}
 archive=panackelty-$version-$platform.tar.gz
 url=https://github.com/sproates/panackelty/releases/download/v$version
 # Let curl classify transient HTTP responses before checking the final status.
@@ -103,8 +287,17 @@ fetch() {
         *) printf 'Download failed: HTTP %s\n' "$download_status" >&2; return 22 ;;
     esac
 }
-fetch "$archive"
-fetch "$archive.sha256"
+if [ -n "$local_archive" ]; then
+    case "$local_archive" in /*) ;; *) fail '--archive must be absolute' ;; esac
+    printf '%s\n' "$local_digest" | grep -Eq '^[0-9a-fA-F]{64}$' || fail '--archive requires --sha256 with 64 hex digits'
+    cp "$local_archive" "$stage/$archive"
+    printf '%s  %s\n' "$local_digest" "$archive" > "$stage/$archive.sha256"
+else
+    [ -z "$local_digest" ] || fail '--sha256 requires --archive'
+    command -v curl >/dev/null || fail 'missing command: curl'
+    fetch "$archive"
+    fetch "$archive.sha256"
+fi
 # Accept only one checksum for exactly this basename, never arbitrary checksum paths.
 expected=$(awk -v name="$archive" 'NF == 2 && length($1) == 64 && $1 !~ /[^0-9a-fA-F]/ && ($2 == name || $2 == "*" name) { digest=$1; valid++ } END { if (NR != 1 || valid != 1) exit 1; print tolower(digest) }' "$stage/$archive.sha256") || fail 'invalid checksum file'
 if [ "$platform" = linux-x86_64 ]; then actual=$(sha256sum < "$stage/$archive"); else actual=$(shasum -a 256 < "$stage/$archive"); fi
@@ -134,10 +327,25 @@ else
     mv "$tool" "$destination"
 fi
 ln -s "releases/$slot" "$stage/current"
+[ "$path_mode" != yes ] || configure_profiles
 # Rename the symlink itself, never follow the existing directory symlink.
 if [ "$platform" = linux-x86_64 ]; then mv -fT "$stage/current" "$prefix/current"; else mv -fh "$stage/current" "$prefix/current"; fi
-if ! exists "$command_path"; then ln -s "$prefix/current/bin/panack" "$command_path"; fi
+current_changed=true
+if ! "$system_dispatch" && ! exists "$command_path"; then
+    ln -s "$prefix/current/bin/panack" "$command_path"
+    created_link=true
+fi
+if [ "$path_mode" = yes ]; then
+    fresh_lookup || fail 'fresh-shell command lookup failed; activation rolled back; inspect your shell configuration'
+fi
+printf '%s\n' "$bin_dir" > "$stage/command-directory"
+mv "$stage/command-directory" "$prefix/command-directory"
+activated=true
 printf 'Installed %s\nCommand: %s\n' "$reported" "$command_path"
-printf '%s\n' 'To opt in for this shell: export PATH="$HOME/.local/bin:$PATH"' 'To persist it, add that line to your chosen shell startup file.'
+if [ "$path_mode" = yes ]; then
+    printf '%s\n' 'Open a new terminal to use panack. PATH configuration is installed.'
+else
+    printf '%s\n' 'Shell configuration unchanged. Use the command above if panack is not on PATH.'
+fi
 }
 main "$@"

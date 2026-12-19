@@ -606,6 +606,20 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 package: native-check
 	$(MAKE) quick-start
 
+# Release-only wrapper around the already validated native package tree.
+# For an unsigned local inspection artifact, invoke build-package.sh explicitly.
+.PHONY: package-macos-pkg installer-check
+package-macos-pkg: package
+	sh scripts/macos/build-package.sh --runtime "$(PACKAGE_ROOT)" \
+	  --output "$(abspath $(BUILD_DIR))/panackelty-$(VERSION)-macos-arm64.pkg" \
+	  --application-identity "$(MACOS_APPLICATION_IDENTITY)" \
+	  --installer-identity "$(MACOS_INSTALLER_IDENTITY)" \
+	  --notary-profile "$(MACOS_NOTARY_PROFILE)"
+
+installer-check:
+	sh tests/unit/harness/installer.sh
+	sh tests/macos_installer.sh
+
 package-archive: native $(BUILD_DIR)/vm/http_client
 	rm -rf "$(PACKAGE_STAGE)"
 	$(MAKE) install DESTDIR="$(PACKAGE_STAGE)" PREFIX="/$(PACKAGE_ROOT_NAME)"

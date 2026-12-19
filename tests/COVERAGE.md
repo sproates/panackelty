@@ -1,5 +1,13 @@
 # Specification coverage
 
+Installer foundation checks run through `make installer-check`: existing verified
+download/rollback cases, Bash/zsh PATH configuration, shell/ZDOTDIR changes,
+quoted paths, local archives, abrupt interruption and failed-lookup rollback.
+On macOS arm64, [package tests](macos_installer.sh) build/expand a real unsigned
+product package and test its scripts in a disposable filesystem, including
+restrictive build permissions and isolated first use. This does not establish
+signed Gatekeeper, graphical installation or real administrator acceptance.
+
 The [crawl lifetime gate](crawl_lifetime.sh) runs eight 32-page concurrent crawls,
 deterministic handler/sink/finalisation/request-limit outcomes and a fresh recovery
 crawl in one process. It checks exact retained records, delivery/frontier counts,

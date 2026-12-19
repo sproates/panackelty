@@ -3,7 +3,16 @@
 [Roadmap](../../../ROADMAP.md#rm-163) · [Roadmap index](../README.md)
 
 Status: **Planned for alpha.17**, by owner decision on 28 November 2026.
-Implementation has not started. No separate GitHub issue is allocated.
+Implementation started on 19 December 2026. No separate GitHub issue is allocated.
+
+The owner-approved application model uses one `panack` command for installed tools.
+The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic
+Bash/zsh PATH setup and macOS arm64 package construction/bootstrap, incorporating
+RM#120 / GI#255. Focused review and validation cover this foundation, not the later
+application registry, named-tool dispatch or complete consumer journey. Signing,
+notarisation and clean-Mac graphical acceptance remain open. The design and wider
+scope correction are recorded in PRs #788 and #787; this slice does not complete
+the programme or publish a release.
 
 ## Problem and intended outcome
 

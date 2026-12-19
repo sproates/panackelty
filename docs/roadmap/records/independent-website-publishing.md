@@ -83,6 +83,13 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Installer foundation, 19 December 2026:** after alpha.17 release acceptance,
+  document automatic PATH setup and the macOS arm64 `.pkg` alongside the terminal
+  installer. Explain system versus per-user upgrades/removal and verify the actual
+  signed artifact and clean-Mac journey before adding download links. Keep the
+  eventual one-command application journey aligned with RM#163. This batch changes
+  no live pages, published articles or release pins.
+
 - Owner requirement, 18 December 2026: HTML and crawler documentation must match
   the existing stdlib/HTTP quality bar in both the repository and website. The
   [audited documentation delivery plan](html-crawl-documentation.md) defines

@@ -1,5 +1,15 @@
 # Next release status
 
+**Installer foundation, 19 December 2026:** automatic Bash/zsh PATH integration,
+verified local-archive installation and the macOS arm64 `.pkg` build/bootstrap
+are implemented on the development branch. Focused tests cover shell migration,
+interruption and sandboxed package activation. Independent review is complete and
+all findings are addressed. See [foundation contracts and acceptance](internals/INSTALLER_FOUNDATION.md).
+Signing/notarisation credentials and clean-Mac graphical acceptance remain open;
+no `.pkg` is published or installed as this Mac's stable toolchain. Named tools,
+application installation and shared application generations remain later batches.
+The foundation does not complete RM#163 or reopen accepted language/library work.
+
 **HTML/crawl documentation remains a delivery task.** The owner requires
 [repository and website documentation](roadmap/records/html-crawl-documentation.md)
 of comparable quality to the stdlib and HTTP references: complete API entries,

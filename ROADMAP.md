@@ -1029,11 +1029,12 @@ usability is independently tracked as RM#163 below.
 
 <a id="rm-163"></a>
 
-**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** Planned for alpha.17.
-Simplify installation, project creation and running third-party programs while
-preserving dependency locks and reproducibility. The clean-install HTTP status
-service walkthrough is the end-to-end acceptance case. Implementation has not
-started; the record defines the agreed outcomes and boundaries.
+**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In progress for alpha.17.
+One `panack` command supports the planned independent-application journey.
+The reviewed installer foundation adds automatic PATH setup and the macOS arm64
+package build/bootstrap. Application management and named-tool dispatch remain
+later batches; signing/notarisation and clean-Mac installer acceptance are open.
+See the record for focused evidence and remaining delivery boundaries.
 
 ## Completed programme: engineering assurance
 
@@ -1109,7 +1110,7 @@ alongside Check and bounded bytecode fuzzing for PR #767.
 **Done:** GI#577 is complete, with no acceptance remaining. Comparable fixed host
 operations now extend one shared declaration and their runtime implementation.
 Specialised type, callback/capture and runtime resource semantics remain explicit.
-RM#163 install/run usability remains planned. The completed
+RM#163 install/run usability is tracked separately. The completed
 E1–E9 programme retains its original scope.
 
 ## Engineering quality follow-up

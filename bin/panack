@@ -184,20 +184,25 @@ case "${1-}" in
       trap 'project_signal INT' INT
       trap 'project_signal TERM' TERM
       status=0
-      "$vm" run "$package_tool" prepare --project "$project" <&0 > "$descriptor" &
+      # dash replaces stdin for background commands before applying <&0.
+      # Save it separately, then close the saved descriptor in each child.
+      project_input=-
+      if (: 9<&0) 2>/dev/null; then exec 9<&0; project_input=9; fi
+      "$vm" run "$package_tool" prepare --project "$project" <&"$project_input" 9<&- > "$descriptor" &
       child=$!
       wait "$child" || status=$?
       child=
       if [ "$status" -eq 0 ]; then
         if [ -n "${PANACKELTY_COMPILE_CACHE_DIR:-}" ]; then
-          "$vm" run "$compiler" --local-compile-cache "$command" --resolved-project "$descriptor" "$@" <&0 &
+          "$vm" run "$compiler" --local-compile-cache "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 9<&- &
         else
-          "$vm" run "$compiler" "$command" --resolved-project "$descriptor" "$@" <&0 &
+          "$vm" run "$compiler" "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 9<&- &
         fi
         child=$!
         wait "$child" || status=$?
         child=
       fi
+      if [ "$project_input" = 9 ]; then exec 9<&-; fi
       rm -f "$descriptor"
       trap - 0 HUP INT TERM
       exit "$status"

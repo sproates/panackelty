@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
+# Check the complete nested acceptance environment before compiling any fixture.
+for utility in curl ps pgrep; do
+    command -v "$utility" >/dev/null || { printf 'worker/crawl acceptance requires %s on PATH\n' "$utility" >&2; exit 1; }
+done
 work=$(mktemp -d tests/worker-dispatch.XXXXXX)
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
@@ -31,12 +35,12 @@ printf 'compiled contextual worker dispatch: ok\n' > "$work/expected-native"
 cmp "$work/expected-native" "$work/output"
 printf 'contextual worker source, bytecode and native admission: ok\n'
 
-sh tests/crawl_worker_http.sh
+sh tests/profile_command.sh functional/crawl-worker-http sh tests/crawl_worker_http.sh
 
-sh tests/crawl_frontier.sh
+sh tests/profile_command.sh functional/crawl-frontier sh tests/crawl_frontier.sh
 
-sh tests/crawl_batch.sh
+sh tests/profile_command.sh functional/crawl-batch sh tests/crawl_batch.sh
 
-sh tests/crawl_acceptance.sh
+sh tests/profile_command.sh functional/crawl-acceptance sh tests/crawl_acceptance.sh
 
-sh tests/crawl_lifetime.sh
+sh tests/profile_command.sh functional/crawl-lifetime sh tests/crawl_lifetime.sh

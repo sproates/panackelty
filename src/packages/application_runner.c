@@ -3,6 +3,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,14 +12,21 @@
 #include <unistd.h>
 
 static volatile sig_atomic_t child_pid;
+static volatile sig_atomic_t interrupted;
 static void forward_signal(int signal_number) {
     int saved = errno;
+    interrupted = 1;
     if (child_pid > 0) (void)kill((pid_t)child_pid, signal_number);
     errno = saved;
 }
 
 int main(int argc, char **argv) {
-    if (argc < 3) { fputs("application runner: missing lease or command\n", stderr); return 2; }
+    enum { LEGACY, PROTECTED, MAINTENANCE } mode = LEGACY;
+    int first = 1;
+    if (argc > 1 && !strcmp(argv[1], "--protected")) { mode = PROTECTED; first++; }
+    else if (argc > 1 && !strcmp(argv[1], "--maintenance")) { mode = MAINTENANCE; first++; }
+    if (argc < first + 2) { fputs("application runner: missing protection or command\n", stderr); return 2; }
+    const char *protection = argv[first];
     int signals[] = { SIGHUP, SIGINT, SIGQUIT, SIGTERM };
     sigset_t blocked, original;
     sigemptyset(&blocked);
@@ -39,7 +47,7 @@ int main(int argc, char **argv) {
             if (sigaction(signals[i], &action, NULL) != 0) _exit(126);
         }
         if (sigprocmask(SIG_SETMASK, &original, NULL) != 0) _exit(126);
-        execv(argv[2], argv + 2);
+        execv(argv[first + 1], argv + first + 1);
         perror("application runner exec");
         _exit(127);
     }
@@ -65,14 +73,37 @@ int main(int argc, char **argv) {
         perror("application runner reap");
         return 1;
     }
-    size_t size = strlen(argv[1]) + sizeof "/supervisor";
-    char *record = malloc(size);
-    if (record != NULL) {
-        (void)snprintf(record, size, "%s/supervisor", argv[1]);
-        if (unlink(record) != 0 || rmdir(argv[1]) != 0)
-            fputs("application runner: could not release use lease\n", stderr);
-        free(record);
-    } else fputs("application runner: could not release use lease\n", stderr);
+    /* A terminated shell may leave a foreground helper running. Protected entry
+     * conservatively retains its root/locks on signals; never infer that all
+     * runtime users stopped merely because the immediate child was reaped. */
+    bool release_protection = mode == LEGACY ||
+        (!interrupted && WIFEXITED(status) &&
+         WEXITSTATUS(status) != 127 && WEXITSTATUS(status) != 126);
+    if (!release_protection) {
+        fputs("application runner: interrupted or failed handoff; protection retained for recovery\n", stderr);
+    } else if (mode == MAINTENANCE) {
+        size_t size = strlen(protection) + sizeof "/.manager-lock-v3";
+        char *path = malloc(size);
+        if (path == NULL) fputs("application runner: maintenance locks retained\n", stderr);
+        else {
+            (void)snprintf(path, size, "%s/.launch-lock-v3", protection);
+            if (rmdir(path) != 0) fputs("application runner: maintenance locks retained\n", stderr);
+            else {
+                (void)snprintf(path, size, "%s/.manager-lock-v3", protection);
+                if (rmdir(path) != 0) fputs("application runner: mutation lock retained\n", stderr);
+            }
+            free(path);
+        }
+    } else {
+        size_t size = strlen(protection) + sizeof "/supervisor";
+        char *record = malloc(size);
+        if (record != NULL) {
+            (void)snprintf(record, size, "%s/supervisor", protection);
+            if (unlink(record) != 0 || rmdir(protection) != 0)
+                fputs("application runner: could not release use lease\n", stderr);
+            free(record);
+        } else fputs("application runner: could not release use lease\n", stderr);
+    }
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
     return 1;

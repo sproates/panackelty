@@ -563,6 +563,10 @@ application-check: package-tool application-runner
 package-tool: $(PACKAGE_TOOL_ARTIFACT)
 
 .PHONY: application-runner
+.PHONY: protected-entry-check
+protected-entry-check: application-runner
+	@sh tests/protected_entry.sh
+
 application-runner: $(BUILD_DIR)/tools/application-runner
 $(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c
 	@mkdir -p "$(@D)"

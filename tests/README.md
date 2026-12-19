@@ -1,5 +1,10 @@
 # Tests
 
+`make protected-entry-check` builds the native supervisor and runs deterministic
+protocol-3 coordinator fixtures: selection races, interruption, idle/blocked
+maintenance, malformed records and process behaviour. See the
+[evidence and activation limits](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md).
+
 The toolchain suite includes exact updates, rollback, postcommit recovery and
 concurrent selection ordering. `toolchain_versions_unit.panack` checks stable/alpha
 comparison, large components and invalid identifiers through the normal probe runner.

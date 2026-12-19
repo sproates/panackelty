@@ -1052,7 +1052,9 @@ pending integration. [Exact updates and rollback](docs/internals/TOOLCHAIN_UPDAT
 preserve current application pins and selection history. Discovery and runtime
 removal remain open. The [protected-entry protocol](docs/design/PROTECTED_TOOLCHAIN_ENTRY.md)
 makes the required bootstrap migration and public-entry contracts explicit before
-the combined implementation; runtime deletion remains disabled.
+the combined implementation. Its [coordinator foundation](docs/internals/PROTECTED_ENTRY_COORDINATOR.md)
+now passes deterministic handoff/interruption tests but remains unactivated;
+public-entry integration, migration and retirement still prevent enabling deletion.
 The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
 implements atomic runtime/application generations, migration and leased core
 dispatch, with focused review complete pending integration. Reference-aware

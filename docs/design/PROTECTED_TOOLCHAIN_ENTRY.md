@@ -8,7 +8,9 @@ implementation or interoperability acceptance claim.
 Independent design review is complete with findings addressed: migration holds
 old and new locks through completion, the function-only driver has an explicit
 supported-entry boundary, and journal replay is constrained by the authoritative
-commit. Implementation and its paused-process/platform evidence remain open.
+commit. The [unactivated coordinator foundation](../internals/PROTECTED_ENTRY_COORDINATOR.md)
+now has deterministic paused-process evidence. Public-entry integration, migration,
+retirement and full installed/platform acceptance remain open.
 
 ## Why another entry protocol is needed
 

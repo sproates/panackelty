@@ -1,5 +1,11 @@
 # Specification coverage
 
+The unactivated protected-entry coordinator has deterministic gate/selection
+and replacement-gate interruption regressions, malformed-state refusal,
+conservative root/lock retention, and legacy supervisor compatibility. These
+fixture checks do not establish installed migration or runtime retirement;
+[remaining acceptance](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md) is explicit.
+
 Exact update and rollback coverage adds no-op history, retention intent, current
 application preservation, downgrade refusal, selector/projection faults and
 concurrent selection revalidation. The pure version-order probe has 18 assertions.

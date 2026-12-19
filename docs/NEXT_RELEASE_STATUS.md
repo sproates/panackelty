@@ -1,5 +1,12 @@
 # Next release status
 
+**Protected entry coordinator, 19 December 2026:** the
+[unactivated foundation](internals/PROTECTED_ENTRY_COORDINATOR.md) implements
+generation pinning, pre-execution roots, maintenance exclusion and supervised
+handoff. Deterministic tests cover selection races and interruption, with review
+findings addressed. Installer/public-entry integration, migration and retirement
+remain in the combined development batch; no runtime deletion is enabled.
+
 **Protected toolchain removal design, 19 December 2026:** the
 [entry/migration protocol](design/PROTECTED_TOOLCHAIN_ENTRY.md) defines stable
 supervision outside reclaimable releases, pinned generations, maintenance without

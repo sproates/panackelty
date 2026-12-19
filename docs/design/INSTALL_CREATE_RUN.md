@@ -60,11 +60,13 @@ Existing capabilities are reused, but the missing application layer is real work
 
 ## 1. Install Panackelty and establish PATH once
 
-Keep the inspected-installer and manual-archive options. The managed installer is
-the recommended route for the normal journey. Release promotion selects alpha.17;
+Offer a signed macOS `.pkg` alongside the inspected terminal installer and
+manual-archive options. Both managed routes must make `panack` available without
+manual PATH edits. Release promotion selects alpha.17;
 this design neither installs an unpublished build nor changes the live installer.
 
-The default command directory remains `~/.local/bin`. The only new PATH-facing
+For the per-user terminal installer, the default command directory remains
+`~/.local/bin`. The only new PATH-facing
 entry is `panack`. If fresh login and interactive shells both resolve this
 installation's `panack`, no shell-file edits are needed. The invoking session's
 PATH alone does not establish persistent setup. Do not choose arbitrary writable PATH directories or replace an unrelated
@@ -99,8 +101,94 @@ internal directories, create symlinks or edit startup files themselves.
 Uninstall removes only its owned command link and unchanged marked shell blocks.
 Modified blocks are left in place with an explanation. Existing manual installs
 are not silently adopted. Keep the current archive verification, staged activation
-and rollback safeguards. No administrator access is introduced. Shell integration
+and rollback safeguards. The terminal route needs no administrator access. Shell integration
 is part of the tested installer, not merely a paragraph at the end of a guide.
+
+### macOS graphical installer
+
+The normal journey is download the `.pkg`, open it, complete Apple's Installer,
+open Terminal and run `panack http-server --root .`. Include the runtime and
+preinstalled HTTP application in the package; installation and first invocation
+must work without downloading another component. Initially support macOS arm64,
+matching the existing native release; reject unsupported systems before activation.
+This delivers the graphical-installer work recorded under RM#120 / GI#255 as
+part of RM#163, without adding Intel Mac or Windows support.
+
+The `.pkg` installs a root-owned bootstrap and immutable release payload under
+`/Library/Panackelty`, with the single owned command link `/usr/local/bin/panack`.
+Use the standard Installer administrator authorisation for these system files.
+Do not run application compilation or publisher code as root, infer a target user
+from the console session, or edit any user's shell profile from package scripts.
+Register `/usr/local/bin` through an owned `/etc/paths.d/panackelty` entry where
+needed, preserving existing entries. Standard macOS Terminal login shells must
+find the command without user configuration. Custom shells that bypass system
+PATH setup retain the explicit terminal-installer route; do not claim arbitrary
+shell configurations are covered by the graphical installer.
+
+The system payload is a read-only runtime source, not a shared application
+registry. At the first ordinary invocation, the bootstrap prepares the invoking
+user's owned installation generation from the included payload, without network,
+project creation or a setup command. Subsequent application installation, runtime
+acquisition and command execution run as that user and use the same per-user
+manager, records and transaction protocol as the terminal route. No privileged
+background service or separate version-manager command is introduced.
+
+First use selects one immutable system payload identity, copies it to private
+user staging and verifies the complete copy before committing a user generation.
+System updates and uninstall use a separate root-owned mutation lock; they never
+execute or interpret user-owned transaction records as privileged instructions.
+They may remove a payload while first-use copying is in progress. In that case
+copying must abort cleanly with no active partial generation, remove only its own
+staging, and explain retry after installation finishes or after a reinstall.
+An update cannot make one copy combine bytes from different release identities.
+Once verified private bytes exist, user activation no longer depends on system
+payload availability. Already prepared user runtimes and data remain untouched.
+
+Keep a verified per-user copy of every runtime referenced by a user generation;
+do not leave user records dependent on removable system payload paths. Updating
+the `.pkg` changes the default for new user installations. Existing user generations
+and installed-tool pins remain unchanged until an explicit compatible toolchain
+upgrade through the managed terminal installer. That installer must recognise the
+system bootstrap and update the user's generation without adding a competing
+`~/.local/bin/panack` link. Reopening a `.pkg` is therefore not a silent upgrade
+of every user's tools. Explain this distinction in installer completion/help.
+
+Define a stable, versioned bootstrap-to-user-generation hand-off. Before changing
+a user generation, the terminal installer checks the installed system bootstrap's
+supported hand-off versions. If a newer bootstrap is needed, refuse before commit
+and direct the user to the matching `.pkg` upgrade. Package replacement must retain
+support for every hand-off version supported by the installed bootstrap, recorded
+in root-owned installation metadata. A downgrade that drops such support is refused
+without replacing the working bootstrap, even if no active user is known to need
+it. This conservative rule avoids scanning or migrating other users' registries
+as root. User generation changes cannot expand the system compatibility promise.
+
+Privileged preflight refuses an unrelated `/usr/local/bin/panack` or incompatible
+owned system layout. It does not inspect users' shell profiles or registries.
+Ordinary user invocation or the terminal installer diagnoses a prior per-user
+installation and PATH conflicts, preserving it without silent migration. Both
+entry points dispatch the same existing user generation when compatible. Package
+completion means the system installation succeeded, not that every user's custom
+shell was inspected. Package upgrade/reinstall uses the shared versioned activation
+contract for system payload selection and preserves earlier working state on failure.
+Package receipts are bookkeeping, not authority to overwrite unowned files or
+delete user registries. Stage versioned payloads rather than overwriting files in use.
+
+Provide a documented, administrator-authorised system uninstall operation that
+removes only owned system links, PATH entries and payloads. Preserve per-user data
+by default and explain that system-route users then need a reinstall or explicit
+per-user terminal activation to regain the command. Whole-user removal remains a
+separate explicit choice governed by the retention rules below. Do not assume
+forgetting a package receipt uninstalls its files.
+
+Release delivery includes Developer ID signing of executable payloads, Developer
+ID Installer signing of the package, notarisation and a stapled ticket. Follow
+[Apple's distribution guidance](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/).
+Verify the final downloaded artifact under normal Gatekeeper policy on a clean
+supported Mac, including offline installation with the stapled ticket. Signing
+credentials and release automation are delivery prerequisites, not assumed to
+exist. If unavailable, report the `.pkg` deliverable as blocked; never substitute
+instructions to disable Gatekeeper or present an unsigned artifact as acceptance.
 
 ## 2. Install and manage independent applications
 
@@ -442,7 +530,7 @@ Do not use that estimate as a commitment to many tiny slices or unbounded resear
 
 | Batch | Deliverable and acceptance |
 | --- | --- |
-| Installer and PATH | Opted-in shell integration, one command link, idempotent upgrades/uninstall, fresh-shell lookup, existing-command/permission failures, noninteractive choices |
+| Installer and PATH | Terminal installer and signed/notarised macOS `.pkg`, one command link, shell integration, idempotent upgrades/uninstall, fresh-shell lookup, existing-command/permission failures, noninteractive choices |
 | Portable application contract | Commands/files metadata, bundle identities, pack/inventory, complete independent-author fixture and matching-runtime protocol |
 | Install and dispatch | Staged archive/Git/local applications, dependency/runtime preparation, registry activation, named invocation and preinstalled HTTP server using that route |
 | Lifecycle and recovery | Update/removal/rollback policy, collisions, retained running tools, offline paths and interruption at each activation/publication boundary |
@@ -474,6 +562,22 @@ retention boundaries. Inject interruption at runtime, registry, dispatcher and
 generation publication, including concurrent installer/application mutations and
 downgrade refusal.
 
+Run the fresh-user journey through both terminal and macOS graphical installers.
+For the macOS arm64 `.pkg`, cover a standard non-admin account with
+administrator authorisation supplied separately, two distinct users with isolated
+registries, offline first invocation, receipt/reinstall/interruption handling,
+existing per-user installations, system upgrades preserving user pins, explicit
+per-user upgrades through the system bootstrap, command conflicts and system
+uninstall preserving user data. Verify Finder-launched Installer and fresh Terminal
+behaviour on a clean Mac; a shell-only package build is not graphical acceptance.
+Retain two different user generations across a package upgrade/reinstall. Verify
+refusal of unsupported user upgrades and package downgrades that drop hand-off
+support. Overlap first-use copying with package update/uninstall and interrupt
+copying: no partial user generation may become active, and existing user runtime
+copies must remain intact.
+This additional release artifact and platform acceptance belong to the installer
+batch; reassess the provisional batch estimate after its packaging prototype.
+
 Both supported native platforms must cover missing PATH, custom shell startup
 files, an unrelated existing command, exact runtime unavailable/already present,
 root/dependency digest mismatch, missing publisher lock, multiple command collision,
@@ -502,3 +606,9 @@ tracking. Follow-up clarifications cover fresh-shell verification, description
 metadata, repair downloads and bundled-tool ownership. The follow-up review found
 no remaining material design issues. Documentation/local-link checks pass in both
 planning branches. This is design approval, not implementation or runtime acceptance.
+
+The macOS `.pkg` addition received a further independent review. Both material
+findings are addressed: enforceable system-bootstrap/user-generation compatibility,
+and verified first-use copying with a clean abort during concurrent system removal.
+The privileged preflight boundary is also explicit. Package signing, graphical
+installation and runtime behaviour remain implementation acceptance work.

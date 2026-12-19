@@ -38,6 +38,11 @@ an implementation commitment, not only a usability assessment.
 - **Install Panackelty:** leave one `panack` command discoverable in fresh supported
   shells, offering PATH configuration during installation. No per-tool binaries
   on PATH, manually created symlinks or required knowledge of internal directories.
+  Include a signed and notarised macOS arm64 `.pkg` alongside the terminal
+  installer, delivering RM#120 / GI#255 within this programme. Both routes use
+  the same per-user application manager; graphical installation handles system
+  command discovery without manual PATH edits. Signing and clean-Mac acceptance
+  remain explicit delivery prerequisites.
 - **Create:** initialise a project and declare/add dependencies through supported
   tooling, without requiring a handwritten manifest or manual copying of bundled
   packages. Panack can locate the HTTP package shipped with its installation.

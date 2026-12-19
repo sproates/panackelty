@@ -88,7 +88,9 @@ remain unscheduled/deferred in the website backlog.
   [RM#163 design](../../design/INSTALL_CREATE_RUN.md), once implementation confirms
   the commands. Replace checkout-directory copying with the verified installed
   journey. The 19 December correction requires one `panack` command on PATH,
-  named tools and installation without consumer-written manifests; do not teach
+  named tools and installation without consumer-written manifests. Include the
+  macOS arm64 `.pkg` journey alongside the terminal installer, with their
+  ownership and update behaviour explained. Do not teach
   distribution-internal paths as the normal interface. Use finished release prose; publish only after alpha.17 is released
   and native/browser acceptance is complete. Preserve published articles unless
   their exact changes are separately reviewed. This design batch changes no live
@@ -478,9 +480,13 @@ this does not add Windows or other architecture support. Verify clean install
 through Hello World and check/compile/run, failure handling, upgrades and removal.
 Update release delivery and website/README instructions once verified.
 
-Provisional M–L / 2–3 PRs; signing credentials, costs and release maintenance
-require assessment before commitment. Independent of Homebrew and the terminal
-installer. Priority remains unset.
+Owner decision, 19 December 2026: deliver a macOS arm64 `.pkg` within alpha.17
+[RM#163: Install and run usability](install-and-run-usability.md). The graphical
+and terminal routes share application-management semantics. Include signing,
+notarisation, system/per-user ownership, PATH integration, upgrade/removal and
+clean-Mac acceptance in that programme's installer batch; do not count a separate
+2–3 PR programme. Signing credentials and release maintenance remain delivery
+prerequisites. Homebrew and additional architectures remain outside this scope.
 
 <a id="rm-121"></a>
 

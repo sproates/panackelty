@@ -1,5 +1,12 @@
 # Specification coverage
 
+Application installation has [focused acceptance](../docs/internals/APPLICATION_INSTALLATION.md)
+for local/HTTPS archives, publisher locks, command collisions, failed publication,
+concurrent mutations, complete revision integrity, caller process behaviour and
+execution across uninstall. Relocated installed-toolchain coverage verifies the
+real Makefile inventory. Other-runtime acquisition, lifecycle updates/cleanup,
+root Git sources and clean supported-platform acceptance remain open.
+
 Installer foundation checks run through `make installer-check`: existing verified
 download/rollback cases, Bash/zsh PATH configuration, shell/ZDOTDIR changes,
 quoted paths, local archives, abrupt interruption and failed-lookup rollback.

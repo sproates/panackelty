@@ -4,8 +4,11 @@ The [installer foundation](INSTALLER_FOUNDATION.md) keeps system package activat
 separate from per-user runtime preparation. The macOS package installs an owned
 bootstrap and immutable archive; first invocation verifies a private runtime copy
 through the same installer used by the terminal route. Warm invocation executes
-the user's pinned runtime. Application registries and named-tool dispatch remain
-subsequent work; the foundation retains the current runtime-only layout.
+the user's pinned runtime. The [application installation layer](APPLICATION_INSTALLATION.md)
+adds a separate per-user command registry with retained VM/bytecode revisions.
+Panack owns manifests, acquisition and graph policy; a shell adapter publishes
+the registry and executes named commands. Shared installer/application generations
+remain later work.
 
 `crawl.batch` reuses one single-page owner per context and coordinates up to sixteen owners through the shared native bridge. Owners progress cooperatively, share one serial sink and finalise once. Context admission is atomic before execution; failure stops unfinished peers. See the [concurrent group contract](../roadmap/records/crawl-concurrent-groups.md).
 

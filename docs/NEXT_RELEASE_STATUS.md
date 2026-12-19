@@ -1,13 +1,23 @@
 # Next release status
 
+**Application installation and dispatch, 19 December 2026:** local/HTTPS archives
+can declare named tools, restore publisher-locked dependencies and compile once
+at installation. `panack NAME` runs retained bytecode/runtime from the caller's
+directory; list/info/uninstall and atomic multi-command registration are included.
+Focused tests and independent review are complete, with findings addressed;
+integration remains pending. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
+Git/working-directory root sources, pack, lifecycle updates/cleanup, shared
+generations, other-runtime acquisition, built-in HTTP registration and project
+creation remain open. RM#163 is still in progress; no release is published.
+
 **Installer foundation, 19 December 2026:** automatic Bash/zsh PATH integration,
 verified local-archive installation and the macOS arm64 `.pkg` build/bootstrap
 are implemented on the development branch. Focused tests cover shell migration,
 interruption and sandboxed package activation. Independent review is complete and
 all findings are addressed. See [foundation contracts and acceptance](internals/INSTALLER_FOUNDATION.md).
 Signing/notarisation credentials and clean-Mac graphical acceptance remain open;
-no `.pkg` is published or installed as this Mac's stable toolchain. Named tools,
-application installation and shared application generations remain later batches.
+no `.pkg` is published or installed as this Mac's stable toolchain. The application
+batch above adds named tools; shared application generations remain later work.
 The foundation does not complete RM#163 or reopen accepted language/library work.
 
 **HTML/crawl documentation remains a delivery task.** The owner requires

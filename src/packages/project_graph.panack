@@ -188,10 +188,12 @@ manifest_project_from_read(
         Error(error) => {
           Error(input_problem("panack.json", read.contents, error, false))
         },
-        Ok(manifest) => match manifest_project_from_manifest(package_root, read.identity, manifest) {
+        Ok(manifest) => if !is_project_manifest && manifest.commands.len() > 0 {
+          Error(package_problem("PKG_MANIFEST_INVALID", "Applications declaring commands cannot be used as library dependencies."))
+        } else { match manifest_project_from_manifest(package_root, read.identity, manifest) {
           Error(message) => Error(message),
           Ok(project) => Ok(ManifestPackageDeclaration(project, manifest.dependencies))
-        }
+        } }
       }
     }
   }
@@ -204,7 +206,7 @@ manifest_project_from_manifest(
 ): Result[ManifestProject, PackageProblem] {
   source_root: Str = path_support.resolve(path_support.join(package_root, manifest.source))
   match manifest.entry {
-    None() => if manifest.exports.len() == 0 {
+    None() => if manifest.exports.len() == 0 && manifest.commands.len() == 0 {
       Error(explain_problem(package_problem("PKG_MANIFEST_INVALID", "Cannot use package '" + manifest.package + "' because it exports no modules."), "This package has no 'entry' field, so Panack treats the package as a library. The 'exports' section is empty, leaving other packages with no modules to import.", "If this package is a library, add at least one module to 'exports' in panack.json.\n\nIf this package is an application, add an 'entry' field identifying the main source file. Applications cannot be used as dependencies.\n\nSee the package manifest specification:\n" + manifest_specification()))
     } else {
       mut exports: [Str] = []

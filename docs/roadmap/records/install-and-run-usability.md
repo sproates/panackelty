@@ -2,14 +2,17 @@
 
 [Roadmap](../../../ROADMAP.md#rm-163) · [Roadmap index](../README.md)
 
-Status: **Planned for alpha.17**, by owner decision on 28 November 2026.
+Status: **In progress for alpha.17**, by owner decision on 28 November 2026.
 Implementation started on 19 December 2026. No separate GitHub issue is allocated.
 
 The owner-approved application model uses one `panack` command for installed tools.
 The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic
 Bash/zsh PATH setup and macOS arm64 package construction/bootstrap, incorporating
-RM#120 / GI#255. Focused review and validation cover this foundation, not the later
-application registry, named-tool dispatch or complete consumer journey. Signing,
+RM#120 / GI#255. The [application batch](../../internals/APPLICATION_INSTALLATION.md)
+adds local/HTTPS archive installation, publisher locks, compile-once commands,
+retained runtimes, list/info/uninstall and named dispatch. Focused review and
+validation are complete pending integration. This still leaves the complete
+consumer journey and lifecycle work. Signing,
 notarisation and clean-Mac graphical acceptance remain open. The design and wider
 scope correction are recorded in PRs #788 and #787; this slice does not complete
 the programme or publish a release.
@@ -68,6 +71,16 @@ in alpha.17. Reuse relevant work from RM#44: Package management rather than repe
 it. Effort is not yet estimated; the design should identify the smallest complete
 journey and its implementation dependencies before setting delivery slices.
 
-This record changes scope only, with no runtime or build-performance impact.
-Website changes are required when the workflow is implemented and reviewed;
-this decision does not itself change or publish website content.
+Application installation adds one-time compilation and bounded integrity I/O on
+invocation. The compiler and VM are unchanged; startup performance at large
+application sizes has not been accepted. Remaining batches cover additional root
+sources, pack, other-runtime acquisition, update/repair/rollback/cleanup, shared
+installer/application generations, distribution-owned HTTP registration and
+project creation. See the acceptance record for concrete tests and limits.
+
+Website follow-up: after alpha.17 is released, the website maintainer must update
+installation, toolchain/package guidance and the HTTP playbook to use verified
+install and named-run commands. Cover supported archive sources, publisher-owned
+manifests/locks, exact runtime requirements, discovery and lifecycle limits.
+Use the [repository application guide](../../guides/APPLICATIONS.md) as the source.
+This batch prepares repository documentation; it changes no live website content.

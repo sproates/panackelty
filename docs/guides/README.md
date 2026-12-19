@@ -7,6 +7,7 @@
 - [Installation](INSTALLATION.md): install the released toolchain.
 - [Language tour](LANGUAGE_TOUR.md): learn the language through examples.
 - [Toolchain](TOOLCHAIN.md): check, compile and run programs.
+- [Applications](APPLICATIONS.md): install a publisher's archive and run named tools.
 - [Incremental compilation](INCREMENTAL_COMPILATION.md): reuse checked work between commands.
 - [API recipes](API_RECIPES.md): text, collections, test reports and host errors.
 

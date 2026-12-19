@@ -1,5 +1,6 @@
 bin/panack
 bin/panack-http-server
+libexec/panackelty/applications.sh
 libexec/panackelty/panack-terminal
 libexec/panackelty/panack-vm
 packages/html/API.md

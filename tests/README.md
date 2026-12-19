@@ -1,5 +1,12 @@
 # Tests
 
+`make application-check` tests application archives and named dispatch, including
+local TLS acquisition. `sh tests/application_installed.sh` checks the actual
+installed inventory and relocated CLI using already-built VM/compiler/helper
+artifacts. The [acceptance record](../docs/internals/APPLICATION_INSTALLATION.md)
+describes its boundaries. Manifest validation also runs through
+`tests/runner/package_manifest_unit.panack`.
+
 `string_updates` and `string_updates_async` cover expression interpolation,
 multiline whitespace and local updates in source and saved bytecode. Checker
 cases cover effects, invalid targets, guards and malformed text. Lexer, source-map

@@ -43,6 +43,11 @@ for bounded parsing, selectors and extraction. Applications import its public
 `html/document` export through a manifest dependency. It is not part of the
 published alpha.16 release.
 
+The alpha.17 development work adds [application installation and named tools](docs/guides/APPLICATIONS.md):
+install a publisher's archive, then invoke its commands through `panack NAME`.
+See the [delivery record](docs/internals/APPLICATION_INSTALLATION.md) for supported
+sources, validation and remaining lifecycle work.
+
 ## Alpha.16
 
 Alpha.16 adds anonymous functions and immutable retained

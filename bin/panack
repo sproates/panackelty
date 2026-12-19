@@ -20,6 +20,7 @@ if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v10.
   stdlib="$source_root/src/stdlib"
   package_tool="$source_root/build/tools/panack-packages.bc"
   version_file="$source_root/VERSION"
+  applications="$source_root/scripts/applications.sh"
 else
   prefix=$(CDPATH= cd -- "$directory/.." && pwd)
   vm="$prefix/libexec/panackelty/panack-vm"
@@ -27,6 +28,7 @@ else
   stdlib="$prefix/share/panackelty/stdlib"
   package_tool="$prefix/share/panackelty/panack-packages-v1.bc"
   version_file="$prefix/share/panackelty/VERSION"
+  applications="$prefix/libexec/panackelty/applications.sh"
 fi
 
 if [ ! -x "$vm" ] || [ ! -f "$compiler" ] || [ ! -d "$stdlib" ] || [ ! -f "$version_file" ]; then
@@ -146,12 +148,20 @@ case "${1-}" in
       '       panack deps restore --project PATH [--offline]' \
       '       panack deps --help' \
       'Project check, compile and run never fetch or restore dependencies.'
+    printf '\n%s\n' 'Applications:' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]'
+    if [ -f "$applications" ]; then
+      sh "$applications" "$vm" "$package_tool" "$compiler" help || printf '%s\n' 'Installed application listing is unavailable; core help is shown above.' >&2
+    fi
     exit 0
     ;;
   deps)
     require_package_tool
     shift
     exec "$vm" run "$package_tool" deps "$@"
+    ;;
+  install|list|info|uninstall)
+    require_package_tool
+    exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"
     ;;
   check|compile|run)
     command=$1
@@ -220,6 +230,13 @@ case "${1-}" in
     shift
     exec "$vm" run "$artifact" "$@"
     ;;
+esac
+
+# A bare name is an installed command, never a search of the current directory
+# or PATH. Explicit source/bytecode invocation and core commands keep their paths.
+case "${1-}" in
+  check|compile|run|explain|disasm|coverage-run|coverage-session|coverage-report|coverage-aggregate|inventory|inventory-check|locate|--*|*/*|*.panack|*.bc) ;;
+  *) require_package_tool; exec sh "$applications" "$vm" "$package_tool" "$compiler" invoke "$@" ;;
 esac
 
 if [ -n "${PANACKELTY_COMPILE_CACHE_DIR:-}" ]; then

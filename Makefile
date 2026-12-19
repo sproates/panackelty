@@ -267,6 +267,8 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/html-page-structure sh tests/html_page_structure.sh
 	@$(PROFILE) functional/html-end-tags sh tests/html_end_tags.sh
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
+	@$(PROFILE) functional/application-install sh tests/application_install.sh
+	@$(PROFILE) functional/application-https sh tests/application_https.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh
 	@$(MAKE) --no-print-directory identity-root-audit
@@ -548,6 +550,10 @@ STDLIB_SOURCES := $(shell find src/stdlib -type f -name '*.panack')
 PACKAGE_TOOL_SOURCES := $(wildcard src/packages/*.panack src/project_model/*.panack packages/http/src/*.panack) $(STDLIB_SOURCES)
 
 .PHONY: package-tool package-tool-check
+.PHONY: application-check
+application-check: package-tool
+	sh tests/application_install.sh
+	sh tests/application_https.sh
 package-tool: $(PACKAGE_TOOL_ARTIFACT)
 
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
@@ -581,6 +587,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -d "$(DESTDIR)$(PREFIX)/tools/http-server/src"
 	install -d "$(DESTDIR)$(PREFIX)/share/doc/panackelty"
 	install -m 755 bin/panack "$(DESTDIR)$(PREFIX)/bin/panack"
+	install -m 755 scripts/applications.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/applications.sh"
 	install -m 755 tools/http-server/launch.sh "$(DESTDIR)$(PREFIX)/bin/panack-http-server"
 	install -m 755 panack-vm "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-vm"
 	install -m 755 build/explain/terminal "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-terminal"

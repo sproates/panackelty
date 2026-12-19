@@ -147,3 +147,8 @@ pub verify_tree_problem(root: Str, expected: Str): Result[Unit, PackageProblem] 
     }
   }
 }
+
+pub hash_tree(root: Str): Result[Str, PackageProblem] {
+  inventory <- scan_tree(root, "", TreeInventory([], 0))
+  tree_digest(root, inventory.entries)
+}

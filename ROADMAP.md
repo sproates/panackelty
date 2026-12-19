@@ -1032,8 +1032,11 @@ usability is independently tracked as RM#163 below.
 **[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In progress for alpha.17.
 One `panack` command supports the planned independent-application journey.
 The reviewed installer foundation adds automatic PATH setup and the macOS arm64
-package build/bootstrap. Application management and named-tool dispatch remain
-later batches; signing/notarisation and clean-Mac installer acceptance are open.
+package build/bootstrap. The [application batch](docs/internals/APPLICATION_INSTALLATION.md)
+adds local/HTTPS archive installation and named dispatch, with focused acceptance
+and review complete pending integration. Lifecycle management, additional root
+sources, project creation, built-in tools and shared generations remain;
+signing/notarisation and clean-Mac installer acceptance are also open.
 See the record for focused evidence and remaining delivery boundaries.
 
 ## Completed programme: engineering assurance

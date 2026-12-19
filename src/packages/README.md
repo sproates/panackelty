@@ -1,5 +1,13 @@
 # Package tool
 
+`application_metadata.panack` validates application command metadata;
+`applications.panack` acquires a root archive, restores the publisher's locked
+graph within its boundary and emits one compiler descriptor per command. The
+installed shell adapter owns only process/filesystem publication. The
+[application contract](../../docs/internals/APPLICATION_INSTALLATION.md) records
+runtime retention, atomic registration and validation. No compiler or VM policy
+is duplicated here.
+
 `main.panack` is the independent Panackelty package-tool entry point. Make
 builds it as `build/tools/panack-packages.bc` with the saved compiler seed.
 Package-tool source edits rebuild that artifact only. The launcher routes

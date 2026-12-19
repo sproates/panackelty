@@ -1,5 +1,10 @@
 # Safe runtime removal: close the launch handoff first
 
+The [protected-entry protocol design](PROTECTED_TOOLCHAIN_ENTRY.md) specifies the
+new stable entry, protocol capabilities, public launch routes, migration states
+and combined implementation acceptance. The requirements below remain the safety
+boundary; neither document enables runtime deletion.
+
 Runtime removal remains disabled. The current stable bootstrap reads a generation
 and then executes its versioned dispatcher. Core invocation leases start inside
 that dispatcher. A reader paused between those operations has no lease, so an

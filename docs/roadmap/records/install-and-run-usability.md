@@ -13,7 +13,9 @@ install/use/local-list, with receipts and offline verification, pending integrat
 [Exact updates and rollback](../../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) are
 implemented in the next batch, pending integration. Discovery, removal and
 application-driven other-runtime acquisition remain. Removal depends on the
-[protected-entry design](../../design/TOOLCHAIN_REMOVAL_HANDOFF.md). The
+[protected-entry requirements](../../design/TOOLCHAIN_REMOVAL_HANDOFF.md) and the
+[explicit entry/migration protocol](../../design/PROTECTED_TOOLCHAIN_ENTRY.md).
+The latter is design work, not implemented removal or a new bytecode version. The
 [shared manager foundation](../../internals/SHARED_MANAGER_FOUNDATION.md) now
 implements generation publication and migration, core use leases and versioned
 manager dispatch. Focused review is complete with findings addressed; integration

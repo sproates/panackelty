@@ -1050,7 +1050,9 @@ defines installation and default-version upgrades. The
 install/use/local-list with provenance receipts and offline verification,
 pending integration. [Exact updates and rollback](docs/internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
 preserve current application pins and selection history. Discovery and runtime
-removal remain open; removal first requires the reviewed protected-entry handoff.
+removal remain open. The [protected-entry protocol](docs/design/PROTECTED_TOOLCHAIN_ENTRY.md)
+makes the required bootstrap migration and public-entry contracts explicit before
+the combined implementation; runtime deletion remains disabled.
 The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
 implements atomic runtime/application generations, migration and leased core
 dispatch, with focused review complete pending integration. Reference-aware

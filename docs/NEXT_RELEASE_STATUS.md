@@ -1,5 +1,14 @@
 # Next release status
 
+**Protected toolchain removal design, 19 December 2026:** the
+[entry/migration protocol](design/PROTECTED_TOOLCHAIN_ENTRY.md) defines stable
+supervision outside reclaimable releases, pinned generations, maintenance without
+lease exemptions, public launcher routes and recoverable migration. This requires
+installation protocol 3, not a new bytecode version. Legacy unprotected releases
+remain non-reclaimable. Independent design review is complete with findings
+addressed. The combined implementation and deterministic acceptance
+remain outstanding; runtime deletion is still disabled.
+
 **Exact updates and rollback, 19 December 2026:** `toolchain update VERSION
 [--offline]` acquires and selects without downgrading or adding explicit retention.
 Rollback preserves the current application registry and toggles retained selections.

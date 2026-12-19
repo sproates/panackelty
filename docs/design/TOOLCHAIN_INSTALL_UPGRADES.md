@@ -6,7 +6,9 @@ the first migration/publication batch, pending integration. The
 [exact-version batch](../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
 install/use/local-list. [Exact updates and rollback](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
 are implemented in the next batch, pending integration. Removal requires the
-[protected-entry handoff](TOOLCHAIN_REMOVAL_HANDOFF.md); discovery remains planned. This extends the
+[protected-entry handoff](TOOLCHAIN_REMOVAL_HANDOFF.md), with the explicit
+[entry and migration protocol](PROTECTED_TOOLCHAIN_ENTRY.md) designed before
+implementation; discovery remains planned. This extends the
 application model in design PR #788 and the implementation in PRs #915–#917.
 This document authorises no release,
 website publication, system installation or change to a developer checkout.

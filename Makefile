@@ -660,6 +660,7 @@ policy:
 	@bash tests/ci_scope.sh
 	@sh tests/no_python.sh
 	@sh tests/no_python_test.sh
+	@sh tests/crawl_harness_diagnostics.sh
 
 check-no-interpreter:
 	@sh tests/without_interpreter.sh "$(CI_SUITE)"

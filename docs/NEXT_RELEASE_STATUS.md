@@ -1,5 +1,12 @@
 # Next release status
 
+**Nightly regressions, 19 December:** the compiler lanes reject approved optional
+comparison scripts, and isolated runtime lanes lack required native fixture tools.
+Focused corrections and failure diagnostics are prepared; the separate full-Linux
+crawl failure remains unconfirmed after a successful local lifetime reproduction.
+See the [investigation](roadmap/records/nightly-launch-resilience.md). Integration
+and hosted confirmation are pending; do not describe the nightly as repaired yet.
+
 **HTML/crawl documentation remains a delivery task.** The owner requires
 [repository and website documentation](roadmap/records/html-crawl-documentation.md)
 of comparable quality to the stdlib and HTTP references: complete API entries,

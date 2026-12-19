@@ -9,10 +9,20 @@ mkdir -p "$work/bin" "$work/tree/tests"
 cp tests/without_interpreter.sh tests/profile_command.sh "$work/tree/tests/"
 cat > "$work/bin/make" <<'STUB'
 #!/bin/sh
+for utility in curl ps pgrep; do
+    command -v "$utility" >/dev/null || { printf 'missing isolated utility: %s\n' "$utility" >&2; exit 99; }
+done
 printf '%s\n' "$*" >> "$CI_TEST_CALLS"
 if [ "$*" = "${CI_TEST_FAIL:-}" ]; then exit 7; fi
 STUB
 chmod +x "$work/bin/make"
+CI_TEST_REAL_LN=$(command -v ln); export CI_TEST_REAL_LN
+cat > "$work/bin/ln" <<'STUB'
+#!/bin/sh
+if [ -n "${CI_TEST_HIDE_TOOL:-}" ] && [ "${3##*/}" = "$CI_TEST_HIDE_TOOL" ]; then exit 0; fi
+exec "$CI_TEST_REAL_LN" "$@"
+STUB
+chmod +x "$work/bin/ln"
 export CI_TEST_CALLS="$work/calls"
 unset VALIDATION_PROFILE_FILE VALIDATION_TIMINGS_FILE
 fail() { echo "CI partition: $*" >&2; exit 1; }
@@ -31,6 +41,13 @@ for suite in compiler runtime bootstrap conformance-source conformance-bytecode;
     [ "$result" = 7 ] || fail "lost failure: $suite"
     unset CI_TEST_FAIL
 done
+for utility in curl ps pgrep; do
+    CI_TEST_HIDE_TOOL=$utility; export CI_TEST_HIDE_TOOL
+    run runtime
+    [ "$result" = 1 ] && [ ! -s "$CI_TEST_CALLS" ] || fail 'missing fixture tool performed build work'
+    grep -F "isolated runtime requires $utility" "$work/output" >/dev/null || fail 'missing fixture-tool diagnostic'
+done
+unset CI_TEST_HIDE_TOOL
 run
 [ "$result" = 0 ] || fail 'default dispatch failed'
 printf 'clean\ncheck\npackage\n' > "$work/expected"

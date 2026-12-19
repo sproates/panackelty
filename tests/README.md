@@ -1,5 +1,12 @@
 # Tests
 
+The source policy permits only the named optional third-party comparison scripts
+under `tests/comparisons`; it still rejects other interpreter sources and caches.
+The isolated native environment includes `curl`, `ps` and `pgrep` for crawl
+acceptance. `crawl_harness_diagnostics.sh` checks failure evidence and exit status
+without compiling a fixture. Catalogue/lifetime failures print bounded captured
+output, and nested crawl suites have separate validation-profile labels.
+
 `string_updates` and `string_updates_async` cover expression interpolation,
 multiline whitespace and local updates in source and saved bytecode. Checker
 cases cover effects, invalid targets, guards and malformed text. Lexer, source-map

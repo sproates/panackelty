@@ -1,5 +1,51 @@
 # Nightly reliability investigation
 
+## 19 December: comparison policy and missing fixture tools
+
+[Run 50469479040](https://github.com/sproates/panackelty/actions/runs/50469479040)
+tested `next` commit `5d82962adc148881367fad5a4d02b1a160eef418`. The workflow
+revision shown by the run API is a different commit on `main`; it is not the
+tested source. Comparison with
+[18 December's run](https://github.com/sproates/panackelty/actions/runs/50267915026)
+shows repeated source/test integration failures, not the earlier artifact outage.
+
+All three compiler lanes rejected optional Beautiful Soup/Scrapy comparison
+sources under `tests/no_python.sh`. Those comparisons were explicitly added for
+cross-library acceptance, but the blanket source policy was not reconciled.
+The correction permits only the eight named regular comparison scripts. Other
+sources, unlisted scripts, bytecode caches and symlinks remain rejected. Neither
+normal CI nor product code gains an interpreter dependency.
+
+The isolated runtime logs explicitly report `curl: not found` in
+`crawl_worker_http.sh`. The restricted native-tool PATH contained `curl-config`
+but omitted `curl`; the newer lifetime harness also requires `ps` and `pgrep`.
+These utilities are now included and checked by the isolated dispatch regression.
+Missing utilities fail before cleanup or build work; negative controls prove that
+each missing tool stops the runtime lane at that preflight.
+Worker/crawl acceptance checks prerequisites before compiling fixtures.
+
+The separate full-Linux runtime lane passed catalogue acceptance, then failed
+inside the aggregate worker/crawl phase without an assertion diagnostic. A local
+source/saved lifetime reproduction passed, including exact request counts and
+both wrong-record controls. Its hosted cause remains **unconfirmed**. No timeout,
+retry or expected-result assertion has been relaxed to make it pass.
+
+Catalogue and lifetime exit traps now report phase, mode, original exit status
+and bounded captured output. Nested crawl scripts also receive distinct profile
+labels, so the next failure will not appear only as `functional/worker-dispatch`.
+Injected fixture failures verify evidence reporting and exit-status preservation.
+
+The source-policy and isolated dispatch regressions pass locally, as does the
+full policy target. Documentation/link checks cover the records. Hosted
+confirmation is pending; this correction does not claim that the entire nightly
+is repaired. Re-run the affected hosted lanes after integration and use their
+new diagnostics to resolve the remaining full-Linux failure.
+
+Website impact: none. This changes repository validation and its evidence, not
+released language, package or installation behaviour.
+
+## Earlier investigation
+
 14 December 2026. The scheduled workflow lives on `main`, resolves `next` once,
 then checks out that immutable source SHA in every validation lane. These are
 failures while validating development source, not failures publishing a release.

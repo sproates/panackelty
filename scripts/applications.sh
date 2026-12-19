@@ -20,8 +20,59 @@ prepare_tool() {
 }
 operation=${1:-}
 [ "$#" -eq 0 ] || shift
+if [ "$operation" = pack ]; then
+    output=; listing=false
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --help) [ "$#" = 1 ] && [ -z "$output" ] && ! "$listing" || fail 'help takes no other arguments'
+                printf '%s\n' 'Usage: panack pack --list | --output ARCHIVE.tar.gz' 'Run in the application directory. Packing verifies existing locks and caches without downloads.'; exit 0 ;;
+            --list) ! "$listing" || fail 'duplicate --list'; listing=true ;;
+            --output) [ "$#" -ge 2 ] && [ -n "$2" ] && [ -z "$output" ] || fail '--output requires one archive path'; output=$2; shift ;;
+            *) fail 'usage: panack pack --list | --output ARCHIVE.tar.gz' ;;
+        esac
+        shift
+    done
+    source_root=$(pwd -P)
+    if "$listing"; then
+        [ -z "$output" ] || fail '--list and --output are mutually exclusive'
+        tool app-source-list "$source_root" ''
+        exit 0
+    fi
+    [ -n "$output" ] || fail 'use --list or --output ARCHIVE.tar.gz'
+    case "$output" in *.tar.gz) ;; *) fail 'output must end in .tar.gz' ;; esac
+    output=$(CDPATH= cd -- "$(dirname -- "$output")" && pwd -P)/$(basename -- "$output")
+    for destination in "$output" "$output.sha256"; do
+        [ ! -e "$destination" ] && [ ! -L "$destination" ] || fail "output already exists: $destination"
+    done
+    pack_stage=$(mktemp -d "${TMPDIR:-/tmp}/panack-pack.XXXXXXXX")
+    trap 'rm -rf "$pack_stage"' 0
+    trap 'exit 1' HUP INT TERM
+    tool app-source-snapshot "$source_root" "$pack_stage" "$output" > "$pack_stage/tree"
+    tool app-source-verify "$source_root" "$output"
+    tool app-metadata "$pack_stage/source" > "$pack_stage/metadata"
+    sed '1,4d' "$pack_stage/metadata" > "$pack_stage/commands"
+    while IFS= read -r command; do
+        tool app-prepare "$source_root" "$command" > "$pack_stage/resolved.json"
+        "$vm" run "$compiler" compile --resolved-project "$pack_stage/resolved.json" -o "$pack_stage/command.bc" >&2
+        "$vm" check "$pack_stage/command.bc" >&2
+    done < "$pack_stage/commands"
+    tool app-source-hash "$source_root" "$output" > "$pack_stage/after"
+    cmp -s "$pack_stage/tree" "$pack_stage/after" || fail 'source changed while packing; retry'
+    COPYFILE_DISABLE=1 tar --format ustar -czf "$pack_stage/archive.tar.gz" -C "$pack_stage/source" . || fail 'cannot create portable archive; check tar support and path lengths'
+    mkdir "$pack_stage/verify"
+    tool app-extract "$pack_stage/archive.tar.gz" "$pack_stage/verify" '' offline > "$pack_stage/archive-digest"
+    tool app-hash "$pack_stage/verify/source" > "$pack_stage/roundtrip"
+    cmp -s "$pack_stage/tree" "$pack_stage/roundtrip" || fail 'archive differs from selected source inventory'
+    printf '%s  %s\n' "$(cat "$pack_stage/archive-digest")" "$(basename -- "$output")" > "$pack_stage/checksum"
+    # Noclobber creates each output exclusively, including refusal of symlinks.
+    # The pair is not one filesystem transaction; report partial publication.
+    (set -C; cat "$pack_stage/archive.tar.gz" > "$output") || fail 'could not write archive; inspect the output before retrying'
+    (set -C; cat "$pack_stage/checksum" > "$output.sha256") || fail 'archive written, but checksum publication failed; inspect outputs before retrying'
+    printf 'Packed: %s\nChecksum: %s.sha256\n' "$output" "$output"
+    exit 0
+fi
 if [ "$#" -eq 1 ] && [ "$1" = --help ]; then
-    printf '%s\n' 'Usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE] [--sha256 DIGEST] [--offline]' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first; active or uncertain leases prevent cleanup.'
+    printf '%s\n' 'Usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first; active or uncertain leases prevent cleanup.'
     exit 0
 fi
 case "${HOME:-}" in /*) ;; *) fail 'HOME must be absolute for application commands' ;; esac
@@ -187,6 +238,8 @@ lookup() {
 case "$operation" in
     install|update)
         source= expected= offline=online target= old_revision= old_digest= old_package=
+        source_kind=archive source_ref= source_subdir=. source_commit= source_format= source_git_tree=
+        ref_given=false; subdir_given=false
         if [ "$operation" = update ]; then
             # Options may precede NAME, matching install --offline conventions.
             target_pending=true
@@ -194,6 +247,12 @@ case "$operation" in
         while [ "$#" -gt 0 ]; do
             case "$1" in
                 --offline) offline=offline ;;
+                --path|--git)
+                    [ "$operation" = install ] && [ "$#" -ge 2 ] && [ -n "$2" ] && [ -z "$source" ] || fail 'choose one application source'
+                    if [ "$1" = --path ]; then source_kind=path; else source_kind=git; fi
+                    source=$2; shift ;;
+                --ref) [ "$#" -ge 2 ] && [ -n "$2" ] && ! "$ref_given" || fail '--ref requires one Git selector'; source_ref=$2; ref_given=true; shift ;;
+                --subdir) [ "$operation" = install ] && [ "$#" -ge 2 ] && [ -n "$2" ] && ! "$subdir_given" || fail '--subdir requires one Git application directory'; source_subdir=$2; subdir_given=true; shift ;;
                 --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a digest'; expected=$2; shift
                     printf '%s\n' "$expected" | grep -Eq '^[0-9a-fA-F]{64}$' || fail 'invalid SHA-256 digest'
                     expected=$(printf '%s' "$expected" | tr A-F a-f) ;;
@@ -211,18 +270,70 @@ case "$operation" in
             lookup "$target"
             old_revision=$revision; old_digest=$digest
             old_package=$(sed -n '1p' "$revision_path/metadata")
+            if [ -f "$revision_path/source-kind" ]; then source_kind=$(cat "$revision_path/source-kind"); fi
+            case "$source_kind" in archive|path|git) ;; *) fail 'unsupported recorded application source';; esac
+            [ -z "$source" ] || [ "$source_kind" = archive ] || fail '--source replaces archives only; it cannot change source kind'
             if [ -z "$source" ]; then
                 source=$(cat "$revision_path/source-location")
                 case "$source" in /*|https://*) ;; *) fail 'old installation has a relative source; specify update --source ARCHIVE' ;; esac
             fi
+            if [ "$source_kind" = git ]; then
+                source_subdir=$(cat "$revision_path/source-subdir")
+                source_commit=$(cat "$revision_path/source-commit")
+                if ! "$ref_given"; then source_ref=$(cat "$revision_path/source-ref"); fi
+            fi
+        fi
+        if [ "$source_kind" != archive ]; then [ -z "$expected" ] || fail '--sha256 applies only to archive sources'; fi
+        if [ "$source_kind" != git ]; then
+            ! "$ref_given" && ! "$subdir_given" || fail '--ref and --subdir apply only to Git sources'
+        else
+            [ -n "$source_ref" ] || fail 'Git installation requires --ref REF'
+            tool app-source-git-input "$source" "$source_ref" "$source_subdir"
         fi
         [ -n "$source" ] || fail 'usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]'
         case "$source" in *'
 '*) fail 'application source must not contain newlines' ;; esac
-        case "$source" in https://*) ;; *) source=$(CDPATH= cd -- "$(dirname -- "$source")" && pwd -P)/$(basename -- "$source") ;; esac
+        if [ "$source_kind" = path ]; then source=$(CDPATH= cd -- "$source" && pwd -P)
+        else case "$source" in https://*) ;; *) source=$(CDPATH= cd -- "$(dirname -- "$source")" && pwd -P)/$(basename -- "$source") ;; esac; fi
         stage=$(mktemp -d "$store/versions/app.XXXXXXXX")
         printf '%s\n' 'Preparing application...' >&2
-        tool app-extract "$source" "$stage" "$expected" "$offline" > "$stage/archive-digest"
+        case "$source_kind" in
+            archive) tool app-extract "$source" "$stage" "$expected" "$offline" > "$stage/archive-digest" ;;
+            path) tool app-source-snapshot "$source" "$stage" '' > "$stage/archive-digest" ;;
+            git)
+                if [ "$offline" = offline ]; then
+                    if "$ref_given" || [ "$operation" = install ]; then source_commit=$source_ref; fi
+                    printf '%s\n' "$source_commit" | grep -Eq '^([0-9a-f]{40}|[0-9a-f]{64})$' || fail 'offline Git installation requires a cached full commit; branch/tag discovery is online only'
+                    cached=false
+                    for cache_path in "$store/versions/"*; do
+                        [ -d "$cache_path" ] && [ -f "$store/receipts/${cache_path##*/}" ] || continue
+                        revision=${cache_path##*/}; digest=$(cat "$store/receipts/$revision")
+                        verify_revision
+                        [ -f "$revision_path/source-kind" ] && [ "$(cat "$revision_path/source-kind")" = git ] || continue
+                        [ "$(cat "$revision_path/source-location")" = "$source" ] && [ "$(cat "$revision_path/source-subdir")" = "$source_subdir" ] && [ "$(cat "$revision_path/source-commit")" = "$source_commit" ] || continue
+                        tool app-source-snapshot "$revision_path/source" "$stage" '' > "$stage/archive-digest"
+                        cmp -s "$stage/archive-digest" "$revision_path/archive-digest" || fail 'cached Git source differs from its recorded root digest'
+                        source_format=$(cat "$revision_path/source-format")
+                        source_git_tree=$(cat "$revision_path/source-git-tree")
+                        cached=true; break
+                    done
+                    "$cached" || fail 'Git application commit is not in a verified retained revision; install it online first'
+                else
+                    tool app-source-git "$source" "$source_ref" "$source_subdir" "$stage" > "$stage/git-result"
+                    sed -n '1p' "$stage/git-result" > "$stage/archive-digest"
+                    source_format=$(sed -n '2p' "$stage/git-result")
+                    source_commit=$(sed -n '3p' "$stage/git-result")
+                    source_git_tree=$(sed -n '4p' "$stage/git-result")
+                    rm "$stage/git-result"
+                fi
+                printf '%s\n' "$source_ref" > "$stage/source-ref"
+                printf '%s\n' "$source_subdir" > "$stage/source-subdir"
+                printf '%s\n' "$source_format" > "$stage/source-format"
+                printf '%s\n' "$source_commit" > "$stage/source-commit"
+                printf '%s\n' "$source_git_tree" > "$stage/source-git-tree"
+                ;;
+        esac
+        printf '%s\n' "$source_kind" > "$stage/source-kind"
         tool app-metadata "$stage/source" > "$stage/metadata"
         package=$(sed -n '1p' "$stage/metadata")
         if [ "$operation" = update ]; then
@@ -388,7 +499,13 @@ case "$operation" in
         printf 'Commands:\n'
         cat "$revision_path/commands"
         printf 'Source: '; cat "$revision_path/source-location"
-        printf 'Archive SHA-256: '; cat "$revision_path/archive-digest"
+        if [ -f "$revision_path/source-kind" ]; then printf 'Source kind: '; cat "$revision_path/source-kind"; fi
+        if [ -f "$revision_path/source-commit" ]; then
+            printf 'Git commit: '; cat "$revision_path/source-commit"
+            printf 'Git ref: '; cat "$revision_path/source-ref"
+            printf 'Git subdirectory: '; cat "$revision_path/source-subdir"
+        fi
+        printf 'Source SHA-256: '; cat "$revision_path/archive-digest"
         lease_end
         ;;
     uninstall)

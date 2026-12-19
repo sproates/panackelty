@@ -11,15 +11,19 @@ application installation and named dispatch, updates/cleanup, exact toolchain
 commands, shared generations, protected launchers, migration recovery and runtime
 retirement. Hosted Ubuntu/macOS checks passed on PR #923's final revision.
 
-The current [runtime acquisition and discovery batch](../../internals/RUNTIME_ACQUISITION_DISCOVERY.md)
+The integrated [runtime acquisition and discovery batch](../../internals/RUNTIME_ACQUISITION_DISCOVERY.md)
 adds automatic preparation of an application's exact official runtime without
 changing the default, available-release listing and stable/alpha channel updates.
 Focused local validation and independent review are complete with findings
-addressed; delivery takes effect on the validated merge of [PR #924](https://github.com/sproates/panackelty/pull/924). This does not
+addressed; [PR #924](https://github.com/sproates/panackelty/pull/924) is merged with hosted checks passed. This does not
 complete the consumer journey or publish a release.
 
+The current [application publishing batch](../../internals/APPLICATION_PUBLISHING.md)
+adds pack, explicit asset selection, directory/Git source snapshots and updates,
+and offline Git reuse by full commit. It takes effect on the validated merge of [PR #925](https://github.com/sproates/panackelty/pull/925).
+
 The owner-approved model keeps one `panack` command on PATH. Remaining functional
-work includes Git/working-directory root sources, pack, application repair/rollback,
+work includes application repair/rollback,
 uncertain-lease recovery, offline HTTPS root caching, distribution-owned HTTP
 registration and project creation. Signing/notarisation, clean-Mac graphical
 acceptance and published-version interoperability remain separate release gates.
@@ -81,14 +85,13 @@ journey and its implementation dependencies before setting delivery slices.
 
 Application installation adds one-time compilation and bounded integrity I/O on
 invocation. The compiler and VM are unchanged; startup performance at large
-application sizes has not been accepted. Remaining batches cover additional root
-sources, pack, repair/rollback, uncertain-lease recovery,
+application sizes has not been accepted. Remaining batches cover repair/rollback, uncertain-lease recovery,
 offline HTTPS root caching, distribution-owned HTTP registration and
 project creation. See the acceptance record for concrete tests and limits.
 
 Website follow-up: after alpha.17 is released, the website maintainer must update
 installation, toolchain/package guidance and the HTTP playbook to use verified
-install and named-run commands. Cover supported archive sources, publisher-owned
+install and named-run commands. Cover archive, directory and Git sources, pack/file selection, publisher-owned
 manifests/locks, exact runtime requirements, discovery and lifecycle limits.
 Explain shared-manager migration and interruption recovery when alpha.17 ships;
 keep the permanent legacy lock barriers distinct from active-operation locks.

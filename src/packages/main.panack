@@ -1,5 +1,6 @@
 import project/src/packages/command_diagnostic::{validate_package_command}
 import project/src/packages/applications::{application_operation}
+import project/src/packages/application_sources::{application_source_operation}
 import project/src/packages/toolchain_versions::{compare_toolchain_versions, toolchain_discovery_command}
 import project/src/packages/diagnostic::{PackageProblem, package_problem, render_problem}
 import project/src/packages/git_acquisition::{publish_git}
@@ -155,6 +156,13 @@ main(): Void {
     match compare_toolchain_versions(arguments[1], arguments[2]) {
       Ok(order) => { print(order) },
       Error(message) => { host.exit(package_tool_error(package_problem("TOOLCHAIN_VERSION", message))) }
+    }
+    host.exit(0)
+  }
+  if arguments.len() > 0 && arguments[0].starts_with_at("app-source-", 0) {
+    match application_source_operation(arguments) {
+      Ok(done) => {},
+      Error(problem) => { host.exit(package_tool_error(problem)) }
     }
     host.exit(0)
   }

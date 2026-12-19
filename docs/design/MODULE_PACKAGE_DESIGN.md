@@ -198,7 +198,11 @@ object mapping one to 64 public tool names to source-relative `.panack` entries.
 They may omit `entry`; `run --project` still needs an explicit project entry.
 Names use `[a-z][a-z0-9-]*`, at most 64 characters, and cannot use reserved core
 or manager names. An optional `description` is a UTF-8 string of at most 1,024
-bytes without NUL. Packages with commands cannot be library dependencies. See
+bytes without NUL. Optional `files` is an array of at most 256 canonical
+project-relative paths for application assets and vendored local dependencies.
+Application publishing always selects the manifest, lock when present and source
+directory; `files` adds to that inventory. Whole-root, external and managed paths
+are refused. Packages with commands cannot be library dependencies. See
 the [application guide](../guides/APPLICATIONS.md) for publication and installation.
 `source` is relative to the manifest directory;
 entry and export paths are relative to source. Export keys are logical slash paths

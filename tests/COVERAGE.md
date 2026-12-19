@@ -1,5 +1,11 @@
 # Specification coverage
 
+Application publishing coverage adds six source/pack/Git integration groups,
+relocated installed publishing and directory installation, and manifest file-list
+validation. `application_sources.panack` is explicitly unmeasured in the bounded
+coverage corpus; these functional checks do not imply a line-coverage percentage.
+See [acceptance evidence](../docs/internals/APPLICATION_PUBLISHING.md).
+
 The report inventory explicitly accounts for the application metadata,
 application installation and toolchain version-ordering modules as unmeasured
 in the bounded source-execution corpus. Their package-tool and installed

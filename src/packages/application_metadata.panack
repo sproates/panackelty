@@ -60,3 +60,26 @@ pub pure application_description(root: ManifestJsonValue): Result[Str, PackageMa
   }
   Ok(text)
 }
+
+pub pure application_files(root: ManifestJsonValue): Result[[Str], PackageManifestError] {
+  field = match manifest_json_object_field(root, "files") {
+    None() => { return Ok([]) },
+    Some(value) => value
+  }
+  ManifestJsonArray(values) <- field.value {
+    if values.len() > 256 { return Error(PackageManifestError("files exceeds 256 paths", field.offset)) }
+    mut files: [Str] = []
+    for value in values {
+      ManifestJsonString(text) <- value {
+        match manifest_relative_path_error(text, false, false, field.offset) {
+          Some(problem) => { return Error(problem) },
+          None() => {}
+        }
+        if text == "." || text == "" { return Error(PackageManifestError("files must name explicit files or directories", field.offset)) }
+        files = files.append(text)
+      } or { return Error(PackageManifestError("files must contain path strings", field.offset)) }
+    }
+    return Ok(files)
+  }
+  Error(PackageManifestError("files must be an array", field.offset))
+}

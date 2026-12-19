@@ -2,7 +2,8 @@
 // execution, executable permissions, mutation locking and atomic registry rename.
 pub import project/src/packages/diagnostic::{PackageProblem}
 import project/src/packages/diagnostic::{package_problem, diagnostic_text, explain_problem}
-import project/src/packages/manifest::{PackageManifest, parse_package_manifest, manifest_https_archive_url}
+pub import project/src/packages/manifest::{PackageManifest}
+import project/src/packages/manifest::{ parse_package_manifest, manifest_https_archive_url}
 import project/src/packages/archive::{stage_archive}
 import project/src/packages/remote_archive::{stage_remote_archive}
 import project/src/packages/acquisition::{AcquisitionOptions, verify_cache_state, publish_archives}
@@ -30,7 +31,7 @@ pure application_path(value: Str): Result[Path, PackageProblem] {
   Ok(converted)
 }
 
-application_manifest(root: Str, inspect_requirement: Bool = false): Result[PackageManifest, PackageProblem] {
+pub application_manifest(root: Str, inspect_requirement: Bool = false): Result[PackageManifest, PackageProblem] {
   directory <- application_path(root)
   relative <- application_path("panack.json")
   read <- confined.read_beneath(directory, relative, 65536) or error {

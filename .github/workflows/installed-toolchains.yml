@@ -20,7 +20,8 @@ on:
       - 'scripts/management-protocol'
       - 'scripts/runtime-entry'
       - 'scripts/macos/**'
-      - 'src/packages/application_runner.c'
+      - 'src/packages/application*'
+      - 'src/packages/manifest.panack'
       - 'tests/application*.sh'
       - 'tests/manager_generation.sh'
       - 'tests/toolchains.sh'
@@ -62,6 +63,7 @@ jobs:
         run: |
           sh tests/application_lifecycle.sh
           sh tests/application_installed.sh
+          sh tests/application_publishing.sh
       - name: Check installers and project stdin
         run: |
           make installer-check

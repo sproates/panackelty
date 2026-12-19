@@ -27,3 +27,12 @@ mv "$work/app" "$work/author-moved"
 contains "$work/out" 'relocated application'
 "$installed" uninstall relocated-tool > "$work/out" 2> "$work/error"
 pass
+
+case_name=application-relocated-publishing-and-directory-install
+(cd "$work/author-moved"; "$installed" pack --output "$work/packed.tar.gz") > "$work/out" 2> "$work/error"
+"$installed" install --path "$work/author-moved" --offline > "$work/out" 2> "$work/error"
+"$installed" relocated-tool > "$work/out"; contains "$work/out" 'relocated application'
+"$installed" uninstall relocated-tool > "$work/out" 2> "$work/error"
+"$installed" install "$work/packed.tar.gz" --offline > "$work/out" 2> "$work/error"
+"$installed" relocated-tool > "$work/out"; contains "$work/out" 'relocated application'
+pass

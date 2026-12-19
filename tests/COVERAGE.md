@@ -3,8 +3,10 @@
 Nightly harness controls cover the exact comparison-source allowlist, excluded
 unlisted/cache/symlink cases, required native tools inside the isolated PATH and
 failure-phase/output/status reporting for catalogue and lifetime fixtures. These
-checks do not establish the cause of the unresolved full-Linux lifetime failure;
-hosted acceptance remains pending.
+checks include a clean temporary checkout. Project launcher controls reproduce
+and prevent lost background-child stdin under `dash`, covering file/pipe bytes,
+EOF, closed input, cache dispatch and child failures. Hosted acceptance remains
+pending.
 
 The [crawl lifetime gate](crawl_lifetime.sh) runs eight 32-page concurrent crawls,
 deterministic handler/sink/finalisation/request-limit outcomes and a fresh recovery

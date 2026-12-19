@@ -186,8 +186,9 @@ records recurring macOS launch failures and a separate transient download failur
 a reproduced curl error-classification fix and failure diagnostics. The launch
 cause remains open pending evidence of the failed syscall.
 The 19 December failures add two confirmed test-integration defects: comparison
-source policy and missing isolated fixture tools. Their corrections are prepared;
-the separate full-Linux crawl failure still needs hosted diagnostic evidence.
+source policy and missing isolated fixture tools. A Linux reproduction also
+identified lost stdin in background project-launcher children under `dash`.
+Corrections and cross-shell regressions are prepared; hosted acceptance is pending.
 
 The owner [accepted native-owned cooperative concurrency](docs/NEXT_RELEASE_STATUS.md#current-concurrency-decision-record)
 on 14 December 2026. All five areas are complete on the original weights.

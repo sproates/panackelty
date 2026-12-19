@@ -2,8 +2,9 @@
 
 **Nightly regressions, 19 December:** the compiler lanes reject approved optional
 comparison scripts, and isolated runtime lanes lack required native fixture tools.
-Focused corrections and failure diagnostics are prepared; the separate full-Linux
-crawl failure remains unconfirmed after a successful local lifetime reproduction.
+Focused corrections and failure diagnostics are prepared. A Linux reproduction
+also identified lost project stdin in the launcher's background `dash` children;
+the launcher now preserves input explicitly, with cross-shell regression tests.
 See the [investigation](roadmap/records/nightly-launch-resilience.md). Integration
 and hosted confirmation are pending; do not describe the nightly as repaired yet.
 

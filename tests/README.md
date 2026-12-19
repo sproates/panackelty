@@ -6,6 +6,10 @@ The isolated native environment includes `curl`, `ps` and `pgrep` for crawl
 acceptance. `crawl_harness_diagnostics.sh` checks failure evidence and exit status
 without compiling a fixture. Catalogue/lifetime failures print bounded captured
 output, and nested crawl suites have separate validation-profile labels.
+`project_stdin.sh` checks the actual launcher with a controlled VM under each
+available shell, including `dash`: file/pipe input, EOF, closed stdin, cache
+dispatch and child failure statuses. Both harness regressions own their temporary
+directories and work before a compiler build.
 
 `string_updates` and `string_updates_async` cover expression interpolation,
 multiline whitespace and local updates in source and saved bytecode. Checker

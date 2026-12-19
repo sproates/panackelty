@@ -27,22 +27,43 @@ Worker/crawl acceptance checks prerequisites before compiling fixtures.
 The separate full-Linux runtime lane passed catalogue acceptance, then failed
 inside the aggregate worker/crawl phase without an assertion diagnostic. A local
 source/saved lifetime reproduction passed, including exact request counts and
-both wrong-record controls. Its hosted cause remains **unconfirmed**. No timeout,
-retry or expected-result assertion has been relaxed to make it pass.
+both wrong-record controls. A subsequent Linux container reproduction failed at
+the first source checkpoint with `checkpoint acknowledgement missing`. The
+launcher backgrounds the project compiler using `<&0`; `dash` replaces stdin
+with `/dev/null` before that self-duplication, whereas Bash preserves the input.
+A minimal shell reproduction confirms the difference. The launcher now saves
+stdin on a separate descriptor before starting either child, restores it as
+child stdin and closes the extra descriptor. Closed stdin stays closed.
+No timeout, retry or expected-result assertion has been relaxed to make it pass.
 
 Catalogue and lifetime exit traps now report phase, mode, original exit status
 and bounded captured output. Nested crawl scripts also receive distinct profile
 labels, so the next failure will not appear only as `functional/worker-dispatch`.
 Injected fixture failures verify evidence reporting and exit-status preservation.
+The first hosted candidate also exposed a clean-checkout assumption in the new
+diagnostic regression: it required an existing build directory. That test now
+creates its own isolated temporary checkout and build directory.
 
 The source-policy and isolated dispatch regressions pass locally, as does the
 full policy target. Documentation/link checks cover the records. Hosted
-confirmation is pending; this correction does not claim that the entire nightly
-is repaired. Re-run the affected hosted lanes after integration and use their
-new diagnostics to resolve the remaining full-Linux failure.
+confirmation is pending. `tests/project_stdin.sh` exercises the actual launcher
+with a controlled VM under available `sh`, Bash and `dash` shells: file/pipe
+bytes, EOF, closed input, cached/uncached dispatch and preparation/compiler
+failure status. It passes on macOS and Linux. The owner authorised hosted
+validation and merge after the checks pass; candidate run
+[50492366273](https://github.com/sproates/panackelty/actions/runs/50492366273)
+tests immutable source `948c7570cebd76e73d89bde9d5709e9f7277bdc4`, before the
+stdin and clean-checkout corrections. Its successful lanes are not acceptance
+of those later changes.
 
-Website impact: none. This changes repository validation and its evidence, not
-released language, package or installation behaviour.
+The corrected launcher passes the complete lifetime fixture in a local Linux
+container, source and saved v10, including both deliberate wrong-record controls.
+The uncorrected launcher failed at the initial source checkpoint in the same
+container image. This establishes a before/after reproduction of the Linux stdin
+defect; the hosted matrix must still confirm its own result.
+
+Website impact: no new documentation or publication is needed. The launcher
+correction restores the existing stdin contract; commands and APIs are unchanged.
 
 ## Earlier investigation
 

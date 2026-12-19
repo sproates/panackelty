@@ -1037,11 +1037,12 @@ usability is independently tracked as RM#163 below.
 
 <a id="rm-163"></a>
 
-**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In design for alpha.17, 18 December.
-Simplify installation, project creation and running third-party programs while
-preserving dependency locks and reproducibility. The clean-install HTTP status
-service walkthrough is the end-to-end acceptance case. Implementation has not
-started; the record now links the concrete command and acceptance design.
+**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In design for alpha.17, revised 19 December.
+Establish one `panack` command on PATH and install/launch independently authored
+applications through it. The bundled HTTP server uses the same application model.
+Include matching runtimes, predictable update/removal and supporting author tools.
+The revised design replaces the project-setup-only proposal; implementation has
+not started.
 
 ## Completed programme: engineering assurance
 

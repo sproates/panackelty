@@ -44,7 +44,7 @@ below. It is a release-scope decision, not permission to publish the release.
 | HTML parser and crawler | The first version is functionally accepted with its known performance limitation; release packaging, installed consumers and documentation remain delivery work |
 | Useful programs | Retain GI#166 typed HTTP exchanges, GI#167 file discovery, GI#168 subprocess examples and GI#169 tiny build tool as concrete demonstrations; check their individual acceptance, reuse completed examples and fill actual gaps |
 | Guides | GI#138/GI#310: explain the new features through complete useful programs, including their errors and cleanup; prepare matching website documentation |
-| Install, create and run | RM#163: design and implement the complete installed-user journey, portable bundled dependencies, reproducible preparation and actionable failures |
+| Install, create and run | RM#163: one `panack` command on PATH, independently distributed applications, install/named invocation/update/removal, matching runtimes, and supporting author workflows |
 | Delivery engineering | Keep completed engineering improvements credited; include concrete fixes necessary to deliver the scope above |
 
 Ergonomics, the accepted concurrency scope, and first-version parser/crawler
@@ -60,6 +60,13 @@ is started here. Further guard families and unselected future ergonomics retain
 their existing alpha.20 allocation. Completed native-interface contracts and
 engineering assurance remain credited, not deferred or undone. No other previously
 agreed alpha.18/alpha.19 work is silently removed.
+
+Owner correction, 19 December: RM#163 centres on application distribution and
+invocation, not requiring users to initialise projects. The installer handles
+PATH integration once; both bundled and third-party tools launch through `panack`.
+Fresh independent review of the revised design is complete and findings are
+addressed; implementation and installed acceptance remain ahead. The earlier
+project-only approval was not treated as approval of this corrected model.
 
 The immediate next work is RM#163 design, followed by its agreed implementation,
 remaining demonstration/guide gaps, and release acceptance. Already prepared

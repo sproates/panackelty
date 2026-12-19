@@ -1,470 +1,504 @@
-# Install, create and run
+# Install Panackelty, install tools, run tools
 
 Design for [RM#163: Install and run usability](../roadmap/records/install-and-run-usability.md),
-18 December 2026. Proposed command and package behaviour for alpha.17; this
-document is not a claim that the new commands are implemented. The owner selected
-the journey and requested this design and independent review before implementation.
+revised 19 December 2026 following the owner's correction. These are proposed
+commands and contracts, not implemented features. This revision supersedes the
+18 December design's emphasis on project creation and manually acquired projects.
 
-## Outcome
+## The experience we are designing
 
-Someone can install Panackelty, create a useful HTTP service, and run a crawler
-obtained from another author without building the compiler, locating its internal
-directories, copying library packages or writing setup files by hand. The same
-project and lock work after moving the installation or project to another supported
-machine with the matching release.
+**Put one command on PATH: `panack`. Install and launch applications through it.**
 
-Keep the existing compiler, package manager and dependency verification. The work
-is a usable front door to those capabilities, plus portable access to bundled
-packages. It does not add a registry, language syntax, a general worker constructor,
-multicore scheduling, a sandbox, Homebrew or another execution engine.
+Someone serving a folder should not navigate a release archive, locate an example's
+manifest, copy dependencies or initialise a project. Someone distributing their
+own Panackelty program must be able to give equally simple instructions without
+having their code bundled into Panackelty itself.
 
-## What exists
+Proposed everyday use:
 
-Source inspected at core `5d82962adc148881367fad5a4d02b1a160eef418`:
+```sh
+panack http-server --root .
+panack install https://tools.example.org/catalogue-crawler-1.2.0.tar.gz
+panack catalogue-crawler --jsonl https://shop.example/catalogue
+```
 
-| Existing capability | Evidence and remaining gap |
+The addresses above illustrate an independent publisher; they are not existing
+releases. The HTTP server comes preinstalled. An unrelated author's crawler is
+installed by the second command. Neither requires another executable on PATH.
+The current working directory remains the user's working directory, so `.` refers
+to their files, not the tool's installation. Every argument after the tool name
+belongs to that tool, including `--help`, `--offline` and `--version`.
+
+Separate the two audiences:
+
+- **Tool users:** install Panackelty, install a tool, invoke its name. They never
+  author a manifest, edit dependency paths or create an application lock.
+- **Tool authors:** create a project, declare commands and dependencies, develop
+  it, and publish a complete package or repository. Project tooling supports this
+  workflow; it is not a prerequisite for using someone else's program.
+
+The first-party HTTP tool exercises the same application metadata, installation
+record and dispatch protocol as independent tools. Preinstallation is a delivery
+choice, not a special route unavailable to other authors.
+
+## Existing foundations and actual gaps
+
+Inspected at core `5d82962adc148881367fad5a4d02b1a160eef418`:
+
+| Already present | Remaining work |
 | --- | --- |
-| Verified, per-user installer with rollback versions | `scripts/install.sh`; activation, checksum verification, ownership refusals and explicit PATH guidance already exist |
-| Relocatable launcher and installed package tool | `bin/panack`, `Makefile`; launcher already discovers its own distribution |
-| Local, archive and HTTPS Git dependencies | `src/packages/`; lock/update/restore, integrity checks and bounded acquisition already exist |
-| Strict preparation before compilation | `src/packages/main.panack`; ordinary project execution currently verifies existing state and never restores it |
-| Exact toolchain requirement | `src/packages/manifest.panack`; manifests must match the invoked toolchain version |
-| Complete example programs | HTTP State service and HTML catalogue crawler; manifests currently name checkout-relative package directories |
-| Installed HTML and HTTP packages | `Makefile`; crawler source exists but the native install target does not include it |
+| `scripts/install.sh`: verified per-user install, owned command link, retained versions and staged activation | Make PATH integration part of installation; currently it prints instructions and leaves shell setup to the user |
+| `bin/panack`: distribution discovery, compiler/package-tool dispatch and process handling | Named installed-tool dispatch and application management |
+| `src/packages/`: local, archive and HTTPS Git acquisition, locks, restore and diagnostics | Root application acquisition, command metadata, packaging and user-level tool storage |
+| `Makefile`: installed HTTP/static HTTP/HTML libraries, HTTP executable and examples | Preinstalled application records; installed crawl library; portable bundle identities |
+| HTTP State and catalogue crawler applications | Author-ready distributable examples without compiler-checkout-relative paths |
 
-No project initialisation or dependency-add command is currently provided. This
-design deliberately changes the default project-run preparation policy; it does
-not present automatic acquisition as existing behaviour.
+Keep existing archive limits, verified transport, dependency integrity, compiler
+containment and runtime verification. This is not a registry, sandbox, language
+change, general task scheduler, Homebrew project or package-manager rewrite.
+Existing capabilities are reused, but the missing application layer is real work.
 
-## The user journey
+## 1. Install Panackelty and establish PATH once
 
-### Install once
+Keep the inspected-installer and manual-archive options. The managed installer is
+the recommended route for the normal journey. Release promotion selects alpha.17;
+this design neither installs an unpublished build nor changes the live installer.
 
-Keep the existing inspected-installer and manual-archive routes. At release,
-the installation guide leads with the existing per-user installer, explicitly
-selecting `0.1.0-alpha.17`. Its default is advanced only by release promotion.
-The guide keeps the download-and-review alternative and actual platform/runtime
-requirements. No new download service or automatic toolchain switching is needed.
+The default command directory remains `~/.local/bin`. The only new PATH-facing
+entry is `panack`. If fresh login and interactive shells both resolve this
+installation's `panack`, no shell-file edits are needed. The invoking session's
+PATH alone does not establish persistent setup. Do not choose arbitrary writable PATH directories or replace an unrelated
+`panack`. An explicit `--bin-dir PATH` can select a user-controlled location.
 
-The installer finishes with the exact executable path, the active version and
-one next command. If PATH needs attention, it prints the command for the current
-shell and explains how to make that choice persistent; it does not edit shell
-startup files silently. An unrelated installation remains a refusal, not a target
-for takeover. The existing archive/checksum, staged activation and rollback rules
-remain. A fresh terminal must be able to run `panack --version` after following
-those instructions.
+If command discovery needs configuration, interactive installation offers to
+configure the detected supported shell, showing the exact files and change. Use
+an explicit yes/no choice, with no silent edit. Read consent from the terminal,
+not the installer script's stdin. Noninteractive installation uses `--configure-path`
+or `--no-configure-path`; when neither is supplied and setup is needed, stop before
+activation with an actionable choice rather than claiming installation is complete.
+Choosing no configuration is a supported manual route, but not acceptance of the
+friction-free managed journey.
 
-### Create and run a service
+Support the existing native platforms and their Bash/zsh workflows. For zsh,
+respect the selected `ZDOTDIR` (or home) and cover interactive and login startup.
+For Bash, cover `.bashrc` and the login file Bash actually selects (`.bash_profile`,
+`.bash_login`, `.profile`, in that order); if none exists, create `.bash_profile`.
+Insert small marked blocks that add the chosen absolute directory only when
+absent. Preserve all other content and permissions; refuse unsafe/unowned targets
+or unsupported shell arrangements with precise guidance. Record exactly which
+blocks were inserted. Repeat installation must not duplicate blocks or PATH entries.
+Acceptance includes a custom ZDOTDIR, existing login-to-rc sourcing and spaces in
+paths. Implementation must properly quote shell text, not interpolate it as code.
 
-Proposed commands, after installation:
+The installer verifies command lookup in fresh supported shells without executing
+project code. It cannot change the environment of its invoking shell. If needed,
+the final instruction is to open a new terminal, with an optional one-line current
+session adjustment. The normal instructions must not require users to locate
+internal directories, create symlinks or edit startup files themselves.
 
-```sh
-panack init status-service --example http-status
-cd status-service
-panack run -- 8082
-```
+Uninstall removes only its owned command link and unchanged marked shell blocks.
+Modified blocks are left in place with an explanation. Existing manual installs
+are not silently adopted. Keep the current archive verification, staged activation
+and rollback safeguards. No administrator access is introduced. Shell integration
+is part of the tested installer, not merely a paragraph at the end of a guide.
 
-The first command copies the complete, maintained HTTP State service into a new
-directory with a portable manifest, a lock and a short README. It includes decimal
-uptime and the shared request count. The first run needs no dependency download.
-The HTTP guide explains the source and tests responses, request counting and error
-handling. Port 8082 is an application argument, not a Panack option.
+## 2. Install and manage independent applications
 
-For a project without a starting example:
-
-```sh
-panack init my-tool
-cd my-tool
-panack run
-panack deps add http
-```
-
-The initial program prints `Hello, world.`. Adding HTTP makes its exports available
-to source imports; it does not edit application code or replace the starter.
-
-### Run a crawler
-
-The second maintained example makes the installed journey reproducible:
-
-```sh
-panack init catalogue-crawler --example catalogue-crawler
-cd catalogue-crawler
-```
-
-This curated copy includes a small `fixture/` project containing the existing
-catalogue/product HTTP responses, a bundled HTTP dependency and its own lock.
-It is a maintained companion to this example, not the compiler's full test suite
-or another template system. Initialisation prepares both project locks offline.
-From the crawler directory, start it in a second terminal:
-
-```sh
-panack run --project fixture/panack.json -- 8080
-```
-
-In the first terminal:
-
-```sh
-panack run -- --jsonl http://127.0.0.1:8080/catalogue
-```
-
-The example does not start a hidden server. Acceptance checks the same known
-records as the current crawler application. The standalone consumer archive also
-includes this fixture, so the acquisition walkthrough requires no compiler checkout
-or manually located installed HTTP executable. Real-site use remains subject to
-the documented selectors, scope, robots and pacing policies.
-
-For someone else's program, the author supplies a normal project directory or
-archive containing source, `panack.json`, preferably `panack.lock.json`, and usage
-instructions. The reader downloads from the author's stated location, verifies
-the supplied digest where available, inspects the project, unpacks into a fresh
-directory and enters the directory containing `panack.json`. Then:
-
-```sh
-panack run -- --jsonl http://127.0.0.1:8080/catalogue
-```
-
-This command prepares declared dependencies and runs the program. The guide must
-show a concrete downloadable example and its exact extraction commands at release;
-acceptance uses a separately staged consumer archive, not a compiler checkout or
-`init` output alone. The archive contains only the consumer project and any
-explicitly vendored local dependencies. Publishing a new general package registry
-or accepting `panack run URL` is outside this design.
-
-## Command contract
-
-| Command | Behaviour |
+| Proposed command | Contract |
 | --- | --- |
-| `panack init DIRECTORY` | Create a dependency-free application in a new or empty directory |
-| `panack init DIRECTORY --example http-status` | Copy the maintained HTTP service and prepare its bundled dependencies offline |
-| `panack init DIRECTORY --example catalogue-crawler` | Copy the maintained crawler and prepare HTTP, HTML and crawl offline |
-| `panack init --help` | List these two examples and the default starter without touching a project |
-| `panack deps add http` | Add the bundled HTTP package under alias `http` and write a consistent manifest/lock |
-| `panack deps add ALIAS --bundled NAME` | Explicit alias for a named bundled package |
-| `panack deps add ALIAS --path PATH` | Add a live local directory dependency |
-| `panack deps add ALIAS --archive LOCATION` | Add a local tar.gz or HTTPS archive using existing acquisition rules |
-| `panack deps add ALIAS --git URL [--ref REF] [--subdir PATH]` | Add an HTTPS Git dependency using existing full-commit locking |
-| `panack run` | Select `./panack.json`, prepare dependencies, compile and execute its entry point |
-| `panack run --locked` | Require an existing matching lock; restore only the versions and bytes it records |
-| `panack run --offline` | Forbid dependency-acquisition network access; permit verified local preparation |
-| `panack run --frozen` | Require matching prepared state; no lock creation, restoration or dependency network access |
-| `panack run --project PATH` | Select an explicit manifest; otherwise use the same project-run preparation policy |
-| `panack check --project PATH`, `panack compile --project PATH` | Retain existing verify-only preparation; explicit dependency commands remain available |
+| `panack install ARCHIVE [--sha256 DIGEST] [--offline]` | Verify a local `.tar.gz` or HTTPS archive, prepare its pinned graph/runtime, compile its commands and activate the installation |
+| `panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]` | Obtain a repository application through existing Git acquisition; record the resolved full commit |
+| `panack install --path DIRECTORY [--offline]` | Install a snapshot using the same inventory and validation as `pack`, not a live path alias |
+| `panack list` | List installed applications, command names, versions and bundled/user ownership |
+| `panack info NAME` | Show the owning application, source, exact pins and required runtime for a command |
+| `panack update NAME [--source ARCHIVE] [--ref REF] [--sha256 DIGEST] [--offline]` | Install an updated revision from its recorded source or replacement archive; never update during invocation |
+| `panack repair NAME [--offline]` | Recreate missing/altered managed artifacts using exact recorded root, dependency and runtime pins; never resolve newer sources |
+| `panack rollback NAME` | Reactivate the most recent retained, verified previous application revision and its complete command/runtime set; fail on conflicts or unavailable contents |
+| `panack cleanup` | Explicitly reclaim unreferenced inactive retained versions and owned staging under the maintenance rules below |
+| `panack uninstall NAME` | Remove the user-installed application owning NAME and all its registered commands |
+| `panack NAME [ARGUMENTS...]` | Invoke an installed command with the application's pinned environment |
 
-`deps add`, `deps lock`, `deps restore` and `deps update` gain the same default
-`./panack.json` selection when `--project` is omitted. Existing explicit forms
-remain supported. No command searches parent directories for a project. `init .`
-is allowed only when the current directory is empty. Existing source-file and
-saved-bytecode execution remain available and do not prepare an unrelated project.
+There is no bare-name registry resolution. Archive URLs use the existing HTTPS
+archive constraints; Git acquisition uses existing credential-free HTTPS rules
+and requires Git only for cold acquisition. For immutable/versioned archive URLs,
+updating to a different URL uses `panack update NAME --source HTTPS_ARCHIVE`.
+Do not claim that rereading an immutable URL discovers the publisher's latest version.
+Git updates resolve the recorded selector, or an explicitly supplied new ref.
+Local archive updates reread the recorded file; local-directory updates take a
+fresh snapshot through the pack inventory. These locations are needed for explicit
+updates only; invocation uses the installed snapshot even if the original moves.
+`--source` accepts a replacement local/HTTPS archive, not an implicit change to
+another source kind.
+A supplied archive digest must match; without one, the downloaded root digest is
+recorded as the first-install pin, not misrepresented as independent authentication.
 
-Bare names in `deps add` mean bundled packages only, never registry lookup. The
-first public bundle names are `http`, `html` and `crawl`; the static HTTP tool's
-private support package is not implicitly exposed. Unknown names list the supported
-choices and explicit source forms. Standard-library imports need no dependency.
+Updates must retain the installed manifest package identity. Command additions
+and removals are allowed as one replacement set, checked for collisions before
+activation and reported afterwards. The old source/digest remains history, not
+an expected digest for new bytes: `--sha256` constrains the new archive, otherwise
+the explicit update records its newly selected digest. Change source and pins
+only on successful activation. Repair and rollback never select new bytes.
+Offline Git update keeps the recorded full commit unless `--ref` supplies another
+full commit already in verified cache; it never resolves a branch/tag from stale
+cache. Source-inappropriate options are usage errors before acquisition.
 
-Filesystem arguments to `deps add --path` and local `--archive` are resolved
-against the caller's working directory, including when `--project` selects a
-manifest elsewhere. Accept absolute filesystem arguments too. Before writing,
-convert the selected location to a normalised, `/`-separated path relative to the
-declaring manifest's directory. Never store the caller's absolute home or checkout
-path. For example, from `/work`, adding `--path libraries/util` to
-`--project apps/report/panack.json` stores `../../libraries/util`; the absolute
-argument `/work/libraries/util` selects the same location and stored declaration.
-Normalise lexical `.`/`..` components; retain existing identity, symlink and
-containment validation during acquisition. Panack does not expand variables or
-`~` itself. HTTPS locations and Git subdirectories keep their existing URL and
-repository-relative rules.
+The publisher includes `panack.json`, source and an author-generated lock whenever
+there are dependencies. Consumers do not create missing metadata or repair a
+broken package. An incomplete package fails with a publisher-oriented diagnosis.
+Installation checks all dependency pins and preserves the supplied lock exactly.
+Root source provenance is recorded separately: URL/commit, package identity,
+version, root digest, selected runtime and command mappings. A Git application's
+root lock controls its graph, as for existing projects. A package's manifest and
+lock may not depend on directories outside the delivered archive/repository.
 
-Paths outside the project are allowed where existing local-dependency rules allow
-them. Relative spelling does not make an external directory self-contained:
-moving the application alone may break that dependency. The command/guide explains
-this for an external local source. Distributing such a project requires preserving
-the declared relative layout or deliberately replacing the dependency source.
-Acceptance moves the whole application/local-dependency layout, and separately
-checks the clear failure when only the application is moved. Bundled dependencies
-have no such directory-layout requirement.
+Installation may use the network and writes only managed storage. It does not run
+application code, project install hooks or arbitrary build scripts. Compilation
+uses the matching trusted Panackelty toolchain and retains its bounds/checks.
+Downloading an application does not make its later execution trusted or sandboxed.
+Progress/errors go to stderr; commands retain their own stdin/stdout and exit status.
+No confirmation question consumes application stdin. Show the installed command
+names and a concrete next invocation when installation succeeds.
 
-Initial package names use `app.` plus the directory basename with hyphens converted
-to underscores, validated against the existing package-name grammar. Invalid names
-require `--name PACKAGE`; nothing else is silently stripped or guessed. The initial
-version is `0.1.0`, source directory `src`, entry `main.panack`, exports empty and
-toolchain the exact invoked release. No VCS initialisation or editor launch occurs.
-Generate `.gitignore` for `.panack_modules/` and explain that the manifest and lock
-belong in version control. Refuse nonempty directories rather than overwriting files.
+## 3. Authoring and publishing a tool
 
-The two examples are checked copies of existing applications and companions,
-versioned with the release. No user template execution or template/plugin system
-is introduced. `init` finishes only after its generated project has passed package
-preparation; an interrupted creation leaves either no new directory or a clearly
-incomplete, non-overwritten directory with recovery guidance.
+The author can use `panack init DIRECTORY`, `panack deps add ...`, ordinary project
+execution and explicit lock/update commands. Initialisation creates a small working
+application, not a compulsory template for all tools. Default package names use
+`app.` plus a validated directory-derived identifier; offer `--name PACKAGE` for
+other names. Refuse nonempty destinations. No Git init or editor launch is implicit.
 
-### Arguments and streams
-
-Project-run options appear before `--project PATH`, or before `--` when using the
-current directory. In explicit-project and file modes, arguments after the target
-continue to belong to the application, preserving the existing forwarding rule.
-One immediate `--` separator after the selected target is removed. In current
-directory mode, application arguments require `--`; unknown pre-separator options
-fail rather than accidentally becoming a source path. Thus:
-
-```sh
-panack run --offline --locked --project app/panack.json -- --offline
-```
-
-The first `--offline` controls dependency preparation; the last is passed to the
-application. `--locked` and `--offline` compose. `--frozen` implies both plus
-verify-only materialisation; redundant combinations are accepted. These preparation
-flags are rejected for direct source/bytecode targets rather than implying that
-they restrict the running application's network or filesystem effects.
-
-Progress and preparation diagnostics go to stderr, leaving stdout and stdin for
-the application. Warm successful runs are quiet. Cold runs briefly report lock
-creation or restoration and identify the dependency source using the existing
-terminal-safe diagnostic rules. No confirmation prompt consumes program input.
-Help explains that running an acquired project executes its code with the existing
-runtime's authority; dependency checks do not make it sandboxed or trusted.
-Preparation never invokes project code, install scripts or lifecycle hooks.
-After execution begins, propagate the program's exit status and signals as today.
-
-## Dependency and lock behaviour
-
-| Project state | Default `run` | `--locked` | `--offline` | `--frozen` |
-| --- | --- | --- | --- | --- |
-| No dependencies | Run; no new lock required | Require a lock, even for an empty graph | Run | Require lock and prepared state |
-| Dependencies, no lock | Resolve declared sources, create lock, materialise, then run | Fail before acquisition | Create lock only if all resolution/materialisation can finish locally | Fail |
-| Matching lock, verified materialisation | Run without dependency network access or lock writes | Same | Same | Same |
-| Matching lock, missing materialisation | Restore pinned state, then run | Same | Restore from available verified caches/local sources or fail | Fail with restore guidance |
-| Interrupted publication record, or present packages with absent/stale cache state | Stop; require explicit `deps restore` recovery | Same | Same; recovery must use `deps restore --offline` to remain offline | Same |
-| Corrupt materialisation | Fail with an explicit `deps restore` remedy; do not hide corruption by automatically replacing it | Same | Same | Same |
-| Changed manifest, broken lock, digest mismatch or changed bundled contents | Fail without changing the lock or executing the application | Same | Same | Same |
-| Wrong toolchain version | Fail before acquisition; name the required version | Same | Same | Same |
-
-The no-dependency locked case is attainable with existing `deps lock`, which
-records an empty graph. `init` may leave the default dependency-free starter
-unlocked; example projects with dependencies always have a lock.
-
-Missing is distinct from corrupt or interrupted publication. Automatic restoration
-applies to an absent whole cache or missing entries under matching cache state,
-only when no interrupted operation is recorded and every present entry verifies.
-Present package directories with absent/stale state require explicit restore;
-their presence alone does not prove a completed publication. If a present entry fails verification, stop and retain the
-diagnostic. Explicit `deps restore` may replace corrupt materialisation using
-the locked source and digest, never accept changed content. `deps update` remains
-the deliberate way to change selected dependency identities. A moved Git branch
-or replaced remote archive never changes an existing lock during `run`.
-
-Without a lock, offline resolution is limited to bundled/local directories and
-local archives. Remote archives and Git selectors require initial online locking,
-even if some unrelated cached snapshot exists; do not guess a version from cache.
-With a lock, remote dependencies may be restored offline from its verified source
-cache. There is no automatic toolchain download or version fallback.
-
-`deps add` resolves a candidate manifest/graph and pins the newly selected source.
-Existing locked dependencies stay pinned. An existing alias is a refusal unless
-its declaration is exactly the same, in which case verify and report no change.
-A conflicting transitive dependency fails with context; do not silently update
-unselected dependencies to make addition succeed. An already inconsistent
-manifest/lock must be reconciled explicitly before `add`. A project with no lock
-may lock its existing declarations and the addition together, reporting that fact.
-
-### Bundled dependencies are portable identities
-
-Proposed manifest form (an additive source kind in the existing schema):
+Proposed additive manifest metadata, with paths relative to the existing `source`:
 
 ```json
-"dependencies": {
-  "http": {"bundled": "http"},
-  "html": {"bundled": "html"},
-  "crawl": {"bundled": "crawl"}
+"commands": {
+  "catalogue-crawler": "main.panack"
 }
 ```
 
-The launcher supplies its own bundle root to the package tool, just as it supplies
-its version and stdlib root today. Manifest input cannot set that root. The package
-tool resolves the named entry from a versioned distribution catalogue, validates
-its package identity and canonical source-tree digest, and produces the existing
-resolved-project descriptor. The compiler receives ordinary validated package
-roots, not a second dependency resolver. Unknown source kinds remain errors in
-older tools; no compatibility wrapper or bytecode-version change is required.
+An optional top-level `description` supplies plain UTF-8 application help text,
+limited to 1,024 bytes. Reject NUL, render other control characters safely, and
+fall back to package identity when absent. It is shared by the application's
+commands and is never interpreted as markup or executable text.
 
-A bundled lock source records kind `bundled`, the catalogue name, exact toolchain
-release, package identity/version, manifest digest and canonical tree digest. It
-contains no installation path or platform-specific archive digest. The same source
-package must hash identically in both supported native distributions. Relocation
-changes resolution paths, not the lock. Installed bundle packages are read-only
-inputs; project commands never modify them or copy them into each project.
+A command names a source entry file with the ordinary application entry contract,
+not a shell fragment or function expression. Validate containment, regular-file
+identity and the selected entry through the existing compiler descriptor. Multiple
+commands are permitted; they form one installed application and are updated or
+removed together. Libraries need not declare commands. Existing root `entry`
+continues to control project `panack run`; installation requires explicit commands.
 
-Bundle verification is content verification, not independent publisher
-authentication. The existing release checksum/trust model still applies. An
-altered installation fails even if its path and printed version are unchanged.
-Catalogue generation and release acceptance verify actual package bytes; catalogue
-digests cannot replace recomputing or safely verifying the relevant contents.
-Internal caches must not turn verification into an unchecked version-string test.
+`panack pack --output catalogue-crawler-1.2.0.tar.gz` validates the application,
+its commands and locked graph and produces a distributable source archive plus
+its checksum. `panack pack --list` shows the exact proposed file inventory without
+writing an archive. The author can test the actual deliverable with
+`panack install ./catalogue-crawler-1.2.0.tar.gz`, then upload it to their release hosting,
+or publish a complete repository consumed by the Git install form. No Panackelty
+installer change, central registry, global command wrapper or approval from the
+language author is needed to distribute a tool.
 
-Ship `crawl` alongside HTTP and HTML in alpha.17. Convert the crawler's bundled
-HTTP dependency to the same portable identity so a direct HTTP import and its
-transitive import resolve to one package. Preserve graph conflict rules: another
-physical package claiming the same identity is not silently substituted. Existing
-explicit local dependencies remain live and retain their current semantics.
+Packing is verify-only: it does not update the author's lock or acquire missing
+dependencies. Give explicit lock/restore guidance when preparation is needed.
+The package inventory includes the manifest, lock and source directory. Additional
+runtime assets are explicitly declared with an additive `files` array of
+project-relative files/directories. Paths are confined to the package and must
+satisfy existing archive/symlink/collision rules; exclude managed caches, operation
+records and the output archive being generated. Do not recursively package an entire working directory
+by default. Local dependencies must be inside the delivered tree, explicitly
+included and valid under existing graph rules; otherwise packaging rejects them
+and explains how the author can vendor them or select a portable source. The
+consumer never rewrites those declarations. Document that the author is responsible
+for reviewing the inventory before publishing, including files under source.
 
-The catalogue and curated example copies are generated from checked-in package
-and example sources. Development builds supply the same catalogue contract from
-their checkout, with regeneration dependencies on relevant source/manifests.
-Stale catalogue hashes fail with regeneration guidance; this does not install a
-development build as the stable toolchain. Exact toolchain matching stays in place;
-upgrading the installed toolchain alone does not rewrite projects or their locks.
+Application assets need a supported, cwd-independent location. Add a launcher-set
+`PANACKELTY_APPLICATION_ROOT` environment value for installed applications, exposed
+through the existing environment stdlib. It identifies the retained application
+snapshot, is not user configuration, and is not a writable working directory.
+Authors resolve declared assets there; users' relative arguments still resolve
+against their actual cwd. The dispatcher overrides inherited values for installed
+tools; project-run sets it to the selected project root so the same source works
+in development. No new language syntax or implicit `chdir` is introduced.
 
-### Writes and interruption
+## 4. Dispatch, collisions and invocation
 
-Use the existing confined filesystem and staging primitives. Serialize package
-mutations within one project; warm verification must not observe an in-progress
-manifest/lock update. Recheck input identities/digests before publishing results.
-Do not claim that two filesystem renames form a single atomic operation.
+Only `panack` is placed on PATH. A per-user managed registry maps command names
+to immutable installation records and prepared command artifacts. Do not search
+the current directory, PATH or remote sources for an unknown command. List close
+installed names and show install/help guidance without executing a guess.
 
-Preparation currently checks `.panack_modules/.state/lock.json` against the exact
-serialised dependency lock (`src/packages/acquisition.panack`). Treat that state
-file and affected package publications as part of the operation, not just the
-manifest/lock pair. State is required for archive/Git materialisation. Bundle-only
-and live-local graphs need no materialisation state; update the existing
-tree-digest-based predicate to distinguish the new bundled source kind. When state
-is required, it represents the complete lock including any bundled edges.
+Command names follow `[a-z][a-z0-9-]*`. Reject every existing core command and alias
+(including check, compile, run, deps, explain, disasm, coverage-run and
+coverage-session) and the new management names install, update, repair, rollback,
+cleanup, uninstall, list, info, init and pack. Keep one authoritative reserved-name inventory shared by help,
+validation and dispatch. Existing explicit source/bytecode invocation remains
+supported; filenames are not interpreted as installed command names.
 
-For `deps add`, stage the proposed manifest, lock and verified materialisation
-before changing authoritative project files. Keep a bounded operation record with
-old/new manifest and lock digests, validated backups, old/new state-file bytes or
-absence, and identities/digests of affected cache entries. Publish individual
-package entries atomically, then the exact state file only after the selected
-graph verifies. Keep the operation record until the manifest/lock pair, every
-required package and the state file agree. Readers never execute through a live
-or interrupted operation, even if the manifest and lock already match each other.
+A conflicting installed or bundled name is an error before activation. Never
+silently replace another application. Reinstalling the same pinned application is
+idempotent verification; updates require `update`. New core commands in a later
+release cannot silently shadow existing tools: upgrade preflight must detect a
+collision and refuse activation with a migration/removal remedy. Tool metadata
+cannot override core command resolution.
 
-`panack deps restore [--offline]` is the recovery command. After establishing
-that no live writer owns the operation, inspect the recorded states. If both
-manifest and lock match the new pair, finish materialising that pinned graph and
-publish its state. If they match the old pair or a recorded mixed pair, restore
-the old pair and materialise its pinned graph before publishing old state.
-For first-lock creation that leaves the manifest unchanged, retain a fully
-published new lock and restore those pins; if no new lock was published, remove
-only recorded staging and leave the project unlocked, with explicit `deps lock`
-guidance. This exception does not apply to `deps add` on an unlocked project:
-there, absence is the recorded old lock state. Complete the addition only when
-both new manifest and new lock match. Otherwise restore the old manifest and
-absent lock, removing only recorded outputs, including a new lock/state belonging
-to that incomplete addition. A new lock paired with the old manifest is therefore
-a rollback, not permission to retain the newly selected dependency. No recovery
-resolves a floating ref or accepts new source bytes.
+`panack --help` shows core operations and installed tool names with a brief
+publisher-provided description rendered safely as text. `panack NAME --help`
+passes through to the application's own help. No registry scan executes programs.
+Manager progress is absent on ordinary warm invocation. Invocation does not fetch,
+update or rebuild dependencies or runtimes; missing or altered prepared state
+fails with reinstall/repair guidance rather than changing what runs.
 
-Replaced package entries may no longer represent the old graph, so restoring
-metadata backups alone is not success. Reverify or restore the selected graph's
-contents, respecting offline policy, before writing its state. A package entry
-that no longer matches a recorded publication digest, or manifest/lock files
-outside the recorded old/new states, indicates external change: refuse automatic
-recovery and give manual reconciliation guidance. Offline recovery can remain
-blocked if the required pinned bytes are unavailable; retain the record and do
-not run the application. Do not delete unrelated packages or user files.
+Preserve stdin, stdout, stderr, cwd, exit status and signals. Resolve the VM,
+compiler/bundles and root using installation records, not the caller's PATH or
+ambient toolchain override variables. Application configuration remains available
+through its ordinary environment. Retained command artifacts are checked by the
+matching runtime before execution. Do not introduce a second execution engine.
 
-Without an operation record, absent/stale state beside present packages does not
-establish an interruption. Report it as unverifiable state and require explicit
-restore, which revalidates/rebuilds the locked graph and publishes state last.
-Default `run` never treats unrecorded corruption as a successful interrupted write.
+## 5. Matching runtimes and bundled libraries
 
-Normal failure/signals clean owned staging and release the per-project lock.
-Uncatchable interruption leaves an actionable recovery record. Do not reclaim a
-lock held by a live process; the implementation must test stale-lock recovery and
-concurrent `add`/`run`, not rely on best-effort shell cleanup. Cross-project global
-caches and a general transaction service are not part of this work.
+The installer establishes the user-facing dispatcher. Application installation
+selects the exact manifest-required Panackelty release. Reuse a verified compatible
+managed runtime or acquire that exact published supported release through the
+existing archive/checksum pipeline. This does not replace the global `panack`
+selection. Keep tool-specific runtime pins, so upgrading Panackelty does not quietly
+change installed tools. An unavailable release/platform or incompatible installation
+protocol is a clear installation failure, not a fallback to a different compiler.
 
-## Failure experience
+The initial implementation supports alpha.17 application metadata/protocol, not
+an assertion that arbitrary old releases understand it. Define and validate a
+versioned manager/runtime preparation protocol; unsupported combinations fail
+before activation. Runtime downloads happen during install/update or explicit repair, with their
+normal progress messages. A package-provided runtime URL is never executed;
+published Panackelty distribution metadata controls runtime acquisition. Host
+system prerequisites remain the documented supported-platform requirements.
 
-Reuse the package tool's structured diagnostics. Each failure names the selected
-project and relevant dependency, explains the known cause and offers a command
-that is valid for that state. Examples to verify during implementation:
+Bundled dependencies use portable declarations such as `{"bundled":"http"}`.
+The invoked runtime's catalogue resolves HTTP, HTML, crawl and the existing static
+HTTP package to verified package identities/digests. Source-package hashes must
+match across supported platforms; locks contain release/package identity and
+canonical digests, not the installation path or platform archive digest. Add crawl
+to native packaging. Its HTTP dependency must resolve to the same package as a
+root HTTP dependency. Explicit local dependencies retain their live project semantics.
 
-- No current-directory manifest: `No panack.json in this directory. Run panack init
-  in an empty project directory, or select a manifest with --project PATH.`
-- Missing lock with `--locked`: recommend explicit `panack deps lock`; do not
-  silently create it or recommend update when no lock exists.
-- Missing dependency in frozen mode: recommend `panack deps restore`, retaining pins.
-- Offline cache miss: identify the missing locked source and explain that online
-  restore is needed; do not label it corruption.
-- Toolchain mismatch: identify required/current versions and the supported install
-  command, without modifying the user's installation.
-- Invalid bundle or archive digest: identify the integrity failure; do not suggest
-  `deps update` as a generic repair for potentially altered content.
-- Missing optional Git executable: explain that it is needed for this cold Git
-  acquisition, not ordinary warm runs or bundled projects.
-- Nonempty init destination, conflicting alias, interrupted transaction and port
-  already in use: preserve user files and explain the next concrete action.
+The package tool creates the existing resolved-project descriptor. The compiler
+retains its independent checks and does not acquire dependencies. Catalogue hashes
+are checked against actual contents, including same-version modified bundles.
+A development checkout supplies the same catalogue contract without installing
+it as the user's stable release. This work requires no new bytecode version.
 
-## Architecture and finite delivery plan
+The bundled `http-server` is registered using the same command metadata and
+prepared artifacts. Its distribution-owned record is refreshed only by a
+Panackelty upgrade, not `panack update http-server`; that command explains the
+ownership. `panack rollback http-server` is likewise refused: bundled revisions
+follow the committed Panackelty generation. `panack repair http-server` may restore
+the current generation's exact bundled bytes without selecting another revision.
+User applications cannot replace it. Keep the existing standalone
+`panack-http-server` launcher for current integrations, but do not create additional
+PATH-facing entries for it in new installations. This design does not break
+existing preview tooling or remove user-owned command links.
 
-The package tool owns initialisation, manifest edits, bundle resolution, lock
-policy and preparation. The launcher owns command dispatch, installation discovery,
-argument forwarding and process lifecycle. The compiler consumes the existing
-resolved descriptor and retains its independent containment checks. Implement
-new package logic in Panackelty; do not add a Node/Python project manager.
+## 6. Managed storage, updates and interruption
 
-| Batch | Deliverable | Evidence required before integration |
-| --- | --- | --- |
-| 1: Portable bundles | Catalogue/source kind and lock encoding; shipped crawl package and transitive HTTP identity; staged native layout | Relocated consumer, cross-platform source hashes, modified bundle rejection, unknown source/name errors, unchanged local/archive/Git contracts |
-| 2: Create and add | Default starter, two maintained examples, dependency-add forms and coherent manifest/lock/state mutation | Exact generated files, nonempty/name/alias refusals, cwd versus explicit-project paths, absolute-to-relative storage, preserved pins, recovery at every package/state publication boundary and simultaneous operations |
-| 3: Prepare and run | Current-directory command selection, first-lock/restore policy, locked/offline/frozen modes, help and diagnostics | Matrix above, no app start on failure, no warm dependency network, argument/stdin/stdout/exit/signal parity |
-| 4: Installed journeys and guides | Installer conclusion, concrete consumer download, updated complete guides and release packaging acceptance | Fresh supported installation, HTTP responses/counts, standalone crawler records, relocation, offline rerun and failure recovery |
+Store managed runtime/application versions and the registry under the per-user
+Panackelty installation, separate from user projects. The location is an internal
+implementation detail; `info` may reveal it for diagnosis. Data-directory discovery
+must be deterministic across the dispatcher and selected runtimes and compatible
+with the existing installer's ownership marker. Specify its on-disk version and
+refuse unowned directories rather than adopting arbitrary contents.
 
-Provisional implementation size: medium-to-large, about 3–4 substantial PRs,
-combining adjacent batches when the reviewed diff is manageable. The schema and
-interruption work drive uncertainty; there is no fixed hours promise. This design
-batch is documentation only. Do not begin runtime/compiler work or reopen accepted
-ergonomics, concurrency or parser performance merely because they underpin a demo.
+Stage root source, dependencies, runtime and all command artifacts before
+activation. Publish immutable content/version directories first, then atomically
+replace one registry generation covering the complete application and all its
+command names. Readers see either the old or new record, never a partial command
+set. Failed downloads, checks, compilation, name conflicts or publication retain
+the previously working version. Do not claim the atomic registry rename makes
+multi-directory publication atomic; orphan staging is not an active installation.
 
-## Acceptance and stopping condition
+### One committed installation generation
 
-Run the journeys against a staged native distribution on supported Linux and
-macOS, outside the compiler checkout and with a fresh user/project location.
-The release gate repeats the installed-consumer journey against the published
-candidate bytes before website promotion. Development staging is not installed
-as the user's stable release. Check actual output and filesystem/network effects,
-not just command exit success.
+The installer and application manager share one mutation lock and generation
+protocol. A stable, installer-owned bootstrap behind the sole PATH command reads
+one committed generation identifying the dispatcher/runtime selection, registry
+schema and complete bundled/user command map. Stage the new runtime, compatible
+dispatcher and bundled records together, then atomically select that generation.
+Separate replacement of `current` and the registry is not the activation protocol.
+Any legacy `current` link is a compatibility projection of the committed generation,
+reconciled during completion/recovery, not a second source of truth for dispatch.
 
-Acceptance covers: default Hello World; HTTP uptime/count with expected failures;
-standalone crawler JSON Lines and nonzero incomplete-crawl exit; project and
-installation relocation; fresh/warm/offline runs; an acquired consumer with a
-locked remote dependency; initial locking; pinned Git after a moved ref; missing
-Git on cold versus warm runs; changed manifest/bundle/archive; interrupted add;
-concurrent mutations; wrong release; application arguments, streams and signals.
-Inject interruption before/after each manifest/lock replacement, each package
-publication and state publication. Verify old-pair recovery with new cache entries,
-new-pair completion with missing/stale state, first-lock publication, external
-edits, offline recovery failure and refusal to execute until consistency returns.
-Include every interruption boundary in `init my-tool` followed by `deps add http`
-with no previous lock, especially old manifest plus new lock and new manifest
-plus absent lock. Both must recover the old unlocked project rather than leave a
-lock for a dependency the manifest does not declare.
-Local fixture servers provide deterministic network and failure oracles. No general
-real-site crawler benchmark or new performance target is added.
+Before activation, interruption retains the old generation; afterwards recovery
+completes bookkeeping from the committed generation. Validate versioned record
+formats before activation. Downgrades require a candidate dispatcher/bootstrap
+that understands the registry and preserves installed user records, otherwise
+refuse without changing selection. Revise the ownership marker so older installers
+refuse the new layout rather than recursively removing it. Bootstrap replacements
+are atomic and retain protocol compatibility; a protocol transition requires an
+explicit tested migration. No claim of crash durability exceeds the underlying
+filesystem primitives.
 
-Use focused package/launcher/installer and consumer checks for each batch, reusing
-unchanged compiler and parser evidence. Run broader checks only for actual shared
-behaviour affected, plus existing hosted/release gates. Record setup commands and
-observed manual interventions, so extra steps cannot be hidden by a prepared cache.
+### Retention and maintenance
 
-RM#163 is complete when a new reader can follow the documented install/create/run
-journeys using the shipped release, dependencies remain reproducible, failures
-have verified remedies, and the guides match those commands. Website content can
-be prepared in advance using finished release prose; publication waits until
-alpha.17 has been released. Published article changes remain separately reviewed.
+Each managed invocation obtains a version-use lease before launch and releases it
+after the launched VM exits. Track process identity beyond a reusable PID. Retain
+an uncertain lease after abnormal supervisor termination until absence can be
+established; an OS boot-identity change establishes that an old invocation no
+longer runs. Launcher death alone does not establish VM termination.
 
-## Design review
+Uninstall removes registry visibility immediately; update and rollback replace
+visibility atomically. Neither automatically deletes immutable versions or runtimes.
+This avoids claiming complete tracking of detached/reparented descendants. This
+feature is not a daemon/service manager.
 
-Independent review on 18 December checked the current installer/package facts,
-proposed command flow and both release-scope records. Two findings were addressed:
-package-state publication is now part of interruption recovery with an explicit
-recovery command and boundary tests; filesystem add arguments now have defined
-cwd resolution, manifest-relative storage and relocation limits.
-Follow-up review separated ordinary first-lock recovery from adding to an unlocked
-project. The latter explicitly treats absent lock as the old state and rolls back
-mixed publication. The curated crawler also includes its own local site companion
-so its complete installed journey does not require compiler test fixtures.
-Final independent review approved the revised design with no remaining material
-findings. Implementation must still pass the acceptance cases above.
-Documentation and local-link checks pass. These are design checks, not evidence that the new
-commands or recovery implementation already work.
+`panack cleanup` is an explicit maintenance operation requiring the user to stop
+tools and their background work first. Refuse known active or uncertain leases,
+serialize against launches/mutations and delete only unreferenced owned versions
+and staging whose identities validate. Keep the active generation and one previous
+verified application revision for rollback, plus all referenced runtimes. Do not
+retain a rollback pin for an uninstalled application: once use leases clear,
+cleanup can reclaim all of its otherwise unreferenced versions. Do not
+promise to detect arbitrary detached children; authors deliberately leaving such
+processes must not rely on installation assets remaining after explicit cleanup.
+Explain this maintenance precondition in help. Noninteractive cleanup never assumes
+an uncertain lease is idle. Normal install/run needs no cleanup action. Never
+remove manually installed runtimes or unrelated user data.
+
+Repair stages a verified replacement from the exact recorded root source/commit,
+dependency and runtime pins. It cannot accept changed publisher bytes or choose a
+newer release. Quarantine altered owned artifacts for diagnosis, and switch only
+after replacement verification. If exact inputs are unavailable, report that
+limitation and preserve the record. Quarantine is logical while a version has an
+active/uncertain lease; do not move files out from under an existing invocation.
+Physical quarantine/removal waits for the same maintenance preconditions.
+Rollback selects a retained previous revision
+only after integrity/name checks, without downloads or compilation. Cleanup reports
+retained rollback space explicitly. Whole-install removal is a separate explicit
+destructive choice and refuses active/uncertain invocations.
+
+Expose `panack install --offline ...` and `panack update --offline NAME`: no
+acquisition network, only verified local packages/source caches and runtimes.
+Missing inputs fail without activation. This restriction concerns installation,
+not a later tool's network use.
+Initial offline HTTPS-archive installation requires an explicit digest and its
+verified cached source; initial offline Git installation requires a full commit
+and verified cached snapshot. Do not infer a first version from a cached URL/tag.
+Offline archive update uses the recorded digest unless a new expected digest is
+explicitly supplied and cached. Local archives/directories can be snapshotted
+offline without a prior cache, provided their locked graph and runtime are available.
+Interrupted operations are reported and recoverable
+through retry of the same management command; recover only owned records whose
+identities/digests still match. Never overwrite external edits as recovery.
+
+Installer uninstall and tool uninstall have distinct meanings. The Panackelty
+installer must refuse to remove managed applications/runtimes that remain in use
+or installed without an explicit whole-install removal choice; its existing
+recursive uninstall needs revision. Ordinary `panack uninstall NAME` removes only
+that application's command visibility, not global PATH or other tools; report
+retained versions and the cleanup command.
+
+## 7. Project development remains supported
+
+Project commands remain useful for authors, but are not the installation journey.
+`panack init`, `deps add` and convenient current-directory `run` remain supporting
+work. `panack run` selects only `./panack.json`; no parent search. `--project PATH`
+selects an explicit manifest. Direct source/bytecode execution stays available.
+
+Default project run can create a missing lock and restore absent dependencies.
+Existing pins never move. `--locked` requires a matching lock, `--offline` forbids
+dependency-acquisition network, and `--frozen` requires already prepared state.
+Check/compile retain verify-only preparation. None of these modes sandboxes the
+application. Tool invocation is different: an installed application is already
+prepared and never performs first-run dependency resolution.
+
+Dependency-add forms reuse local path, local/HTTPS archive and HTTPS Git sources,
+plus bundled packages. Bare `deps add http` means the named bundled package, not a
+registry search. Filesystem arguments resolve from the caller's cwd, even with
+`--project` elsewhere; store normalised manifest-relative paths. Absolute arguments
+are converted, not embedded in the manifest. Moving a project alone cannot make
+external local dependencies portable; packaging rejects references outside the
+published application tree. Git subdirectories remain repository-relative.
+
+Retain the reviewed project mutation safeguards: stage candidate metadata/graph,
+preserve unselected pins, distinguish missing from corrupt entries, and account
+for `.panack_modules/.state/lock.json` as well as manifest/lock changes. Present
+packages with absent/stale state require explicit `deps restore`; a matching
+state plus genuinely absent materialisation permits restoration. A recorded
+interruption prevents execution until explicit restore recovery finishes.
+
+Recovery completes a matching new manifest/lock pair, or restores the old pair
+and its pinned graph for mixed publication; publish cache state last. Record old/new
+metadata, affected entry identities/digests and backups until consistency is verified.
+External changes cause refusal, not overwritten recovery. For `deps add` on an
+unlocked project, absent lock is the old state: complete only the matching new pair,
+otherwise restore the old manifest and absent lock. The ordinary first-lock
+exception retains a published lock only when the manifest was unchanged.
+Offline recovery never resolves floating refs or fetches missing bytes. Bundled/live
+local graphs need no archive/Git materialisation-state file. Root application
+installation instead uses isolated staging and registry generations; do not confuse
+its transactions with edits to a developer's project.
+
+## 8. Delivery and acceptance
+
+This is a broader, corrected feature than the previous project-setup proposal.
+Provisional size: large, roughly 4–6 substantial implementation PRs. Reassess the
+runtime protocol and process-retention details before splitting work further.
+Do not use that estimate as a commitment to many tiny slices or unbounded research.
+
+| Batch | Deliverable and acceptance |
+| --- | --- |
+| Installer and PATH | Opted-in shell integration, one command link, idempotent upgrades/uninstall, fresh-shell lookup, existing-command/permission failures, noninteractive choices |
+| Portable application contract | Commands/files metadata, bundle identities, pack/inventory, complete independent-author fixture and matching-runtime protocol |
+| Install and dispatch | Staged archive/Git/local applications, dependency/runtime preparation, registry activation, named invocation and preinstalled HTTP server using that route |
+| Lifecycle and recovery | Update/removal/rollback policy, collisions, retained running tools, offline paths and interruption at each activation/publication boundary |
+| Author workflow and guides | Init/add/project-run conveniences and reviewed project recovery, practical author/consumer guides, full installed acceptance |
+
+Three primary acceptance journeys:
+
+1. **Fresh user serves their folder:** follow the managed installer, accept PATH
+   integration if needed, open a new terminal when required, then run
+   `panack http-server --root .` from an arbitrary folder. No source navigation,
+   manifest editing or second PATH entry. Preserve existing server semantics.
+2. **Independent author distributes a crawler:** build a normal project, declare
+   its command, generate its lock and package it. Host the package on a local
+   HTTPS acceptance fixture independent of the language distribution. A second
+   clean user runs `panack install URL` then `panack catalogue-crawler ...` from
+   another directory. Verify exact records, runtime isolation and no user setup
+   files. Also exercise the Git and local snapshot forms. Publish a real example
+   location in the final guide rather than leaving illustrative URLs there.
+3. **Author develops a service:** initialise a project, add HTTP, write/run the
+   maintained status service, and distribute it through the same command metadata.
+   Complete examples and a local catalogue fixture support deterministic tests;
+   curated examples never substitute for the independent-author journey.
+
+Author acceptance includes pack-to-local-archive installation and identical
+inventory for local-directory installation. Update cases cover wrong package
+identity, changed command sets, new digest expectations, local snapshots and
+offline Git commits. Repair preserves exact pins; rollback/cleanup exercise the
+retention boundaries. Inject interruption at runtime, registry, dispatcher and
+generation publication, including concurrent installer/application mutations and
+downgrade refusal.
+
+Both supported native platforms must cover missing PATH, custom shell startup
+files, an unrelated existing command, exact runtime unavailable/already present,
+root/dependency digest mismatch, missing publisher lock, multiple command collision,
+new core-name collision on upgrade, stdin/stdout/exit/signal forwarding, cwd/assets,
+interrupted install/update, offline cache miss, concurrent mutations, uninstall
+while running and relocation of a complete owned installation. No tool invocation
+may fetch or silently update. Use existing checked examples and focused
+installer/package/launcher tests; broader checks follow actual implementation risk.
+
+Stop when users can install Panackelty once, obtain independently authored tools
+and invoke them through `panack`, with reliable updates/removal and matching guides.
+Preserve accepted ergonomics, concurrency and parser/crawler scope. No website
+publication before alpha.17 release; no published article edits in this design task.
+
+## Review history
+
+The 18 December review corrected project path bases, cache-state recovery and
+unlocked-project additions. Those safeguards are retained, but that approval did
+not cover this substantial 19 December application-model revision.
+
+Fresh independent review of the revised model identified five material gaps,
+all addressed: a shared dispatcher/registry activation generation; concrete
+repair/rollback/cleanup contracts; direct local-archive installation; exact update
+identity/pin rules; and bounded retention rather than universal process-tree
+tracking. Follow-up clarifications cover fresh-shell verification, description
+metadata, repair downloads and bundled-tool ownership. The follow-up review found
+no remaining material design issues. Documentation/local-link checks pass in both
+planning branches. This is design approval, not implementation or runtime acceptance.

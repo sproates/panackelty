@@ -1,5 +1,11 @@
 # Next release status
 
+**Install/run correction, 19 December:** RM#163 now centres on one PATH command,
+`panack`, with installer-managed shell integration and independent application
+installation, named invocation, runtime selection and update/removal. Users do not
+initialise a project or write manifests to use someone else's tool. The
+[revised design](roadmap/records/install-and-run-usability.md) is not yet implemented.
+
 **Current alpha.17 scope, 18 December:** useful tools that are easy to develop,
 install and run. Ergonomics, accepted native-owned cooperative concurrency and
 first-version parser/crawler implementation are complete. RM#163 is now in design;

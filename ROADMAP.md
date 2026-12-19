@@ -1,4 +1,6 @@
-RM#191 / GI#789: **first-version parser/crawler implementation and functional acceptance are complete**, accepted by the owner on 18 December 2026. The [acceptance decision](docs/roadmap/records/html-functional-completion.md#first-version-acceptance) retains the supported contract and known performance limits. The Beautiful Soup target remains unmet; further optimisation is deferred. **High-quality repository and website documentation remains to be delivered**, following the [stdlib/HTTP quality bar and audited plan](docs/roadmap/records/html-crawl-documentation.md). Documentation, release allocation, installed-consumer release acceptance and publication remain tracked under the open programme issue. No release or website publication is authorised.
+**Alpha.17 scope, 18 December:** build useful tools and make them easy to develop, install and run. Accepted ergonomics, native-owned cooperative concurrency and first-version HTML/parser/crawler work stay complete. Next: RM#163 install/create/run design and implementation, the retained demonstrations and guides, then release acceptance. Further language expansion and broad reviews are deferred. See the [current scope and boundaries](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026).
+
+RM#191 / GI#789: **first-version parser/crawler implementation and functional acceptance are complete**, accepted by the owner on 18 December 2026. The [acceptance decision](docs/roadmap/records/html-functional-completion.md#first-version-acceptance) retains the supported contract and known performance limits. The Beautiful Soup target remains unmet; further optimisation is deferred. **Five references and two playbooks are prepared and reviewed on the [documentation branch](https://github.com/sproates/panackelty/tree/docs/html-crawl-reference-playbooks), with integration pending**, following the [stdlib/HTTP quality bar](docs/roadmap/records/html-crawl-documentation.md). Documentation, release allocation, installed-consumer release acceptance and publication remain tracked under the open programme issue. No release or website publication is authorised.
 
 RM#191 / GI#789: the owner-authorised [bounded performance feasibility pass](docs/roadmap/records/html-performance-feasibility.md) records one fixed-workload experiment and a recommendation against another small HTML-only batch as a credible route to the agreed target. Independent review is approved and feedback addressed; PR #912 delivered the record. Production code is unchanged. The subsequent first-version acceptance above resolves the implementation decision while retaining the unmet target; no further batch is started.
 
@@ -31,6 +33,11 @@ RM#191 / GI#789: [bounded GET retries](docs/roadmap/records/crawl-retry-handling
 RM#191 / GI#789: [robots rules and per-origin pacing](docs/roadmap/records/crawl-robots-pacing.md) add prepared site policies, coordinated request starts and explicit skipped-fetch outcomes. Independent review findings are addressed. Delivery takes effect on validated integration into `next`; retries, broader scope policy and comparative acceptance remain ahead.
 
 # Roadmap
+
+**Alpha.17 documentation decision, 4 December:** the completed ER01–ER14 ergonomics
+programme and exact decimal formatting ship in alpha.17. The website update belongs
+to that release and covers the whole programme, not only formatting. See the
+[scope and publication requirements](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026).
 
 RM#191 / GI#789: [concurrent crawling in bounded groups](docs/roadmap/records/crawl-concurrent-groups.md) adds 1–16 overlapping page invocations, one serial sink and one finalisation callback. The linked-site example defaults to four pages. Reports preserve context order and prior outcomes on failure; rolling replacement and whole-run policy remain ahead. Delivery takes effect on validated integration into `next`.
 
@@ -859,13 +866,13 @@ adoption batch in [PR #784](https://github.com/sproates/panackelty/pull/784).
 PR #784 merged as `945989a1` after hosted acceptance, completing the
 implementation programme at the provisional accepted total of 100/100. The examples use flatter Result handling,
 Option defaults, contextual records, destructuring and interpolation while
-preserving explicit cleanup and HTTP failure policies. Release allocation remains
-unagreed; these changes are on the development line, not released alpha.16.
+preserving explicit cleanup and HTTP failure policies. Release allocation is alpha.17;
+these changes are on the development line, not released alpha.16.
 
 The [decimal-formatting implementation](docs/roadmap/records/decimal-formatting-implementation.md)
 is complete on the accepted merge of [PR #786](https://github.com/sproates/panackelty/pull/786)
-into `next`, after exact-head hosted checks pass. Its release allocation and website
-promotion remain unagreed.
+into `next`, after exact-head hosted checks pass. Its release allocation is alpha.17,
+with website documentation at that release.
 
 Panackelty **0.1.0-alpha.16 is released**. Native packages, the default installer,
 matching browser playground and website are published and verified. See
@@ -930,21 +937,22 @@ released. See the [current allocation and boundaries](docs/roadmap/records/next-
 - **alpha.16:** delivered VM/compiler optimisations and incremental compilation;
   redesigned ordinary/async stdlib; anonymous functions, closures and State;
   tested combined examples and API/concept/cookbook documentation. Published and verified.
-- **alpha.17:** the unfinished useful-program work: GI#166 typed HTTP exchanges,
-  GI#167 file discovery, GI#168 subprocess examples, GI#169 tiny build tool,
-  GI#138/GI#310 tested guides/examples, GI#170 inference assessment, remaining
-  RM#157 performance review, GI#435 guard alternatives, native-interface/compiler
-  decoupling, coverage approach review, continuing RM#162 real-program fixes and
-  [RM#163: Install and run usability](#rm-163).
+- **alpha.17:** accepted ergonomics and concurrency, first-version HTML/parser and
+  crawler; GI#166 HTTP, GI#167 file discovery, GI#168 subprocess and GI#169 tiny-build
+  demonstrations; GI#138/GI#310 guides; [RM#163: Install and run usability](#rm-163);
+  necessary delivery fixes and release acceptance. Accepted implementation is not
+  reopened. Website publication waits until alpha.17 has been released.
 - **alpha.18:** everyday development: GI#139 editor support, GI#136 source-aware
-  runtime errors and GI#147 Homebrew installation.
+  runtime errors and GI#147 Homebrew installation; the separate GI#170 assessment
+  and unfinished broad performance/engineering reviews deferred from alpha.17.
 - **alpha.19:** interactive/connected applications: GI#165 browser event handlers
   and GI#142 service contract testing; Docker images/Linux ARM64 remain optional.
-- **alpha.20:** language ergonomics: GI#274 error propagation and further GI#435
-  guard families, subject to design/evidence.
+- **alpha.20:** further GI#435 guard families and future ergonomics beyond the
+  delivered ER01–ER14 scope, subject to design/evidence.
 
-Existing alpha.17–alpha.19 allocations each move one release later. GI#552 full
-API-reference completion and GI#553 load profiling remain candidates in alpha.17;
+The earlier release renumbering is retained in the history. Required alpha.17
+references and guides follow the current scope above. Broader
+GI#552 expansion and GI#553 load profiling are not additional release gates;
 GI#555 coloured diagnostics remains a candidate in alpha.18. No additional
 implementation scope is created. Completed work stays credited to its release.
 
@@ -1029,11 +1037,12 @@ usability is independently tracked as RM#163 below.
 
 <a id="rm-163"></a>
 
-**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** Planned for alpha.17.
-Simplify installation, project creation and running third-party programs while
-preserving dependency locks and reproducibility. The clean-install HTTP status
-service walkthrough is the end-to-end acceptance case. Implementation has not
-started; the record defines the agreed outcomes and boundaries.
+**[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In design for alpha.17, revised 19 December.
+Establish one `panack` command on PATH and install/launch independently authored
+applications through it. The bundled HTTP server uses the same application model.
+Include matching runtimes, predictable update/removal and supporting author tools.
+The revised design replaces the project-setup-only proposal; implementation has
+not started.
 
 ## Completed programme: engineering assurance
 

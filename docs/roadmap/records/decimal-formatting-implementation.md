@@ -4,7 +4,7 @@ Started 3 December 2026 from `next` at `945989a1`, following the
 [agreed contract](../../design/DECIMAL_FORMATTING_CONTRACT.md) published in
 [PR #785](https://github.com/sproates/panackelty/pull/785).
 This is one coherent compiler, library and runtime delivery. Release allocation
-is unagreed; it does not change the completed ER01–ER14 scope or weights.
+is alpha.17; it does not change the completed ER01–ER14 scope or weights.
 No separate issue is assigned to this batch.
 
 Delivery review: [PR #786](https://github.com/sproates/panackelty/pull/786), targeting
@@ -57,8 +57,12 @@ No release or website publication is included.
 
 ## Website follow-up
 
-After a release includes this API, the maintainer should add the decimal-formatting
-reference and update the HTTP uptime examples for that version. Changes to the
+At the alpha.17 release, the maintainers should document the whole ER01–ER14
+ergonomics programme and this separate numeric-to-text API. Follow the
+[release-wide documentation scope](next-release--agreed-scope-2026-10-06.md#alpha17-ergonomics-and-website-documentation--4-december-2026),
+including references, concepts and complete examples; do not limit the update to
+formatted numbers in interpolation. No live website update is selected before release.
+Changes to the
 published HTTP State article need a separate proposal and rendered review.
 Do not promote the API as alpha.16 support. No website or article publication is
 authorised by this implementation.

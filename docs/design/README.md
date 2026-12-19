@@ -11,6 +11,7 @@ Completed stdlib and language-extension discussions are in the
 in the [performance archive](../history/performance/README.md).
 
 - [Compiler/stdlib boundary assessment](COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md): background for the planned native-interface work.
+- [Install Panackelty, install tools, run tools](INSTALL_CREATE_RUN.md): one PATH command, independent application distribution, named invocation, managed runtimes and the supporting author workflow.
 
 - [Writing asynchronous programs in Panackelty](ASYNC_PROGRAMMING_DESIGN.md)
 - [Execution, concurrency and host integration — proposal](EXECUTION_CONCURRENCY_DESIGN.md)

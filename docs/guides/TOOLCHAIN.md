@@ -1,5 +1,37 @@
 # Using the toolchain
 
+## Manage installed versions
+
+The alpha.17 development implementation supports exact-version management after
+establishing a managed installation with the supported installer:
+
+```sh
+panack toolchain install 0.1.0-alpha.17
+panack toolchain list
+panack toolchain use 0.1.0-alpha.17
+```
+
+These examples require a published release supporting the management protocols;
+they do not imply alpha.17 is already published. `install` obtains and retains the
+version without changing the default. `use` selects an already verified version
+for subsequent commands and never downloads anything. Installed applications keep
+their pinned runtimes. Repeating `use` does not change selection history.
+
+Use `install VERSION --offline` only when that exact runtime has already been
+verified from the official release source. A local archive installed with the
+installer can be selected, but needs an online official install before it qualifies
+for offline official acquisition. Missing or altered inputs fail without selection.
+
+`list` is local. It shows default, previous and explicit-install status, active
+applications declaring that version, and official or local provenance. Legacy
+copies without receipts appear as unrecorded and cannot be selected. `panack info
+NAME` provides the individual application's details. Versions use exact stable or
+alpha identifiers; aliases such as `latest` are not accepted.
+
+`update`, available-release discovery, rollback and removal remain unimplemented.
+Use `panack toolchain --help` for the implemented forms and see the
+[delivery contract](../internals/EXACT_TOOLCHAIN_COMMANDS.md) for limits and recovery.
+
 ## Use the toolchain
 
 Panack source files use the `.panack` extension. Compiled programs use `.bc`.

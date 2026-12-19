@@ -21,6 +21,7 @@ if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v10.
   package_tool="$source_root/build/tools/panack-packages.bc"
   version_file="$source_root/VERSION"
   applications="$source_root/scripts/applications.sh"
+  toolchains="$source_root/scripts/toolchains.sh"
   PANACKELTY_APPLICATION_RUNNER="$source_root/build/tools/application-runner"
 else
   prefix=$(CDPATH= cd -- "$directory/.." && pwd)
@@ -30,6 +31,7 @@ else
   package_tool="$prefix/share/panackelty/panack-packages-v1.bc"
   version_file="$prefix/share/panackelty/VERSION"
   applications="$prefix/libexec/panackelty/applications.sh"
+  toolchains="$prefix/libexec/panackelty/toolchains.sh"
   PANACKELTY_APPLICATION_RUNNER="$prefix/libexec/panackelty/application-runner"
 fi
 export PANACKELTY_APPLICATION_RUNNER
@@ -152,6 +154,7 @@ case "${1-}" in
       '       panack deps --help' \
       'Project check, compile and run never fetch or restore dependencies.'
     printf '\n%s\n' 'Applications:' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE] [--sha256 DIGEST] [--offline]' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
+    printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
     if [ -f "$applications" ]; then
       sh "$applications" "$vm" "$package_tool" "$compiler" help || printf '%s\n' 'Installed application listing is unavailable; core help is shown above.' >&2
     fi
@@ -163,8 +166,8 @@ case "${1-}" in
     exec "$vm" run "$package_tool" deps "$@"
     ;;
   toolchain)
-    echo 'panack: toolchain selection commands are not yet implemented; use the supported installer' >&2
-    exit 2
+    shift
+    exec sh "$toolchains" "$vm" "$package_tool" "$@"
     ;;
   install|update|cleanup|list|info|uninstall)
     require_package_tool

@@ -1,5 +1,9 @@
 # Package tool
 
+The toolchain manager also reuses `app-hash`/`app-verify` for runtime tree receipts.
+Its shell adapter separately checks executable permissions and management
+capabilities; the tree digest records paths, entry types and contents, not modes.
+
 The shell adapters share `scripts/manager.sh` for protocol-2 generation validation
 and publication. `manager-install.sh` owns migration; `bootstrap-dispatch.sh`
 selects versioned `dispatch.sh`, which leases core invocations. Package manifests,

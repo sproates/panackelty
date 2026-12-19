@@ -4,10 +4,13 @@ libexec/panackelty/application-runner
 libexec/panackelty/applications.sh
 libexec/panackelty/bootstrap-dispatch.sh
 libexec/panackelty/dispatch.sh
+libexec/panackelty/install.sh
 libexec/panackelty/manager-install.sh
 libexec/panackelty/manager.sh
 libexec/panackelty/panack-terminal
 libexec/panackelty/panack-vm
+libexec/panackelty/runtime-records.sh
+libexec/panackelty/toolchains.sh
 packages/html/API.md
 packages/html/LICENSE
 packages/html/README.md
@@ -147,6 +150,7 @@ share/panackelty/stdlib/time.panack
 share/panackelty/stdlib/time/async.panack
 share/panackelty/stdlib/time/errors.panack
 share/panackelty/stdlib/validation.panack
+share/panackelty/toolchain-protocol
 tools/http-server/README.md
 tools/http-server/panack.json
 tools/http-server/panack.lock.json

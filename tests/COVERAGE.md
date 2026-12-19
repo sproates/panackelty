@@ -1,5 +1,11 @@
 # Specification coverage
 
+`toolchains.sh` covers exact-version install/use/list, official and local receipts,
+offline hits/misses, explicit retention, pin/history preservation, executable-mode
+and content corruption, shared locks, retained legacy listings, projection-file
+preservation and conflicting/unsupported releases. See the
+[acceptance limits](../docs/internals/EXACT_TOOLCHAIN_COMMANDS.md).
+
 `manager_generation.sh` covers shared runtime/application publication, migration,
 core leases, versioned dispatch, conflicting release identity and retry,
 interrupted completion and stale-reader/legacy-installer races. See the

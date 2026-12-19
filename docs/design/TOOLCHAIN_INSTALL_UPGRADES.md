@@ -2,10 +2,11 @@
 
 Status: reviewed command contract for RM#163, 19 December 2026. The
 [shared manager foundation](../internals/SHARED_MANAGER_FOUNDATION.md) implements
-the first migration/publication batch, pending integration. Toolchain commands
-remain unimplemented. This extends the
+the first migration/publication batch, pending integration. The
+[exact-version batch](../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
+install/use/local-list; the remaining commands below are still planned. This extends the
 application model in design PR #788 and the implementation in PRs #915–#917.
-The commands below are not implemented. This document authorises no release,
+This document authorises no release,
 website publication, system installation or change to a developer checkout.
 
 ## User experience
@@ -255,7 +256,7 @@ and claim released-version interoperability.
 Update repository installation/toolchain/application guides with implementation.
 Publish matching website guidance only after alpha.17 release, through RM#163's
 existing website handover. Signing/notarisation and clean-Mac package acceptance
-remain independent open gates. This proposal does not implement the commands.
+remain independent open gates.
 
 ## Design review
 

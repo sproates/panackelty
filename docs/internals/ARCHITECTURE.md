@@ -1,5 +1,11 @@
 # Panackelty architecture
 
+[Exact-version management](EXACT_TOOLCHAIN_COMMANDS.md) reuses the installed
+installer for official acquisition without selection. The toolchain adapter
+validates Panack tree-digest receipts and capability metadata, records retention
+intent and publishes selection through the shared generation. No compiler or VM
+policy is added to the shell adapters.
+
 [Application lifecycle management](APPLICATION_LIFECYCLE.md) adds atomic updates,
 leased invocation through a native process adapter and explicit resumable cleanup.
 Panack's tree scanner supplies retirement entry identities; cleanup preserves

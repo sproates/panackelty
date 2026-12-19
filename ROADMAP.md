@@ -1040,11 +1040,14 @@ Repair/rollback, uncertain-lease recovery, additional root
 sources, project creation and built-in tools remain;
 signing/notarisation and clean-Mac installer acceptance are also open.
 The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
-defines installation and default-version upgrades; these commands remain design work.
+defines installation and default-version upgrades. The
+[exact-version batch](docs/internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
+install/use/local-list with provenance receipts and offline verification,
+pending integration. Update, discovery and runtime removal remain open.
 The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
 implements atomic runtime/application generations, migration and leased core
-dispatch, with focused review complete pending integration. Exact-version commands
-and reference-aware runtime lifecycle remain follow-on work.
+dispatch, with focused review complete pending integration. Reference-aware
+runtime lifecycle remains follow-on work.
 See the record for focused evidence and remaining delivery boundaries.
 
 ## Completed programme: engineering assurance

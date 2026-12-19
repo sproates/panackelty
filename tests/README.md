@@ -1,5 +1,9 @@
 # Tests
 
+`make toolchain-check` tests exact install/use/list with complete installed
+artifacts, controlled official-download fixtures, offline provenance and selection
+failures. It does not require network access or modify the user's installation.
+
 `make manager-check` tests installed shared-generation dispatch, legacy migration,
 application publication, core leases and interruption recovery in temporary homes.
 The [acceptance record](../docs/internals/SHARED_MANAGER_FOUNDATION.md) describes

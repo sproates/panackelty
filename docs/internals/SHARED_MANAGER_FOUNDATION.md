@@ -1,5 +1,9 @@
 # Shared installation manager
 
+The subsequent [exact-version command batch](EXACT_TOOLCHAIN_COMMANDS.md) adds
+install/use/list and runtime receipts. The boundaries below describe the original
+foundation batch; runtime reclamation and the remaining commands are still open.
+
 This first implementation batch for RM#163 gives the installer, application
 manager and command dispatcher one committed view of the user's installation.
 Integration is pending. It does not yet implement the proposed `panack toolchain`

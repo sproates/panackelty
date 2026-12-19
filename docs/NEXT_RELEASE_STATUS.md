@@ -1,17 +1,25 @@
 # Next release status
 
+**Exact-version toolchain commands, 19 December 2026:** `panack toolchain install
+VERSION [--offline]`, `use VERSION` and local `list` are implemented, pending
+integration. Receipts preserve official/local provenance and explicit retention;
+selection verifies contents, executable permissions and capabilities while keeping
+application pins unchanged. See the [acceptance record](internals/EXACT_TOOLCHAIN_COMMANDS.md).
+Update, rollback/removal, release discovery and application-driven acquisition of
+another runtime remain open. Published-version interoperability is not yet proven.
+
 **Shared manager foundation, 19 December 2026:** the
 [implementation record](internals/SHARED_MANAGER_FOUNDATION.md) covers atomic
 runtime/application generations, legacy migration, versioned manager dispatch
 and supervised core-command leases. Focused acceptance and independent review
 are complete with findings addressed; integration is pending. Exact-version
-toolchain commands, discovery and reference-aware runtime removal remain next.
+commands are covered above; discovery and reference-aware runtime removal remain.
 
 **Toolchain installation/upgrades design, 19 December 2026:** the
 [proposal](design/TOOLCHAIN_INSTALL_UPGRADES.md) separates `panack toolchain`
 commands from application updates and specifies pinned runtimes, shared-generation
-activation, migration, rollback and release discovery. This is design work only;
-no new toolchain command or self-upgrade capability is implemented by it.
+activation, migration, rollback and release discovery. The implemented subset
+is recorded above; the remaining lifecycle and discovery commands are planned.
 
 **Application updates and cleanup, 19 December 2026:** explicit archive updates
 replace the complete command set and retain the prior revision. Native supervised

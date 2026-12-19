@@ -13,6 +13,7 @@ bin_dir=
 local_archive=
 local_digest=
 migrate=false
+prepare_only=false
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --version) [ "$#" -ge 2 ] || fail '--version requires a value'; version=$2; shift ;;
@@ -20,6 +21,7 @@ while [ "$#" -gt 0 ]; do
         --configure-path) path_mode=yes ;;
         --no-configure-path) path_mode=no ;;
         --migrate-managed-state) migrate=true ;;
+        --prepare-toolchain) prepare_only=true; path_mode=no ;;
         --bin-dir) [ "$#" -ge 2 ] || fail '--bin-dir requires a value'; bin_dir=$2; shift ;;
         --archive) [ "$#" -ge 2 ] || fail '--archive requires a value'; local_archive=$2; shift ;;
         --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a value'; local_digest=$2; shift ;;
@@ -28,7 +30,12 @@ while [ "$#" -gt 0 ]; do
     esac
     shift
 done
-printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$' || fail 'invalid version'
+if "$prepare_only"; then
+    [ "$remove" = false ] && [ -z "$local_archive" ] && [ -z "$local_digest" ] || fail 'toolchain preparation requires official acquisition'
+    path_mode=no
+    [ -f "${HOME:-}/.local/opt/panackelty-installer/active" ] || fail 'toolchain preparation requires a managed installation'
+fi
+printf '%s\n' "$version" | awk 'NR!=1 || $0!~/^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$/ {bad=1} END {exit (bad || NR!=1)}' || fail 'invalid version'
 case "${HOME:-}" in /*) ;; *) fail 'HOME must be an absolute path' ;; esac
 case "$HOME" in *'
 '*) fail 'HOME must not contain a newline' ;; esac
@@ -344,6 +351,10 @@ awk 'substr($0,1,1) != "-" && substr($0,1,1) != "d" { bad=1 } END { exit (NR == 
 mkdir "$stage/unpack"
 tar -xzf "$stage/$archive" -C "$stage/unpack"
 tool=$stage/unpack/panackelty
+if "$prepare_only"; then
+    [ -f "$tool/share/panackelty/toolchain-protocol" ] && [ "$(cat "$tool/share/panackelty/toolchain-protocol")" = 1 ] &&
+        [ -f "$tool/share/panackelty/management-protocol" ] && [ "$(cat "$tool/share/panackelty/management-protocol")" = 2 ] || fail 'release does not support the toolchain management protocols; nothing selected'
+fi
 [ -x "$tool/bin/panack" ] || fail 'archive has no executable panack'
 reported=$("$tool/bin/panack" --version) || fail 'downloaded toolchain cannot run'
 case "$reported" in "panack $version (bytecode "*")") ;; *) fail 'downloaded toolchain version mismatch' ;; esac
@@ -367,6 +378,21 @@ else
 fi
 if [ -f "$destination/share/panackelty/management-protocol" ]; then
     [ "$(cat "$destination/share/panackelty/management-protocol")" = 2 ] || fail 'unsupported management protocol'
+    manager_root=$prefix
+    [ -f "$destination/libexec/panackelty/runtime-records.sh" ] || fail 'release lacks runtime receipt support; nothing selected'
+    . "$destination/libexec/panackelty/manager.sh"
+    . "$destination/libexec/panackelty/runtime-records.sh"
+    runtime_vm=$destination/libexec/panackelty/panack-vm
+    runtime_package_tool=$destination/share/panackelty/panack-packages-v1.bc
+    runtime_official_url=$url/$archive
+    runtime_origin=$runtime_official_url
+    if [ -n "$local_archive" ]; then runtime_origin=installer-local; fi
+    runtime_receipt_publish || fail 'cannot record verified runtime; nothing selected'
+    if "$prepare_only"; then
+        manager_open || fail 'invalid committed generation'
+        printf 'Installed toolchain %s (default unchanged).\n' "$version"
+        return 0
+    fi
     if [ -L /usr/local/bin/panack ] && [ "$(readlink /usr/local/bin/panack)" = /Library/Panackelty/current/bootstrap ]; then
         [ "$(cat /Library/Panackelty/current/protocol)" = 2 ] || fail 'update the macOS package before manager migration'
     fi

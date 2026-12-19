@@ -8,11 +8,14 @@ Implementation started on 19 December 2026. No separate GitHub issue is allocate
 The [toolchain installation and upgrade proposal](../../design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines a separate `panack toolchain` namespace for runtime acquisition and default
 selection, preserving installed application pins. It is a design proposal;
-the command surface is not implemented. The
+the [exact-version batch](../../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
+install/use/local-list, with receipts and offline verification, pending integration.
+Update, discovery, rollback/removal and application-driven other-runtime acquisition
+remain. The
 [shared manager foundation](../../internals/SHARED_MANAGER_FOUNDATION.md) now
 implements generation publication and migration, core use leases and versioned
 manager dispatch. Focused review is complete with findings addressed; integration
-is pending. Runtime acquisition, selection commands and reclamation remain next.
+is pending. Runtime reclamation remains follow-on work.
 
 The owner-approved application model uses one `panack` command for installed tools.
 The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic
@@ -96,5 +99,7 @@ install and named-run commands. Cover supported archive sources, publisher-owned
 manifests/locks, exact runtime requirements, discovery and lifecycle limits.
 Explain shared-manager migration and interruption recovery when alpha.17 ships;
 keep the permanent legacy lock barriers distinct from active-operation locks.
+Document exact install/use/list, local versus official provenance and offline
+requirements from the toolchain guide at the same release gate.
 Use the [repository application guide](../../guides/APPLICATIONS.md) as the source.
 This batch prepares repository documentation; it changes no live website content.

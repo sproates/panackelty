@@ -271,6 +271,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/application-https sh tests/application_https.sh
 	@$(PROFILE) functional/application-lifecycle sh tests/application_lifecycle.sh
 	@$(PROFILE) functional/manager-generation sh tests/manager_generation.sh
+	@$(PROFILE) functional/toolchains sh tests/toolchains.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh
 	@$(MAKE) --no-print-directory identity-root-audit
@@ -573,6 +574,10 @@ install: application-runner
 manager-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
 	sh tests/manager_generation.sh
 
+.PHONY: toolchain-check
+toolchain-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
+	sh tests/toolchains.sh
+
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
 	@mkdir -p "$(@D)"
 	PANACKELTY_BOOTSTRAP_ROOT="$(abspath .)" PANACKELTY_EXPERIMENTAL_TYPED=1 $(PROFILE) package-tool-build ./panack-vm run "$(SEED_COMPILER)" compile src/packages/main.panack -o "$@"
@@ -606,10 +611,14 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc
 	install -m 755 bin/panack "$(DESTDIR)$(PREFIX)/bin/panack"
 	install -m 755 scripts/applications.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/applications.sh"
 	install -m 644 scripts/manager.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/manager.sh"
+	install -m 644 scripts/runtime-records.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/runtime-records.sh"
+	install -m 755 scripts/toolchains.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/toolchains.sh"
+	install -m 755 scripts/install.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/install.sh"
 	install -m 644 scripts/manager-install.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/manager-install.sh"
 	install -m 755 scripts/dispatch.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/dispatch.sh"
 	install -m 755 scripts/bootstrap-dispatch.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/bootstrap-dispatch.sh"
 	install -m 644 scripts/management-protocol "$(DESTDIR)$(PREFIX)/share/panackelty/management-protocol"
+	install -m 644 scripts/toolchain-protocol "$(DESTDIR)$(PREFIX)/share/panackelty/toolchain-protocol"
 	install -m 755 $(BUILD_DIR)/tools/application-runner "$(DESTDIR)$(PREFIX)/libexec/panackelty/application-runner"
 	install -m 755 tools/http-server/launch.sh "$(DESTDIR)$(PREFIX)/bin/panack-http-server"
 	install -m 755 panack-vm "$(DESTDIR)$(PREFIX)/libexec/panackelty/panack-vm"

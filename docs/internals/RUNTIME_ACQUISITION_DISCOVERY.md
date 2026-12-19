@@ -76,7 +76,8 @@ publication through the existing RM#163 follow-up.
 The final local checks passed: 30 policy assertions; 20 installed toolchain and
 discovery scenarios; eight application-installation scenarios; eight lifecycle
 scenarios; relocated installed-tool acceptance; 15 coverage-inventory/policy
-checks; documentation links and shell syntax. The hosted checks remain pending.
+checks; documentation links and shell syntax. The [delivery PR](https://github.com/sproates/panackelty/pull/924) records hosted
+acceptance for the final revision; integration takes effect on its validated merge.
 Compiler/VM semantics and the bootstrap seed are unchanged, so this batch uses
 focused installed-consumer validation rather than another whole-project run.
 

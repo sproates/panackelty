@@ -5,8 +5,8 @@ manager, exact commands, update/rollback and protected entry/migration/retiremen
 stack is integrated into `next` through PR #923. The
 [runtime acquisition and discovery batch](../internals/RUNTIME_ACQUISITION_DISCOVERY.md)
 implements the remaining application runtime preparation and release discovery
-commands. Focused local validation and review are complete; hosted checks and
-integration remain pending. This document authorises no
+commands. Focused local validation and review are complete; delivery takes effect on the validated merge of
+[PR #924](https://github.com/sproates/panackelty/pull/924). This document authorises no
 release, website publication or change to a developer's stable installation.
 
 ## User experience

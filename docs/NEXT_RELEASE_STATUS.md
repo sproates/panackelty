@@ -5,7 +5,7 @@
 preparation for applications, available-release listing and stable/alpha channel
 updates. It preserves application pins and default selection, and refuses missing
 offline runtime inputs. Focused local validation and independent review are complete, with both findings
-addressed. Hosted checks and integration remain pending.
+addressed. Delivery takes effect on the validated merge of [PR #924](https://github.com/sproates/panackelty/pull/924).
 The installer/toolchain stack, PRs #915–#921 and #923, is merged into `next`.
 Published-version interoperability and macOS release acceptance remain open.
 

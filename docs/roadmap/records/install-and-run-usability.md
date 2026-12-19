@@ -15,7 +15,7 @@ The current [runtime acquisition and discovery batch](../../internals/RUNTIME_AC
 adds automatic preparation of an application's exact official runtime without
 changing the default, available-release listing and stable/alpha channel updates.
 Focused local validation and independent review are complete with findings
-addressed; hosted checks and integration remain pending. This does not
+addressed; delivery takes effect on the validated merge of [PR #924](https://github.com/sproates/panackelty/pull/924). This does not
 complete the consumer journey or publish a release.
 
 The owner-approved model keeps one `panack` command on PATH. Remaining functional

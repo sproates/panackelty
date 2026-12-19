@@ -1,5 +1,11 @@
 # Next release status
 
+**Toolchain installation/upgrades design, 19 December 2026:** the
+[proposal](design/TOOLCHAIN_INSTALL_UPGRADES.md) separates `panack toolchain`
+commands from application updates and specifies pinned runtimes, shared-generation
+activation, migration, rollback and release discovery. This is design work only;
+no new toolchain command or self-upgrade capability is implemented by it.
+
 **Application updates and cleanup, 19 December 2026:** explicit archive updates
 replace the complete command set and retain the prior revision. Native supervised
 invocation protects running tools with use leases; explicit cleanup preserves

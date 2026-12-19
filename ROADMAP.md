@@ -1039,6 +1039,8 @@ adds explicit archive updates, supervised use leases and resumable cleanup.
 Repair/rollback, uncertain-lease recovery, additional root
 sources, project creation, built-in tools and shared generations remain;
 signing/notarisation and clean-Mac installer acceptance are also open.
+The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
+defines installation and default-version upgrades; these commands remain design work.
 See the record for focused evidence and remaining delivery boundaries.
 
 ## Completed programme: engineering assurance

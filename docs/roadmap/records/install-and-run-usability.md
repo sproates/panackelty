@@ -5,6 +5,11 @@
 Status: **In progress for alpha.17**, by owner decision on 28 November 2026.
 Implementation started on 19 December 2026. No separate GitHub issue is allocated.
 
+The [toolchain installation and upgrade proposal](../../design/TOOLCHAIN_INSTALL_UPGRADES.md)
+defines a separate `panack toolchain` namespace for runtime acquisition and default
+selection, preserving installed application pins. It is a design proposal;
+the command surface and shared-generation migration are not implemented.
+
 The owner-approved application model uses one `panack` command for installed tools.
 The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic
 Bash/zsh PATH setup and macOS arm64 package construction/bootstrap, incorporating

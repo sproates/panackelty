@@ -83,6 +83,14 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Toolchain management proposal, 19 December 2026:** RM#163's
+  [design](../../design/TOOLCHAIN_INSTALL_UPGRADES.md) will require installation
+  and toolchain guides covering default selection versus application pins,
+  explicit upgrades and channel/offline behaviour. The author owns handover to
+  the website maintainer through the existing website roadmap. Implementation,
+  release acceptance and alpha.17 publication are prerequisites; do not advertise
+  proposed commands as available. No live content changes in this design batch.
+
 - **Application installation, 19 December 2026:** after alpha.17 release,
   publish install/named-run, explicit updates/cleanup, discovery and publisher-manifest guidance from the
   [application guide](../../guides/APPLICATIONS.md). Update the HTTP playbook when

@@ -27,9 +27,15 @@ them available. `--offline` prevents remote acquisition; local or already cached
 dependencies must be sufficient. Add `--sha256 DIGEST` to check the archive
 against a SHA-256 digest supplied by the publisher.
 
-The application must name the same exact Panackelty version as your toolchain.
-Automatic acquisition of another runtime is not implemented yet. Installation
-does not run the application or any installation hooks. Running it gives it the
+The application declares an exact Panackelty version. A protected managed
+installation obtains that official runtime when needed, without changing your
+default or the runtimes used by other tools. Compilation uses the required
+runtime's compiler and standard library. `--offline` requires a verified cached
+runtime as well as the source and dependencies; it never downloads a missing
+runtime. A different cached runtime must have official release provenance.
+An unmanaged source checkout can install only for its own version.
+
+Installation does not run the application or any installation hooks. Running it gives it the
 normal permissions of your user account.
 
 ## Run and discover commands

@@ -98,9 +98,9 @@ reject 'reserved application command' install "$work/application.tar.gz"
 manifest '"bad-tool":"../escape.panack"'; archive
 reject 'parent, or non-portable' install "$work/application.tar.gz"
 manifest '"bad-tool":"other.panack"'
-sed "s/$version/0.1.0-alpha.1/" "$work/app/panack.json" > "$work/manifest"
+sed "s/$version/0.1.0-alpha.1/; s/example.application/example.other_runtime/" "$work/app/panack.json" > "$work/manifest"
 mv "$work/manifest" "$work/app/panack.json"; archive
-reject 'requires Panack' install "$work/application.tar.gz"
+reject 'another application runtime requires a protected managed installation' install "$work/application.tar.gz"
 manifest '"bad-tool":"other.panack"'; archive
 reject 'checksum mismatch' install "$work/application.tar.gz" --sha256 0000000000000000000000000000000000000000000000000000000000000000
 reject 'online installation' install https://example.invalid/application.tar.gz --offline

@@ -1,12 +1,17 @@
 # Application installation and named dispatch
 
+Integrated into `next` through PR #923 on 19 December 2026. This record preserves
+the original batch boundaries; subsequent runtime acquisition and discovery are
+described in [the current delivery record](RUNTIME_ACQUISITION_DISCOVERY.md).
+
+
 The subsequent [lifecycle batch](APPLICATION_LIFECYCLE.md) adds explicit updates,
 use leases and resumable cleanup. This first-slice record preserves the original
 acceptance evidence; the lifecycle record owns current retention rules.
 
 RM#163's first application slice installs local/HTTPS source archives and runs
 their declared commands through `panack NAME`. It builds on installer foundation
-PR #915. This is an intermediate implementation, pending integration; it does
+PR #915. This is an intermediate implementation; it does
 not complete the install/create/run programme or publish alpha.17.
 
 ## Ownership and execution

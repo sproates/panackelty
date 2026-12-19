@@ -8,6 +8,7 @@ mkdir "$work/assets" "$work/bin" "$work/home"
 HOME=$work/home; export HOME
 prefix=$HOME/.local/opt/panackelty-installer
 version=$(cat VERSION)
+PANACKELTY_BOOTSTRAP_ROOT="$root" "$root/bin/panack" tests/runner/toolchain_versions_unit.panack > "$work/policy-out" 2> "$work/error" || { cat "$work/policy-out" >&2; fail 'toolchain policy assertions failed'; }
 second=0.1.0-alpha.17
 case "$version" in "$second") second=0.1.0-alpha.18 ;; esac
 archive() {
@@ -237,4 +238,219 @@ if wait "$update_pid"; then fail 'update downgraded concurrent selection'; fi
 update_pid=
 contains "$work/update-error" 'cannot downgrade'
 test "$(cat "$prefix/active")" = "$before" || fail 'concurrent selection lost'
+pass
+
+case_name=application-required-runtime-offline-miss-and-online-acquisition
+required=9.2.0-alpha.1
+cat > "$work/app/panack.json" <<JSON
+{"schema":1,"package":"example.required_runtime","version":"1.0.0","language":"modules-v1","toolchain":"$required","source":"src","exports":{},"dependencies":{},"commands":{"required-tool":"main.panack"}}
+JSON
+printf 'import stdlib/acquisition_probe::{label}\nmain(): Void { print(label()) }\n' > "$work/app/src/main.panack"
+printf 'pub pure label(): Str { "required runtime stdlib" }\n' > "$work/stage/panackelty/share/panackelty/stdlib/acquisition_probe.panack"
+archive "$required"
+COPYFILE_DISABLE=1 tar --format ustar -czf "$work/required-app.tar.gz" -C "$work/app" .
+before=$(cat "$prefix/active")
+cp "$work/requests" "$work/no-network"
+if "$panack" install "$work/required-app.tar.gz" --offline > "$work/out" 2> "$work/error"; then fail 'missing offline runtime accepted'; fi
+contains "$work/error" 'offline installation cannot download'
+cmp "$work/requests" "$work/no-network" || fail 'offline application attempted network'
+test "$(cat "$prefix/active")" = "$before" || fail 'offline failure changed generation'
+"$panack" install "$work/required-app.tar.gz" > "$work/out" 2> "$work/error"
+after=$(cat "$prefix/active")
+cmp "$prefix/generations/$before/runtime" "$prefix/generations/$after/runtime" || fail 'application changed default'
+cmp "$prefix/generations/$before/previous" "$prefix/generations/$after/previous" || fail 'application changed selection history'
+"$panack" required-tool > "$work/out"; contains "$work/out" 'required runtime stdlib'
+"$panack" info required-tool > "$work/out"; contains "$work/out" "$required"
+for receipt in "$prefix/runtime-records/$required-$platform-"*; do
+    test ! -e "$receipt/explicit" || fail 'automatic runtime gained explicit retention'
+done
+pass
+case_name=application-required-runtime-offline-hit-and-pinned-invocation
+"$panack" uninstall required-tool > "$work/out" 2> "$work/error"
+TOOLCHAIN_NETWORK=no; export TOOLCHAIN_NETWORK
+cp "$work/requests" "$work/no-network"
+"$panack" install "$work/required-app.tar.gz" --offline > "$work/out" 2> "$work/error"
+"$panack" toolchain use "$second" > "$work/out" 2> "$work/error"
+"$panack" required-tool > "$work/out"; contains "$work/out" 'required runtime stdlib'
+cmp "$work/requests" "$work/no-network" || fail 'cached preparation or invocation attempted network'
+pass
+
+case_name=application-update-acquires-runtime-and-retains-previous-pin
+required_update=9.2.0
+archive "$required_update"
+sed "s/$required/$required_update/" "$work/app/panack.json" > "$work/new-manifest"
+mv "$work/new-manifest" "$work/app/panack.json"
+COPYFILE_DISABLE=1 tar --format ustar -czf "$work/update-app.tar.gz" -C "$work/app" .
+before=$(cat "$prefix/active")
+cp "$work/requests" "$work/no-network"
+if "$panack" update required-tool --source "$work/update-app.tar.gz" --offline > "$work/out" 2> "$work/error"; then fail 'offline update fetched runtime'; fi
+cmp "$work/requests" "$work/no-network" || fail 'offline update attempted network'
+test "$(cat "$prefix/active")" = "$before" || fail 'failed application update changed generation'
+TOOLCHAIN_NETWORK=yes; export TOOLCHAIN_NETWORK
+"$panack" update required-tool --source "$work/update-app.tar.gz" > "$work/out" 2> "$work/error"
+after=$(cat "$prefix/active")
+cmp "$prefix/generations/$before/runtime" "$prefix/generations/$after/runtime" || fail 'application update changed default'
+"$panack" info required-tool > "$work/out"; contains "$work/out" "$required_update"
+"$panack" required-tool > "$work/out"; contains "$work/out" 'required runtime stdlib'
+if "$panack" toolchain uninstall "$required" > "$work/out" 2> "$work/error"; then fail 'previous application runtime reclaimed'; fi
+pass
+
+# All discovery fixtures use the public wire shape and fixed official URLs.
+release() {
+    release_version=$1
+    release_alpha=false; case "$release_version" in *-alpha.*) release_alpha=true ;; esac
+    release_name=panackelty-$release_version-$platform.tar.gz
+    release_url=https://github.com/sproates/panackelty/releases/download/v$release_version
+    printf '{"draft":false,"prerelease":%s,"tag_name":"v%s","assets":[' "$release_alpha" "$release_version"
+    printf '{"name":"%s","state":"uploaded","browser_download_url":"%s/%s"},' "$release_name" "$release_url" "$release_name"
+    printf '{"name":"%s.sha256","state":"uploaded","browser_download_url":"%s/%s.sha256"}]}' "$release_name" "$release_url" "$release_name"
+}
+mv "$work/bin/curl" "$work/bin/archive-curl"
+cat > "$work/bin/curl" <<'SH'
+#!/bin/sh
+set -eu
+for argument do url=$argument; done
+case "$url" in https://api.github.com/repos/sproates/panackelty/releases\?per_page=25\&page=*) ;; *) exec "$TOOLCHAIN_CURL" "$@" ;; esac
+output=; bounded=false
+while [ "$#" -gt 0 ]; do
+    case "$1" in --output) output=$2; shift ;; --max-filesize) [ "$2" = 1048576 ]; bounded=true; shift ;; esac
+    shift
+done
+"$bounded"
+printf '%s\n' "$url" >> "$TOOLCHAIN_REQUESTS"
+[ "${TOOLCHAIN_NETWORK:-yes}" = yes ] || exit 97
+page=${url##*=}
+cp "$TOOLCHAIN_PAGES/$page.json" "$output"
+printf '%s' "${TOOLCHAIN_STATUS:-200}"
+SH
+chmod +x "$work/bin/curl"
+TOOLCHAIN_CURL=$work/bin/archive-curl; TOOLCHAIN_PAGES=$work/pages
+export TOOLCHAIN_CURL TOOLCHAIN_PAGES
+mkdir "$work/pages"
+TOOLCHAIN_NETWORK=yes; export TOOLCHAIN_NETWORK
+{
+    printf '['; release 9.3.0-alpha.9; printf ','; release 9.3.0-alpha.10
+    printf ','; release "$fourth"; printf ',{"draft":true},'
+    printf '{"draft":false,"tag_name":"v99.0.0-beta.1"}]\n'
+} > "$work/pages/1.json"
+case_name=toolchain-discovery-channel-order-and-no-mutation
+before=$(cat "$prefix/active")
+"$panack" toolchain list --available > "$work/out" 2> "$work/error"
+test "$(sed -n '2s/[[:space:]].*//p' "$work/out")" = 9.3.0-alpha.10 || fail 'alpha order is not semantic'
+contains "$work/out" 'protocol checked on acquisition'
+absent "$work/out" beta
+"$panack" toolchain list --available --channel stable > "$work/out" 2> "$work/error"
+contains "$work/out" "$fourth"; absent "$work/out" alpha
+test "$(cat "$prefix/active")" = "$before" || fail 'listing changed generation'
+pass
+case_name=toolchain-discovery-newest-unavailable-no-fallback
+printf '[{"draft":false,"prerelease":false,"tag_name":"v99.0.0","assets":[]},' > "$work/pages/1.json"
+release "$fourth" >> "$work/pages/1.json"; printf ']\n' >> "$work/pages/1.json"
+if "$panack" toolchain update > "$work/out" 2> "$work/error"; then fail 'missing newest fell back'; fi
+contains "$work/error" 'newest release 99.0.0: missing platform archive'
+test "$(cat "$prefix/active")" = "$before" || fail 'unsupported newest changed selection'
+pass
+case_name=toolchain-channel-update-and-stable-default
+printf '[' > "$work/pages/1.json"; release "$fourth" >> "$work/pages/1.json"; printf ']\n' >> "$work/pages/1.json"
+"$panack" toolchain update --channel stable > "$work/out" 2> "$work/error"
+"$panack" --version > "$work/out"; contains "$work/out" "$fourth"
+before=$(cat "$prefix/active")
+"$panack" toolchain update > "$work/out" 2> "$work/error"
+test "$(cat "$prefix/active")" = "$before" || fail 'equal discovered update lost history'
+"$panack" required-tool > "$work/out"; contains "$work/out" 'required runtime stdlib'
+pass
+case_name=toolchain-discovery-rejects-offline-and-invalid-options-before-network
+cp "$work/requests" "$work/no-network"
+if "$panack" toolchain update '' > "$work/out" 2> "$work/error"; then fail 'empty version started discovery'; fi
+for arguments in 'update --offline' 'update 9.1.0 --channel stable' 'list --channel stable' 'list --available --offline' 'list --available --channel beta'; do
+    # Intentional splitting of fixed test argument vectors.
+    if "$panack" toolchain $arguments > "$work/out" 2> "$work/error"; then fail "invalid arguments accepted: $arguments"; fi
+done
+cmp "$work/requests" "$work/no-network" || fail 'invalid discovery arguments reached network'
+pass
+case_name=toolchain-discovery-pagination-and-late-failure
+printf '[' > "$work/pages/1.json"
+i=0
+while [ "$i" -lt 25 ]; do
+    [ "$i" = 0 ] || printf ',' >> "$work/pages/1.json"
+    # Real release objects contain long notes and author/asset metadata. Keep a
+    # typical 18 KiB body per entry so this is not a tiny pagination surrogate.
+    printf '{"draft":true,"body":"' >> "$work/pages/1.json"
+    awk 'BEGIN { for (j=0;j<18432;j++) printf "x" }' >> "$work/pages/1.json"
+    printf '"}' >> "$work/pages/1.json"
+    i=$((i+1))
+done
+printf ']\n' >> "$work/pages/1.json"
+printf '[' > "$work/pages/2.json"; release "$required" >> "$work/pages/2.json"; printf ']\n' >> "$work/pages/2.json"
+"$panack" toolchain list --available --channel alpha > "$work/out" 2> "$work/error"
+contains "$work/out" "$required"; contains "$work/requests" 'page=2'
+printf '{invalid' > "$work/pages/2.json"
+if "$panack" toolchain list --available > "$work/out" 2> "$work/error"; then fail 'invalid second page accepted'; fi
+test ! -s "$work/out" || fail 'partial catalogue printed'
+TOOLCHAIN_STATUS=429; export TOOLCHAIN_STATUS
+if "$panack" toolchain update > "$work/out" 2> "$work/error"; then fail 'rate limit accepted'; fi
+contains "$work/error" 'HTTP 429'
+test "$(cat "$prefix/active")" = "$before" || fail 'discovery failure changed generation'
+pass
+
+case_name=application-acquisition-rechecks-current-default-reserved-names
+unset TOOLCHAIN_STATUS
+TOOLCHAIN_NETWORK=yes; export TOOLCHAIN_NETWORK
+required_race=9.6.0
+archive "$required_race"
+# This independently retained fixture adds a reserved command. Its wrapper
+# forwards every other operation to the real VM and is included in its receipt.
+cp "$work/stage/panackelty/libexec/panackelty/panack-vm" "$work/stage/panackelty/libexec/panackelty/panack-vm.real"
+cat > "$work/stage/panackelty/libexec/panackelty/panack-vm" <<'SH'
+#!/bin/sh
+set -eu
+real=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/panack-vm.real
+if [ "${3:-}" = app-reserved ]; then
+    "$real" "$@"
+    printf 'reserved-race\n'
+else exec "$real" "$@"; fi
+SH
+chmod +x "$work/stage/panackelty/libexec/panackelty/panack-vm"
+reserved_default=9.7.0
+archive "$reserved_default"
+"$panack" toolchain install "$reserved_default" > "$work/out" 2> "$work/error"
+mv "$work/stage/panackelty/libexec/panackelty/panack-vm.real" "$work/stage/panackelty/libexec/panackelty/panack-vm"
+cat > "$work/app/panack.json" <<JSON
+{"schema":1,"package":"example.reserved_race","version":"1.0.0","language":"modules-v1","toolchain":"$required_race","source":"src","exports":{},"dependencies":{},"commands":{"reserved-race":"main.panack"}}
+JSON
+COPYFILE_DISABLE=1 tar --format ustar -czf "$work/race-app.tar.gz" -C "$work/app" .
+mkdir "$work/acquire-pause"
+cat > "$work/acquire-pause/mkdir" <<'SH'
+#!/bin/sh
+set -eu
+for argument do
+    case "$argument" in */.manager-lock-v3)
+        count=0; [ ! -e "$ACQUIRE_COUNT" ] || count=$(cat "$ACQUIRE_COUNT")
+        count=$((count+1)); printf '%s\n' "$count" > "$ACQUIRE_COUNT"
+        if [ "$count" = 3 ]; then
+            : > "$ACQUIRE_READY"
+            n=0
+            while [ ! -e "$ACQUIRE_RELEASE" ] && [ "$n" -lt 600 ]; do n=$((n+1)); sleep 0.05; done
+            [ -e "$ACQUIRE_RELEASE" ] || exit 1
+        fi ;;
+    esac
+done
+exec /bin/mkdir "$@"
+SH
+chmod +x "$work/acquire-pause/mkdir"
+ACQUIRE_COUNT=$work/acquire-count; ACQUIRE_READY=$work/acquire-ready; ACQUIRE_RELEASE=$work/acquire-release
+export ACQUIRE_COUNT ACQUIRE_READY ACQUIRE_RELEASE
+PATH="$work/acquire-pause:$PATH" "$panack" install "$work/race-app.tar.gz" > "$work/race-out" 2> "$work/race-error" &
+update_pid=$!
+attempt=0
+while [ ! -e "$ACQUIRE_READY" ] && [ "$attempt" -lt 600 ]; do attempt=$((attempt+1)); sleep 0.05; done
+if [ ! -e "$ACQUIRE_READY" ]; then cat "$work/race-error" >&2; fail 'application did not reach post-acquisition lock'; fi
+"$panack" toolchain use "$reserved_default" > "$work/out" 2> "$work/error"
+before=$(cat "$prefix/active")
+: > "$ACQUIRE_RELEASE"
+if wait "$update_pid"; then fail 'application shadowed concurrently selected reserved command'; fi
+update_pid=
+contains "$work/race-error" 'application command conflicts with selected runtime: reserved-race'
+test "$(cat "$prefix/active")" = "$before" || fail 'application overwrote concurrent default'
+absent "$prefix/generations/$before/registry" reserved-race
 pass

@@ -2,7 +2,7 @@
 
 ## Manage installed versions
 
-The alpha.17 development implementation supports exact-version management after
+The alpha.17 development implementation supports version management after
 establishing a managed installation with the supported installer:
 
 ```sh
@@ -27,6 +27,33 @@ applications declaring that version, and official or local provenance. Legacy
 copies without receipts appear as unrecorded and cannot be selected. `panack info
 NAME` provides the individual application's details. Versions use exact stable or
 alpha identifiers; aliases such as `latest` are not accepted.
+
+To discover releases or update to the newest release in a channel:
+
+```sh
+panack toolchain list --available
+panack toolchain list --available --channel stable
+panack toolchain update
+panack toolchain update --channel alpha
+```
+
+Without a channel, a stable selection follows stable releases; an alpha selection
+includes alpha releases and stable successors. Ordering uses version components,
+not publication dates. Drafts and other prerelease channels are excluded.
+`VERSION` and `--channel` cannot be combined. Offline update requires an exact
+version; cached discovery pages never establish which release is newest.
+
+Available listing checks that the platform archive and checksum are advertised
+at the official distribution paths. It reports missing assets and explicitly
+labels protocol eligibility as requiring acquisition: the release API does not
+advertise the archive's management protocol. Acquisition verifies the archive and
+protocol before selection. If the newest release cannot be used, update reports
+that failure instead of quietly falling back to an older release.
+
+Discovery contacts the public GitHub API only when explicitly requested. Network,
+rate-limit, invalid metadata and pagination-limit failures preserve selection;
+listing produces no partial catalogue. Discovery is bounded to 80 pages of 25
+releases and 1 MiB per page. Normal invocation, local list and use stay offline.
 
 To acquire and select a particular newer release, use:
 

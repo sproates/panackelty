@@ -13,6 +13,11 @@ shift 3
 runner=${PANACKELTY_APPLICATION_RUNNER:-}
 fail() { printf 'panack: %s\n' "$*" >&2; exit 1; }
 tool() { "$vm" run "$package_tool" "$@"; }
+prepare_tool() {
+    PANACKELTY_VERSION=$required_version PANACKELTY_STDLIB_PATH=$prepare_stdlib \
+        PANACKELTY_COMPILER_PATH=$prepare_compiler PANACKELTY_VM_PATH=$prepare_vm \
+        "$prepare_vm" run "$prepare_package_tool" "$@"
+}
 operation=${1:-}
 [ "$#" -eq 0 ] || shift
 if [ "$#" -eq 1 ] && [ "$1" = --help ]; then
@@ -243,13 +248,83 @@ case "$operation" in
         while IFS= read -r name; do
             if awk -v name="$name" -v old="$old_revision" '$1==name && $2!=old {found=1} END {exit !found}' "$registry"; then fail "command already installed: $name"; fi
         done < "$stage/commands"
-        tool app-restore "$stage/source" "$offline" >&2
+        required_version=$(sed -n '3p' "$stage/metadata")
+        prepare_vm=$vm; prepare_package_tool=$package_tool; prepare_compiler=$compiler
+        prepare_stdlib=${PANACKELTY_STDLIB_PATH:-}
+        if [ "$required_version" != "${PANACKELTY_VERSION:-}" ]; then
+            "$managed" && [ "${manager_protocol:-2}" = 3 ] && [ "$application_context" != legacy ] || fail 'another application runtime requires a protected managed installation'
+            case $(uname -s)-$(uname -m) in Darwin-arm64) platform=macos-arm64 ;; Linux-x86_64) platform=linux-x86_64 ;; *) fail 'unsupported runtime platform' ;; esac
+            # The outer protected invocation prevents retirement while this
+            # transaction releases mutation exclusion for the installer.
+            runtime_slot=
+            for candidate in "$manager_root/releases/$required_version-$platform-"*; do
+                exists "$candidate" || continue
+                [ -z "$runtime_slot" ] || fail 'conflicting retained application runtimes'
+                runtime_slot=${candidate##*/}
+            done
+            if [ -z "$runtime_slot" ]; then
+                [ "$offline" != offline ] || fail "required runtime $required_version is not cached; offline installation cannot download it"
+                rmdir "$mutation_lock"; lock=false
+                sh "$application_library/install.sh" --prepare-update --version "$required_version" >&2
+                mutate
+                # Do not replace an application updated/uninstalled while the
+                # runtime was acquired, or overwrite a newly occupied name.
+                if [ "$operation" = update ]; then
+                    lookup "$target"
+                    [ "$revision:$digest" = "$old_revision:$old_digest" ] || fail 'application changed during runtime acquisition; retry update'
+                fi
+                for previous in $(awk '{print $2}' "$registry" | sort -u); do
+                    [ "$previous" = "$old_revision" ] && continue
+                    revision=$previous
+                    digest=$(awk -v rev="$revision" '$2==rev {print $3; exit}' "$registry")
+                    verify_revision
+                    [ "$(sed -n '1p' "$revision_path/metadata")" != "$package" ] || fail 'application installed during runtime acquisition; retry'
+                done
+                while IFS= read -r name; do
+                    if awk -v name="$name" -v old="$old_revision" '$1==name && $2!=old {found=1} END {exit !found}' "$registry"; then fail "command installed during runtime acquisition: $name"; fi
+                done < "$stage/commands"
+                for candidate in "$manager_root/releases/$required_version-$platform-"*; do
+                    exists "$candidate" || continue
+                    [ -z "$runtime_slot" ] || fail 'conflicting retained application runtimes'
+                    runtime_slot=${candidate##*/}
+                done
+            fi
+            [ -n "$runtime_slot" ] || fail 'runtime acquisition did not produce a retained runtime'
+            . "$application_library/runtime-records.sh"
+            runtime_vm=$vm; runtime_package_tool=$package_tool
+            runtime_official_url=https://github.com/sproates/panackelty/releases/download/v$required_version/panackelty-$required_version-$platform.tar.gz
+            runtime_receipt_verify "$runtime_slot" || fail 'required application runtime has changed'
+            [ "$receipt_origin" = "$runtime_official_url" ] || fail 'another application runtime requires verified official provenance; install that exact version online first'
+            candidate=$manager_root/releases/$runtime_slot
+            [ "$(cat "$candidate/share/panackelty/VERSION")" = "$required_version" ] &&
+                [ "$(cat "$candidate/share/panackelty/management-protocol")" = 3 ] &&
+                [ "$(cat "$candidate/share/panackelty/toolchain-protocol")" = 1 ] || fail 'required application runtime has unsupported protocols'
+            prepare_vm=$candidate/libexec/panackelty/panack-vm
+            prepare_package_tool=$candidate/share/panackelty/panack-packages-v1.bc
+            prepare_compiler=$candidate/share/panackelty/compiler-v10.bc
+            prepare_stdlib=$candidate/share/panackelty/stdlib
+        fi
+        if "$managed"; then
+            # A default selected while acquisition was unlocked may introduce
+            # new core/bundled names, even if both preparation runtimes accept
+            # the publisher's commands. Mutation exclusion now holds to commit.
+            selected_runtime=$manager_root/$manager_runtime
+            "$selected_runtime/libexec/panackelty/panack-vm" run \
+                "$selected_runtime/share/panackelty/panack-packages-v1.bc" app-reserved > "$stage/reserved"
+            while IFS= read -r name; do
+                if grep -Fqx "$name" "$stage/reserved"; then fail "application command conflicts with selected runtime: $name"; fi
+            done < "$stage/commands"
+            rm "$stage/reserved"
+        fi
+        prepare_tool app-restore "$stage/source" "$offline" >&2
         mkdir "$stage/commands-bytecode" "$stage/runtime"
-        cp "$vm" "$stage/runtime/panack-vm"
+        cp "$prepare_vm" "$stage/runtime/panack-vm"
         chmod 700 "$stage/runtime/panack-vm"
         while IFS= read -r name; do
-            tool app-prepare "$stage/source" "$name" > "$stage/resolved.json"
-            "$vm" run "$compiler" compile --resolved-project "$stage/resolved.json" -o "$stage/commands-bytecode/$name.bc" >&2
+            prepare_tool app-prepare "$stage/source" "$name" > "$stage/resolved.json"
+            PANACKELTY_VERSION=$required_version PANACKELTY_STDLIB_PATH=$prepare_stdlib \
+                PANACKELTY_COMPILER_PATH=$prepare_compiler PANACKELTY_VM_PATH=$prepare_vm \
+                "$prepare_vm" run "$prepare_compiler" compile --resolved-project "$stage/resolved.json" -o "$stage/commands-bytecode/$name.bc" >&2
             "$stage/runtime/panack-vm" check "$stage/commands-bytecode/$name.bc" >&2
         done < "$stage/commands"
         rm "$stage/resolved.json"

@@ -5,36 +5,25 @@
 Status: **In progress for alpha.17**, by owner decision on 28 November 2026.
 Implementation started on 19 December 2026. No separate GitHub issue is allocated.
 
-The [toolchain installation and upgrade proposal](../../design/TOOLCHAIN_INSTALL_UPGRADES.md)
-defines a separate `panack toolchain` namespace for runtime acquisition and default
-selection, preserving installed application pins. It is a design proposal;
-the [exact-version batch](../../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
-install/use/local-list, with receipts and offline verification, pending integration.
-[Exact updates and rollback](../../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) are
-implemented, pending integration. Discovery and application-driven other-runtime
-acquisition remain. The combined [protected entry, migration and retirement
-implementation](../../internals/PROTECTED_ENTRY_COORDINATOR.md) now covers public
-launchers, explicit migration recovery, reference-aware uninstall/cleanup and
-exact tombstone reinstallation. It uses installation protocol 3, not a new
-bytecode version. Focused acceptance and review accompany this development batch;
-[PR #923](https://github.com/sproates/panackelty/pull/923) delivers the batch with
-focused Ubuntu/macOS checks. Published-version interoperability and clean-Mac
-release acceptance remain separate gates.
+The installer/toolchain stack (PRs #915–#921 and #923) is integrated into
+`next`. It includes automatic PATH setup, macOS package construction, archive
+application installation and named dispatch, updates/cleanup, exact toolchain
+commands, shared generations, protected launchers, migration recovery and runtime
+retirement. Hosted Ubuntu/macOS checks passed on PR #923's final revision.
 
-The owner-approved application model uses one `panack` command for installed tools.
-The [installer foundation](../../internals/INSTALLER_FOUNDATION.md) adds automatic
-Bash/zsh PATH setup and macOS arm64 package construction/bootstrap, incorporating
-RM#120 / GI#255. The [application batch](../../internals/APPLICATION_INSTALLATION.md)
-adds local/HTTPS archive installation, publisher locks, compile-once commands,
-retained runtimes, list/info/uninstall and named dispatch. Focused review and
-validation are complete pending integration. This still leaves the complete
-consumer journey and remaining lifecycle work. The
-[lifecycle batch](../../internals/APPLICATION_LIFECYCLE.md) implements explicit
-archive updates and resumable cleanup with supervised invocation leases;
-review findings are addressed and focused acceptance passes. Signing,
-notarisation and clean-Mac graphical acceptance remain open. The design and wider
-scope correction are recorded in PRs #788 and #787; this slice does not complete
-the programme or publish a release.
+The current [runtime acquisition and discovery batch](../../internals/RUNTIME_ACQUISITION_DISCOVERY.md)
+adds automatic preparation of an application's exact official runtime without
+changing the default, available-release listing and stable/alpha channel updates.
+Focused local validation and independent review are complete with findings
+addressed; delivery takes effect on the validated merge of [PR #924](https://github.com/sproates/panackelty/pull/924). This does not
+complete the consumer journey or publish a release.
+
+The owner-approved model keeps one `panack` command on PATH. Remaining functional
+work includes Git/working-directory root sources, pack, application repair/rollback,
+uncertain-lease recovery, offline HTTPS root caching, distribution-owned HTTP
+registration and project creation. Signing/notarisation, clean-Mac graphical
+acceptance and published-version interoperability remain separate release gates.
+The wider scope correction remains recorded in PRs #788 and #787.
 
 ## Problem and intended outcome
 
@@ -93,7 +82,7 @@ journey and its implementation dependencies before setting delivery slices.
 Application installation adds one-time compilation and bounded integrity I/O on
 invocation. The compiler and VM are unchanged; startup performance at large
 application sizes has not been accepted. Remaining batches cover additional root
-sources, pack, other-runtime acquisition, repair/rollback, uncertain-lease recovery,
+sources, pack, repair/rollback, uncertain-lease recovery,
 offline HTTPS root caching, distribution-owned HTTP registration and
 project creation. See the acceptance record for concrete tests and limits.
 

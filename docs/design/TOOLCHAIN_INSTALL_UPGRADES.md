@@ -1,17 +1,13 @@
 # Toolchain installation and upgrades
 
-Status: reviewed command contract for RM#163, 19 December 2026. The
-[shared manager foundation](../internals/SHARED_MANAGER_FOUNDATION.md) implements
-the first migration/publication batch, pending integration. The
-[exact-version batch](../internals/EXACT_TOOLCHAIN_COMMANDS.md) implements
-install/use/local-list. [Exact updates and rollback](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md)
-are implemented, pending integration. The combined
-[protected-entry implementation](../internals/PROTECTED_ENTRY_COORDINATOR.md)
-adds migration recovery and reference-aware removal under the agreed
-[entry protocol](PROTECTED_TOOLCHAIN_ENTRY.md); discovery remains planned. This extends the
-application model in design PR #788 and the implementation in PRs #915–#917.
-This document authorises no release,
-website publication, system installation or change to a developer checkout.
+Status: reviewed command contract for RM#163, 19 December 2026. The shared
+manager, exact commands, update/rollback and protected entry/migration/retirement
+stack is integrated into `next` through PR #923. The
+[runtime acquisition and discovery batch](../internals/RUNTIME_ACQUISITION_DISCOVERY.md)
+implements the remaining application runtime preparation and release discovery
+commands. Focused local validation and review are complete; delivery takes effect on the validated merge of
+[PR #924](https://github.com/sproates/panackelty/pull/924). This document authorises no
+release, website publication or change to a developer's stable installation.
 
 ## User experience
 
@@ -80,8 +76,9 @@ without repinning any application or changing selection. Update never downgrades
 use `install VERSION` then `use VERSION` for an
 explicit backwards selection, subject to protocol checks.
 
-`list --available` shows platform/protocol eligibility rather than claiming all
-published versions can be selected. Unsupported versions have a reason. The
+`list --available` shows platform availability and states that protocol eligibility
+is checked during acquisition; the release API does not advertise the management
+protocol. It does not claim all published versions can be selected. Unsupported versions have a reason. The
 initial manager/runtime contract starts with the release implementing it; older
 alpha.16 archives cannot be assumed compatible merely because they contain a VM.
 The official release metadata/archive/checksum path supplies acquisition. Retain

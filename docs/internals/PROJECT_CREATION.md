@@ -3,7 +3,7 @@
 This RM#163 batch connects the installed toolchain to a working author workflow:
 create a project, run it, package it, and install its declared tool. An HTTP
 starter uses the bundled package without requiring source-layout knowledge.
-Delivery takes effect on validated integration into `next`.
+Delivery takes effect on the validated merge of [PR #926](https://github.com/sproates/panackelty/pull/926) into `next`.
 
 ## Implementation
 

@@ -1,0 +1,101 @@
+import "discovery.panack" as discovery
+pub import "patterns.panack" as patterns
+import stdlib/filesystem/async as files
+import stdlib/process/async as process
+import stdlib/time/async as time
+import stdlib/path as paths
+import stdlib/console/async as console
+import stdlib/encoding/utf8 as utf8
+
+async execute(executable: Path, arguments: [Str], input: Bytes, directory: Path): Result[process.ProcessOutput, Str] {
+  command = process.Command(executable, arguments, input, directory,
+    process.ExactEnvironment(["LC_ALL=C"]), time.seconds(5), 65536)
+  output <- await process.run(command) or problem { return Error(problem.render()) }
+  Ok(output)
+}
+
+pure text(data: Bytes): Result[Str, Str] {
+  value <- utf8.decode(data) or problem { return Error("Process output is not UTF-8") }
+  Ok(value)
+}
+
+// Expose streams and termination separately. A nonzero child exit is not a
+// spawn error, and neither stream is interpreted as source or shell syntax.
+pub async run(executable: Path, arguments: [Str], input: Str): Result[Nat, Str] {
+  output <- await execute(executable, arguments, input.encode_utf8(), paths.current())
+  stdout <- text(output.stdout)
+  stderr <- text(output.stderr)
+  await console.write(stdout) or problem { return Error(problem.render()) }
+  await console.write_error(stderr) or problem { return Error(problem.render()) }
+  match output.termination {
+    process.Exited(status) => Ok(status),
+    process.Signalled(signal) => Error("Process terminated by signal ${signal}")
+  }
+}
+
+async output_path(root: Path, relative: Str): Result[Path, Str] {
+  parts = patterns.parts(relative)
+  mut folder = root
+  await discovery.directory(folder) or return
+  for index in 0..parts.len() {
+    if index + 1 == parts.len() {
+      destination <- discovery.child(folder, parts[index] + ".out")
+      match await files.metadata(destination) {
+        Ok(metadata) => {
+          if metadata.kind != files.RegularFile() { return Error("Output is not a regular file: ${relative}") }
+        },
+        Error(problem) => {
+          if problem.kind != files.FilesystemErrorKind.NotFound() { return Error(problem.render()) }
+        }
+      }
+      return Ok(destination)
+    }
+    next <- discovery.child(folder, parts[index])
+    match await files.metadata(next) {
+      Ok(metadata) => {
+        if metadata.kind != files.Directory() { return Error("Output parent is not a real directory") }
+      },
+      Error(problem) => {
+        if problem.kind != files.FilesystemErrorKind.NotFound() { return Error(problem.render()) }
+        await files.create_directory(next) or failure { return Error(failure.render()) }
+      }
+    }
+    folder = next
+  }
+  Error("Empty output path")
+}
+
+pub async build(root: Path, destination: Path, include: patterns.Pattern,
+  excludes: [patterns.Pattern], executable: Path, arguments: [Str]): Result[Unit, Str] {
+  await discovery.directory(root) or return
+  await discovery.directory(destination) or return
+  overlap <- await files.directories_overlap(root, destination) or problem { return Error(problem.render()) }
+  if overlap { return Error("Input and output directories must not overlap") }
+  names <- await discovery.discover(root, include, excludes)
+  for name in names {
+    target <- await output_path(destination, name)
+    source <- discovery.child(root, name)
+    input <- await files.read(source, 65536) or problem { return Error(problem.render()) }
+    // Preserve the caller's working directory and explicit executable path.
+    output <- await execute(executable, arguments, input, paths.current()) or problem {
+      return Error("${name}: ${problem}")
+    }
+    match output.termination {
+      process.Signalled(signal) => { return Error("${name}: process terminated by signal ${signal}") },
+      process.Exited(status) => {
+        if status != 0 {
+          stderr <- text(output.stderr)
+          return Error("${name}: process exited ${status}: ${stderr}")
+        }
+      }
+    }
+    stderr <- text(output.stderr)
+    if stderr != "" {
+      await console.write_error("${name}: ${stderr}") or problem { return Error(problem.render()) }
+    }
+    await files.write_atomic(target, output.stdout) or problem { return Error(problem.render()) }
+    await console.write_line("built ${name}") or problem { return Error(problem.render()) }
+  }
+  await console.write_line("built ${names.len()} file(s)") or problem { return Error(problem.render()) }
+  Ok(())
+}

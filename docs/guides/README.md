@@ -19,6 +19,10 @@
 - [Validated domain types](VALIDATED_DOMAIN_TYPES.md).
 - [Compiler explanations](COMPILER_EXPLANATIONS.md).
 
+## Practical tools
+
+- [Developer tools](DEVELOPER_TOOLS.md): configurable discovery, subprocesses and a tiny build loop.
+
 ## Async programs
 
 - [Async and HTTP](ASYNC_AND_HTTP.md).

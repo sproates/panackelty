@@ -1,5 +1,13 @@
 # Specification coverage
 
+Developer-tools acceptance covers configurable `*`/`?`/`**` matching, sorted
+include/exclude discovery and symlink/limit policy; subprocess arguments, streams,
+exit/signal/spawn errors and timeout cleanup; and clean/repeat/changed/failing
+builds with atomic per-file output and separate roots. Complete source/saved runs,
+pattern fixtures and packed-project relocation provide behavioural evidence. See
+[the delivery record](../docs/roadmap/records/developer-tools-examples.md).
+
+
 HTML/crawl documentation acceptance extracts the complete guide programs into
 generated projects and checks source and verified saved-bytecode output against
 independent local fixtures. `html_crawl_docs.sh` covers decoded text, empty

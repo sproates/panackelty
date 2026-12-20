@@ -1,5 +1,11 @@
 # Tests
 
+`sh tests/developer_tools.sh` checks the complete developer-tools project from
+source and verified saved bytecode, pattern cases, package relocation, discovery
+bounds, subprocess streams/termination and repeat/changed/failing builds. It is
+registered through the async-stdlib example suite; ordinary CLI/package prerequisites are sufficient.
+
+
 `sh tests/html_crawl_docs.sh` extracts the complete HTML/crawl guide programs,
 creates projects with the actual packages, and checks source and verified saved
 bytecode against a local Panackelty HTTP server. It covers decoded text, missing

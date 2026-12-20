@@ -18,7 +18,7 @@ develop, install and run. The owner's scope decision is recorded in
 | Language ergonomics | ER01–ER14 and decimal interpolation formatting implemented; existing acceptance retained | Complete release-facing guides and migration advice, then exact-release example acceptance |
 | Workers and concurrency | Native-owned cooperative implementation and measured costs accepted on 14 December | Explain the supported model and native/browser boundaries; verify release artifacts. General public worker construction and multicore execution are outside the accepted scope |
 | HTML parser and crawler | First version accepted on 18 December with known performance limits; repository references and practical guides merged in PR #934 | Owner review of website draft, installed-consumer release acceptance and publication |
-| Other useful programs | Existing HTTP, filesystem and process examples provide building blocks | Reconcile and finish the retained typed HTTP, configurable file discovery, subprocess and tiny-build-tool demonstrations against their issue acceptance |
+| Other useful programs | Existing HTTP, filesystem and process examples provide building blocks | File discovery, subprocesses and the tiny build tool are delivered by the [developer-tools batch](../roadmap/records/developer-tools-examples.md). The typed HTTP demonstration remains |
 | Installation and running tools | Functional author/recipient journey integrated through PR #931; recovery, updates and exact runtime acquisition implemented | Startup acceptance, signed package delivery, clean-Mac graphical acceptance and published-version interoperability |
 | Documentation and distribution | Repository installation/application guides exist; HTML/crawl website draft prepared | Finish guide gaps and website promotion, then complete the cross-repository release sequence |
 
@@ -31,14 +31,8 @@ to reopen accepted parser implementation.
 
 ## Work that can proceed before release
 
-- [ ] **Practical demonstrations:** map existing programs and tests to
-  [GI#166](https://github.com/sproates/panackelty/issues/166),
-  [GI#167](https://github.com/sproates/panackelty/issues/167),
-  [GI#168](https://github.com/sproates/panackelty/issues/168) and
-  [GI#169](https://github.com/sproates/panackelty/issues/169), all open at this
-  audit. Deliver only missing acceptance, with a complete runnable program and
-  focused source/saved-bytecode checks for each. Existing APIs are not evidence
-  that the complete demonstrations are accepted.
+- [x] **Discovery/process/build demonstrations:** the [developer-tools batch](../roadmap/records/developer-tools-examples.md) supplies the missing acceptance for GI#167–GI#169 on validated integration. Existing small recipes remain.
+- [ ] **Typed HTTP demonstration:** complete [GI#166](https://github.com/sproates/panackelty/issues/166), including two independent services, a typed round trip and malformed-message rejection.
 - [ ] **Guides:** complete the gaps in the inventory below. Use the implemented
   language and public APIs, retain explicit recovery/cleanup, and test complete
   examples. Do not introduce a finally block or imply general worker creation.
@@ -57,12 +51,8 @@ to reopen accepted parser implementation.
   VERSION, changelog and release notes in the release PR. Keep advertised
   downloads and installer defaults on the verified published release meanwhile.
 
-Recommended first completion batch: the file-discovery and subprocess
-demonstrations together with their small build-tool consumer. Reuse existing
-examples and process/filesystem APIs; establish the precise matching and rebuild
-rules before implementation. Typed HTTP exchange is a separate bounded example,
-not a new RPC framework. Size and implementation gaps need that focused inventory;
-this audit does not assert all four programs are absent.
+The discovery/process/build completion batch is recorded above. Next practical
+example: the typed HTTP exchange, not a new RPC framework.
 
 ## Guide and example coverage
 
@@ -74,11 +64,11 @@ acceptance for unchanged programs; run focused checks for revised ones.
 | Use the new language syntax | [Specification](../reference/SPEC.md), [implementation register](../roadmap/records/language-ergonomics-implementation.md), contextual HTTP examples | The [language tour](../guides/LANGUAGE_TOUR.md) still says interpolation accepts only variables; [API recipes](../guides/API_RECIPES.md) retains the old local-binding advice. Add a coherent ergonomics guide covering the full accepted feature set, not decimal formatting alone |
 | Understand concurrency | [Accepted integration record](../roadmap/records/concurrency-integration-acceptance.md), [HTTP guide](../guides/ASYNC_AND_HTTP.md), [crawler guide](../guides/CRAWLING.md) | A concise user guide should explain cooperative scheduling, ownership/copying, cancellation and limits through supported APIs. Internal implementation records are not the user guide |
 | Extract and crawl HTML | [HTML extraction](../guides/HTML_EXTRACTION.md), [crawling](../guides/CRAWLING.md), [public-surface inventory](../internals/HTML_CRAWL_DOC_COVERAGE.md) | Repository delivery complete. Website PR #92 has nine reviewed pages, focused rendering/link tests and phone/desktop layout evidence; owner review and publication remain |
-| Install, create, share and run tools | [Installation](../guides/INSTALLATION.md), [projects](../guides/PROJECTS.md), [applications](../guides/APPLICATIONS.md), [toolchains](../guides/TOOLCHAIN.md), [complete journey](../guides/SHARE_A_TOOL.md) | Add Projects to the guide index; release-specific commands, defaults and package contents still need final verification. Website install/toolchain/HTTP pages have not been promoted |
+| Install, create, share and run tools | [Installation](../guides/INSTALLATION.md), [projects](../guides/PROJECTS.md), [applications](../guides/APPLICATIONS.md), [toolchains](../guides/TOOLCHAIN.md), [complete journey](../guides/SHARE_A_TOOL.md) | Projects is indexed; release-specific commands, defaults and package contents still need final verification. Website install/toolchain/HTTP pages have not been promoted |
 | Exchange typed HTTP messages | [HTTP playbook](../guides/HTTP_PLAYBOOK.md), stateful HTTP examples | GI#166 requires two independent services, a typed round trip and rejection of a malformed/incompatible message. Existing stateful-server acceptance alone does not establish this |
-| Discover files | [find_files.panack](../../examples/find_files.panack) | Existing sorted recursive suffix search is a starting point. GI#167 asks for configurable include/exclude patterns and explicit filesystem/symlink behaviour |
-| Run subprocesses | [API recipes](../guides/API_RECIPES.md), [pipe_input.panack](../../examples/pipe_input.panack) and existing host fixtures | Map success, stdin/stdout/stderr, nonzero exit, spawn failure and cleanup to GI#168 before claiming completion |
-| Build a small project | GI#169 acceptance | Identify or supply a complete discovery/process consumer and clean/repeat/changed-input/failure evidence. No dedicated tiny-build-tool example was identified in this audit |
+| Discover files | [find_files.panack](../../examples/find_files.panack) | The [developer-tools guide](../guides/DEVELOPER_TOOLS.md) now supplies configurable patterns, exclusions and explicit filesystem/symlink behaviour |
+| Run subprocesses | [API recipes](../guides/API_RECIPES.md), [pipe_input.panack](../../examples/pipe_input.panack) and existing host fixtures | Developer-tools acceptance covers success, stdin/stdout/stderr, nonzero/signal exit, spawn failure and cleanup |
+| Build a small project | GI#169 acceptance | The developer-tools build operation supplies the complete consumer and clean/repeat/changed-input/failure evidence, with explicit full-rebuild semantics |
 
 ## Decisions and external acceptance
 

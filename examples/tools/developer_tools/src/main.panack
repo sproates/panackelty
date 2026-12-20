@@ -1,0 +1,68 @@
+import "patterns.panack" as patterns
+import "discovery.panack" as discovery
+import "commands.panack" as commands
+import stdlib/host/async as host
+import stdlib/console/async as console
+
+pure tail(arguments: [Str], start: Nat): [Str] {
+  mut result: [Str] = []
+  for index in start..arguments.len() { result = result.append(arguments[index]) }
+  result
+}
+
+async usage(): Result[Nat, Str] {
+  await console.write_line("dev-tools find ROOT INCLUDE [EXCLUDE ...]") or problem { return Error(problem.render()) }
+  await console.write_line("dev-tools run INPUT EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
+  await console.write_line("dev-tools build ROOT OUTPUT INCLUDE EXCLUDE EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
+  Ok(2)
+}
+
+async perform(arguments: [Str]): Result[Nat, Str] {
+  if arguments.len() == 0 { return await usage() }
+  if arguments[0] == "--help" {
+    ignored <- await usage()
+    return Ok(0)
+  }
+  if arguments[0] == "run" {
+    if arguments.len() < 3 { return await usage() }
+    executable <- discovery.path(arguments[2])
+    return await commands.run(executable, tail(arguments, 3), arguments[1])
+  }
+  if arguments[0] == "find" {
+    if arguments.len() < 3 || arguments.len() > 7 { return await usage() }
+    root <- discovery.path(arguments[1])
+    include <- patterns.parse(arguments[2])
+    mut excludes: [patterns.Pattern] = []
+    for argument in tail(arguments, 3) {
+      pattern <- patterns.parse(argument)
+      excludes = excludes.append(pattern)
+    }
+    names <- await discovery.discover(root, include, excludes)
+    for name in names {
+      await console.write_line(name) or problem { return Error(problem.render()) }
+    }
+    return Ok(0)
+  }
+  if arguments[0] == "build" {
+    if arguments.len() < 6 { return await usage() }
+    root <- discovery.path(arguments[1])
+    destination <- discovery.path(arguments[2])
+    include <- patterns.parse(arguments[3])
+    exclude <- patterns.parse(arguments[4])
+    executable <- discovery.path(arguments[5])
+    await commands.build(root, destination, include, [exclude], executable, tail(arguments, 6)) or return
+    return Ok(0)
+  }
+  await usage()
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  match await perform(arguments) {
+    Ok(status) => await host.exit(status),
+    Error(message) => {
+      reported = await console.write_error_line(message)
+      await host.exit(1)
+    }
+  }
+}

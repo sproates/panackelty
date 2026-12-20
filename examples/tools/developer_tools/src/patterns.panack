@@ -1,0 +1,87 @@
+// Small, explicit glob grammar for this example, not a general shell grammar.
+pub record Pattern { parts: [Str] }
+
+pub pure parts(value: Str): [Str] {
+  mut result: [Str] = []
+  mut start: Nat = 0
+  for index in 0..value.len() {
+    if value[index] == "/" {
+      result = result.append(value.slice(start, index))
+      start = index + 1
+    }
+  }
+  result.append(value.slice(start, value.len()))
+}
+
+pub pure parse(value: Str): Result[Pattern, Str] {
+  if value.len() == 0 || value.len() > 128 {
+    return Error("A pattern must contain 1–128 characters")
+  }
+  components = parts(value)
+  for part in components {
+    if part == "" || part == "." || part == ".." {
+      return Error("Patterns must use nonempty relative path components")
+    }
+    for index in 0..part.len() {
+      character = part[index]
+      if character == "[" || character == "]" || character == "\\" ||
+        character == "{" || character == "}" || !character.has_no_control_characters() {
+        return Error("Patterns support literals, *, ? and whole-component ** only")
+      }
+      if character == "*" && index + 1 < part.len() && part[index + 1] == "*" && part != "**" {
+        return Error("** must be a whole path component")
+      }
+    }
+  }
+  Ok(Pattern(components))
+}
+
+// Remember one star and advance its consumed prefix on a mismatch. No recursion
+// or exponential expansion of the possible star assignments is needed.
+pure component(pattern: Str, name: Str): Bool {
+  mut token: Nat = 0
+  mut character: Nat = 0
+  mut star: Option[Nat] = None()
+  mut retry: Nat = 0
+  while character < name.len() {
+    if token < pattern.len() && (pattern[token] == "?" || pattern[token] == name[character]) {
+      token += 1
+      character += 1
+    } else if token < pattern.len() && pattern[token] == "*" {
+      star = Some(token)
+      token += 1
+      retry = character
+    } else {
+      Some(position) <- star {
+        retry += 1
+        character = retry
+        token = position + 1
+      } or { return false }
+    }
+  }
+  while token < pattern.len() && pattern[token] == "*" { token += 1 }
+  token == pattern.len()
+}
+
+pub pure matches(pattern: Pattern, name: Str): Bool {
+  names = parts(name)
+  mut previous: [Bool] = [true]
+  for component_name in names { previous = previous.append(false) }
+  for part in pattern.parts {
+    mut row: [Bool] = [part == "**" && previous[0]]
+    for index in 0..names.len() {
+      matched = if part == "**" { row[index] || previous[index + 1] }
+        else { previous[index] && component(part, names[index]) }
+      row = row.append(matched)
+    }
+    previous = row
+  }
+  previous[names.len()]
+}
+
+pub pure excluded(patterns: [Pattern], name: Str): Bool {
+  for pattern in patterns {
+    if matches(pattern, name) { return true }
+  }
+  false
+}

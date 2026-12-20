@@ -192,6 +192,9 @@ The 20 December CLI fixture failures reproduced locally: automatic project
 preparation displaced the source-loader race, and cleanup omitted newly created
 project files. The correction restores read-only resolution with the selected
 compiler, adds race-oracle controls and removes only the known fixture files.
+It also supplies the project coordinator in temporary compiler-test installations.
+[PR #937](https://github.com/sproates/panackelty/pull/937) records the focused
+macOS/Linux acceptance and hosted integration outcome.
 [PR #824](https://github.com/sproates/panackelty/pull/824) adds download retries,
 a reproduced curl error-classification fix and failure diagnostics. The launch
 cause remains open pending evidence of the failed syscall.

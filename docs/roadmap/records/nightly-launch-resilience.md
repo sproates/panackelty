@@ -41,10 +41,12 @@ dependency suite also passes, including automatic preparation, interrupted
 transactions and exclusive project locking. Five race-oracle controls verify
 coherent reads with identity rejections, mixed output, unexpected compiler errors,
 unexpected preparation errors and failure to exercise an identity change.
-The controls run with the existing runner harness. The CLI transcript and all
-five controls also pass in an Ubuntu 22.04 container with a freshly built VM.
-Hosted integration confirmation is pending; this is not a claim that the full
-nightly has passed.
+The controls run with the existing runner harness. The CLI transcript, all five
+controls, compilation-cache suite and typed-writer suite also pass in an Ubuntu
+22.04 container with a freshly built VM and Node 24. Both compiler fixture suites
+pass on macOS. The final hosted integration outcome is recorded in
+[PR #937](https://github.com/sproates/panackelty/pull/937); a green full nightly
+remains separate confirmation.
 
 Website impact: none. These corrections restore test intent and fixture cleanup;
 they change no public commands or runtime behaviour.

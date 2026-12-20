@@ -1950,8 +1950,14 @@ addresses. It rejects IPv6, user information, fragments, non-ASCII hosts,
 control characters and unsupported schemes. Requests use origin-form paths and
 close the connection after one response. Fixed-length, chunked and close-delimited
 responses are supported. Invalid or ambiguous framing is a typed protocol error.
-Redirects, request bodies, cookies, connection reuse and proxy use are not
-supported.
+The compatibility `http/client` export remains GET-only. The diagnostic
+`http/client/async` export also provides `post(url, body, content_type)` and
+`post_with_limits(url, body, content_type, limits)`. POST counts Content-Length
+in bytes and rejects an encoded request above the async stream's 64 KiB limit.
+Its content type must contain 1–256 printable ASCII characters. Response bounds
+and detailed errors follow the diagnostic GET client; codecs remain application
+code. Redirects, automatic retries, cookies, connection reuse and proxy use are
+not supported.
 
 The native runtime uses libcurl multi connect-only mode for asynchronous DNS,
 connection establishment and TLS; the Panackelty package constructs and parses

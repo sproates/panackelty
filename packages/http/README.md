@@ -1,5 +1,10 @@
 # HTTP package
 
+This repository's alpha.17 additions include bounded POST requests through
+`http/client/async`. See the [client reference](../../docs/reference/http-client.md#post)
+and the complete [typed services guide](../../docs/guides/TYPED_HTTP.md).
+The release-specific overview below describes the earlier API baseline.
+
 Native **0.1.0-alpha.15** includes `panackelty.http` version `0.1.0`.
 Alpha.14 replaces the transport-oriented server API with
 a routed HTTP server framework. The HTTP/HTTPS client remains unchanged. To serve files, start with the [static HTTP server tool](../../tools/http-server/README.md).

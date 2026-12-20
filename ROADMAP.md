@@ -1,4 +1,6 @@
-RM#88 / GI#167, RM#89 / GI#168 and RM#90 / GI#169: the [developer-tools batch](docs/roadmap/records/developer-tools-examples.md) completes configurable discovery, explicit subprocess handling and the tiny build-loop demonstration on validated integration. Complete usage, limits and source/saved/relocation acceptance are recorded. GI#166 typed HTTP and other alpha.17 release gates remain.
+RM#87 / GI#166: the [typed HTTP batch](docs/roadmap/records/typed-http-exchange.md) completes the independent gateway/greeting demonstration on validated integration. Explicit versioned codecs, bounded POST requests, malformed/incompatible message refusal and source/saved/relocation acceptance are delivered. Release guides and installation/publication acceptance remain.
+
+RM#88 / GI#167, RM#89 / GI#168 and RM#90 / GI#169: the [developer-tools batch](docs/roadmap/records/developer-tools-examples.md) completes configurable discovery, explicit subprocess handling and the tiny build-loop demonstration on validated integration. Complete usage, limits and source/saved/relocation acceptance are recorded. Other alpha.17 release gates remain.
 
 **Current alpha.17 completion:** use the [release-readiness checklist](docs/releases/ALPHA17_RELEASE_READINESS.md) for accepted scope, concrete remaining work and release gates. The checkpoint notes below preserve their historical evidence; old "remaining" claims do not reopen accepted work.
 

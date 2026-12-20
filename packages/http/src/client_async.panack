@@ -91,6 +91,28 @@ pub async get_with_limits(url: Str, limits: ClientLimits): Result[Response,HttpC
 }
 // Optional printable ASCII identification; CR/LF and control bytes are rejected.
 pub async get_identified(url: Str, limits: ClientLimits, agent: Str): Result[Response,HttpClientError] {
+  await send_request(url, limits, agent, "GET", byte_buffer.empty(), "")
+}
+
+pub async post(url: Str, body: Bytes, content_type: Str): Result[Response,HttpClientError] {
+  await post_with_limits(url, body, content_type, ClientLimits(10000,65536,1048576))
+}
+
+// One bounded request, without redirects or retries. Content-Length counts bytes.
+pub async post_with_limits(url: Str, body: Bytes, content_type: Str, limits: ClientLimits): Result[Response,HttpClientError] {
+  if body.len() > 65536 || content_type.len() == 0 || content_type.len() > 256 {
+    return Error(HttpClientError(InvalidRequest(),None(),None()))
+  }
+  encoded = content_type.encode_utf8()
+  for index in 0..encoded.len() {
+    if encoded.at(index) < 32 || encoded.at(index) > 126 {
+      return Error(HttpClientError(InvalidRequest(),None(),None()))
+    }
+  }
+  await send_request(url, limits, "", "POST", body, content_type)
+}
+
+async send_request(url: Str, limits: ClientLimits, agent: Str, method: Str, body: Bytes, content_type: Str): Result[Response,HttpClientError] {
   encoded = agent.encode_utf8()
   if encoded.len() > 256 { return Error(HttpClientError(InvalidRequest(),None(),None())) }
   for index in 0..encoded.len() {
@@ -106,9 +128,14 @@ pub async get_identified(url: Str, limits: ClientLimits, agent: Str): Result[Res
       Ok(parsed) => {
         target = parsed.target
         host_header = parsed.host_header
-        request = ("GET ${target} HTTP/1.1\r\nHost: ${host_header}\r\n" +
+        request = ("${method} ${target} HTTP/1.1\r\nHost: ${host_header}\r\n" +
           (if agent == "" { "" } else { "User-Agent: ${agent}\r\n" }) +
-          "Accept-Encoding: identity\r\nConnection: close\r\n\r\n").encode_utf8()
+          (if method == "POST" { "Content-Type: ${content_type}\r\nContent-Length: ${body.len()}\r\n" } else { "" }) +
+          "Accept-Encoding: identity\r\nConnection: close\r\n\r\n").encode_utf8().join(body)
+        // The async stream caps the entire request, including its headers.
+        if method == "POST" && request.len() > 65536 {
+          return Error(HttpClientError(InvalidRequest(),None(),None()))
+        }
         hostname = parsed.host
         port = parsed.port
         scheme = if parsed.tls { "https" } else { "http" }

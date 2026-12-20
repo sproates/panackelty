@@ -1,0 +1,81 @@
+import "contract.panack" as contract
+import http/client/async as client
+import http/client as urls
+import stdlib/host/async as host
+import stdlib/bytes as byte_buffer
+
+pure expect(value: Bool): Unit {
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+pure rejected(text: Str): Bool {
+  match contract.decode_request(text.encode_utf8()) { Error(problem) => true, Ok(value) => false }
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  if arguments.len() == 0 {
+    request = contract.GreetingRequest("Zoë \"λ\"\n")
+    wire <- contract.encode_request(request) or problem { await host.exit(1) }
+    expect(contract.decode_request(wire) == Ok(request))
+    response = contract.greet(request)
+    reply <- contract.encode_response(response) or problem { await host.exit(1) }
+    expect(contract.decode_response(reply) == Ok(response))
+    for text in ["null", "[]", "true", "1", "\"x\"", "{}", "{", "{\"version\":2,\"name\":\"A\"}",
+        "{\"version\":1,\"name\":42}", "{\"version\":1,\"name\":\"\"}",
+        "{\"version\":1,\"name\":\"A\",\"extra\":0}", "{\"version\":1,\"name\":\"A\",\"name\":\"B\"}"] {
+      expect(rejected(text))
+    }
+    mut boundary = ""
+    for index in 0..40 { boundary += "é" }
+    accepted <- contract.encode_request({ name: boundary }) or problem { await host.exit(1) }
+    expect(contract.decode_request(accepted) == Ok(contract.GreetingRequest(boundary)))
+    match contract.encode_request({ name: boundary + "a" }) { Error(problem) => (), Ok(value) => expect(false) }
+    match contract.decode_request(byte_buffer.empty().push(255)) { Error(problem) => expect(problem.category == "serialization"), Ok(value) => expect(false) }
+    for media in ["", "application/json\r\nX-Injected: yes", "application/é"] {
+      match await client.post("http://127.0.0.1:1/", byte_buffer.empty(), media) {
+        Error(problem) => expect(problem.kind == client.HttpError.InvalidRequest()), Ok(value) => expect(false)
+      }
+    }
+    match await client.post_with_limits("http://127.0.0.1:1/", byte_buffer.empty(), "application/json", client.ClientLimits(0, 1, 1)) {
+      Error(problem) => expect(problem.kind == client.HttpError.InvalidLimits()), Ok(value) => expect(false)
+    }
+    mut large = "x".encode_utf8()
+    for index in 0..16 { large = large.join(large) }
+    for oversized in [large, large.push(0)] {
+      match await client.post("http://127.0.0.1:1/", oversized, "application/octet-stream") {
+        Error(problem) => expect(problem.kind == client.HttpError.InvalidRequest()), Ok(value) => expect(false)
+      }
+    }
+    ()
+  } else {
+    for payload in [byte_buffer.empty(), "λ\r\n".encode_utf8().push(0).push(255)] {
+      response <- await client.post(arguments[0], payload, "application/octet-stream") or problem { await host.exit(1) }
+      expect(response.status == 200 && response.body == payload)
+    }
+    // Existing GET framing and response handling still work after sharing dispatch.
+    response <- await client.get(arguments[1]) or problem { await host.exit(1) }
+    expect(response.status == 200 && response.body == "ready\n".encode_utf8())
+    response2 <- await client.get_identified(arguments[1], client.ClientLimits(2000, 8192, 4096), "TypedHttpTest") or problem { await host.exit(1) }
+    expect(response2.status == 200 && response2.body == response.body)
+    parsed <- urls.parse_url(arguments[0]) or problem { await host.exit(1) }
+    // Five-digit Content-Length has a fixed width at this boundary.
+    overhead = ("POST ${parsed.target} HTTP/1.1\r\nHost: ${parsed.host_header}\r\n" +
+      "Content-Type: application/octet-stream\r\nContent-Length: 00000\r\n" +
+      "Accept-Encoding: identity\r\nConnection: close\r\n\r\n").encode_utf8().len()
+    mut buffer = "x".encode_utf8()
+    for index in 0..16 { buffer = buffer.join(buffer) }
+    payload = buffer.slice(0, (65536 / 1 - overhead).nat())
+    boundary <- await client.post(arguments[0], payload, "application/octet-stream") or problem { await host.exit(1) }
+    expect(boundary.status == 200 && boundary.body == payload)
+    match await client.post(arguments[0], payload.push(0), "application/octet-stream") {
+      Error(problem) => expect(problem.kind == client.HttpError.InvalidRequest()), Ok(value) => expect(false)
+    }
+    match await client.post_with_limits(arguments[0], "large".encode_utf8(), "application/octet-stream", client.ClientLimits(2000, 8192, 1)) {
+      Error(problem) => expect(problem.kind == client.HttpError.LimitExceeded("response body")),
+      Ok(value) => expect(false)
+    }
+  }
+  reported = await host.stdout("Typed HTTP probe passed")
+  ()
+}

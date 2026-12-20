@@ -10,9 +10,10 @@ validated work on `next`.
 ## Agreed purpose and scope
 
 Make Panackelty capable of building useful tools, and make those tools easy to
-develop, install and run. The owner's scope decision is recorded in
-[PR #787](https://github.com/sproates/panackelty/pull/787); its publication to
-`main` is still pending. This record applies that existing decision to `next`.
+develop, install and run. The owner's scope decision is preserved in the
+[reconciled scope record](../roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026).
+The [planning reconciliation](../roadmap/records/alpha17-planning-reconciliation.md)
+supersedes the older PR snapshots; promotion to `main` remains part of release.
 
 | Area | Current position | Remaining for alpha.17 |
 | --- | --- | --- |
@@ -42,9 +43,7 @@ to reopen accepted parser implementation.
   not invoke this builder. Its signed mode exists; unsigned local package tests
   are not release evidence. Credential availability has not been inspected by
   this audit and must be established without printing secrets.
-- [ ] **Planning-record reconciliation:** preserve unique reviewed material from
-  the open planning PRs before retiring or merging them; see the disposition
-  table below. Do not merge stale status text over current completion records.
+- [x] **Planning-record reconciliation:** the [reconciliation batch](../roadmap/records/alpha17-planning-reconciliation.md) preserves eight unique design/evidence documents and the agreed scope, with current-contract links. Older PRs #787, #788 and #790 are superseded and retired after validated integration.
 - [ ] **Release candidate preparation:** confirm supported platform/runtime
   requirements, v10 compatibility and source-recompilation guidance; prepare
   VERSION, changelog and release notes in the release PR. Keep advertised
@@ -94,17 +93,19 @@ acceptance for unchanged programs; run focused checks for revised ones.
   integrate them into the complete release candidate later. An isolated draft
   is not approval of the eventual full website promotion.
 
-## Open planning PR disposition
+## Planning PR disposition
 
-Read on 20 December; none is closed or merged by this audit. Their stale summaries
-do not override current implementation acceptance.
+The [reconciliation record](../roadmap/records/alpha17-planning-reconciliation.md)
+lists original heads, preserved documents and superseding decisions. On validated
+integration, PRs #787, #788 and #790 are closed without merging their stale
+snapshots. No branch is deleted, release approval inferred or open acceptance
+issue closed. The reconciled decisions travel to `main` with normal release
+promotion.
 
-| PR | Current role | Required disposition |
-| --- | --- | --- |
-| [#787: alpha.17 scope](https://github.com/sproates/panackelty/pull/787), targets main | Records the owner's narrower release purpose | Preserve the agreed scope, refresh stale statements and use the existing main-specific approval rule. This readiness record does not approve its merge |
-| [#788: installation design](https://github.com/sproates/panackelty/pull/788), targets next | Reviewed design predating implementation | Its `docs/design/INSTALL_CREATE_RUN.md` is absent from current next. Preserve useful design decisions with implemented/superseded annotations before deciding whether to merge a reconciled PR or retire it |
-| [#790: HTML/crawl design](https://github.com/sproates/panackelty/pull/790), targets main | Historical design/probes with obsolete progress claims | Some design/probe records, including representation-choice and original toolkit design, are absent from next. Inventory unique material before archival; do not close it merely because implementation is accepted |
-| [Website #92](https://github.com/sproates/panackelty-website/pull/92), draft | Current nine-page HTML/crawl snapshot at core cbe0425c | Keep unpublished until alpha.17; owner review, release-specific reconciliation and production integration remain |
+[Website PR #92](https://github.com/sproates/panackelty-website/pull/92) remains a
+draft nine-page HTML/crawl snapshot at core `cbe0425c`. Keep it unpublished until
+alpha.17; owner review, release-specific reconciliation and production integration
+remain. This documentation reconciliation does not change the website draft.
 
 Dependency-update PR #804 is separate maintenance, not automatically a new
 alpha.17 feature gate. Scope PR and design PR reconciliation should not overwrite

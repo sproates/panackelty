@@ -1,5 +1,4 @@
 import project/src/packages/project_commands::{add_dependency, prepare_project_run}
-import project/src/packages/manager_records::{validate_manager_records}
 import project/src/packages/project_transaction::{recover_project}
 import project/src/packages/project_init::{initialise_project}
 import project/src/packages/command_diagnostic::{validate_package_command}
@@ -154,12 +153,6 @@ package_tool_command(arguments: [Str]): Nat {
 
 main(): Void {
   arguments = host.arguments()
-  if arguments.len() > 0 && arguments[0] == "manager-records" {
-    if arguments.len() != 3 { host.exit(package_tool_error(package_problem("MANAGER_RECORD", "Expected a generation directory and protocol."))) }
-    result <- validate_manager_records(arguments[1], arguments[2]) or problem { host.exit(package_tool_error(problem)) }
-    host.stdout(result)
-    host.exit(0)
-  }
   if arguments.len() >= 2 && arguments[0] == "deps" && arguments[1] == "add" {
     add_dependency(arguments) or problem { host.exit(package_tool_error(problem)) }
     host.exit(0)

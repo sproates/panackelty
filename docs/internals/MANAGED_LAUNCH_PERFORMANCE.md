@@ -1,5 +1,11 @@
 # Managed launch performance investigation
 
+PR #932's permission batching is integrated. The subsequent
+[self-hosted record-helper experiment](MANAGED_RECORD_VALIDATION.md) is complete
+and rejected: small-launch gains did not justify a substantial dense-registry
+regression. Its product changes are removed; the measurements and reproducible
+experimental revision are recorded. Startup acceptance remains open.
+
 The joined acceptance recorded approximately 0.5 seconds for a trivial managed
 application. This batch separates launch/admission work, revision verification
 and VM execution before selecting an optimisation. Baseline product revision:

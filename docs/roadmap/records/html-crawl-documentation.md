@@ -1,11 +1,14 @@
 # HTML and crawler documentation delivery
 
 RM#191 / GI#789, owner requirement, 18 December 2026. The first implementation is
-accepted. Repository references and playbooks are delivered by the current
-documentation batch, with the standard-library and HTTP documentation as the
+accepted. Repository references and playbooks are delivered through PR #934, with the standard-library and HTTP documentation as the
 quality benchmark. The [surface inventory and acceptance record](../../internals/HTML_CRAWL_DOC_COVERAGE.md)
-maps the actual exports to their entries and complete examples. Website rendering,
-responsive review and publication remain separate work, gated on alpha.17 release.
+maps the actual exports to their entries and complete examples. Website
+[draft PR #92](https://github.com/sproates/panackelty-website/pull/92) refreshes nine
+pages from core cbe0425c, with independent review findings addressed, focused
+rendering/link checks and 390px/1440px layout evidence. Owner preview review,
+release-specific production integration and publication remain; publication waits
+for alpha.17. See the [release-readiness checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
 
 ## Original audit
 
@@ -41,7 +44,7 @@ system or relying on GitHub links for the actual API contract.
 | Parser playbook | Install/import, parse saved HTML, select/extract values, handle missing/invalid input, work with nested sections and templates, export records | Complete link program and handbook/product walkthroughs |
 | Crawler playbook | Connect fetch to parsing/extraction, route discoveries, configure concurrency, scope, robots/pacing and retries, deliver records, inspect failures and finalise | Complete local title crawler and catalogue walkthrough |
 | Repository navigation | Guides/reference indexes and package READMEs lead to canonical user documentation; remove duplicate API detail and stale delivery prose | Complete; package READMEs are entry points |
-| Website documentation | Equivalent reference and playbook pages, full API content on-site, shared styling/navigation, local cross-links and version labels | Pending; publish with the selected release |
+| Website documentation | Equivalent reference and playbook pages, full API content on-site, shared styling/navigation, local cross-links and version labels | Prepared in website draft PR #92; owner review, production integration and release publication pending |
 | Documentation acceptance | Public-surface inventory, verified signatures/contracts, runnable complete examples, link/anchor and phone/desktop checks, reviewed rendered preview | Repository evidence in linked record; website preview/review pending |
 
 Suggested repository grouping is `docs/reference/html.md`, `crawl.md`,

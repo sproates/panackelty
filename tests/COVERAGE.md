@@ -1,5 +1,11 @@
 # Specification coverage
 
+The joined install/run acceptance uses separate author/consumer homes, a real
+packaged runtime, fresh-shell PATH discovery, the complete documented stateful
+HTTP program, archive publication, named dispatch from another directory,
+update/rollback and offline repair. Failure preserves working output. Bounded
+asset and direct-VM timing fixtures report costs without claiming acceptance.
+
 HTTPS application acceptance covers explicit offline URL/digest selection,
 same-pin updates, cached locked remote dependencies, zero connection assertions,
 missing/wrong pins and URL refusal, recovery-copy fallback, altered-copy refusal,

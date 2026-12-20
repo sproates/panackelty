@@ -32,6 +32,8 @@ on:
       - 'tests/project_creation.sh'
       - 'tests/project_dependencies.sh'
       - 'tests/application*.sh'
+      - 'tests/install_run_acceptance.sh'
+      - 'docs/guides/SHARE_A_TOOL.md'
       - 'tests/manager_generation.sh'
       - 'tests/toolchains.sh'
       - 'tests/protected*.sh'
@@ -79,3 +81,5 @@ jobs:
         run: |
           make installer-check
           sh tests/project_stdin.sh
+      - name: Check author and consumer journey
+        run: sh tests/install_run_acceptance.sh

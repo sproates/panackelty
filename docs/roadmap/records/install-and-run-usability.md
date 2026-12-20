@@ -42,9 +42,9 @@ verified abandoned records without changing installed applications or selection.
 PR #929 is merged with hosted checks passed. Older unmarked records and interrupted
 mutation/maintenance locks remain explicit conservative recovery boundaries.
 
-The current [offline HTTPS batch](../../internals/APPLICATION_OFFLINE_HTTPS.md)
+The integrated [offline HTTPS batch](../../internals/APPLICATION_OFFLINE_HTTPS.md)
 adds exact URL/digest reuse from verified retained revisions, including restored
-dependencies and recovery-copy fallback. It takes effect on validated integration.
+dependencies and recovery-copy fallback. PR #930 is merged with hosted checks passed.
 
 The owner-approved model keeps one `panack` command on PATH. This batch completes
 the remaining planned functional source-acquisition gap. Distribution-owned
@@ -52,6 +52,11 @@ HTTP registration, project creation, dependency editing
 and automatic project-run preparation are integrated. Signing/notarisation, clean-Mac graphical
 acceptance and published-version interoperability remain separate release gates.
 The wider scope correction remains recorded in PRs #788 and #787.
+
+The current [joined acceptance batch](../../internals/INSTALL_RUN_ACCEPTANCE.md)
+records fresh-home author/recipient execution and bounded timing/storage evidence.
+The functional journey passed locally. Managed startup performance remains
+unaccepted; this batch records the gap rather than declaring release readiness.
 
 ## Problem and intended outcome
 

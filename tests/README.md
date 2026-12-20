@@ -1,5 +1,11 @@
 # Tests
 
+`make install-run-acceptance` joins the packaged terminal installer, fresh-shell
+PATH discovery, author/recipient project publication, stateful HTTP service and
+application lifecycle in temporary homes. It reports bounded startup/storage
+observations without imposing performance thresholds. See the
+[acceptance evidence and remaining gates](../docs/internals/INSTALL_RUN_ACCEPTANCE.md).
+
 `make protected-entry-check` builds the native supervisor and runs deterministic
 protocol-3 coordinator fixtures: selection races, interruption, idle/blocked
 maintenance, malformed records and process behaviour. See the

@@ -1,9 +1,15 @@
 # Next release status
 
-**Offline HTTPS application sources, 20 December 2026:** the current
+**Install/create/run acceptance, 20 December 2026:** the current
+[joined journey](internals/INSTALL_RUN_ACCEPTANCE.md) passes locally with separate
+author/recipient homes, automatic PATH discovery, a stateful HTTP service and
+application publication/update/rollback. Bounded measurements expose managed
+startup cost; performance acceptance and release gates remain open.
+
+**Offline HTTPS application sources, 20 December 2026:** the integrated
 [batch](internals/APPLICATION_OFFLINE_HTTPS.md) adds exact URL/digest selection
 from retained source and dependency caches, recovery-copy fallback and unchanged
-cleanup boundaries. Delivery takes effect on validated integration. Signing,
+cleanup boundaries. PR #930 is merged with hosted checks passed. Signing,
 notarisation, clean-Mac graphical acceptance and published-version interoperability
 remain release gates.
 

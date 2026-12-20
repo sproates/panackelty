@@ -557,6 +557,10 @@ PACKAGE_TOOL_SOURCES := $(wildcard src/packages/*.panack src/project_model/*.pan
 
 .PHONY: package-tool package-tool-check
 .PHONY: application-check
+.PHONY: install-run-acceptance
+install-run-acceptance: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
+	sh tests/install_run_acceptance.sh
+
 application-check: package-tool application-runner
 	sh tests/application_install.sh
 	sh tests/application_https.sh

@@ -1,5 +1,7 @@
 # Create and run a project
 
+For the complete author-and-recipient journey, see [create a tool and share it](SHARE_A_TOOL.md).
+
 Start with an installed `panack` command. You don't need a compiler checkout,
 a handwritten manifest or the location of Panackelty's bundled packages.
 

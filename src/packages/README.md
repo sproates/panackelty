@@ -18,6 +18,11 @@ archive acquisition and compilation policy remain in Panackelty. See the
 forwarding, child wait/reap and observed-exit lease release. It owns no manifest,
 acquisition or compilation policy. The Panack tree scanner emits per-entry
 identities for [resumable cleanup](../../docs/internals/APPLICATION_LIFECYCLE.md).
+`invocation_lease.h` contains the adapter's OS lifetime-lock, record-validation and
+atomic archival operations for [interrupted invocation recovery](../../docs/internals/INVOCATION_RECOVERY.md).
+Descriptors 6/7/8/9 are reserved respectively for a nested invocation's outer
+lifetime, saved project stdin, admission and the current invocation lifetime.
+Manifest, dependency and compilation policy remain in Panackelty.
 
 `application_metadata.panack` validates application command metadata;
 `applications.panack` acquires a root archive, restores the publisher's locked

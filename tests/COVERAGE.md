@@ -61,6 +61,12 @@ artifacts, covers offline exact repair, repeated rollback, complete command sets
 damaged/missing originals and recovery copies, legacy no-op, collisions, failed
 activation, interrupted recovery deletion and live assets. Managed tests cover
 generation publication and runtime retention using verified recovery metadata.
+Protected-entry and installed acceptance also cover invocation lifetime locks,
+live orphan/descendant refusal, direct-source/project/named-tool recovery, old
+bootstrap fallback and refusal of older runtimes without descriptor discipline.
+Native fault tests interrupt record archival and race normal cleanup against
+recovery; project stdin tests retain the lifetime descriptor through preparation
+and compilation. See the [contract](../docs/internals/INVOCATION_RECOVERY.md).
 Other-runtime acquisition and root Git sources have focused toolchain/publishing
 coverage; clean supported-platform release acceptance remains open.
 

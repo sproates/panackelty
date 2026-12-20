@@ -2,7 +2,9 @@
  * the use lease unless waitpid establishes that the launched VM has exited. */
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
+#ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
+#endif
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -19,6 +21,7 @@
 #endif
 #include <sys/wait.h>
 #include <unistd.h>
+#include "invocation_lease.h"
 
 static volatile sig_atomic_t child_pid;
 static volatile sig_atomic_t interrupted;
@@ -30,6 +33,34 @@ static void forward_signal(int signal_number) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--invocation-capability")) return 0;
+    if (argc == 3 && !strcmp(argv[1], "--finish-lease")) {
+        if (invocation_finish(argv[2])) return 0;
+        fputs("application runner: active or changed invocation record retained\n", stderr); return 1;
+    }
+    if (argc == 3 && !strcmp(argv[1], "--lock-lease")) {
+        if (invocation_lock_descriptor(argv[2])) return 0;
+        fputs("application runner: invalid invocation lifetime lock\n", stderr); return 1;
+    }
+    if (argc == 3 && !strcmp(argv[1], "--recover-invocations")) {
+        int parent = open(argv[2], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        struct stat named, held;
+        bool safe = parent >= 0 && !fstat(8, &held) && invocation_owned(&held, false) &&
+            !fstatat(parent, ".admission-v3", &named, AT_SYMLINK_NOFOLLOW) &&
+            named.st_dev == held.st_dev && named.st_ino == held.st_ino && !flock(8, LOCK_EX | LOCK_NB);
+        const char *barriers[] = {".launch-lock-v3", ".manager-lock-v3", "migration-v3"};
+        for (size_t i = 0; safe && i < sizeof barriers / sizeof barriers[0]; i++)
+            if (!fstatat(parent, barriers[i], &named, AT_SYMLINK_NOFOLLOW) || errno != ENOENT) safe = false;
+        if (parent >= 0) close(parent);
+        if (!safe) { fputs("application runner: recovery requires exclusive admission and no maintenance or migration\n", stderr); return 1; }
+        size_t size = strlen(argv[2]) + 32;
+        char *roots = malloc(size), *history = malloc(size);
+        if (!roots || !history) { free(roots); free(history); return 1; }
+        snprintf(roots, size, "%s/roots-v3", argv[2]);
+        snprintf(history, size, "%s/recovered-invocations", argv[2]);
+        int result = invocation_recover(roots, history);
+        free(roots); free(history); return result;
+    }
     if (argc >= 5 && !strcmp(argv[1], "--project-exec")) {
         /* Persistent inode, ephemeral OS lock. Never unlink a lock file: another
          * process could already be waiting on that inode. Exec retains the lock. */
@@ -86,6 +117,19 @@ int main(int argc, char **argv) {
     else if (argc > 1 && !strcmp(argv[1], "--maintenance")) { mode = MAINTENANCE; first++; }
     if (argc < first + 2) { fputs("application runner: missing protection or command\n", stderr); return 2; }
     const char *protection = argv[first];
+    bool lifetime = false;
+    if (mode != MAINTENANCE) {
+        int directory = open(protection, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        int record = directory < 0 ? -1 : openat(directory, "supervisor", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        char marker[sizeof INVOCATION_MARKER - 1];
+        lifetime = record >= 0 && read(record, marker, sizeof marker) == (ssize_t)sizeof marker &&
+            !memcmp(marker, INVOCATION_MARKER, sizeof marker);
+        if (record >= 0) close(record);
+        if (directory >= 0) close(directory);
+        if (lifetime && !invocation_lock_descriptor(protection)) {
+            fputs("application runner: missing inherited invocation protection\n", stderr); return 1;
+        }
+    }
     int signals[] = { SIGHUP, SIGINT, SIGQUIT, SIGTERM };
     sigset_t blocked, original;
     sigemptyset(&blocked);
@@ -138,8 +182,15 @@ int main(int argc, char **argv) {
     bool release_protection = mode == LEGACY ||
         (!interrupted && WIFEXITED(status) &&
          WEXITSTATUS(status) != 127 && WEXITSTATUS(status) != 126);
+    if (lifetime && release_protection) {
+        /* Close, never LOCK_UN: children share the same open description. */
+        close(9);
+        release_protection = invocation_finish(protection);
+    }
     if (!release_protection) {
         fputs("application runner: interrupted or failed handoff; protection retained for recovery\n", stderr);
+    } else if (lifetime) {
+        /* The lock-held finish above already removed the marked record. */
     } else if (mode == MAINTENANCE) {
         size_t size = strlen(protection) + sizeof "/.manager-lock-v3";
         char *path = malloc(size);

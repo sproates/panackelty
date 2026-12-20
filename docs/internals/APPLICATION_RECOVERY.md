@@ -1,7 +1,7 @@
 # Application repair and rollback
 
 This RM#163 batch adds exact local repair and user-facing rollback. Delivery takes
-effect on validated integration into `next`; it does not publish alpha.17 or the
+effect through merged PR #928 in `next`; it does not publish alpha.17 or the
 website. The public commands and storage trade-off are in the
 [application guide](../guides/APPLICATIONS.md).
 
@@ -88,7 +88,8 @@ cover unchanged source acquisition and update consumers.
 
 These checks establish focused local acceptance, not whole-project or published
 cross-version interoperability. Hosted Ubuntu/macOS checks remain the integration
-gate. Automatic uncertain-lease recovery, offline HTTPS application-root caching,
+gate. The subsequent [invocation recovery batch](INVOCATION_RECOVERY.md) addresses
+marked execution roots. Offline HTTPS application-root caching,
 signing/notarisation and clean-machine release acceptance remain separate work.
 
 Local macOS arm64 acceptance passed for the package-tool build and bytecode

@@ -37,6 +37,10 @@ the registry and executes named commands. The
 [shared manager](SHARED_MANAGER_FOUNDATION.md) publishes runtime and registry
 selection in one generation. A stable bootstrap reader loads versioned manager
 logic; supervised leases cover core commands and application invocations.
+The [invocation recovery extension](INVOCATION_RECOVERY.md) tracks inherited OS
+lifetime locks and archives verified abandoned records under admission exclusion.
+Runtime capability checks enforce descriptor preservation; unknown older records
+and interrupted mutation locks remain protected.
 The [application recovery layer](APPLICATION_RECOVERY.md) retains independent
 verified revision copies for exact offline repair and immutable rollback history.
 Cleanup preserves active/previous copies and quarantined originals, with separate

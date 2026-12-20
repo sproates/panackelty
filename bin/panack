@@ -229,7 +229,7 @@ case "${1-}" in
       'Check and compile never fetch. Run prepares missing dependencies without changing existing pins.'
     printf '\n%s\n' 'Applications:' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack repair NAME [--offline]' '       panack rollback NAME' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
     printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
-    printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION'
+    printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION' '       panack toolchain recover'
     if [ -f "$applications" ]; then
       sh "$applications" "$vm" "$package_tool" "$compiler" help || printf '%s\n' 'Installed application listing is unavailable; core help is shown above.' >&2
     fi
@@ -290,26 +290,26 @@ case "${1-}" in
       # dash replaces stdin for background commands before applying <&0.
       # Save it separately, then close the saved descriptor in each child.
       project_input=-
-      if (: 9<&0) 2>/dev/null; then exec 9<&0; project_input=9; fi
+      if (: 7<&0) 2>/dev/null; then exec 7<&0; project_input=7; fi
       if [ "$command" = run ]; then
-        "$PANACKELTY_APPLICATION_RUNNER" --project-exec "$project_root" "$vm" run "$package_tool" prepare-run --project "$project" "$run_mode" "$run_offline" <&"$project_input" 9<&- > "$descriptor" &
+        "$PANACKELTY_APPLICATION_RUNNER" --project-exec "$project_root" "$vm" run "$package_tool" prepare-run --project "$project" "$run_mode" "$run_offline" <&"$project_input" 7<&- > "$descriptor" &
       else
-        "$vm" run "$package_tool" prepare --project "$project" <&"$project_input" 9<&- > "$descriptor" &
+        "$vm" run "$package_tool" prepare --project "$project" <&"$project_input" 7<&- > "$descriptor" &
       fi
       child=$!
       wait "$child" || status=$?
       child=
       if [ "$status" -eq 0 ]; then
         if [ -n "${PANACKELTY_COMPILE_CACHE_DIR:-}" ]; then
-          "$vm" run "$compiler" --local-compile-cache "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 9<&- &
+          "$vm" run "$compiler" --local-compile-cache "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 7<&- &
         else
-          "$vm" run "$compiler" "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 9<&- &
+          "$vm" run "$compiler" "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 7<&- &
         fi
         child=$!
         wait "$child" || status=$?
         child=
       fi
-      if [ "$project_input" = 9 ]; then exec 9<&-; fi
+      if [ "$project_input" = 7 ]; then exec 7<&-; fi
       rm -f "$descriptor"
       trap - 0 HUP INT TERM
       exit "$status"

@@ -4,6 +4,11 @@
 protocol-3 coordinator fixtures: selection races, interruption, idle/blocked
 maintenance, malformed records and process behaviour. See the
 [evidence and activation limits](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md).
+It also checks invocation lifetime locks, live orphan/descendant refusal and
+record archival. `tests/invocation_recovery.c` injects death after an atomic
+retirement and a competing recovery at normal cleanup's unlink boundary.
+Installed acceptance covers direct source, project run and named applications,
+plus the frozen pre-recovery bootstrap fixture's conservative fallback.
 
 The toolchain suite includes exact updates, rollback, postcommit recovery and
 concurrent selection ordering. `toolchain_versions_unit.panack` checks stable/alpha

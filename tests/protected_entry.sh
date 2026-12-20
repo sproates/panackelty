@@ -55,6 +55,7 @@ for slot in "$slot1" "$slot2" "$slot3"; do
     mkdir -p "$root/$slot/libexec/panackelty" "$root/$slot/share/panackelty"
     printf '3\n' > "$root/$slot/share/panackelty/management-protocol"
     printf '1\n' > "$root/$slot/share/panackelty/runtime-entry"
+    printf '1\n' > "$root/$slot/share/panackelty/invocation-lifetime"
     cat > "$root/$slot/libexec/panackelty/driver.sh" <<'DRIVER'
 managed_driver() {
     generation=$1; runtime=$2; shift 2
@@ -63,6 +64,7 @@ managed_driver() {
       input) cat ;;
       exit) exit "$2" ;;
       hold) printf 'driver-ready\n'; while :; do sleep 1; done ;;
+      background) sleep 60 & printf '%s\n' "$!" > "$ENTRY_BACKGROUND_PID"; printf 'background-ready\n' ;;
       *) return 3 ;;
     esac
 }
@@ -99,6 +101,8 @@ wait_file() {
     done
 }
 publish gen.first "$slot1"
+"$bundle/dispatcher" toolchain recover > "$work/out"
+grep -F 'Recovered 0' "$work/out" >/dev/null
 "$bundle/dispatcher" echo 'two words' '' ';not shell' > "$work/out"
 grep -Fx "$root/generations/gen.first" "$work/out" >/dev/null
 grep -Fx '<;not shell>' "$work/out" >/dev/null
@@ -109,6 +113,12 @@ result=0; "$bundle/dispatcher" exit 7 || result=$?; [ "$result" -eq 7 ] || fail 
 empty_roots
 sh "$root/$slot1/libexec/panackelty/driver.sh" echo > "$work/out"; [ ! -s "$work/out" ] || fail 'library executed standalone'
 echo 'PASS protected entry arguments, input, status and function-only driver'
+mv "$root/$slot1/share/panackelty/invocation-lifetime" "$work/lifetime-capability"
+if "$bundle/dispatcher" echo > "$work/out" 2> "$work/error"; then fail 'runtime without lifetime discipline dispatched'; fi
+[ ! -s "$work/out" ] || fail 'unsupported runtime driver executed'
+mv "$work/lifetime-capability" "$root/$slot1/share/panackelty/invocation-lifetime"
+empty_roots
+echo 'PASS prefeature runtime cannot dispatch under recoverable entry'
 
 # Pauses wrap native filesystem operations only; production has no test hooks.
 ENTRY_REAL_MKDIR=$(command -v mkdir); ENTRY_REAL_RMDIR=$(command -v rmdir)
@@ -234,6 +244,66 @@ result=0; wait "$child" || result=$?; child=
 if "$bundle/dispatcher" cleanup > "$work/out" 2> "$work/error"; then fail 'signal uncertainty did not block maintenance'; fi
 echo 'PASS interrupted protected child retains conservative root'
 for abandoned in "$root/roots-v3/"*; do rm "$abandoned/supervisor"; rmdir "$abandoned"; done
+"$bundle/dispatcher" hold > "$work/out" 2> "$work/error" & child=$!
+attempts=0
+while ! grep -q driver-ready "$work/out"; do attempts=$((attempts+1)); [ "$attempts" -lt 1000 ] || fail 'driver did not start'; sleep 0.01; done
+driver_pid=$(ps -axo pid=,ppid= | awk -v parent="$child" '$2==parent {print $1}')
+[ -n "$driver_pid" ] || fail 'supervised driver not found'
+kill -KILL "$child"; wait "$child" 2>/dev/null || :; child=
+if "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; then fail 'recovered live orphan driver'; fi
+grep -F 'prevent recovery' "$work/error" >/dev/null
+kill -TERM "$driver_pid"
+# The fixture driver can leave its one-second sleep child; recovery must wait
+# for its inherited reference too, rather than treating the dead driver as proof.
+attempts=0
+until "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; do
+    attempts=$((attempts+1)); [ "$attempts" -lt 200 ] || fail 'dead invocation was not recoverable'; sleep 0.02
+done
+empty_roots
+grep -F 'Recovered 1' "$work/out" >/dev/null
+"$bundle/dispatcher" toolchain recover > "$work/out"; grep -F 'Recovered 0' "$work/out" >/dev/null
+echo 'PASS killed supervisor retains live orphan and permits verified recovery after exit'
+
+ENTRY_BACKGROUND_PID=$work/background-pid; export ENTRY_BACKGROUND_PID
+"$bundle/dispatcher" background > "$work/out" 2> "$work/error"
+background_pid=$(cat "$ENTRY_BACKGROUND_PID")
+[ -n "$(find "$root/roots-v3" -mindepth 1 -maxdepth 1 -print)" ] || fail 'successful parent discarded a live descendant root'
+if "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; then fail 'recovered live background descendant'; fi
+kill -TERM "$background_pid"
+attempts=0
+until "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; do
+    attempts=$((attempts+1)); [ "$attempts" -lt 200 ] || fail 'background root not recoverable'; sleep 0.02
+done
+empty_roots
+echo 'PASS normal exit preserves descendant lifetime until its final descriptor closes'
+
+mkdir "$root/roots-v3/use.dead" "$root/roots-v3/use.unknown"
+printf 'panack-invocation-v1\n999999\n' > "$root/roots-v3/use.dead/supervisor"
+printf '999999\n' > "$root/roots-v3/use.unknown/supervisor"
+if "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; then fail 'legacy record inferred dead from PID'; fi
+[ -f "$root/roots-v3/use.dead/supervisor" ] || fail 'partial preflight moved another record'
+rm "$root/roots-v3/use.unknown/supervisor"; rmdir "$root/roots-v3/use.unknown"
+printf external > "$root/roots-v3/use.dead/external"
+if "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; then fail 'unknown record contents removed'; fi
+rm "$root/roots-v3/use.dead/external"
+mv "$root/roots-v3/use.dead/supervisor" "$work/lease-record"
+ln -s "$work/lease-record" "$root/roots-v3/use.dead/supervisor"
+if "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; then fail 'symlinked record accepted'; fi
+rm "$root/roots-v3/use.dead/supervisor"; mv "$work/lease-record" "$root/roots-v3/use.dead/supervisor"
+"$bundle/dispatcher" toolchain recover > "$work/out"
+[ -f "$root/recovered-invocations/use.dead/supervisor" ] || fail 'complete recovery evidence not retained'
+empty_roots
+echo 'PASS legacy, added-file and symlink refusals preserve the complete preflight'
+
+mkdir "$root/.manager-lock-v3"
+if "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; then fail 'unknown mutation lock cleared'; fi
+[ -d "$root/.manager-lock-v3" ] || fail 'mutation lock removed'
+rmdir "$root/.manager-lock-v3"
+mkdir "$root/.launch-lock-v3"
+if "$bundle/dispatcher" toolchain recover > "$work/out" 2> "$work/error"; then fail 'unknown launch lock cleared'; fi
+rmdir "$root/.launch-lock-v3"
+echo 'PASS recovery refuses unknown gates and mutations'
+
 "$bundle/dispatcher" toolchain uninstall hold > "$work/out" 2> "$work/error" & child=$!
 attempts=0
 while ! grep -q maintenance-ready "$work/out"; do

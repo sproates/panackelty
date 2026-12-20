@@ -95,10 +95,39 @@ checks the journal's exact committed state; never remove permanent legacy barrie
 or clear uncertain execution roots based on process IDs or age. See the
 [recovery contract](../internals/PROTECTED_ENTRY_COORDINATOR.md#migration-and-recovery).
 
-Available-release discovery and automatic update remain unimplemented.
 Use `panack toolchain --help` for the implemented forms and see the
 [exact-command contract](../internals/EXACT_TOOLCHAIN_COMMANDS.md) and
 [update/rollback contract](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) for limits.
+
+### Recover after an interrupted invocation
+
+If a launcher was killed and cleanup reports uncertain execution roots, first
+stop your tools and any background work they started. Then run:
+
+```sh
+panack toolchain recover
+panack cleanup
+```
+
+Recovery checks operating-system lifetime locks, so it refuses a record while a
+surviving child still holds it. It never decides that a process has stopped merely
+because its PID is missing or old. Once the final holder exits, recovery archives
+the complete record and leaves your selected toolchain, application registration
+and application files unchanged. Cleanup is a separate step to reclaim eligible
+files. Retrying recovery is safe, including after recovery itself was interrupted.
+
+This requires a recovery-capable protected installation. Previously installed
+development bootstraps remain immutable; selecting a newer runtime does not add
+this capability to them. Older unmarked records, incomplete or edited records,
+and interrupted installation/mutation locks are preserved with an error. There
+is no force option. Standalone source-checkout application leases retain their
+existing manual recovery boundary.
+
+Recovered records remain under the installation's `recovered-invocations`
+directory for inspection. They no longer prevent cleanup. Programs that deliberately
+close inherited descriptors cannot be tracked this way, which is why stopping
+detached background work remains necessary. See the
+[invocation recovery contract](../internals/INVOCATION_RECOVERY.md) for exact limits.
 
 ## Use the toolchain
 

@@ -570,11 +570,16 @@ project-dependencies-check: package-tool application-runner
 
 .PHONY: application-runner
 .PHONY: protected-entry-check
-protected-entry-check: application-runner
+protected-entry-check: application-runner $(BUILD_DIR)/tools/invocation-recovery-test
 	@sh tests/protected_entry.sh
+	@$(BUILD_DIR)/tools/invocation-recovery-test
+
+$(BUILD_DIR)/tools/invocation-recovery-test: tests/invocation_recovery.c src/packages/application_runner.c src/packages/invocation_lease.h
+	@mkdir -p "$(@D)"
+	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
 
 application-runner: $(BUILD_DIR)/tools/application-runner
-$(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c
+$(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c src/packages/invocation_lease.h
 	@mkdir -p "$(@D)"
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
 
@@ -646,6 +651,7 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc $(BU
 	install -m 755 scripts/bootstrap-dispatch.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/bootstrap-dispatch.sh"
 	install -m 644 scripts/management-protocol "$(DESTDIR)$(PREFIX)/share/panackelty/management-protocol"
 	install -m 644 scripts/runtime-entry "$(DESTDIR)$(PREFIX)/share/panackelty/runtime-entry"
+	install -m 644 scripts/invocation-lifetime "$(DESTDIR)$(PREFIX)/share/panackelty/invocation-lifetime"
 	install -m 644 scripts/toolchain-protocol "$(DESTDIR)$(PREFIX)/share/panackelty/toolchain-protocol"
 	install -m 755 $(BUILD_DIR)/tools/application-runner "$(DESTDIR)$(PREFIX)/libexec/panackelty/application-runner"
 	install -m 755 tools/http-server/launch.sh "$(DESTDIR)$(PREFIX)/bin/panack-http-server"

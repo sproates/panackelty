@@ -39,12 +39,13 @@ entry_runtime() {
     for directory in share share/panackelty libexec libexec/panackelty; do
         manager_owned_dir "$entry_payload/$directory" || return 1
     done
-    for record in management-protocol runtime-entry; do
+    for record in management-protocol runtime-entry invocation-lifetime; do
         manager_file "$entry_payload/share/panackelty/$record" || return 1
         [ "$(wc -c < "$entry_payload/share/panackelty/$record")" -eq 2 ] || return 1
     done
     [ "$(cat "$entry_payload/share/panackelty/management-protocol")" = 3 ] || return 1
     [ "$(cat "$entry_payload/share/panackelty/runtime-entry")" = 1 ] || return 1
+    [ "$(cat "$entry_payload/share/panackelty/invocation-lifetime")" = 1 ] || return 1
     manager_file "$entry_payload/libexec/panackelty/driver.sh" || return 1
     [ ! -x "$entry_payload/libexec/panackelty/driver.sh" ] || return 1
 }
@@ -76,6 +77,19 @@ entry_main() {
     "$entry_bundle/supervisor" --lock-admission "$entry_root/.admission-v3" || entry_fail 'entry or explicit recovery is active'
     entry_admission=true
     [ ! -e "$entry_root/migration-v3" ] && [ ! -L "$entry_root/migration-v3" ] || entry_fail 'finish interrupted migration with explicit installer recovery'
+    if [ "${1:-}:${2:-}" = toolchain:recover ]; then
+        [ "$#" -eq 2 ] && [ -z "$entry_exact" ] || entry_fail 'usage: panack toolchain recover'
+        for barrier in .launch-lock-v3 .manager-lock-v3; do
+            [ ! -e "$entry_root/$barrier" ] && [ ! -L "$entry_root/$barrier" ] || entry_fail 'active or interrupted maintenance/mutation must be resolved before invocation recovery'
+        done
+        entry_generation || entry_fail 'invalid protected generation'
+        if [ ! -e "$entry_root/recovered-invocations" ] && [ ! -L "$entry_root/recovered-invocations" ]; then mkdir "$entry_root/recovered-invocations"; fi
+        manager_owned_dir "$entry_root/recovered-invocations" || entry_fail 'invalid invocation recovery history'
+        # Admission excludes new launch registration. Do not create a persistent
+        # gate or self lease: a killed recovery must be immediately retryable.
+        "$entry_bundle/supervisor" --recover-invocations "$entry_root"
+        return
+    fi
     if "$entry_maintenance"; then
         [ -z "$entry_exact" ] || entry_fail 'maintenance requires the committed manager'
         mkdir "$entry_root/.manager-lock-v3" 2>/dev/null || entry_fail 'manager mutation is active or uncertain'
@@ -112,7 +126,9 @@ entry_main() {
           panack-maintenance "$entry_payload" "$entry_generation" "$entry_payload" "$@"
     fi
     entry_use=$(mktemp -d "$entry_root/roots-v3/use.XXXXXXXX")
-    printf '%s\n%s\n%s\n' "$$" "$entry_runtime" "$entry_name" > "$entry_use/supervisor"
+    printf 'panack-invocation-v1\n%s\n%s\n%s\n' "$$" "$entry_runtime" "$entry_name" > "$entry_use/supervisor"
+    exec 9<> "$entry_use/supervisor"
+    "$entry_bundle/supervisor" --lock-lease "$entry_use" || entry_fail 'cannot establish invocation lifetime'
     # Any partial root is retained on error and blocks maintenance.
     # Relinquish cleanup ownership before releasing the name: a later reader
     # may acquire it immediately, even before rmdir returns to this shell.

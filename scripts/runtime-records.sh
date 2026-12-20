@@ -21,6 +21,9 @@ runtime_receipt_verify() {
         [ "$(cat "$receipt/entry")" = 1 ] || return 1
         manager_file "$manager_root/releases/$receipt_slot/share/panackelty/runtime-entry" || return 1
         [ "$(cat "$manager_root/releases/$receipt_slot/share/panackelty/runtime-entry")" = 1 ] || return 1
+        manager_file "$manager_root/releases/$receipt_slot/share/panackelty/invocation-lifetime" || return 1
+        [ "$(wc -c < "$manager_root/releases/$receipt_slot/share/panackelty/invocation-lifetime")" -eq 2 ] &&
+            [ "$(cat "$manager_root/releases/$receipt_slot/share/panackelty/invocation-lifetime")" = 1 ] || return 1
     fi
     receipt_origin=$(cat "$receipt/origin")
     case "$receipt_origin" in installer-local|"$runtime_official_url") ;; *) return 1 ;; esac
@@ -56,6 +59,9 @@ runtime_receipt_publish() {
         if [ "$(cat "$destination/share/panackelty/management-protocol")" = 3 ]; then
             manager_file "$destination/share/panackelty/runtime-entry" || return 1
             [ "$(cat "$destination/share/panackelty/runtime-entry")" = 1 ] || return 1
+            manager_file "$destination/share/panackelty/invocation-lifetime" || return 1
+            [ "$(wc -c < "$destination/share/panackelty/invocation-lifetime")" -eq 2 ] &&
+                [ "$(cat "$destination/share/panackelty/invocation-lifetime")" = 1 ] || return 1
             printf '1\n' > "$stage/receipt/entry" || return 1
         fi
         mv "$stage/receipt" "$receipt" || return 1

@@ -1,6 +1,7 @@
 #!/bin/sh
 . tests/unit/harness/common.sh
-trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/out" "$work/error" >&2 2>/dev/null || :; fi; rm -rf "$work"' 0
+recovery_parent=; recovery_child=
+trap 'status=$?; for process in "$recovery_parent" "$recovery_child"; do if [ -n "$process" ]; then kill -TERM "$process" 2>/dev/null || :; fi; done; if [ "$status" -ne 0 ]; then cat "$work/out" "$work/error" "$work/recovery-error" >&2 2>/dev/null || :; fi; rm -rf "$work"' 0
 case $(uname -s)-$(uname -m) in Darwin-arm64) platform=macos-arm64 ;; Linux-x86_64) platform=linux-x86_64 ;; *) fail 'unsupported test platform';; esac
 make -o panack-vm -o explain-tool -o build/tools/http-server.bc install DESTDIR="$work/stage" PREFIX=/panackelty > "$work/install.log"
 HOME=$work/home; export HOME
@@ -41,8 +42,81 @@ printf 'main(): Void { print("source checkout") }\n' > "$work/direct.panack"
 "$root/bin/panack" list > "$work/out"
 test -z "$(find "$prefix/roots-v3" -mindepth 1 -maxdepth 1 -print)" || fail 'public entry leaked a root'
 pass
-case_name=protected-retention-and-explicit-intent
+case_name=installed-invocation-recovery-core-and-application
+# Later retirement cases deliberately retain all three fixture versions.
 for slot in "$first" "$second" "$third"; do printf 'yes\n' > "$prefix/runtime-records/$slot/explicit"; done
+mkdir -p "$work/recovery-app/src"
+cat > "$work/recovery-app/src/main.panack" <<'PANACK'
+import stdlib/console as console
+main(): Void {
+  print("recovery-ready")
+  match console.read(32) { Ok(data) => {}, Error(problem) => {} }
+}
+PANACK
+cat > "$work/recovery-app/panack.json" <<'JSON'
+{"schema":1,"package":"example.recovery","version":"1.0.0","language":"modules-v1","toolchain":"8.2.0","source":"src","entry":"main.panack","exports":{},"dependencies":{},"commands":{"recovery-tool":"main.panack"}}
+JSON
+"$panack" install --path "$work/recovery-app" --offline > "$work/out" 2> "$work/error"
+mkfifo "$work/recovery-input"; exec 3<> "$work/recovery-input"
+for invocation in "$work/recovery-app/src/main.panack" recovery-tool project; do
+    before=$(cat "$prefix/active")
+    if [ "$invocation" = project ]; then
+        (cd "$work/recovery-app"; exec "$panack" run) < "$work/recovery-input" > "$work/recovery-out" 2> "$work/recovery-error" & recovery_parent=$!
+    else
+        "$panack" "$invocation" < "$work/recovery-input" > "$work/recovery-out" 2> "$work/recovery-error" & recovery_parent=$!
+    fi
+    attempts=0
+    while ! grep -Fq recovery-ready "$work/recovery-out"; do
+        attempts=$((attempts+1)); test "$attempts" -lt 1000 || fail 'invocation did not start'; sleep 0.01
+    done
+    recovery_child=$(ps -axo pid=,ppid= | awk -v parent="$recovery_parent" '$2==parent {print $1}')
+    test -n "$recovery_child" || fail 'invocation child missing'
+    kill -KILL "$recovery_parent"; wait "$recovery_parent" 2>/dev/null || :; recovery_parent=
+    if "$panack" toolchain recover > "$work/out" 2> "$work/error"; then fail 'live installed child recovered'; fi
+    contains "$work/error" 'prevent recovery'
+    kill -TERM "$recovery_child"; recovery_child=
+    attempts=0
+    until "$panack" toolchain recover > "$work/out" 2> "$work/error"; do
+        attempts=$((attempts+1)); test "$attempts" -lt 200 || fail 'dead installed child not recovered'; sleep 0.02
+    done
+    test "$(cat "$prefix/active")" = "$before" || fail 'recovery changed generation'
+    test -z "$(find "$prefix/roots-v3" -mindepth 1 -maxdepth 1 -print)" || fail 'recovery left execution roots'
+    "$panack" cleanup > "$work/out" 2> "$work/error"
+done
+pass
+case_name=old-bootstrap-keeps-new-applications-conservative
+for item in supervisor entry-library.sh; do
+    cp "$prefix/bootstrap-v3/$item" "$work/saved-$item"
+    cp "$prefix/bootstrap-v3/$item.sha256" "$work/saved-$item.sha256"
+done
+${CC:-cc} -O2 -std=c11 -Wall -Wextra -Werror tests/fixtures/invocation_recovery/prefeature_runner.c -o "$work/prefeature-supervisor"
+cp "$work/prefeature-supervisor" "$prefix/bootstrap-v3/supervisor"
+cp tests/fixtures/invocation_recovery/prefeature_entry.sh "$prefix/bootstrap-v3/entry-library.sh"
+for item in supervisor entry-library.sh; do
+    if command -v sha256sum >/dev/null; then identity=$(sha256sum < "$prefix/bootstrap-v3/$item"); else identity=$(shasum -a 256 < "$prefix/bootstrap-v3/$item"); fi
+    printf '%s\n' "${identity%% *}" > "$prefix/bootstrap-v3/$item.sha256"
+done
+"$panack" recovery-tool < "$work/recovery-input" > "$work/recovery-out" 2> "$work/recovery-error" & recovery_parent=$!
+attempts=0
+while ! grep -Fq recovery-ready "$work/recovery-out"; do
+    attempts=$((attempts+1)); test "$attempts" -lt 1000 || fail 'old-bootstrap application did not start'; sleep 0.01
+done
+for record in "$prefix/roots-v3"/*/supervisor; do
+    if grep -Fq panack-invocation-v1 "$record"; then fail 'old bootstrap falsely acquired recoverable records'; fi
+done
+printf finish >&3
+wait "$recovery_parent"; recovery_parent=
+if "$panack" toolchain recover > "$work/out" 2> "$work/error"; then fail 'old bootstrap claimed recovery support'; fi
+contains "$work/error" 'recovery-capable protected bootstrap'
+for item in supervisor entry-library.sh; do
+    cp "$work/saved-$item" "$prefix/bootstrap-v3/$item"
+    cp "$work/saved-$item.sha256" "$prefix/bootstrap-v3/$item.sha256"
+done
+test -z "$(find "$prefix/roots-v3" -mindepth 1 -maxdepth 1 -print)" || fail 'old-bootstrap invocation left a live root'
+exec 3>&-
+"$panack" uninstall recovery-tool > "$work/out" 2> "$work/error"
+pass
+case_name=protected-retention-and-explicit-intent
 for version in 8.1.0 8.2.0; do
     if "$panack" toolchain uninstall "$version" > "$work/out" 2> "$work/error"; then fail 'retained selection removed'; fi
     test -f "$prefix/runtime-records/$(slot_for "$version")/explicit" || fail 'refusal cleared explicit intent'

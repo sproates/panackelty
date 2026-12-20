@@ -84,6 +84,9 @@ managed=false
 manager_root=$HOME/.local/opt/panackelty-installer
 if [ -e "$manager_root/active" ] || [ -L "$manager_root/active" ]; then
     . "$application_library/manager.sh"
+    manager_validate_generation() {
+        manager_validate_generation_tool "$1" "$vm" "$package_tool"
+    }
     manager_open || fail 'invalid committed manager generation'
     if [ -n "$application_generation" ]; then
         manager_validate_generation "$application_generation" || fail 'invalid pinned generation'

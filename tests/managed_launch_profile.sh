@@ -9,12 +9,14 @@ measure() {
     printf 'MEASURE\t%s\t%s\n' "$label" "$elapsed"
 }
 make -o panack-vm -o explain-tool -o build/tools/http-server.bc install DESTDIR="$work/stage" PREFIX=/panackelty > "$work/install.log"
-# Compare only the two changed adapters in disposable packaged bytes. The caller
+# Compare the adapters in disposable packaged bytes, retaining identical current
+# package bytecode on both sides (the baseline does not call the new helper). The caller
 # must name a reviewed local revision; no installation outside this test is edited.
 if [ -n "${PANACK_PROFILE_BASELINE:-}" ]; then
-    for adapter in manager.sh entry-library.sh; do
+    for adapter in manager.sh entry-library.sh applications.sh; do
         git show "$PANACK_PROFILE_BASELINE:scripts/$adapter" > "$work/stage/panackelty/libexec/panackelty/$adapter"
     done
+    sed '$d' "$work/stage/panackelty/libexec/panackelty/applications.sh" > "$work/stage/panackelty/libexec/panackelty/application-driver.sh"
 fi
 version=$(cat VERSION)
 COPYFILE_DISABLE=1 tar --format ustar -czf "$work/runtime.tar.gz" -C "$work/stage" panackelty

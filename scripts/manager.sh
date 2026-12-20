@@ -84,6 +84,45 @@ manager_validate_generation() {
     manager_file "$manager_root/$manager_runtime/share/panackelty/management-protocol" || return 1
     [ "$(cat "$manager_root/$manager_runtime/share/panackelty/management-protocol")" = "$manager_protocol" ] || return 1
 }
+# Runtime application adapter only: the caller supplies its already-trusted VM
+# and package bytecode. Bootstrap/installer keep the standalone validator above.
+manager_validate_generation_tool() {
+    manager_candidate=$1
+    manager_owned_dir "$manager_candidate" || return 1
+    manager_file "$manager_candidate/protocol" "$manager_candidate/runtime" \
+        "$manager_candidate/manager" "$manager_candidate/previous" \
+        "$manager_candidate/bundled" "$manager_candidate/registry" "$manager_candidate/digest" || return 1
+    [ "$(wc -c < "$manager_candidate/protocol")" -le 256 ] || return 1
+    manager_expected=$(cat "$manager_candidate/protocol") || return 1
+    case "$manager_expected" in
+        2) ;;
+        3) manager_file "$manager_candidate/entry" || return 1 ;;
+        *) return 1 ;;
+    esac
+    # The sentinel preserves empty previous and trailing newlines. It is emitted
+    # only after success; helper output is data, never evaluated as shell.
+    manager_result=$("$2" run "$3" manager-records "$manager_candidate" "$manager_expected" &&
+        printf '%s' manager-records-end) || return 1
+    {
+        IFS= read -r manager_marker &&
+        IFS= read -r manager_candidate_protocol &&
+        IFS= read -r manager_candidate_runtime &&
+        IFS= read -r manager_candidate_previous &&
+        IFS= read -r manager_end &&
+        ! IFS= read -r manager_extra
+    } <<EOF || return 1
+$manager_result
+EOF
+    [ "$manager_marker" = manager-records-v1 ] && [ "$manager_end" = manager-records-end ] &&
+        [ "$manager_candidate_protocol" = "$manager_expected" ] || return 1
+    manager_owned_dir "$manager_root/releases" "$manager_root/$manager_candidate_runtime" || return 1
+    manager_file "$manager_root/$manager_candidate_runtime/share/panackelty/management-protocol" || return 1
+    [ "$(cat "$manager_root/$manager_candidate_runtime/share/panackelty/management-protocol")" = "$manager_candidate_protocol" ] || return 1
+    manager_generation=$manager_candidate
+    manager_protocol=$manager_candidate_protocol
+    manager_runtime=$manager_candidate_runtime
+    manager_previous=$manager_candidate_previous
+}
 # Caller holds the shared .manager-lock. The selector rename is the only commit point;
 # completed but unselected generations are retained after interrupted publication.
 manager_stage_generation() {

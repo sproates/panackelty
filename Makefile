@@ -274,6 +274,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/application-lifecycle sh tests/application_lifecycle.sh
 	@$(PROFILE) functional/application-recovery sh tests/application_recovery.sh
 	@$(PROFILE) functional/manager-generation sh tests/manager_generation.sh
+	@$(PROFILE) functional/manager-records sh tests/manager_records.sh
 	@$(PROFILE) functional/toolchains sh tests/toolchains.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
 	@$(PROFILE) functional/package-git sh tests/package_git.sh
@@ -594,6 +595,7 @@ install: application-runner
 .PHONY: manager-check
 manager-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
 	sh tests/manager_permissions.sh
+	sh tests/manager_records.sh
 	sh tests/manager_generation.sh
 
 .PHONY: toolchain-check

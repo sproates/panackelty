@@ -5,6 +5,9 @@ selected external utility invocations in a separate untimed run. It uses a
 disposable installed runtime; see [method and limits](../docs/internals/MANAGED_LAUNCH_PERFORMANCE.md).
 `tests/manager_permissions.sh`, included in `make manager-check`, verifies grouped
 path checks and failure refusal.
+`tests/manager_records.sh` compares the application adapter's package-backed
+record validator with the standalone bootstrap validator, including byte bounds,
+original-byte digests, malformed records and strict output framing.
 
 `make install-run-acceptance` joins the packaged terminal installer, fresh-shell
 PATH discovery, author/recipient project publication, stateful HTTP service and

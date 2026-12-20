@@ -1,5 +1,54 @@
 # Nightly reliability investigation
 
+## 20 December: project fixture lifecycle
+
+[Run 50607200578](https://github.com/sproates/panackelty/actions/runs/50607200578)
+tested `next` source `01b2f262e0e42bb3ba52939b2e1b53abd1429c9f`.
+The workflow's `main` revision is not the tested source. The runtime log reports
+two failures in the shared CLI fixture: the package-root race rejected
+`PKG_TRANSACTION: Project directory changed during preparation; nothing published`,
+and the workspace could not be removed because it was not empty. Both reproduced
+locally before correction (62 reported assertions, two failures).
+
+Automatic project preparation changed the lifecycle exercised by `panack run`.
+The source-loader race was now racing lock publication first, and the transaction
+correctly refused a changed root. The fixture now uses read-only package
+resolution followed by the supplied compiler's `--resolved-project` command.
+This also fixes the fixture's previously unused compiler argument. It retains
+40 attempts, coherent-output checks, narrow failure classifications and the
+requirement to observe an actual root-identity rejection. It does not accept
+transaction errors as evidence that the source loader was exercised.
+
+The CLI fixture also left three persistent `.panack-project.lock` files and a
+library's generated `panack.lock.json` behind. Cleanup removes these named files
+after all project commands finish. The production coordinator still preserves
+its lock inode, and unexpected workspace contents still fail the final removal.
+Successful cleanup does not append a failure assertion, so the unchanged expected
+transcript contains 61 passing assertions.
+
+The isolated compiler lane failed earlier, in the compilation-cache fixture:
+its temporary installed toolchain omitted `application-runner`, which dependency
+commands now need for project coordination. The cache and typed-writer fixtures
+now copy that executable alongside their VM and package tool. Both exercise
+installed project commands; changing the source-loader race alone would not fix
+the compiler lane.
+The cache test separately verifies the read-only `check` stale-lock diagnostic
+and the preparation refusal from `run`, including unchanged lock bytes and no
+cache hit. Previously it expected `run` to report the read-only diagnostic.
+
+The corrected CLI fixture matches that transcript locally. The existing public
+dependency suite also passes, including automatic preparation, interrupted
+transactions and exclusive project locking. Five race-oracle controls verify
+coherent reads with identity rejections, mixed output, unexpected compiler errors,
+unexpected preparation errors and failure to exercise an identity change.
+The controls run with the existing runner harness. The CLI transcript and all
+five controls also pass in an Ubuntu 22.04 container with a freshly built VM.
+Hosted integration confirmation is pending; this is not a claim that the full
+nightly has passed.
+
+Website impact: none. These corrections restore test intent and fixture cleanup;
+they change no public commands or runtime behaviour.
+
 ## 19 December: comparison policy and missing fixture tools
 
 [Run 50469479040](https://github.com/sproates/panackelty/actions/runs/50469479040)

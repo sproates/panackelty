@@ -188,6 +188,10 @@ or whole-area acceptance is claimed.
 
 The [nightly reliability investigation](docs/roadmap/records/nightly-launch-resilience.md)
 records recurring macOS launch failures and a separate transient download failure.
+The 20 December CLI fixture failures reproduced locally: automatic project
+preparation displaced the source-loader race, and cleanup omitted newly created
+project files. The correction restores read-only resolution with the selected
+compiler, adds race-oracle controls and removes only the known fixture files.
 [PR #824](https://github.com/sproates/panackelty/pull/824) adds download retries,
 a reproduced curl error-classification fix and failure diagnostics. The launch
 cause remains open pending evidence of the failed syscall.

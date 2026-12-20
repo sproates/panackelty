@@ -1,4 +1,5 @@
 #!/bin/sh
+sh tests/unit/harness/package_root_race.sh || exit $?
 . tests/unit/harness/common.sh
 runner=$work/runner.bc
 sh tests/run_probe.sh --compile tests/runner/main.panack "$runner"

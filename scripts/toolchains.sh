@@ -11,6 +11,7 @@ usage() {
     printf '%s\n' 'Usage: panack toolchain install VERSION [--offline]' \
       '       panack toolchain use VERSION' '       panack toolchain list [--available [--channel stable|alpha]]' \
       '       panack toolchain update [VERSION | --channel stable|alpha] [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION' \
+      '       panack toolchain recover' \
       'Install retains a version without changing the default. Use selects offline.' \
       'Installed applications keep their pinned runtimes.' \
       'Update never downgrades. Rollback preserves current installed applications.' \
@@ -19,6 +20,9 @@ usage() {
 }
 case "${1:---help}" in --help|help) [ "$#" -le 1 ] || fail 'help takes no arguments'; usage; exit 0 ;; esac
 operation=$1; shift
+if [ "$operation" = recover ]; then
+    fail 'invocation recovery requires a recovery-capable protected bootstrap; older development bootstraps and unmarked records are preserved'
+fi
 version=; offline=false; available=false; channel=
 while [ "$#" -gt 0 ]; do
     case "$1" in

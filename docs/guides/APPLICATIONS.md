@@ -154,10 +154,13 @@ panack cleanup
 Cleanup keeps each active revision, one verified previous revision and their
 recovery copies. Quarantined revisions remain preserved. Once an
 application is uninstalled, all its recognised revisions become eligible for
-removal. Active or uncertain invocations prevent cleanup. A launcher crash leaves
-an uncertain lease even if its PID no longer exists; automatic recovery of those
-leases is not implemented yet. Establish that the tool and its background work
-have stopped before manual recovery.
+removal. Active or uncertain invocations prevent cleanup. After stopping the tool
+and its background work, use `panack toolchain recover` on a recovery-capable
+protected installation to archive abandoned invocation records, then retry cleanup.
+A surviving child holding the invocation lock prevents recovery. Older unmarked
+or altered records remain preserved; a missing PID alone never permits removal.
+See [interrupted invocation recovery](TOOLCHAIN.md#recover-after-an-interrupted-invocation)
+for supported installations and limitations.
 
 Interrupted deletion can be retried. Changed or added files in a retired revision
 are preserved and reported. Unrecognised directories, unfinished staging and

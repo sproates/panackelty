@@ -163,3 +163,4 @@ libexec/panackelty/retirement.sh
 libexec/panackelty/protected-migration.sh
 libexec/panackelty/protected-entry.sh
 share/panackelty/runtime-entry
+share/panackelty/invocation-lifetime

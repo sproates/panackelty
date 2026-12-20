@@ -4,6 +4,9 @@ The combined protocol-3 implementation is delivered to `next` by
 [PR #923](https://github.com/sproates/panackelty/pull/923). New archives include payload-free public launchers,
 function-only command/application drivers and runtime-entry capability 1. This
 changes installation protocols, not compiler, VM or bytecode semantics.
+The [invocation recovery extension](INVOCATION_RECOVERY.md) adds inherited
+lifetime locks and explicit archival of abandoned records. Its additive runtime
+capability prevents dispatch of older drivers that do not preserve those locks.
 
 The stable `bootstrap-v3` bundle lives outside reclaimable releases. It verifies
 its owned files, takes admission and launch exclusion, pins one generation and

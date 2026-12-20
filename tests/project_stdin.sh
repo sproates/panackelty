@@ -12,6 +12,10 @@ printf 'test\n' > "$work/VERSION"
 cat > "$work/panack-vm" <<'VM'
 #!/bin/sh
 set -eu
+if [ "${PROJECT_STDIN_LIFETIME:-}" = yes ]; then
+  # Preparation and compilation must retain the supervisor's independent FD9.
+  "$PROJECT_STDIN_RUNNER" --lock-lease "$PROJECT_STDIN_LEASE" || { echo 'lifetime descriptor lost or overwritten' >&2; exit 1; }
+fi
 case "$2" in
   */panack-packages.bc)
     [ "${PROJECT_STDIN_CASE:-}" != prepare-failure ] || exit 17
@@ -27,11 +31,17 @@ cat
 VM
 chmod +x "$work/panack-vm"
 printf 'first line\nsecond line\000\377\n' > "$work/input"
+mkdir "$work/lease"
+printf 'panack-invocation-v1\n123\n' > "$work/lease/supervisor"
+PROJECT_STDIN_LEASE=$work/lease; PROJECT_STDIN_RUNNER=$work/build/tools/application-runner
+export PROJECT_STDIN_LEASE PROJECT_STDIN_RUNNER
 for interpreter in sh bash dash; do
   command -v "$interpreter" >/dev/null 2>&1 || continue
   for cache in '' "$work/cache"; do
     export PANACKELTY_COMPILE_CACHE_DIR=$cache
     "$interpreter" "$work/bin/panack" run --project "$work/panack.json" < "$work/input" > "$work/out"
+    cmp "$work/input" "$work/out"
+    PROJECT_STDIN_LIFETIME=yes "$interpreter" "$work/bin/panack" run --project "$work/panack.json" 9<> "$work/lease/supervisor" < "$work/input" > "$work/out"
     cmp "$work/input" "$work/out"
     cat "$work/input" | "$interpreter" "$work/bin/panack" run --project "$work/panack.json" > "$work/out"
     cmp "$work/input" "$work/out"

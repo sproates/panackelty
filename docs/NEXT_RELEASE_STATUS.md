@@ -1,11 +1,18 @@
 # Next release status
 
-**Application repair and rollback, 20 December 2026:** the current
+**Interrupted invocation recovery, 20 December 2026:** the current
+[batch](internals/INVOCATION_RECOVERY.md) adds `panack toolchain recover`, inherited
+lifetime locks, interruption-safe record archival and additive runtime capability
+checks. Live descendants block recovery; legacy/partial records and unknown lock
+barriers remain preserved. Delivery takes effect on validated integration.
+Offline HTTPS root caching and release acceptance remain open.
+
+**Application repair and rollback, 20 December 2026:** the integrated
 [batch](internals/APPLICATION_RECOVERY.md) adds exact offline repair and complete
 command-set rollback with independent recovery copies, immutable history and
-preserved damaged originals. Delivery takes effect on validated integration.
-Uncertain-lease recovery, offline HTTPS root caching and release acceptance
-remain open. Website guidance waits for alpha.17.
+preserved damaged originals. PR #928 is merged with hosted checks passed.
+Invocation recovery is addressed by the current batch. Website guidance waits
+for alpha.17.
 
 **Dependency addition and project preparation, 20 December 2026:** the integrated
 [batch](internals/PROJECT_PREPARATION.md) adds path/archive/Git/bundled dependency
@@ -74,8 +81,8 @@ invocation protects running tools with use leases; explicit cleanup preserves
 active/previous revisions and resumes interrupted deletion while refusing altered
 survivors. Focused tests and independent review pass with findings addressed;
 integration is complete through PR #923. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
-Repair/rollback are addressed by the current batch. Automatic uncertain-lease
-recovery and offline HTTPS root caching remain open. Shared generations are
+Repair/rollback are integrated through PR #928. Invocation recovery is addressed
+by the current batch; offline HTTPS root caching remains open. Shared generations are
 covered by the foundation above.
 
 **Application installation and dispatch, 19 December 2026:** local/HTTPS archives

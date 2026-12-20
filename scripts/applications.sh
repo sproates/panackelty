@@ -157,6 +157,7 @@ committed=false
 recovery_created=false
 use_lock=false
 lease=
+lease_lifetime=false
 candidates=
 run_started=false
 cleanup() {
@@ -220,10 +221,26 @@ lease_begin() {
     secure_directory "$application_leases"
     lease=$(mktemp -d "$application_leases/use.XXXXXXXX")
     # Random directory identity, never reusable PID-based liveness inference.
-    printf '%s\n' "$$" > "$lease/supervisor"
+    lease_lifetime=false
+    if [ "${manager_protocol:-2}" = 3 ] && "$manager_root/bootstrap-v3/supervisor" --invocation-capability >/dev/null 2>&1; then
+        lease_lifetime=true
+        printf 'panack-invocation-v1\n%s\n' "$$" > "$lease/supervisor"
+        # Preserve the outer protected runtime lifetime while the nested
+        # application owns descriptor 9. Neither may disappear on supervisor death.
+        exec 6<&9
+        exec 9<> "$lease/supervisor"
+        "$runner" --lock-lease "$lease" || fail 'cannot establish application invocation lifetime'
+    else printf '%s\n' "$$" > "$lease/supervisor"; fi
     release_gate
 }
-lease_end() { rm "$lease/supervisor"; rmdir "$lease"; lease=; }
+lease_end() {
+    if "$lease_lifetime"; then
+        exec 9<&6
+        exec 6>&-
+        "$runner" --finish-lease "$lease" || fail 'invocation record retained; stop background work before recovery'
+    else rm "$lease/supervisor"; rmdir "$lease"; fi
+    lease=
+}
 verify_revision() {
     revision_path=$store/versions/$revision
     secure_directory "$revision_path"

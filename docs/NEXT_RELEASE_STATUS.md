@@ -1,9 +1,14 @@
 # Next release status
 
-**Install/create/run acceptance, 20 December 2026:** the current
+**Managed launch cost, 20 December 2026:** the current
+[bounded investigation](internals/MANAGED_LAUNCH_PERFORMANCE.md) identifies shell
+process overhead and batches permission probes without removing checks. Forty
+fewer utility launches improve observed timings; startup acceptance remains open.
+
+**Install/create/run acceptance, 20 December 2026:** the integrated
 [joined journey](internals/INSTALL_RUN_ACCEPTANCE.md) passes locally with separate
 author/recipient homes, automatic PATH discovery, a stateful HTTP service and
-application publication/update/rollback. Bounded measurements expose managed
+application publication/update/rollback. PR #931 is merged with all hosted checks passed. Bounded measurements expose managed
 startup cost; performance acceptance and release gates remain open.
 
 **Offline HTTPS application sources, 20 December 2026:** the integrated

@@ -8,8 +8,10 @@ entry_generation() {
     printf '%s\n' "$entry_name" | awk 'NR!=1 || $0!~/^gen\.[A-Za-z0-9]+$/ {bad=1} END {exit (bad || NR!=1)}' || return 1
     entry_generation=$entry_root/generations/$entry_name
     manager_owned_dir "$entry_generation" || return 1
+    manager_file "$entry_generation/protocol" "$entry_generation/entry" \
+        "$entry_generation/runtime" "$entry_generation/manager" "$entry_generation/previous" \
+        "$entry_generation/bundled" "$entry_generation/registry" "$entry_generation/digest" || return 1
     for record in protocol entry runtime manager previous bundled registry digest; do
-        manager_file "$entry_generation/$record" || return 1
         case "$record" in registry) ;; *) [ "$(wc -c < "$entry_generation/$record")" -le 256 ] || return 1 ;; esac
     done
     [ "$(cat "$entry_generation/protocol")" = 3 ] || return 1
@@ -36,11 +38,11 @@ entry_runtime() {
     manager_owned_dir "$entry_root/releases" || return 1
     entry_payload=$entry_root/$entry_runtime
     manager_owned_dir "$entry_payload" || return 1
-    for directory in share share/panackelty libexec libexec/panackelty; do
-        manager_owned_dir "$entry_payload/$directory" || return 1
-    done
+    manager_owned_dir "$entry_payload/share" "$entry_payload/share/panackelty" \
+        "$entry_payload/libexec" "$entry_payload/libexec/panackelty" || return 1
+    manager_file "$entry_payload/share/panackelty/management-protocol" \
+        "$entry_payload/share/panackelty/runtime-entry" "$entry_payload/share/panackelty/invocation-lifetime" || return 1
     for record in management-protocol runtime-entry invocation-lifetime; do
-        manager_file "$entry_payload/share/panackelty/$record" || return 1
         [ "$(wc -c < "$entry_payload/share/panackelty/$record")" -eq 2 ] || return 1
     done
     [ "$(cat "$entry_payload/share/panackelty/management-protocol")" = 3 ] || return 1

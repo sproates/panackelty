@@ -35,6 +35,7 @@ on:
       - 'tests/install_run_acceptance.sh'
       - 'docs/guides/SHARE_A_TOOL.md'
       - 'tests/manager_generation.sh'
+      - 'tests/manager_permissions.sh'
       - 'tests/toolchains.sh'
       - 'tests/protected*.sh'
       - 'tests/invocation_recovery.c'

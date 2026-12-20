@@ -7,6 +7,9 @@ fetch, check the status, decode bytes, parse HTML, then emit records or discover
 This guide starts with a complete small crawler and then explains the
 [catalogue program](../../examples/html/crawl_catalogue/src/main.panack), which
 uses separate listing/product routes and exports JSON Lines or CSV.
+For the execution model behind its handlers, see
+[concurrency and ownership](CONCURRENCY.md). More active pages overlap waiting;
+they do not imply parallel Panackelty execution across CPU cores.
 
 ## Create the project
 

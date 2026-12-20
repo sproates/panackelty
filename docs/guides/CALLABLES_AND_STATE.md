@@ -12,8 +12,10 @@ write an annotation, such as `(value: Nat) => value + 1`.
 
 The body determines whether an unmarked function is pure or has ordinary effects.
 Use `async (...) => { ... }` for an async callback. Creating a callback does not
-run it. Call a stored function using `callback.call(...)`, or pass it to an API
-that expects a callback. Named functions still use `@name` when passed as values.
+run it. Call a stored function using `callback.call(...)`, or, from alpha.17,
+`callback(...)`. Named functions still use `@name` when passed as values.
+Callable values require their full positional argument list; declaration labels
+and defaults do not travel with them. See [calls and records](LANGUAGE_ERGONOMICS.md#build-and-adapt-named-records).
 
 ## Retain the values a callback needs
 
@@ -78,3 +80,7 @@ another cell. Do that work before or after the update. If the update needs a val
 obtained asynchronously, await it first and pass the resulting immutable data
 into the callback. There are no callback retries, public locks or multi-cell
 transactions in this API.
+
+For worker snapshots, cancellation and the distinction between shared State and
+transported data, see [concurrency and ownership](CONCURRENCY.md). HTTP closure
+capture permissions do not make a State handle transportable to a crawl worker.

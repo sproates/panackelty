@@ -16,12 +16,12 @@ develop, install and run. The owner's scope decision is recorded in
 
 | Area | Current position | Remaining for alpha.17 |
 | --- | --- | --- |
-| Language ergonomics | ER01–ER14 and decimal interpolation formatting implemented; existing acceptance retained | Complete release-facing guides and migration advice, then exact-release example acceptance |
-| Workers and concurrency | Native-owned cooperative implementation and measured costs accepted on 14 December | Explain the supported model and native/browser boundaries; verify release artifacts. General public worker construction and multicore execution are outside the accepted scope |
+| Language ergonomics | ER01–ER14 and decimal interpolation formatting implemented; existing acceptance retained | Repository guide and migration advice delivered; exact-release example acceptance and website integration remain |
+| Workers and concurrency | Native-owned cooperative implementation and measured costs accepted on 14 December | Supported-model and host-boundary guide delivered; verify release artifacts. General public worker construction and multicore execution are outside the accepted scope |
 | HTML parser and crawler | First version accepted on 18 December with known performance limits; repository references and practical guides merged in PR #934 | Owner review of website draft, installed-consumer release acceptance and publication |
 | Other useful programs | The developer-tools and typed HTTP batches supply the retained demonstrations | Exact-release acceptance remains; see the [developer-tools batch](../roadmap/records/developer-tools-examples.md) and [typed HTTP delivery](../roadmap/records/typed-http-exchange.md) |
 | Installation and running tools | Functional author/recipient journey integrated through PR #931; recovery, updates and exact runtime acquisition implemented | Startup acceptance, signed package delivery, clean-Mac graphical acceptance and published-version interoperability |
-| Documentation and distribution | Repository installation/application guides exist; HTML/crawl website draft prepared | Finish guide gaps and website promotion, then complete the cross-repository release sequence |
+| Documentation and distribution | Repository installation/application guides exist; HTML/crawl website draft prepared | Repository guide gaps completed; website integration and the cross-repository release sequence remain |
 
 Further language changes, the separate inference/diagnostics assessment and
 unfinished broad engineering reviews are deferred. Completed engineering work
@@ -34,9 +34,7 @@ to reopen accepted parser implementation.
 
 - [x] **Discovery/process/build demonstrations:** the [developer-tools batch](../roadmap/records/developer-tools-examples.md) supplies the missing acceptance for GI#167–GI#169 on validated integration. Existing small recipes remain.
 - [x] **Typed HTTP demonstration:** the [typed HTTP batch](../roadmap/records/typed-http-exchange.md) completes GI#166 on validated integration, including two independent services, typed request/response codecs, malformed-message rejection and focused source/saved/relocation acceptance.
-- [ ] **Guides:** complete the gaps in the inventory below. Use the implemented
-  language and public APIs, retain explicit recovery/cleanup, and test complete
-  examples. Do not introduce a finally block or imply general worker creation.
+- [x] **Repository guides:** the [language/concurrency batch](../roadmap/records/alpha17-language-guides.md) covers the accepted ergonomics, migration advice and supported ownership model, with source/saved checks. Website integration and release-artifact acceptance remain separate.
 - [ ] **Package publication:** connect the existing
   `scripts/macos/build-package.sh` to an approved release-delivery path, including
   signed/notarised package verification, checksum/provenance and asset upload.
@@ -53,7 +51,7 @@ to reopen accepted parser implementation.
   downloads and installer defaults on the verified published release meanwhile.
 
 The retained useful-program demonstrations are complete on validated integration.
-The next documentation work is the ergonomics and supported-concurrency guides;
+The ergonomics and supported-concurrency repository guides are complete;
 installation acceptance and release delivery remain separate gates.
 
 ## Guide and example coverage
@@ -63,8 +61,8 @@ acceptance for unchanged programs; run focused checks for revised ones.
 
 | Reader task | Existing material | Concrete gap or release check |
 | --- | --- | --- |
-| Use the new language syntax | [Specification](../reference/SPEC.md), [implementation register](../roadmap/records/language-ergonomics-implementation.md), contextual HTTP examples | The [language tour](../guides/LANGUAGE_TOUR.md) still says interpolation accepts only variables; [API recipes](../guides/API_RECIPES.md) retains the old local-binding advice. Add a coherent ergonomics guide covering the full accepted feature set, not decimal formatting alone |
-| Understand concurrency | [Accepted integration record](../roadmap/records/concurrency-integration-acceptance.md), [HTTP guide](../guides/ASYNC_AND_HTTP.md), [crawler guide](../guides/CRAWLING.md) | A concise user guide should explain cooperative scheduling, ownership/copying, cancellation and limits through supported APIs. Internal implementation records are not the user guide |
+| Use the new language syntax | [Specification](../reference/SPEC.md), [implementation register](../roadmap/records/language-ergonomics-implementation.md), contextual HTTP examples | The [ergonomics guide](../guides/LANGUAGE_ERGONOMICS.md) covers ER01–ER14 together, with complete programs, migration advice and explicit cleanup. Tour, recipes and callable guidance are reconciled; release-artifact checks remain |
+| Understand concurrency | [Accepted integration record](../roadmap/records/concurrency-integration-acceptance.md), [HTTP guide](../guides/ASYNC_AND_HTTP.md), [crawler guide](../guides/CRAWLING.md) | The [concurrency guide](../guides/CONCURRENCY.md) explains cooperative scheduling, ownership/snapshots, State, cancellation, acknowledgement and limits through supported APIs. Release-artifact checks remain |
 | Extract and crawl HTML | [HTML extraction](../guides/HTML_EXTRACTION.md), [crawling](../guides/CRAWLING.md), [public-surface inventory](../internals/HTML_CRAWL_DOC_COVERAGE.md) | Repository delivery complete. Website PR #92 has nine reviewed pages, focused rendering/link tests and phone/desktop layout evidence; owner review and publication remain |
 | Install, create, share and run tools | [Installation](../guides/INSTALLATION.md), [projects](../guides/PROJECTS.md), [applications](../guides/APPLICATIONS.md), [toolchains](../guides/TOOLCHAIN.md), [complete journey](../guides/SHARE_A_TOOL.md) | Projects is indexed; release-specific commands, defaults and package contents still need final verification. Website install/toolchain/HTTP pages have not been promoted |
 | Exchange typed HTTP messages | [Typed HTTP guide](../guides/TYPED_HTTP.md), complete gateway/greeting project | GI#166 source/saved/relocated acceptance is delivered; match toolchain pins and repeat the relevant consumer checks for release artifacts |

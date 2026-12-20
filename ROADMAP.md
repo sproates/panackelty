@@ -1,3 +1,5 @@
+Alpha.17 repository ergonomics and concurrency guides are complete on validated integration: see the [delivery record](docs/roadmap/records/alpha17-language-guides.md). Complete source/saved examples, migration advice and the supported cooperative ownership model are covered. Website integration and installation/release acceptance remain.
+
 RM#87 / GI#166: the [typed HTTP batch](docs/roadmap/records/typed-http-exchange.md) completes the independent gateway/greeting demonstration on validated integration. Explicit versioned codecs, bounded POST requests, malformed/incompatible message refusal and source/saved/relocation acceptance are delivered. Release guides and installation/publication acceptance remain.
 
 RM#88 / GI#167, RM#89 / GI#168 and RM#90 / GI#169: the [developer-tools batch](docs/roadmap/records/developer-tools-examples.md) completes configurable discovery, explicit subprocess handling and the tiny build-loop demonstration on validated integration. Complete usage, limits and source/saved/relocation acceptance are recorded. Other alpha.17 release gates remain.

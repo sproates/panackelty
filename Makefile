@@ -256,6 +256,7 @@ $(BUILD_DIR)/vm/http_fixture: tests/http_fixture.c
 	$(CC) $(CFLAGS) $(VM_WARNINGS) $< -o $@
 
 functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPILER) $(BUILD_DIR)/vm/tcp_server $(BUILD_DIR)/vm/tcp_client $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/http_fixture
+	@$(PROFILE) functional/developer-tools sh tests/developer_tools.sh
 	@$(PROFILE) functional/json sh tests/json.sh
 	@$(PROFILE) functional/html-tokenizer sh tests/html_tokenizer.sh
 	@$(PROFILE) functional/html-references sh tests/html_references.sh

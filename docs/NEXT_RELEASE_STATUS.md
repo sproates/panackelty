@@ -13,6 +13,10 @@ Owner preview review and production integration remain. Nothing is published for
 alpha.17. The practical demonstrations and guide gaps are explicit completion
 work, not presumed complete because their supporting APIs exist.
 
+**Developer-tool demonstrations:** the [completion batch](roadmap/records/developer-tools-examples.md)
+delivers configurable discovery, subprocess handling and a tiny build loop with
+source/saved and package-relocation acceptance. GI#166 typed HTTP remains.
+
 ## Delivery evidence and historical checkpoints
 
 The dated entries below preserve delivery evidence. Statements such as "next",

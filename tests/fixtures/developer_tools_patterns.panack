@@ -1,0 +1,54 @@
+import "patterns.panack" as patterns
+import stdlib/host as host
+
+check(pattern: Str, name: Str, expected: Bool): Unit {
+  parsed <- patterns.parse(pattern) or problem { print(problem); host.exit(1) }
+  if patterns.matches(parsed, name) != expected {
+    print("Mismatch: ${pattern} against ${name}")
+    host.exit(1)
+  }
+  ()
+}
+
+main(): Unit {
+  check("*.txt", "a.txt", true)
+  check("*.txt", "x/a.txt", false)
+  check("**/*.txt", "a.txt", true)
+  check("**/*.txt", "x/y/a.txt", true)
+  check("a?c", "abc", true)
+  check("a?c", "aλc", true)
+  check("a?c", "ac", false)
+  check("a?c", "abbc", false)
+  check("*a*b", "aaaab", true)
+  check("*a*b", "aaaa", false)
+  check("a/**/b", "a/b", true)
+  check("a/**/b", "a/x/y/b", true)
+  check("a/**/b", "x/a/b", false)
+  check("**/generated/**", "generated", true)
+  check("**/generated/**", "a/generated", true)
+  check("**/generated/**", "a/generated/x.txt", true)
+  check("**/generated/**", "a/not-generated/x.txt", false)
+  check("**", "a/b/c", true)
+  check("**/**/x", "x", true)
+  check("*.txt", ".hidden.txt", true)
+  check("a*", "a", true)
+  check("*.TXT", "a.txt", false)
+  check("a+b.txt", "a+b.txt", true)
+  check("x/*/z", "x/y/z", true)
+  check("x/*/z", "x/y/a/z", false)
+  for pattern in ["", "/x", "x/", "x//y", "./x", "../x", "x/../y", "a**b", "***", "[ab]", "{a,b}", "a\\b", "a\nb"] {
+    match patterns.parse(pattern) {
+      Error(problem) => {},
+      Ok(parsed) => { print("Unexpected pattern: ${pattern}"); host.exit(1) }
+    }
+  }
+  mut boundary = ""
+  for index in 0..128 { boundary += "a" }
+  check(boundary, boundary, true)
+  match patterns.parse(boundary + "a") {
+    Error(problem) => {},
+    Ok(parsed) => { print("Overlong pattern accepted"); host.exit(1) }
+  }
+  print("Pattern cases passed")
+  ()
+}

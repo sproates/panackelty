@@ -67,7 +67,9 @@ The builder signs Mach-O payloads with Hardened Runtime and timestamps, builds
 and signs the Installer product, submits it for notarisation, staples and verifies
 the ticket, and assesses the final package before producing the requested output.
 It never installs the package. Failed steps leave no output advertised as complete.
-The existing release workflow does not publish this new artifact yet.
+The [release integration](MACOS_RELEASE_DELIVERY.md) makes this artifact mandatory
+for publication. Signing provisioning and real signed/clean-Mac acceptance remain
+release gates.
 
 For local package structure tests only:
 

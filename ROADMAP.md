@@ -1,3 +1,5 @@
+RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset on validated integration. Signing credentials are currently unavailable; real signed-package and clean-Mac acceptance remain open. No release is published.
+
 Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
 
 Alpha.17 repository ergonomics and concurrency guides are complete on validated integration: see the [delivery record](docs/roadmap/records/alpha17-language-guides.md). Complete source/saved examples, migration advice and the supported cooperative ownership model are covered. Website integration and installation/release acceptance remain.

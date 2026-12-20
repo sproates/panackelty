@@ -122,3 +122,5 @@ git checkout -q --detach "$GITHUB_SHA"
 if bash -e "$work/publish.sh" > "$work/publish-log" 2>&1; then fail 'accepted wrong-commit tag'; fi
 test "$(wc -l < "$RELEASE_CALLS")" = "$before" || fail 'published wrong commit'
 pass
+
+(cd "$root" && sh tests/release_delivery.sh)

@@ -4708,3 +4708,13 @@ text and expression interpolation. A local crawl consumer compiles and runs the
 concurrency guide's configuration fragment in both modes. Existing unchanged
 HTTP/crawl lifecycle and temporary-note evidence remains the behavioural basis;
 see the [guide delivery record](../docs/roadmap/records/alpha17-language-guides.md).
+
+## macOS release delivery
+
+`tests/release_delivery.sh` exercises the actual eleven-file asset verifier and
+workflow prerequisite block, including missing/changed packages, source and input
+provenance, notarisation evidence, redirected checksums, symlinks and extra assets.
+A disposable signing-adapter fixture checks success and import/identity/notary/
+build failures, original keychain restoration and credential cleanup. Apple
+commands are stubbed; real signing and clean-Mac acceptance remain separate.
+Workflow and publication fixtures retain exact-source and annotated-tag gates.

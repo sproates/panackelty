@@ -36,13 +36,8 @@ to reopen accepted parser implementation.
 - [x] **Discovery/process/build demonstrations:** the [developer-tools batch](../roadmap/records/developer-tools-examples.md) supplies the missing acceptance for GI#167–GI#169 on validated integration. Existing small recipes remain.
 - [x] **Typed HTTP demonstration:** the [typed HTTP batch](../roadmap/records/typed-http-exchange.md) completes GI#166 on validated integration, including two independent services, typed request/response codecs, malformed-message rejection and focused source/saved/relocation acceptance.
 - [x] **Repository guides:** the [language/concurrency batch](../roadmap/records/alpha17-language-guides.md) covers the accepted ergonomics, migration advice and supported ownership model, with source/saved checks. Website integration and release-artifact acceptance remain separate.
-- [ ] **Package publication:** connect the existing
-  `scripts/macos/build-package.sh` to an approved release-delivery path, including
-  signed/notarised package verification, checksum/provenance and asset upload.
-  The current `.github/workflows/release.yml` uploads tar archives only and does
-  not invoke this builder. Its signed mode exists; unsigned local package tests
-  are not release evidence. Credential availability has not been inspected by
-  this audit and must be established without printing secrets.
+- [x] **Package release integration:** the [macOS delivery batch](../internals/MACOS_RELEASE_DELIVERY.md) connects signed/notarised package verification, checksum/provenance and mandatory asset publication on validated integration.
+- [ ] **Signing provisioning and acceptance:** the 21 December inspection found no available Developer ID identities, no documented notary profile metadata and no repository signing secrets/environment. Configure the documented credentials, then verify a real signed package and the clean-Mac journey; simulated orchestration checks are not signing acceptance.
 - [x] **Planning-record reconciliation:** the [reconciliation batch](../roadmap/records/alpha17-planning-reconciliation.md) preserves eight unique design/evidence documents and the agreed scope, with current-contract links. Older PRs #787, #788 and #790 are superseded and retired after validated integration.
 - [ ] **Release candidate preparation:** confirm supported platform/runtime
   requirements, v10 compatibility and source-recompilation guidance; prepare

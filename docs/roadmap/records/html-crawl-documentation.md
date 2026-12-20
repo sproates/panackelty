@@ -1,12 +1,13 @@
 # HTML and crawler documentation delivery
 
 RM#191 / GI#789, owner requirement, 18 December 2026. The first implementation is
-accepted. High-quality repository and website documentation is still a delivery
-requirement, with the existing standard-library and HTTP documentation as the
-quality benchmark. This record defines the work; it does not claim the new
-reference pages or website content are written.
+accepted. Repository references and playbooks are delivered by the current
+documentation batch, with the standard-library and HTTP documentation as the
+quality benchmark. The [surface inventory and acceptance record](../../internals/HTML_CRAWL_DOC_COVERAGE.md)
+maps the actual exports to their entries and complete examples. Website rendering,
+responsive review and publication remain separate work, gated on alpha.17 release.
 
-## Audit and gap
+## Original audit
 
 At core `47f1721a932d35da29b78b690acb475eb56bb0c0`:
 
@@ -35,13 +36,13 @@ system or relying on GitHub links for the actual API contract.
 
 | Work | Required outcome | Current state |
 | --- | --- | --- |
-| HTML reference | Dedicated entries for parsing, options, selectors/identifier encoding, all opaque handle methods, navigation, metadata, diagnostics and public types | Existing outline needs expansion |
-| Crawler reference | Dedicated run/routes/fetch reference, report reference and pure-frontier reference; cover reachable robots/site/scope policy APIs and their public types | Contracts dispersed across README/source |
-| Parser playbook | Install/import, parse saved HTML, select/extract values, handle missing/invalid input, work with nested sections and templates, export records | Tested applications exist; cohesive guide needed |
-| Crawler playbook | Connect fetch to parsing/extraction, route discoveries, configure concurrency, scope, robots/pacing and retries, deliver records, inspect failures and finalise | Tested catalogue application exists; cohesive guide needed |
-| Repository navigation | Guides/reference indexes and package READMEs lead to canonical user documentation; remove duplicate API detail and stale delivery prose | Pending |
+| HTML reference | Dedicated entries for parsing, options, selectors/identifier encoding, all opaque handle methods, navigation, metadata, diagnostics and public types | Complete in current repository batch |
+| Crawler reference | Dedicated run/routes/fetch reference, report reference and pure-frontier reference; cover reachable robots/site/scope policy APIs and their public types | Complete, with canonical URL/client re-exports |
+| Parser playbook | Install/import, parse saved HTML, select/extract values, handle missing/invalid input, work with nested sections and templates, export records | Complete link program and handbook/product walkthroughs |
+| Crawler playbook | Connect fetch to parsing/extraction, route discoveries, configure concurrency, scope, robots/pacing and retries, deliver records, inspect failures and finalise | Complete local title crawler and catalogue walkthrough |
+| Repository navigation | Guides/reference indexes and package READMEs lead to canonical user documentation; remove duplicate API detail and stale delivery prose | Complete; package READMEs are entry points |
 | Website documentation | Equivalent reference and playbook pages, full API content on-site, shared styling/navigation, local cross-links and version labels | Pending; publish with the selected release |
-| Documentation acceptance | Public-surface inventory, verified signatures/contracts, runnable complete examples, link/anchor and phone/desktop checks, reviewed rendered preview | Pending |
+| Documentation acceptance | Public-surface inventory, verified signatures/contracts, runnable complete examples, link/anchor and phone/desktop checks, reviewed rendered preview | Repository evidence in linked record; website preview/review pending |
 
 Suggested repository grouping is `docs/reference/html.md`, `crawl.md`,
 `crawl-report.md`, `crawl-frontier.md`, plus HTML and crawler playbooks under
@@ -94,7 +95,7 @@ revision-pinned snapshot through its existing documentation tooling, render the
 full reference using the stdlib/HTTP design, and check snapshot/generated-content
 consistency. No independently maintained abbreviated website reference.
 
-Repository documentation may be completed on `next` now and labelled unreleased.
+Repository documentation is maintained on `next` against matching package sources.
 Website source and a non-production preview can be prepared before release, but
 publication accompanies the selected release. Labels, installation instructions
 and availability must match the release actually offered. In particular, the

@@ -1,5 +1,14 @@
 # Specification coverage
 
+HTML/crawl documentation acceptance extracts the complete guide programs into
+generated projects and checks source and verified saved-bytecode output against
+independent local fixtures. `html_crawl_docs.sh` covers decoded text, empty
+selection, invalid UTF-8/URLs, duplicate discovery and robots denial. Existing
+handbook and catalogue suites cover the linked nested-section and structured
+export applications. See the [public-surface inventory](../docs/internals/HTML_CRAWL_DOC_COVERAGE.md).
+These checks establish repository example behaviour, not website rendering or
+published-version installation acceptance.
+
 Manager permission batching retains per-path type/ownership/link checks and tests
 unsafe modes at every argument position, missing records, wrong types, symlinks,
 empty batches and failed permission probes. Existing protected-entry, migration

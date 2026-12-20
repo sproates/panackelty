@@ -131,13 +131,14 @@ integration and exact-source hosted acceptance; the
 [investigation](roadmap/records/nightly-launch-resilience.md) distinguishes its
 focused three-platform gate from full scheduled nightly confirmation.
 
-**HTML/crawl documentation remains a delivery task.** The owner requires
-[repository and website documentation](roadmap/records/html-crawl-documentation.md)
-of comparable quality to the stdlib and HTTP references: complete API entries,
-worked playbooks, checked examples and matching full website content. The audit
-finds a compressed HTML reference, crawler contracts dispersed in its README,
-and missing website pages. Documentation must be authored and reviewed before
-release publication; this is not merely publishing existing finished pages.
+**HTML/crawl repository documentation:** the current batch supplies complete
+HTML, crawler execution/policy/report/frontier and URL references, two practical
+guides, checked complete programs and canonical package navigation. The
+[surface inventory](internals/HTML_CRAWL_DOC_COVERAGE.md) records coverage and
+validation. [Website documentation](roadmap/records/html-crawl-documentation.md)
+still needs a reviewed snapshot, rendering/navigation and phone/desktop preview.
+Publication remains gated on alpha.17 release; this does not accept further
+parser performance work or publish a website.
 
 **HTML parser and crawler: first version accepted by the owner on 18 December
 2026.** The [acceptance decision](roadmap/records/html-functional-completion.md#first-version-acceptance)

@@ -73,3 +73,6 @@ reject 'import stdlib/time/async as time
 async main(): Unit { value = await time.sleep(1); () }' 'Duration'
 reject 'async main(): Unit { value = await host_sleep_async(1); () }' 'removed global primitive'
 printf '%s\n' 'Async stdlib paths, source/bytecode execution, and effect diagnostics: ok'
+
+# Complete filesystem/process consumer, including its pure matching fixture.
+sh tests/profile_command.sh functional/developer-tools sh tests/developer_tools.sh

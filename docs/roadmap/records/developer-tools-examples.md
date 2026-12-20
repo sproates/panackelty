@@ -20,8 +20,8 @@ file/process recipes remain useful and unchanged.
 
 `tests/developer_tools.sh` runs complete source and verified saved-bytecode
 journeys, a pure pattern fixture, and package/relocation acceptance. Additional
-limit/error cases use the same verified saved artifact. Registered once in
-`functional-impl`; it can be run independently after the ordinary CLI/package
+limit/error cases use the same verified saved artifact. Registered once through
+`tests/async_stdlib.sh`; it can be run independently after the ordinary CLI/package
 prerequisites are built. No compiler/runtime implementation changes are needed.
 
 The first build deliberately rebuilds all selected files, as permitted by GI#169's

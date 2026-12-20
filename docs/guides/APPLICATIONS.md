@@ -41,6 +41,20 @@ them available. `--offline` prevents remote acquisition; local or already cached
 dependencies must be sufficient. Add `--sha256 DIGEST` to check the archive
 against a SHA-256 digest supplied by the publisher.
 
+To reinstall an HTTPS application offline, give the same original URL and archive
+digest used by a retained installation:
+
+```sh
+panack install https://example.com/releases/my-tools.tar.gz --sha256 DIGEST --offline
+```
+
+Replace `DIGEST` with the publisher's 64-character SHA-256 value, also shown by
+`panack info my-tool`. Both URL and digest must match a verified retained revision.
+The restored source and locked dependency cache are copied locally, including
+from an intact recovery copy if the original is damaged or missing. No archive
+download or redirect discovery occurs. This can reuse installations made before
+offline HTTPS support; no separate archive cache needs warming.
+
 The application declares an exact Panackelty version. A protected managed
 installation obtains that official runtime when needed, without changing your
 default or the runtimes used by other tools. Compilation uses the required
@@ -92,7 +106,11 @@ the working revision and its source record.
 Local paths are recorded absolutely, so updates work from another directory.
 Older development installations with relative source records need `--source`.
 Offline local-archive updates work when their pinned dependencies are available.
-Offline HTTPS root acquisition is not implemented; it fails without replacement.
+For HTTPS, `panack update my-tool --offline` reuses the currently installed archive
+digest and URL. It does not discover a newer version. Supply `--sha256 DIGEST` to
+select another retained revision at that URL. Supplying `--source URL` offline
+also requires an explicit digest, even when the URL is unchanged. Missing or
+changed cached contents fail without replacement; there is no online fallback.
 An immutable URL does not discover a newer release automatically.
 
 Offline Git updates without `--ref` retain the recorded full commit. An offline
@@ -100,6 +118,12 @@ Git install, or an update supplying `--ref`, requires a full commit already
 retained for the same URL and subdirectory. Branches and tags are never resolved
 from stale offline data. Cleanup can remove that retained source; offline Git
 reuse is not a permanent repository mirror.
+
+HTTPS source reuse has the same retention boundary: uninstall leaves revisions
+available until cleanup removes them. Cleanup preserves active and direct-previous
+revisions and their recovery copies, but this is not a permanent download cache.
+Offline install/update still compiles and verifies every command. Use repair or
+rollback to restore already-compiled commands without recompilation.
 
 `panack info my-tool` includes source kind, source digest and Git provenance. Installation and
 invocation never implicitly update an application.

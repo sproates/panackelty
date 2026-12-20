@@ -63,7 +63,8 @@ contracts and documentation checks also pass. Hosted Ubuntu/macOS checks remain 
 VM or language semantics change; whole-project validation is not required solely
 because the application driver and manifest have changed.
 
-Application repair/rollback, uncertain-lease recovery, offline HTTPS archive-root
-caching, built-in HTTP registration and project creation remain separate work.
+Subsequent integrated batches provide application repair/rollback, invocation
+recovery, built-in HTTP registration and project creation. The current
+[offline HTTPS batch](APPLICATION_OFFLINE_HTTPS.md) adds exact cached root reuse.
 Signing/notarisation, clean-Mac installation and published-version interoperability
 remain release gates. Website publication waits for alpha.17.

@@ -1,0 +1,105 @@
+import "contract.panack" as contract
+import http/server as server
+import http/client/async as client
+import stdlib/host/async as host
+
+pure port_number(text: Str): Result[Nat, Str] {
+  if text.len() == 0 || text.len() > 5 { return Error("Port must be 1 to 65535.") }
+  bytes = text.encode_utf8()
+  for index in 0..bytes.len() {
+    if bytes.at(index) < 48 || bytes.at(index) > 57 { return Error("Port must be 1 to 65535.") }
+  }
+  port = text.parse_nat()
+  if port == 0 || port > 65535 { Error("Port must be 1 to 65535.") } else { Ok(port) }
+}
+
+async send_json(response: server.ResponseWriter, body: Bytes): Unit {
+  response.header("Content-Type", "application/json")
+  response.send_bytes(body)
+}
+
+async reject(response: server.ResponseWriter, status: Nat, message: Str): Unit {
+  response.status(status)
+  response.send(message + "\n")
+}
+
+async read_request(request: server.Request, response: server.ResponseWriter): Result[contract.GreetingRequest, Unit] {
+  if request.header("Content-Type") != Some("application/json") {
+    await reject(response, 415, "contract: Content-Type must be application/json.")
+    return Error(())
+  }
+  typed <- contract.decode_request(request.body) or problem {
+    await reject(response, if problem.category == "serialization" { 400 } else { 422 }, problem.render())
+    return Error(())
+  }
+  Ok(typed)
+}
+
+async greeting(request: server.Request, response: server.ResponseWriter): Result[Unit, Str] {
+  typed <- await read_request(request, response) or problem { return Ok(()) }
+  wire <- contract.encode_response(contract.greet(typed)) or problem {
+    await reject(response, 500, problem.render())
+    return Ok(())
+  }
+  await send_json(response, wire)
+  Ok(())
+}
+
+async welcome(upstream: Str, request: server.Request, response: server.ResponseWriter): Result[Unit, Str] {
+  typed <- await read_request(request, response) or problem { return Ok(()) }
+  wire <- contract.encode_request(typed) or problem {
+    await reject(response, 500, problem.render())
+    return Ok(())
+  }
+  received <- await client.post_with_limits(upstream, wire, "application/json", client.ClientLimits(2000, 8192, 4096)) or problem {
+    await reject(response, 502, "transport: " + problem.render())
+    return Ok(())
+  }
+  if received.status != 200 {
+    await reject(response, 502, "upstream-status: HTTP ${received.status}.")
+    return Ok(())
+  }
+  reply <- contract.decode_response(received.body) or problem {
+    await reject(response, 502, "upstream-" + problem.render())
+    return Ok(())
+  }
+  encoded <- contract.encode_response(reply) or problem {
+    await reject(response, 500, problem.render())
+    return Ok(())
+  }
+  await send_json(response, encoded)
+  Ok(())
+}
+
+async start(arguments: [Str]): Result[Unit, Str] {
+  if arguments.len() < 2 ||
+      (arguments[0] == "greeting" && arguments.len() != 2) ||
+      (arguments[0] == "gateway" && arguments.len() != 3) ||
+      (arguments[0] != "greeting" && arguments[0] != "gateway") {
+    return Error("Usage: typed-http greeting PORT | gateway PORT UPSTREAM_URL")
+  }
+  port <- port_number(arguments[1])
+  app = server.create_bound_server("127.0.0.1", port)
+  app.get("/health", async (request, response): Result[Unit, Str] => {
+    response.send("ready\n")
+    Ok(())
+  })
+  if arguments[0] == "greeting" { app.post("/greet", @greeting) }
+  else {
+    upstream = arguments[2]
+    app.post("/welcome", async (request, response): Result[Unit, Str] => {
+      await welcome(upstream, request, response)
+    })
+  }
+  await app.listen() or problem { return Error(problem.message) }
+  Ok(())
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  await start(arguments) or problem {
+    reported = await host.stderr(problem)
+    await host.exit(1)
+  }
+  ()
+}

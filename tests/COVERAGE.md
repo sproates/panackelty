@@ -4679,3 +4679,20 @@ offline runtime hit/miss, runtime-specific stdlib compilation, pinned invocation
 channel selection, unsupported newest release refusal, pagination, malformed later
 pages, rate limits and no-network invalid arguments. These are controlled complete
 build fixtures, not evidence of two published compatible release versions.
+
+## Typed HTTP services and bounded POST
+
+`tests/typed_http.sh`, invoked by the HTTP package gate, runs independent gateway
+and greeting services in source and saved modes. It checks exact Unicode replies,
+malformed and incompatible requests/responses, unknown versions/fields, duplicate
+keys, UTF-8 and field-byte bounds, media-type errors, upstream status/connection
+failures, explicit process reaping and closed listeners. Pure contract probes run
+in source and saved modes. A newly generated HTTP project is packed, relocated,
+compiled and exercised through a real request.
+
+The diagnostic client's new POST operations are covered by empty and binary echo,
+header-injection rejection, request-body and response-body limits, invalid options
+and existing GET dispatch. Targeted diagnostic GET framing, truncated response and
+oversized response fixtures retain source/saved evidence. No compiler/runtime
+semantic change or whole-release acceptance is claimed. See the
+[delivery record](../docs/roadmap/records/typed-http-exchange.md).

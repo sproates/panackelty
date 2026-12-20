@@ -27,6 +27,7 @@
 
 - [Async and HTTP](ASYNC_AND_HTTP.md).
 - [HTTP playbook](HTTP_PLAYBOOK.md): build a working server.
+- [Typed HTTP services](TYPED_HTTP.md): exchange and validate versioned messages between independent processes.
 - [HTML extraction](HTML_EXTRACTION.md): saved pages, product cards and nested sections.
 - [Crawling](CRAWLING.md): concurrent discovery, policy and structured exports.
 - [Input and files](ASYNC_INPUT_AND_FILES.md): bounded input and safe publication.

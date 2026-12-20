@@ -20,7 +20,11 @@ through their example entry. Their expected output is kept separately under
 `tests/functional/expected/examples`. Project examples use their documented
 focused source/saved suites; developer-tools acceptance is registered below.
 
-## A complete developer-tool project
+## Complete tool and service projects
+
+The [typed HTTP services](network/typed_http/README.md) provide a separate
+two-process example with explicit request/response contracts, error handling and
+source/saved/relocated acceptance in `tests/typed_http.sh`.
 
 [Developer tools](tools/developer_tools/README.md) combines configurable recursive
 file discovery, explicit subprocesses and a tiny build loop. It declares the

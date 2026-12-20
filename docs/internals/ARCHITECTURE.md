@@ -2174,6 +2174,12 @@ does not roll back other filesystem writes or guarantee cleanup on process exit.
 
 ## Native HTTP client (P5 proof of concept)
 
+The alpha.17 diagnostic export shares request dispatch between GET and bounded
+POST. The package owns method/header construction and byte-counted Content-Length;
+the existing async stream still enforces a 64 KiB total request bound. POST
+preflights that bound before opening transport. Typed application codecs are
+illustrated by the gateway/greeting example, outside the HTTP implementation.
+
 The [P5 design](../design/NATIVE_HTTP_CLIENT_DESIGN.md) keeps URL/request/response
 semantics in `packages/http` and uses a private native transport intrinsic only
 for DNS, connect, verified TLS and bounded raw duplex I/O. The current adapter

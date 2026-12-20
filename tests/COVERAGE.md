@@ -4696,3 +4696,15 @@ and existing GET dispatch. Targeted diagnostic GET framing, truncated response a
 oversized response fixtures retain source/saved evidence. No compiler/runtime
 semantic change or whole-release acceptance is claimed. See the
 [delivery record](../docs/roadmap/records/typed-http-exchange.md).
+
+## Alpha.17 language guides
+
+`tests/language_guides.sh`, registered in the async standard-library gate, extracts
+four complete programs from the ergonomics guide and compares their exact output
+in source and verified saved-bytecode modes. It covers Result propagation and
+recovery, lazy defaults, conditional/pattern loops, record construction/update/
+destructuring, named/default/direct calls, early exits, local updates, multiline
+text and expression interpolation. A local crawl consumer compiles and runs the
+concurrency guide's configuration fragment in both modes. Existing unchanged
+HTTP/crawl lifecycle and temporary-note evidence remains the behavioural basis;
+see the [guide delivery record](../docs/roadmap/records/alpha17-language-guides.md).

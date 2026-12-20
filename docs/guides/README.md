@@ -15,6 +15,7 @@
 
 ## Language features
 
+- [Write clearer Panackelty](LANGUAGE_ERGONOMICS.md): Result recovery, patterns, records, calls, text and migration advice.
 - [Anonymous functions, closures and State](CALLABLES_AND_STATE.md).
 - [Validated domain types](VALIDATED_DOMAIN_TYPES.md).
 - [Compiler explanations](COMPILER_EXPLANATIONS.md).
@@ -25,6 +26,7 @@
 
 ## Async programs
 
+- [Concurrency and ownership](CONCURRENCY.md): cooperative work, snapshots, shared State, cancellation and limits.
 - [Async and HTTP](ASYNC_AND_HTTP.md).
 - [HTTP playbook](HTTP_PLAYBOOK.md): build a working server.
 - [Typed HTTP services](TYPED_HTTP.md): exchange and validate versioned messages between independent processes.

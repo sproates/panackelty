@@ -83,6 +83,15 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Alpha.17 language/concurrency guides, 20 December 2026:** the
+  [repository delivery](alpha17-language-guides.md) supplies complete ergonomics,
+  migration and supported cooperative ownership guidance. After alpha.17 release,
+  the website maintainer should integrate these journeys, update variable-only
+  interpolation advice and retain the limits on public worker construction,
+  multicore execution and cleanup. The core author owns handover; matching
+  released toolchains and website candidate review are prerequisites. This does
+  not authorise edits to published articles or early website publication.
+
 - **Toolchain management proposal, 19 December 2026:** RM#163's
   [design](../../design/TOOLCHAIN_INSTALL_UPGRADES.md) will require installation
   and toolchain guides covering default selection versus application pins,

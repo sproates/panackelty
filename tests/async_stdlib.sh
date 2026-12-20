@@ -76,3 +76,4 @@ printf '%s\n' 'Async stdlib paths, source/bytecode execution, and effect diagnos
 
 # Complete filesystem/process consumer, including its pure matching fixture.
 sh tests/profile_command.sh functional/developer-tools sh tests/developer_tools.sh
+sh tests/profile_command.sh functional/language-guides sh tests/language_guides.sh

@@ -174,8 +174,10 @@ print(text.len())
 print(encoded.length())
 ```
 
-Bind the indexed character to a local name before interpolation, as the example
-does. Interpolation accepts local names.
+Alpha.17 interpolation accepts indexed expressions such as `${text[index]}` as
+well as local names. Keep a local when it makes reuse clearer; it is no longer
+required solely for interpolation. Bounds and effect checks still apply.
+See the [ergonomics guide](LANGUAGE_ERGONOMICS.md).
 
 Use `text.encode_utf8()` to obtain `Bytes`, `buffer.length()` for its byte count,
 and `buffer.decode_utf8()` for known valid UTF-8. For untrusted bytes, use

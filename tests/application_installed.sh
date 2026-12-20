@@ -42,6 +42,7 @@ printf 'local coordination only\n' > "$work/relocated runtime/packages/http/.pan
 PANACK_CREATION_COMMAND="$installed" sh tests/project_creation.sh
 PANACK_CREATION_COMMAND="$installed" sh tests/project_dependencies.sh
 PANACK_RECOVERY_COMMAND="$installed" sh tests/application_recovery.sh
+PANACK_HTTPS_COMMAND="$installed" sh tests/application_https.sh
 
 case_name=bundled-project-metadata-is-not-published-or-hidden
 "$installed" init "$work/bundle-tool" --http > "$work/out" 2> "$work/error"

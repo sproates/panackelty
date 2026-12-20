@@ -283,6 +283,32 @@ trusted_revision() {
     trusted_path=$store/recovery/$revision
     owned_directory "$trusted_path" && tool app-verify "$trusted_path" "$digest" >/dev/null || fail 'no verified recovery copy; preserve the damaged files and reinstall exact publisher bytes'
 }
+cached_archive_source() {
+    [ -n "$expected" ] || fail 'offline HTTPS installation or source replacement requires --sha256 DIGEST; install the exact URL online first'
+    cache_seen=
+    if exists "$store/recovery"; then secure_directory "$store/recovery"; fi
+    if exists "$store/receipts"; then secure_directory "$store/receipts"; fi
+    for cache_path in "$store/versions/"* "$store/recovery/"*; do
+        [ -d "$cache_path" ] && [ -f "$store/receipts/${cache_path##*/}" ] || continue
+        revision=${cache_path##*/}
+        printf '%s\n' "$revision" | grep -Eq '^app\.[A-Za-z0-9]{1,76}$' || fail 'invalid cached revision identity'
+        case " $cache_seen " in *" $revision "*) continue ;; esac
+        cache_seen="$cache_seen $revision"
+        regular_owned "$store/receipts/$revision"
+        digest=$(cat "$store/receipts/$revision")
+        # Unusable contents are not authority, but must not prevent reuse of a
+        # different intact revision. Probe in a subshell: preserve every failed
+        # candidate without consulting its unverified provenance.
+        if ! trusted_path=$(trusted_revision && printf '%s\n' "$trusted_path") 2>/dev/null; then continue; fi
+        [ ! -f "$trusted_path/source-kind" ] || [ "$(cat "$trusted_path/source-kind")" = archive ] || continue
+        [ "$(cat "$trusted_path/source-location")" = "$source" ] &&
+            [ "$(cat "$trusted_path/archive-digest")" = "$expected" ] || continue
+        tool app-source-cached "$trusted_path" "$stage" "$digest"
+        printf '%s\n' "$expected" > "$stage/archive-digest"
+        return
+    done
+    fail 'HTTPS application URL and digest are not in a verified retained revision; install those exact bytes online first'
+}
 quarantine_revision() {
     if ! exists "$store/quarantine"; then mkdir "$store/quarantine"; fi
     secure_directory "$store/quarantine"
@@ -380,7 +406,7 @@ case "$operation" in
     install|update)
         source= expected= offline=online target= old_revision= old_digest= old_package=
         source_kind=archive source_ref= source_subdir=. source_commit= source_format= source_git_tree=
-        ref_given=false; subdir_given=false
+        ref_given=false; subdir_given=false; source_given=false
         if [ "$operation" = update ]; then
             # Options may precede NAME, matching install --offline conventions.
             target_pending=true
@@ -397,7 +423,7 @@ case "$operation" in
                 --sha256) [ "$#" -ge 2 ] || fail '--sha256 requires a digest'; expected=$2; shift
                     printf '%s\n' "$expected" | grep -Eq '^[0-9a-fA-F]{64}$' || fail 'invalid SHA-256 digest'
                     expected=$(printf '%s' "$expected" | tr A-F a-f) ;;
-                --source) [ "$operation" = update ] && [ "$#" -ge 2 ] || fail '--source requires an update archive'; source=$2; shift ;;
+                --source) [ "$operation" = update ] && [ "$#" -ge 2 ] || fail '--source requires an update archive'; source=$2; source_given=true; shift ;;
                 --*) fail 'supported install form: panack install ARCHIVE [--sha256 DIGEST] [--offline]' ;;
                 *) if "$target_pending"; then target=$1; target_pending=false
                    elif [ "$operation" = update ]; then fail 'update accepts one command name'
@@ -423,6 +449,9 @@ case "$operation" in
                 source_commit=$(cat "$revision_path/source-commit")
                 if ! "$ref_given"; then source_ref=$(cat "$revision_path/source-ref"); fi
             fi
+            if [ "$source_kind" = archive ] && [ "$offline" = offline ] && ! "$source_given" && [ -z "$expected" ]; then
+                case "$source" in https://*) expected=$(cat "$revision_path/archive-digest") ;; esac
+            fi
         fi
         if [ "$source_kind" != archive ]; then [ -z "$expected" ] || fail '--sha256 applies only to archive sources'; fi
         if [ "$source_kind" != git ]; then
@@ -439,7 +468,11 @@ case "$operation" in
         stage=$(mktemp -d "$store/versions/app.XXXXXXXX")
         printf '%s\n' 'Preparing application...' >&2
         case "$source_kind" in
-            archive) tool app-extract "$source" "$stage" "$expected" "$offline" > "$stage/archive-digest" ;;
+            archive)
+                case "$offline:$source" in
+                    offline:https://*) cached_archive_source ;;
+                    *) tool app-extract "$source" "$stage" "$expected" "$offline" > "$stage/archive-digest" ;;
+                esac ;;
             path) tool app-source-snapshot "$source" "$stage" '' > "$stage/archive-digest" ;;
             git)
                 if [ "$offline" = offline ]; then

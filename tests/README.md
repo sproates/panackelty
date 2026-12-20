@@ -25,7 +25,10 @@ fault injection, the frozen v1 installer fixture and remaining platform limits.
 
 `make application-check` tests application archives and named dispatch, including
 local TLS acquisition and lifecycle update/cleanup, signals and interrupted
-retirement recovery. `sh tests/application_recovery.sh` covers exact offline
+retirement recovery. The TLS fixture also covers pinned offline HTTPS source
+reuse, cached remote dependencies, no-network assertions, recovery-copy fallback,
+corruption refusal and cleanup expiry, repeated through the relocated CLI.
+`sh tests/application_recovery.sh` covers exact offline
 repair, rollback, quarantine and recovery-copy retirement. Its cases also run
 through the relocated distribution. `sh tests/application_installed.sh` checks the actual
 installed inventory and relocated CLI using already-built VM/compiler/helper

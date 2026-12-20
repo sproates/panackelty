@@ -1,5 +1,10 @@
 # Package tool
 
+`app-source-cached` copies a verified retained application's source and restored
+dependency cache into private staging, checking whole-revision and copied-source
+digests before publication. Offline HTTPS install/update selects an exact original
+URL and archive digest; see [the acceptance record](../../docs/internals/APPLICATION_OFFLINE_HTTPS.md).
+
 `toolchain_versions.panack` compares canonical stable/alpha versions without host
 numeric conversions. The internal `toolchain-compare` operation supplies update
 ordering; the adapter checks both before acquisition and under its mutation lock.

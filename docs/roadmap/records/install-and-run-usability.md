@@ -36,14 +36,18 @@ The integrated [application recovery batch](../../internals/APPLICATION_RECOVERY
 adds exact offline repair, complete-command rollback, independent recovery copies
 and safe retention of damaged originals. PR #928 is merged with hosted checks passed.
 
-The current [invocation recovery batch](../../internals/INVOCATION_RECOVERY.md)
+The integrated [invocation recovery batch](../../internals/INVOCATION_RECOVERY.md)
 adds inherited lifetime locks and `panack toolchain recover`, which archives
 verified abandoned records without changing installed applications or selection.
-It takes effect on validated integration. Older unmarked records and interrupted
+PR #929 is merged with hosted checks passed. Older unmarked records and interrupted
 mutation/maintenance locks remain explicit conservative recovery boundaries.
 
-The owner-approved model keeps one `panack` command on PATH. Remaining functional
-work after this batch includes offline HTTPS root caching. Distribution-owned
+The current [offline HTTPS batch](../../internals/APPLICATION_OFFLINE_HTTPS.md)
+adds exact URL/digest reuse from verified retained revisions, including restored
+dependencies and recovery-copy fallback. It takes effect on validated integration.
+
+The owner-approved model keeps one `panack` command on PATH. This batch completes
+the remaining planned functional source-acquisition gap. Distribution-owned
 HTTP registration, project creation, dependency editing
 and automatic project-run preparation are integrated. Signing/notarisation, clean-Mac graphical
 acceptance and published-version interoperability remain separate release gates.
@@ -105,8 +109,9 @@ journey and its implementation dependencies before setting delivery slices.
 
 Application installation adds one-time compilation and bounded integrity I/O on
 invocation. The compiler and VM are unchanged; startup performance at large
-application sizes has not been accepted. Remaining batches cover offline HTTPS
-root caching and release acceptance. Application recovery retains one additional
+application sizes has not been accepted. Release acceptance remains open. Offline
+HTTPS reuse adds bounded copy/verification I/O without a separate archive cache.
+Application recovery retains one additional
 bounded full copy of each application revision;
 large-installation storage and startup costs remain explicit acceptance limits.
 See the acceptance record for concrete tests and limits.
@@ -130,4 +135,6 @@ Include project creation and named HTTP invocation from the [project guide](../.
 Include dependency source options, run modes and interrupted-change recovery from
 that guide when alpha.17 ships.
 Use the [repository application guide](../../guides/APPLICATIONS.md) as the source.
-This batch prepares repository documentation; it changes no live website content.
+Include pinned offline HTTPS install/update examples, exact URL matching,
+dependency/runtime prerequisites and cleanup retention limits. This batch prepares
+repository documentation; it changes no live website content.

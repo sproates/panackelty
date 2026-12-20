@@ -82,7 +82,8 @@ external changes after retirement, real INT/TERM delivery, killed-supervisor
 retention, assets read after uninstall, unknown directories and the maintenance
 gate. Existing installation coverage checks argv, stdio, cwd, environment, exit
 status and umask through the new supervisor. HTTPS coverage includes recorded-URL
-update, downgrade and offline rejection; relocated installation checks the actual
+update and downgrade refusal; the subsequent offline HTTPS batch adds pinned
+cache reuse and negative cases. Relocated installation checks the actual
 packaged adapter.
 
 Independent review identified ignored Ctrl-C in the initial shell supervisor and
@@ -92,8 +93,10 @@ material blocker. These are focused checks, not whole-project or Linux acceptanc
 
 Invocation adds a supervisor and lease registration; large-application startup
 performance is not claimed. Current exact-runtime and local/HTTPS archive limits
-remain. Offline HTTPS root caching, Git/working-directory sources, pack, other-runtime
-acquisition, repair/rollback, automatic uncertain-lease recovery and shared
-installer/application generations remain open. Retained revisions consume space
+remain. Subsequent batches integrate Git/working-directory sources, pack,
+other-runtime acquisition, repair/rollback, supported invocation recovery and
+shared installer/application generations. The current
+[offline HTTPS batch](APPLICATION_OFFLINE_HTTPS.md) adds pinned source reuse.
+Retained revisions consume space
 until explicit cleanup. Website guidance remains pending alpha.17 release; see
 the [application guide](../guides/APPLICATIONS.md) for supported commands.

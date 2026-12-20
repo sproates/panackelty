@@ -1,17 +1,23 @@
 # Next release status
 
-**Interrupted invocation recovery, 20 December 2026:** the current
+**Offline HTTPS application sources, 20 December 2026:** the current
+[batch](internals/APPLICATION_OFFLINE_HTTPS.md) adds exact URL/digest selection
+from retained source and dependency caches, recovery-copy fallback and unchanged
+cleanup boundaries. Delivery takes effect on validated integration. Signing,
+notarisation, clean-Mac graphical acceptance and published-version interoperability
+remain release gates.
+
+**Interrupted invocation recovery, 20 December 2026:** the integrated
 [batch](internals/INVOCATION_RECOVERY.md) adds `panack toolchain recover`, inherited
 lifetime locks, interruption-safe record archival and additive runtime capability
 checks. Live descendants block recovery; legacy/partial records and unknown lock
-barriers remain preserved. Delivery takes effect on validated integration.
-Offline HTTPS root caching and release acceptance remain open.
+barriers remain preserved. PR #929 is merged with hosted checks passed.
 
 **Application repair and rollback, 20 December 2026:** the integrated
 [batch](internals/APPLICATION_RECOVERY.md) adds exact offline repair and complete
 command-set rollback with independent recovery copies, immutable history and
 preserved damaged originals. PR #928 is merged with hosted checks passed.
-Invocation recovery is addressed by the current batch. Website guidance waits
+Invocation recovery is integrated through PR #929. Website guidance waits
 for alpha.17.
 
 **Dependency addition and project preparation, 20 December 2026:** the integrated
@@ -81,8 +87,8 @@ invocation protects running tools with use leases; explicit cleanup preserves
 active/previous revisions and resumes interrupted deletion while refusing altered
 survivors. Focused tests and independent review pass with findings addressed;
 integration is complete through PR #923. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
-Repair/rollback are integrated through PR #928. Invocation recovery is addressed
-by the current batch; offline HTTPS root caching remains open. Shared generations are
+Repair/rollback are integrated through PR #928. Invocation recovery is integrated
+through PR #929; the current batch adds offline HTTPS source reuse. Shared generations are
 covered by the foundation above.
 
 **Application installation and dispatch, 19 December 2026:** local/HTTPS archives

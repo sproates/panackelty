@@ -1,4 +1,4 @@
-RM#163: project creation, dependency preparation and application repair/rollback are integrated through PRs #926–#928, with hosted checks passed. The current [invocation recovery batch](docs/internals/INVOCATION_RECOVERY.md) adds inherited lifetime protection and `panack toolchain recover`, with conservative handling of older records. Delivery takes effect on validated integration. Offline HTTPS root caching and release gates remain in the [programme record](docs/roadmap/records/install-and-run-usability.md). Website guidance remains gated on alpha.17 release.
+RM#163: project creation, dependency preparation, application repair/rollback and invocation recovery are integrated through PRs #926–#929, with hosted checks passed. The current [offline HTTPS batch](docs/internals/APPLICATION_OFFLINE_HTTPS.md) adds pinned source reuse from verified retained revisions and recovery copies. Delivery takes effect on validated integration. Release acceptance remains in the [programme record](docs/roadmap/records/install-and-run-usability.md). Website guidance remains gated on alpha.17 release.
 
 RM#191 / GI#789: **first-version parser/crawler implementation and functional acceptance are complete**, accepted by the owner on 18 December 2026. The [acceptance decision](docs/roadmap/records/html-functional-completion.md#first-version-acceptance) retains the supported contract and known performance limits. The Beautiful Soup target remains unmet; further optimisation is deferred. **High-quality repository and website documentation remains to be delivered**, following the [stdlib/HTTP quality bar and audited plan](docs/roadmap/records/html-crawl-documentation.md). Documentation, release allocation, installed-consumer release acceptance and publication remain tracked under the open programme issue. No release or website publication is authorised.
 
@@ -1049,10 +1049,11 @@ adds init, prepared HTTP projects and named bundled-server dispatch. The integra
 [dependency preparation batch](docs/internals/PROJECT_PREPARATION.md) adds source-aware
 dependency editing and automatic run preparation (PR #927). The integrated
 [recovery batch](docs/internals/APPLICATION_RECOVERY.md) adds exact offline repair,
-complete-command rollback and independent recovery copies (PR #928). The current
+complete-command rollback and independent recovery copies (PR #928). The integrated
 [invocation recovery batch](docs/internals/INVOCATION_RECOVERY.md) adds inherited
-lifetime protection and explicit archival of verified abandoned records.
-Offline HTTPS root caching remains;
+lifetime protection and explicit archival of verified abandoned records (PR #929).
+The current [offline HTTPS batch](docs/internals/APPLICATION_OFFLINE_HTTPS.md)
+adds pinned source/dependency reuse from verified retained revisions;
 signing/notarisation and clean-Mac installer acceptance are also open.
 The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines installation and default-version upgrades. The

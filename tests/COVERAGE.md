@@ -1,5 +1,12 @@
 # Specification coverage
 
+HTTPS application acceptance covers explicit offline URL/digest selection,
+same-pin updates, cached locked remote dependencies, zero connection assertions,
+missing/wrong pins and URL refusal, recovery-copy fallback, altered-copy refusal,
+idempotence and expiry after cleanup. The source CLI and relocated installation
+run the same controlled TLS fixture. See the
+[offline source record](../docs/internals/APPLICATION_OFFLINE_HTTPS.md).
+
 Dependency preparation adds ten focused CLI groups repeated through a relocated
 installation, plus HTTPS/Git integration cases for automatic pinned restoration,
 offline refusal and shared-pin conflicts. These include interruption boundaries,

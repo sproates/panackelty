@@ -86,6 +86,33 @@ copy_revision(source: Str, parent: Str, name: Str, expected: Str, previous: Str)
 }
 
 pure problem(message: Str): PackageProblem { package_problem("APP_SOURCE", message) }
+
+// Reuse the verified restored source, including locked dependency caches. Archive
+// provenance is bound by the whole revision pin; no publisher files are reread.
+cached_source(revision: Str, parent: Str, expected: Str): Result[Unit, PackageProblem] {
+  before <- hash_tree(revision)
+  if !revision_digest(expected) || before != expected { return Error(problem("Cached application differs from its recorded revision.")) }
+  root = revision + "/source"
+  entries <- tree_inventory(root)
+  original <- tree_digest(root, entries)
+  handle <- staging.begin(location(parent)) or error { return Error(problem(error.code)) }
+  result = copy_cached_source(revision, root, handle, entries, original, expected)
+  match result {
+    Error(error) => { closed = staging.close(handle); Error(error) },
+    Ok(value) => Ok(value)
+  }
+}
+
+copy_cached_source(revision: Str, root: Str, handle: Nat, entries: [ArchiveEntry], original: Str, expected: Str): Result[Unit, PackageProblem] {
+  copy_entries(root, handle, entries) or return
+  prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
+  prepared_text <- prepared.to_text() or error { return Error(problem("Invalid cached source staging path.")) }
+  copied <- hash_tree(prepared_text)
+  after <- hash_tree(revision)
+  if copied != original || after != expected { return Error(problem("Cached application changed while copying; nothing activated.")) }
+  staging.publish(handle, location("source"), false) or error { return Error(problem(error.code)) }
+  Ok(())
+}
 pure location(text: Str): Path { path.from_text(text).value_or(path.current()) }
 pure entry_less(a: ArchiveEntry, b: ArchiveEntry): Bool { a.path < b.path }
 
@@ -278,6 +305,9 @@ acquire_git(url: Str, selector: Str, subdir: Str, parent: Str): Result[Unit, Pac
 
 pub application_source_operation(arguments: [Str]): Result[Unit, PackageProblem] {
   operation = arguments[0]
+  if operation == "app-source-cached" && arguments.len() == 4 {
+    return cached_source(arguments[1], arguments[2], arguments[3])
+  }
   if operation == "app-source-copy-revision" && arguments.len() == 6 {
     return copy_revision(arguments[1], arguments[2], arguments[3], arguments[4], arguments[5])
   }

@@ -1,8 +1,9 @@
 # HTTP Client reference
 
 **API stability during alpha:** APIs may change between alpha releases without
-advance notice. This reference follows the latest release; earlier alpha versions
-aren't maintained. Versioned documentation starts with the first non-alpha release.
+advance notice. This repository reference follows its package source; use a
+matching toolchain. Earlier alpha versions aren't maintained. Versioned
+documentation starts with the first non-alpha release.
 
 Use `http/client/async` to make HTTP or HTTPS GET requests from a native Panackelty
 program. The client checks TLS certificates and hostnames, limits response sizes
@@ -63,6 +64,33 @@ your application.
 **Errors:** Network, URL and protocol failures return `Error`. The diagnostic
 client wraps the [HttpError](#httperror) category in `HttpClientError`; the
 compatibility client returns that category directly.
+
+## get_identified
+
+Added for alpha.17; not provided by alpha.16.
+
+```panack
+async get_identified(url: Str, limits: ClientLimits, agent: Str): Result[Response,HttpClientError]
+```
+
+Available through `http/client/async`, including its crawler re-export.
+
+**Parameters:** `url` is an absolute supported HTTP(S) URL; `limits` supplies
+timeout/header/body bounds as for `get_with_limits`; `agent` is an optional
+User-Agent value, at most 256 printable ASCII bytes. An empty value omits the
+header. The narrower crawler product-token rule belongs to crawl site policy.
+
+**Returns:** a complete bounded response, including HTTP error statuses.
+It does not follow crawler scope, robots or pacing policy merely because it is
+called through `crawl.client`.
+
+**Errors:** the same transport/protocol/limit errors as `get_with_limits`, plus
+`InvalidRequest` for an oversized agent or control/non-ASCII characters, including
+CR/LF. There is no partial response on failure.
+
+```panack
+response <- await client.get_identified(url, client.ClientLimits(3000,8192,65536), "MyTool")
+```
 
 ## get_with_limits
 

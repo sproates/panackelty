@@ -13,6 +13,12 @@ Use these pages to check exact behaviour. For worked examples, start with the
 - [JSON parsing](json.md): exact numbers, Unicode, diagnostics and bounds on `next`.
 - [HTTP server](http-server.md).
 - [HTTP client](http-client.md).
+- [HTTP URLs](http-url.md): resolution, origins and fetch addresses.
+- [HTML](html.md): parsing, selectors, opaque values and extraction.
+- [Crawler](crawl.md): execution, typed routes and delivery.
+- [Crawl fetch policy](crawl-policy.md): redirects, retries, robots and pacing.
+- [Crawl reports](crawl-report.md): success, failure and item accounting.
+- [Crawl frontier](crawl-frontier.md): pure same-origin admission.
 
 ## Tooling formats
 

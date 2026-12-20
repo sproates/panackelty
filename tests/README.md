@@ -1,5 +1,12 @@
 # Tests
 
+`sh tests/html_crawl_docs.sh` extracts the complete HTML/crawl guide programs,
+creates projects with the actual packages, and checks source and verified saved
+bytecode against a local Panackelty HTTP server. It covers decoded text, missing
+matches, duplicate discovery, robots denial and invalid input. Build the ordinary
+CLI/package tool, `build/tools/http-server.bc` and `build/vm/http_client` first.
+This focused command is independent of the full compiler/runtime suite.
+
 `sh tests/managed_launch_profile.sh` measures managed launch operations and counts
 selected external utility invocations in a separate untimed run. It uses a
 disposable installed runtime; see [method and limits](../docs/internals/MANAGED_LAUNCH_PERFORMANCE.md).

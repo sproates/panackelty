@@ -53,10 +53,14 @@ and automatic project-run preparation are integrated. Signing/notarisation, clea
 acceptance and published-version interoperability remain separate release gates.
 The wider scope correction remains recorded in PRs #788 and #787.
 
-The current [joined acceptance batch](../../internals/INSTALL_RUN_ACCEPTANCE.md)
+The integrated [joined acceptance batch](../../internals/INSTALL_RUN_ACCEPTANCE.md)
 records fresh-home author/recipient execution and bounded timing/storage evidence.
-The functional journey passed locally. Managed startup performance remains
+PR #931 is merged; the functional journey passed on Ubuntu 22.04/24.04 and macOS 15. Managed startup performance remains
 unaccepted; this batch records the gap rather than declaring release readiness.
+
+The current [managed-launch batch](../../internals/MANAGED_LAUNCH_PERFORMANCE.md)
+reduces permission-probe process launches while preserving validation. Its bounded
+measurements support this change, not final startup-performance acceptance.
 
 ## Problem and intended outcome
 

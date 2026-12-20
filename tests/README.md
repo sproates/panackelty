@@ -1,5 +1,11 @@
 # Tests
 
+`sh tests/managed_launch_profile.sh` measures managed launch operations and counts
+selected external utility invocations in a separate untimed run. It uses a
+disposable installed runtime; see [method and limits](../docs/internals/MANAGED_LAUNCH_PERFORMANCE.md).
+`tests/manager_permissions.sh`, included in `make manager-check`, verifies grouped
+path checks and failure refusal.
+
 `make install-run-acceptance` joins the packaged terminal installer, fresh-shell
 PATH discovery, author/recipient project publication, stateful HTTP service and
 application lifecycle in temporary homes. It reports bounded startup/storage

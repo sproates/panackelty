@@ -1,5 +1,10 @@
 # Specification coverage
 
+Manager permission batching retains per-path type/ownership/link checks and tests
+unsafe modes at every argument position, missing records, wrong types, symlinks,
+empty batches and failed permission probes. Existing protected-entry, migration
+and installed lifecycle tests exercise the grouped callers.
+
 The joined install/run acceptance uses separate author/consumer homes, a real
 packaged runtime, fresh-shell PATH discovery, the complete documented stateful
 HTTP program, archive publication, named dispatch from another directory,

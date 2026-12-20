@@ -2,12 +2,20 @@
 # adapter; never source records from disk as executable shell text.
 manager_fail() { printf 'panack manager: %s\n' "$*" >&2; return 1; }
 manager_owned_dir() {
-    [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] &&
-        [ -z "$(find "$1" -prune \( -perm -002 -o -perm -020 \) -print)" ] || { manager_fail 'invalid owned manager directory'; return 1; }
+    [ "$#" -gt 0 ] || return 1
+    for manager_checked in "$@"; do
+        [ -d "$manager_checked" ] && [ ! -L "$manager_checked" ] && [ -O "$manager_checked" ] || { manager_fail 'invalid owned manager directory'; return 1; }
+    done
+    manager_permissions=$(find "$@" -prune \( -perm -002 -o -perm -020 \) -print) || return 1
+    [ -z "$manager_permissions" ] || { manager_fail 'invalid owned manager directory'; return 1; }
 }
 manager_file() {
-    [ -f "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] &&
-        [ -z "$(find "$1" -prune \( -perm -002 -o -perm -020 \) -print)" ] || { manager_fail 'invalid owned manager record'; return 1; }
+    [ "$#" -gt 0 ] || return 1
+    for manager_checked in "$@"; do
+        [ -f "$manager_checked" ] && [ ! -L "$manager_checked" ] && [ -O "$manager_checked" ] || { manager_fail 'invalid owned manager record'; return 1; }
+    done
+    manager_permissions=$(find "$@" -prune \( -perm -002 -o -perm -020 \) -print) || return 1
+    [ -z "$manager_permissions" ] || { manager_fail 'invalid owned manager record'; return 1; }
 }
 manager_registry() {
     manager_file "$1" || return 1
@@ -51,7 +59,9 @@ manager_open() {
 manager_validate_generation() {
     manager_generation=$1
     manager_owned_dir "$manager_generation" || return 1
-    for manager_record in protocol runtime manager previous bundled registry digest; do manager_file "$manager_generation/$manager_record" || return 1; done
+    manager_file "$manager_generation/protocol" "$manager_generation/runtime" \
+        "$manager_generation/manager" "$manager_generation/previous" \
+        "$manager_generation/bundled" "$manager_generation/registry" "$manager_generation/digest" || return 1
     for manager_record in protocol runtime manager previous bundled digest; do
         [ "$(wc -c < "$manager_generation/$manager_record")" -le 256 ] || return 1
     done
@@ -70,8 +80,7 @@ manager_validate_generation() {
     [ -z "$manager_previous" ] || manager_slot "$manager_previous" || return 1
     manager_registry "$manager_generation/registry" || return 1
     [ "$(manager_generation_hash "$manager_generation")" = "$(cat "$manager_generation/digest")" ] || { manager_fail 'generation integrity mismatch'; return 1; }
-    manager_owned_dir "$manager_root/releases" || return 1
-    manager_owned_dir "$manager_root/$manager_runtime" || return 1
+    manager_owned_dir "$manager_root/releases" "$manager_root/$manager_runtime" || return 1
     manager_file "$manager_root/$manager_runtime/share/panackelty/management-protocol" || return 1
     [ "$(cat "$manager_root/$manager_runtime/share/panackelty/management-protocol")" = "$manager_protocol" ] || return 1
 }

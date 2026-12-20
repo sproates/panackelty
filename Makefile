@@ -593,6 +593,7 @@ install: application-runner
 
 .PHONY: manager-check
 manager-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
+	sh tests/manager_permissions.sh
 	sh tests/manager_generation.sh
 
 .PHONY: toolchain-check

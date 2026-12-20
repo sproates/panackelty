@@ -10,6 +10,9 @@ Completed stdlib and language-extension discussions are in the
 [alpha.16 archive](../history/alpha16/README.md). Completed performance trials are
 in the [performance archive](../history/performance/README.md).
 
+- [Install Panackelty, install tools, run tools](INSTALL_CREATE_RUN.md): preserved reviewed design; follow its current-guide links for delivered behaviour.
+- [HTML/crawl planning reconciliation](../roadmap/records/alpha17-planning-reconciliation.md): original profile, corpus and representation evidence with current-contract links.
+
 - [Compiler/stdlib boundary assessment](COMPILER_STDLIB_BOUNDARY_ASSESSMENT.md): background for the planned native-interface work.
 
 - [Writing asynchronous programs in Panackelty](ASYNC_PROGRAMMING_DESIGN.md)

@@ -51,7 +51,9 @@ the remaining planned functional source-acquisition gap. Distribution-owned
 HTTP registration, project creation, dependency editing
 and automatic project-run preparation are integrated. Signing/notarisation, clean-Mac graphical
 acceptance and published-version interoperability remain separate release gates.
-The wider scope correction remains recorded in PRs #788 and #787.
+The [reviewed original design](../../design/INSTALL_CREATE_RUN.md) and
+[scope decision](next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026)
+are preserved by the [planning reconciliation](alpha17-planning-reconciliation.md).
 
 The integrated [joined acceptance batch](../../internals/INSTALL_RUN_ACCEPTANCE.md)
 records fresh-home author/recipient execution and bounded timing/storage evidence.

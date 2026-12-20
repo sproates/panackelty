@@ -1,3 +1,5 @@
+Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
+
 Alpha.17 repository ergonomics and concurrency guides are complete on validated integration: see the [delivery record](docs/roadmap/records/alpha17-language-guides.md). Complete source/saved examples, migration advice and the supported cooperative ownership model are covered. Website integration and installation/release acceptance remain.
 
 RM#87 / GI#166: the [typed HTTP batch](docs/roadmap/records/typed-http-exchange.md) completes the independent gateway/greeting demonstration on validated integration. Explicit versioned codecs, bounded POST requests, malformed/incompatible message refusal and source/saved/relocation acceptance are delivered. Release guides and installation/publication acceptance remain.
@@ -7,6 +9,8 @@ RM#88 / GI#167, RM#89 / GI#168 and RM#90 / GI#169: the [developer-tools batch](d
 **Current alpha.17 completion:** use the [release-readiness checklist](docs/releases/ALPHA17_RELEASE_READINESS.md) for accepted scope, concrete remaining work and release gates. The checkpoint notes below preserve their historical evidence; old "remaining" claims do not reopen accepted work.
 
 RM#163: functional installation work and the joined author/recipient acceptance are integrated through PR #931. PR #932 reduces permission-probe processes while preserving validation. The subsequent [record-helper experiment](docs/internals/MANAGED_RECORD_VALIDATION.md) was rejected because dense registries became slower; its implementation is removed. Startup acceptance remains open; signed clean-Mac and published-version checks remain release gates. Website guidance remains gated on alpha.17 release.
+
+<a id="rm-191"></a>
 
 RM#191 / GI#789: **first-version parser/crawler implementation and functional acceptance are complete**, accepted by the owner on 18 December 2026. The [acceptance decision](docs/roadmap/records/html-functional-completion.md#first-version-acceptance) retains the supported contract and known performance limits. The Beautiful Soup target remains unmet; further optimisation is deferred. **Repository references and playbooks are complete in the current documentation batch**, following the [stdlib/HTTP quality bar and audited plan](docs/roadmap/records/html-crawl-documentation.md). Website rendering is prepared in [draft website PR #92](https://github.com/sproates/panackelty-website/pull/92); owner preview review, release-time integration, installed-consumer release acceptance and publication remain tracked under the open programme issue. Website publication waits for alpha.17; this batch publishes no release or website.
 
@@ -946,27 +950,26 @@ GI#106 test-speed milestone.
 
 ## Release direction: alpha.16 through alpha.20
 
-Owner-approved release boundary, 28 November 2026. Alpha.14 and alpha.15 are
-released. See the [current allocation and boundaries](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#release-boundary-agreed--28-november-2026).
+Owner-approved release boundary, reconciled with the 18 December scope. Alpha.14 and alpha.15 are
+released. See the [current allocation and boundaries](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026).
 
 - **alpha.16:** delivered VM/compiler optimisations and incremental compilation;
   redesigned ordinary/async stdlib; anonymous functions, closures and State;
   tested combined examples and API/concept/cookbook documentation. Published and verified.
-- **alpha.17:** the unfinished useful-program work: GI#166 typed HTTP exchanges,
-  GI#167 file discovery, GI#168 subprocess examples, GI#169 tiny build tool,
-  GI#138/GI#310 tested guides/examples, GI#170 inference assessment, remaining
-  RM#157 performance review, GI#435 guard alternatives, native-interface/compiler
-  decoupling, coverage approach review, continuing RM#162 real-program fixes and
-  [RM#163: Install and run usability](#rm-163).
+- **alpha.17:** accepted ergonomics, native-owned cooperative concurrency and the
+  first parser/crawler; completed HTTP/discovery/subprocess/build demonstrations
+  and repository guides; [RM#163 installation and running tools](#rm-163), with
+  startup, signed-package and release acceptance still open. Website publication
+  follows release. Necessary delivery fixes remain in scope.
 - **alpha.18:** everyday development: GI#139 editor support, GI#136 source-aware
-  runtime errors and GI#147 Homebrew installation.
+  runtime errors and GI#147 Homebrew installation; the deferred GI#170 assessment
+  and unfinished broad performance/engineering reviews, for prioritisation.
 - **alpha.19:** interactive/connected applications: GI#165 browser event handlers
   and GI#142 service contract testing; Docker images/Linux ARM64 remain optional.
-- **alpha.20:** language ergonomics: GI#274 error propagation and further GI#435
-  guard families, subject to design/evidence.
+- **alpha.20:** further GI#435 guard families and future ergonomics beyond the delivered ER01–ER14 scope, subject to design/evidence.
 
-Existing alpha.17–alpha.19 allocations each move one release later. GI#552 full
-API-reference completion and GI#553 load profiling remain candidates in alpha.17;
+Earlier release renumbering remains historical. Broader GI#552 expansion and
+GI#553 load profiling are not additional alpha.17 gates;
 GI#555 coloured diagnostics remains a candidate in alpha.18. No additional
 implementation scope is created. Completed work stays credited to its release.
 
@@ -1052,11 +1055,11 @@ usability is independently tracked as RM#163 below.
 <a id="rm-163"></a>
 
 **[RM#163: Install and run usability](docs/roadmap/records/install-and-run-usability.md).** In progress for alpha.17.
-One `panack` command supports the planned independent-application journey.
+One `panack` command supports the integrated independent-application journey.
 The reviewed installer foundation adds automatic PATH setup and the macOS arm64
 package build/bootstrap. The [application batch](docs/internals/APPLICATION_INSTALLATION.md)
 adds local/HTTPS archive installation and named dispatch, with focused acceptance
-and review complete pending integration. The [lifecycle batch](docs/internals/APPLICATION_LIFECYCLE.md)
+and review complete and integrated. The [lifecycle batch](docs/internals/APPLICATION_LIFECYCLE.md)
 adds explicit archive updates, supervised use leases and resumable cleanup.
 The integrated [publishing batch](docs/internals/APPLICATION_PUBLISHING.md) adds pack
 and directory/Git root sources. The integrated [project creation batch](docs/internals/PROJECT_CREATION.md)

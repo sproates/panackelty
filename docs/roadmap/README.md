@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Alpha.17 planning reconciliation](records/alpha17-planning-reconciliation.md)
 - [HTML and crawler documentation delivery](records/html-crawl-documentation.md)
 - [Performance feasibility after functional completion](records/html-performance-feasibility.md)
 - [Comparative correctness and usability](records/html-comparative-acceptance.md)

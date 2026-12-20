@@ -8,11 +8,102 @@
 useful tools, accepted ergonomics/concurrency/HTML-crawl, practical demonstrations,
 guides and installation/running usability. See the [current readiness checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
 The older allocation below is retained history; separate inference/diagnostics,
-further language work and unfinished broad reviews are deferred. Main publication
-of the scope correction remains tracked by PR #787.
+further language work and unfinished broad reviews are deferred. The preserved scope below supersedes those older allocations.
 
-**Current status (28 November 2026): alpha.15 and alpha.16 are released; alpha.17 is planned.**
-The owner has closed alpha.16 scope around delivered work. The allocation table below supersedes
+## Preserved owner scope decisions
+
+Reconciled from PR #787 at `8fcc3c8f14e8e8ce53d3b5ff59df6faab10aa2d2`.
+The decisions are retained; progress wording below is updated for current `next`.
+This records existing scope and does not authorise a release or merge to `main`.
+
+### Alpha.17 purpose and scope, 18 December 2026
+
+The owner chose this purpose: **make Panackelty capable of building useful tools,
+and make those tools easy to develop, install and run.** This decision supersedes
+the blanket carry-over of unfinished alpha.16 work and the older allocations
+below. It is a release-scope decision, not permission to publish the release.
+
+| Included work | Current boundary and remaining delivery |
+| --- | --- |
+| Language ergonomics | ER01–ER14 and exact decimal formatting are implemented and accepted; document the full programme, not just formatting |
+| Workers and concurrency | The accepted native-owned cooperative implementation, typed v10 execution and accepted performance work are included; general public worker construction and multicore execution are not newly selected |
+| HTML parser and crawler | The first version is functionally accepted with its known performance limitation; repository documentation is integrated; release packaging, installed consumers and website integration remain |
+| Useful programs | Retain GI#166 typed HTTP exchanges, GI#167 file discovery, GI#168 subprocess examples and GI#169 tiny build tool as concrete demonstrations; source/saved/relocation acceptance is integrated through PRs #936 and #938 |
+| Guides | GI#138/GI#310: complete repository language/concurrency guides are integrated through PR #939; matching website documentation and release-artifact checks remain |
+| Install, create and run | RM#163: one `panack` command on PATH, independently distributed applications, install/named invocation/update/removal, matching runtimes, and supporting author workflows |
+| Delivery engineering | Keep completed engineering improvements credited; include concrete fixes necessary to deliver the scope above |
+
+Ergonomics, the accepted concurrency scope, and first-version parser/crawler
+implementation are complete. Do not reopen them as generic improvement programmes.
+The missing Beautiful Soup speed target remains recorded; first-version acceptance
+does not turn it into a release blocker or a claim of competitive speed.
+
+Further language expansion, the separate GI#170 inference/diagnostics assessment,
+and unfinished broad performance, compiler/native decoupling and coverage reviews
+are outside alpha.17. Under the normal following-release deferral rule, the
+unfinished assessments/reviews move to alpha.18 for prioritisation; no new review
+is started here. Further guard families and unselected future ergonomics retain
+their existing alpha.20 allocation. Completed native-interface contracts and
+engineering assurance remain credited, not deferred or undone. No other previously
+agreed alpha.18/alpha.19 work is silently removed.
+
+Owner correction, 19 December: RM#163 centres on application distribution and
+invocation, not requiring users to initialise projects. The installer handles
+PATH integration once; both bundled and third-party tools launch through `panack`.
+Fresh independent review of the revised design is complete and findings are
+addressed. Functional delivery is now integrated through PR #931; release-specific
+installed acceptance remains open. The earlier
+project-only approval was not treated as approval of this corrected model.
+
+The installation journey, retained demonstrations and repository guides are now
+integrated. Remaining delivery is tracked by the [release-readiness checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
+HTML/crawler website source is prepared and held until release. Use finished release prose without preview/unreleased
+notices. Website publication follows the alpha.17 release and applicable
+installation/browser acceptance; published article edits remain separately reviewed.
+
+Acceptance means the selected programs work from the shipped distribution,
+installation and project commands match the guides, and release checks pass.
+Release packaging and website promotion do not imply another language redesign,
+unbounded optimisation campaign or broad engineering audit.
+
+### Alpha.17 ergonomics and website documentation, 4 December 2026
+
+The owner allocated the completed ER01–ER14 language-ergonomics programme and
+exact decimal formatting to alpha.17. PRs #780–#784 and #786 are accepted on
+`next`. This supersedes their earlier unallocated status and the alpha.20
+allocation of the delivered error-propagation work. Further guard families and
+other unselected future ergonomics retain their existing boundaries.
+
+The core and website maintainers own a coordinated alpha.17 documentation update
+at release, after the supporting toolchain is published. Do not update the live
+website or published articles beforehand, or document this as alpha.16 behaviour.
+The release documentation must cover the whole delivered programme:
+
+- Result extraction with `<-`, propagation, `or` recovery and error conversion;
+  statement handling when the successful value is not needed, with explicit cleanup.
+- Conditional pattern blocks, loops, early exits and completion rules.
+- Lazy Option defaults with `??`.
+- Contextual record literals, field shorthand, record updates and destructuring.
+- Direct callable invocation, named arguments and default parameters.
+- Compound assignments and numeric postfix updates.
+- Multiline strings and expression interpolation.
+- Exact decimal formatting as a separate numeric-to-text API, usable within or
+  outside interpolation, including precision, rounding and validation.
+- Complete filesystem, validation and HTTP/State examples that demonstrate how
+  these features work together, with their failure and cleanup behaviour preserved.
+
+Update language/concept guidance, applicable API references, tutorials, cookbook
+examples and release notes together. Verify executable examples against alpha.17
+and any embedded playground against its matching browser build. Published article
+changes must be shown explicitly for owner review as part of the release work.
+This records release scope and timing; it does not start website editing or
+publish a release. The accepted ER01–ER14 baseline remains 100/100; formatting is
+separate completed work, not an extra item in that denominator.
+
+## Earlier allocation history
+
+**Historical status (28 November 2026): alpha.15 and alpha.16 are released; alpha.17 is planned.**
+The owner has closed alpha.16 scope around delivered work. At that checkpoint, the allocation table below superseded
 older release assignments in the retained decision history. Earlier planning
 text explains the original decisions, rather than reopening completed gates.
 See [alpha.16 acceptance](../../releases/ALPHA16_RELEASE_ACCEPTANCE.md).

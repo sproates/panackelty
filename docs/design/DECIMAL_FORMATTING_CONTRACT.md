@@ -3,7 +3,7 @@
 Agreed design, 3 December 2026. This is an informational implementation contract,
 not a released API. The owner agreed the behaviour below after completion of
 ER01–ER14. The [implementation record](../roadmap/records/decimal-formatting-implementation.md)
-tracks development and outstanding acceptance. Release allocation is unagreed. This separate workstream does
+records accepted implementation in PR #786. Release allocation is alpha.17. This separate workstream does
 not reopen or enlarge the completed syntax programme's 100-point denominator.
 
 The [decision history](https://github.com/sproates/panackelty/blob/d9ec8ebe87107c5071d89022e656791df80562c5/docs/design/LANGUAGE_ERGONOMICS_DISCUSSION.md) records the earlier
@@ -12,7 +12,7 @@ and textual output. Code blocks are design sketches, not compiled fixtures.
 
 The owner authorised hosted checks and publication in
 [PR #785](https://github.com/sproates/panackelty/pull/785). Its accepted merge records
-the contract; it does not implement the API or assign a release.
+the contract. Subsequent PR #786 implemented it; the owner allocated it to alpha.17.
 
 ## Public surface
 
@@ -194,7 +194,7 @@ alignment, scientific notation, significant figures, parsing and rounded numeric
 conversion are outside this contract. This work does not introduce finally,
 automatic cleanup, exceptions or a formatting mini-language inside strings.
 
-A future release containing the implementation is a prerequisite for promoting
+The published alpha.17 toolchain is a prerequisite for promoting
 website syntax/API examples. The maintainer must separately review any proposed
 change to the published HTTP State article, including its rendered preview.
 This record neither changes nor authorises publication of articles or website pages.

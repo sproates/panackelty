@@ -3,19 +3,25 @@
 ## Current alpha.17 completion checklist
 
 Updated 20 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)
-for the agreed scope, guide/example gaps, acceptance decisions and release order.
+for the agreed scope, completed guides/examples, acceptance decisions and release order.
 Ergonomics, native-owned cooperative concurrency and the first parser/crawler
 version retain their accepted implementation status. Installation is functionally
 integrated; managed startup and signed/public-release acceptance remain open.
 Repository HTML/crawl docs are merged through PR #934; the refreshed website
 snapshot is prepared in [draft website PR #92](https://github.com/sproates/panackelty-website/pull/92).
 Owner preview review and production integration remain. Nothing is published for
-alpha.17. The practical demonstrations and guide gaps are explicit completion
-work, not presumed complete because their supporting APIs exist.
+alpha.17. Practical demonstrations and repository ergonomics/concurrency guides
+are now integrated through PRs #936, #938 and #939.
 
 **Developer-tool demonstrations:** the [completion batch](roadmap/records/developer-tools-examples.md)
 delivers configurable discovery, subprocess handling and a tiny build loop with
-source/saved and package-relocation acceptance. GI#166 typed HTTP remains.
+source/saved and package-relocation acceptance. The [typed HTTP batch](roadmap/records/typed-http-exchange.md)
+completes GI#166; the [language guides](roadmap/records/alpha17-language-guides.md)
+complete the repository ergonomics/concurrency guide gap.
+
+The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
+preserves unique material from PRs #787, #788 and #790 and supersedes those older
+proposals on validated integration. Release gates remain unchanged.
 
 ## Delivery evidence and historical checkpoints
 

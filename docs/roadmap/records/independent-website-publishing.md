@@ -502,9 +502,14 @@ this does not add Windows or other architecture support. Verify clean install
 through Hello World and check/compile/run, failure handling, upgrades and removal.
 Update release delivery and website/README instructions once verified.
 
-Provisional M–L / 2–3 PRs; signing credentials, costs and release maintenance
-require assessment before commitment. Independent of Homebrew and the terminal
-installer. Priority remains unset.
+Owner decision, 19 December 2026: deliver a macOS arm64 `.pkg` within alpha.17
+[RM#163](install-and-run-usability.md), alongside the terminal installer. The
+[reviewed design](../../design/INSTALL_CREATE_RUN.md) preserves system/per-user
+ownership, PATH integration, upgrade/removal and clean-Mac requirements. The
+package builder is implemented; signed/notarised release delivery and clean-Mac
+acceptance remain open in the [release checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
+This is one installer programme, not a separate 2–3 PR allocation. Homebrew and
+additional architectures remain outside this scope.
 
 <a id="rm-121"></a>
 

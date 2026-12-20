@@ -3,7 +3,8 @@
 Updated 3 December 2026. This register consolidates implementation acceptance for
 the [agreed design, PR #779](https://github.com/sproates/panackelty/pull/779).
 PR #779 is published on `main`; its publication is separate from development
-integration. Release allocation remains unagreed. Nothing here claims released
+integration. The owner allocated the accepted changes to alpha.17; see the
+[current release checklist](../../releases/ALPHA17_RELEASE_READINESS.md). Nothing here claims released
 alpha.16 support or authorises website or article publication.
 
 ## Acceptance register

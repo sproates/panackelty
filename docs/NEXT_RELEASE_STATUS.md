@@ -1,5 +1,25 @@
 # Next release status
 
+## Current alpha.17 completion checklist
+
+Updated 20 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)
+for the agreed scope, guide/example gaps, acceptance decisions and release order.
+Ergonomics, native-owned cooperative concurrency and the first parser/crawler
+version retain their accepted implementation status. Installation is functionally
+integrated; managed startup and signed/public-release acceptance remain open.
+Repository HTML/crawl docs are merged through PR #934; the refreshed website
+snapshot is prepared in [draft website PR #92](https://github.com/sproates/panackelty-website/pull/92).
+Owner preview review and production integration remain. Nothing is published for
+alpha.17. The practical demonstrations and guide gaps are explicit completion
+work, not presumed complete because their supporting APIs exist.
+
+## Delivery evidence and historical checkpoints
+
+The dated entries below preserve delivery evidence. Statements such as "next",
+"remaining" and earlier release allocations describe their checkpoint, not a
+second current backlog. The readiness checklist above supersedes those status
+claims, including the older scope section near the end of this file.
+
 **Managed launch cost, 20 December 2026:** the current
 [bounded investigation](internals/MANAGED_LAUNCH_PERFORMANCE.md) identifies shell
 process overhead and batches permission probes without removing checks. Forty
@@ -136,7 +156,8 @@ HTML, crawler execution/policy/report/frontier and URL references, two practical
 guides, checked complete programs and canonical package navigation. The
 [surface inventory](internals/HTML_CRAWL_DOC_COVERAGE.md) records coverage and
 validation. [Website documentation](roadmap/records/html-crawl-documentation.md)
-still needs a reviewed snapshot, rendering/navigation and phone/desktop preview.
+has a reviewed nine-page snapshot and phone/desktop layout evidence in website
+draft PR #92. Owner preview review and release-time production integration remain.
 Publication remains gated on alpha.17 release; this does not accept further
 parser performance work or publish a website.
 
@@ -1874,7 +1895,10 @@ results and merge record establish integration acceptance.
 Release allocation remains unagreed. This is separate from the
 accepted ER01–ER14 programme.
 
-## Alpha.17 scope
+## Historical alpha.17 allocation, before the owner scope correction
+
+The [current agreed scope](releases/ALPHA17_RELEASE_READINESS.md#agreed-purpose-and-scope)
+supersedes the allocation below. Retain this section as decision history.
 
 The [language ergonomics implementation register](roadmap/records/language-ergonomics-implementation.md)
 records four merged language batches (PRs #780–#783) and the final complete-example

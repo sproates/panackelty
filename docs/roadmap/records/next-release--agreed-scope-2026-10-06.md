@@ -4,6 +4,13 @@
 
 ## Release plans and decisions
 
+**Current alpha.17 direction, reconciled 20 December 2026:** the owner selected
+useful tools, accepted ergonomics/concurrency/HTML-crawl, practical demonstrations,
+guides and installation/running usability. See the [current readiness checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
+The older allocation below is retained history; separate inference/diagnostics,
+further language work and unfinished broad reviews are deferred. Main publication
+of the scope correction remains tracked by PR #787.
+
 **Current status (28 November 2026): alpha.15 and alpha.16 are released; alpha.17 is planned.**
 The owner has closed alpha.16 scope around delivered work. The allocation table below supersedes
 older release assignments in the retained decision history. Earlier planning

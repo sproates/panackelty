@@ -3,8 +3,9 @@
 Started 3 December 2026 from `next` at `945989a1`, following the
 [agreed contract](../../design/DECIMAL_FORMATTING_CONTRACT.md) published in
 [PR #785](https://github.com/sproates/panackelty/pull/785).
-This is one coherent compiler, library and runtime delivery. Release allocation
-is unagreed; it does not change the completed ER01–ER14 scope or weights.
+This is one coherent compiler, library and runtime delivery, included with the
+accepted ergonomics in alpha.17. See the [current release checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
+It does not change the completed ER01–ER14 scope or weights.
 No separate issue is assigned to this batch.
 
 Delivery review: [PR #786](https://github.com/sproates/panackelty/pull/786), targeting

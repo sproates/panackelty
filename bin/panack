@@ -227,7 +227,7 @@ case "${1-}" in
       '       panack deps restore --project PATH [--offline]' \
       '       panack deps --help' \
       'Check and compile never fetch. Run prepares missing dependencies without changing existing pins.'
-    printf '\n%s\n' 'Applications:' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
+    printf '\n%s\n' 'Applications:' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack repair NAME [--offline]' '       panack rollback NAME' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
     printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
     printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION'
     if [ -f "$applications" ]; then
@@ -251,7 +251,7 @@ case "${1-}" in
     shift
     exec sh "$toolchains" "$vm" "$package_tool" "$@"
     ;;
-  pack|install|update|cleanup|list|info|uninstall)
+  pack|install|update|repair|rollback|cleanup|list|info|uninstall)
     require_package_tool
     exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"
     ;;

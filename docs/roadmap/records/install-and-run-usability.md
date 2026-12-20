@@ -27,16 +27,19 @@ init, a self-contained HTTP starter, current-directory run and distribution-owne
 HTTP dispatch. [PR #926](https://github.com/sproates/panackelty/pull/926) is merged
 with hosted checks passed.
 
-The current [dependency preparation batch](../../internals/PROJECT_PREPARATION.md)
+The integrated [dependency preparation batch](../../internals/PROJECT_PREPARATION.md)
 adds dependency editing, automatic first-run preparation and locked/offline/frozen
 run modes, with preservation of existing pins and interrupted-change recovery.
-It takes effect on validated integration.
+PR #927 is merged with hosted checks passed.
+
+The current [application recovery batch](../../internals/APPLICATION_RECOVERY.md)
+adds exact offline repair, complete-command rollback, independent recovery copies
+and safe retention of damaged originals. It takes effect on validated integration.
 
 The owner-approved model keeps one `panack` command on PATH. Remaining functional
-work includes application repair/rollback,
-uncertain-lease recovery and offline HTTPS root caching. Distribution-owned HTTP
-registration and project creation are integrated; dependency editing and
-automatic project-run preparation are addressed by the current batch. Signing/notarisation, clean-Mac graphical
+work after this batch includes uncertain-lease recovery and offline HTTPS root
+caching. Distribution-owned HTTP registration, project creation, dependency editing
+and automatic project-run preparation are integrated. Signing/notarisation, clean-Mac graphical
 acceptance and published-version interoperability remain separate release gates.
 The wider scope correction remains recorded in PRs #788 and #787.
 
@@ -96,9 +99,10 @@ journey and its implementation dependencies before setting delivery slices.
 
 Application installation adds one-time compilation and bounded integrity I/O on
 invocation. The compiler and VM are unchanged; startup performance at large
-application sizes has not been accepted. Remaining batches cover repair/rollback, uncertain-lease recovery,
-offline HTTPS root caching and release acceptance. The current dependency batch
-addresses general dependency editing and automatic run preparation.
+application sizes has not been accepted. Remaining batches cover uncertain-lease
+recovery, offline HTTPS root caching and release acceptance. The current recovery
+batch retains one additional bounded full copy of each application revision;
+large-installation storage and startup costs remain explicit acceptance limits.
 See the acceptance record for concrete tests and limits.
 
 Website follow-up: after alpha.17 is released, the website maintainer must update
@@ -110,6 +114,8 @@ keep the permanent legacy lock barriers distinct from active-operation locks.
 Document exact install/use/list, local versus official provenance and offline
 requirements from the toolchain guide at the same release gate.
 Include exact update, rollback and its postcommit recovery instructions.
+Distinguish application repair/rollback from toolchain rollback. Explain exact
+offline recovery, storage cost, legacy limits and preserved quarantined files.
 Include project creation and named HTTP invocation from the [project guide](../../guides/PROJECTS.md).
 Include dependency source options, run modes and interrupted-change recovery from
 that guide when alpha.17 ships.

@@ -56,8 +56,13 @@ execution across uninstall. Relocated installed-toolchain coverage verifies the
 real Makefile inventory. The [lifecycle suite](application_lifecycle.sh) adds
 updates, previous-revision retention, interrupted-deletion recovery, altered
 retirement contents, signal delivery and uncertain supervisor death.
-Other-runtime acquisition, repair/rollback,
-root Git sources and clean supported-platform acceptance remain open.
+The [recovery suite](application_recovery.sh), also run through relocated installed
+artifacts, covers offline exact repair, repeated rollback, complete command sets,
+damaged/missing originals and recovery copies, legacy no-op, collisions, failed
+activation, interrupted recovery deletion and live assets. Managed tests cover
+generation publication and runtime retention using verified recovery metadata.
+Other-runtime acquisition and root Git sources have focused toolchain/publishing
+coverage; clean supported-platform release acceptance remains open.
 
 Installer foundation checks run through `make installer-check`: existing verified
 download/rollback cases, Bash/zsh PATH configuration, shell/ZDOTDIR changes,

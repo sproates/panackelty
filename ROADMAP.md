@@ -1045,10 +1045,12 @@ and review complete pending integration. The [lifecycle batch](docs/internals/AP
 adds explicit archive updates, supervised use leases and resumable cleanup.
 The integrated [publishing batch](docs/internals/APPLICATION_PUBLISHING.md) adds pack
 and directory/Git root sources. The integrated [project creation batch](docs/internals/PROJECT_CREATION.md)
-adds init, prepared HTTP projects and named bundled-server dispatch. The current
+adds init, prepared HTTP projects and named bundled-server dispatch. The integrated
 [dependency preparation batch](docs/internals/PROJECT_PREPARATION.md) adds source-aware
-dependency editing and automatic run preparation. Repair/rollback and
-uncertain-lease recovery remain;
+dependency editing and automatic run preparation (PR #927). The current
+[recovery batch](docs/internals/APPLICATION_RECOVERY.md) adds exact offline repair,
+complete-command rollback and independent recovery copies. Uncertain-lease
+recovery and offline HTTPS root caching remain;
 signing/notarisation and clean-Mac installer acceptance are also open.
 The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines installation and default-version upgrades. The

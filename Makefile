@@ -272,6 +272,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/application-install sh tests/application_install.sh
 	@$(PROFILE) functional/application-https sh tests/application_https.sh
 	@$(PROFILE) functional/application-lifecycle sh tests/application_lifecycle.sh
+	@$(PROFILE) functional/application-recovery sh tests/application_recovery.sh
 	@$(PROFILE) functional/manager-generation sh tests/manager_generation.sh
 	@$(PROFILE) functional/toolchains sh tests/toolchains.sh
 	@$(PROFILE) functional/package-https sh tests/package_https.sh
@@ -560,6 +561,7 @@ application-check: package-tool application-runner
 	sh tests/application_install.sh
 	sh tests/application_https.sh
 	sh tests/application_lifecycle.sh
+	sh tests/application_recovery.sh
 package-tool: $(PACKAGE_TOOL_ARTIFACT) application-runner
 
 .PHONY: project-dependencies-check

@@ -37,6 +37,10 @@ the registry and executes named commands. The
 [shared manager](SHARED_MANAGER_FOUNDATION.md) publishes runtime and registry
 selection in one generation. A stable bootstrap reader loads versioned manager
 logic; supervised leases cover core commands and application invocations.
+The [application recovery layer](APPLICATION_RECOVERY.md) retains independent
+verified revision copies for exact offline repair and immutable rollback history.
+Cleanup preserves active/previous copies and quarantined originals, with separate
+retirement inventories for interruption-safe removal of obsolete recovery copies.
 
 `crawl.batch` reuses one single-page owner per context and coordinates up to sixteen owners through the shared native bridge. Owners progress cooperatively, share one serial sink and finalise once. Context admission is atomic before execution; failure stops unfinished peers. See the [concurrent group contract](../roadmap/records/crawl-concurrent-groups.md).
 

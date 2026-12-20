@@ -3,6 +3,8 @@
 Integrated into `next` through PR #923 on 19 December 2026. This record preserves
 the original batch boundaries; subsequent runtime acquisition and discovery are
 described in [the current delivery record](RUNTIME_ACQUISITION_DISCOVERY.md).
+Application repair, rollback and recovery-copy retention are now described in
+[the recovery record](APPLICATION_RECOVERY.md), superseding this batch's deferral.
 
 
 The [shared manager foundation](SHARED_MANAGER_FOUNDATION.md) now publishes

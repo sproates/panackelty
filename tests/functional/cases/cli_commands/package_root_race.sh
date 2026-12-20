@@ -104,12 +104,20 @@ identity_changes=0
 source_read_errors=0
 manifest_read_errors=0
 lock_read_errors=0
+load_and_run() {
+    PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$stdlib" \
+        ./panack-vm run build/tools/panack-packages.bc prepare \
+        --project "$active/panack.json" > "$work/resolved" || return $?
+    PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$stdlib" \
+        ./panack-vm run "$compiler" run --resolved-project "$work/resolved"
+}
 while [ "$attempt" -lt 40 ]; do
     attempt=$((attempt + 1))
     result=0
-    PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$stdlib" \
-        ./bin/panack run --project "$active/panack.json" \
-        > "$work/stdout" 2> "$work/stderr" || result=$?
+    # Exercise the supplied compiler's source loader directly. The public run
+    # command now prepares projects first; racing that transaction would test a
+    # different lifecycle and could reject the root before loading any source.
+    load_and_run > "$work/stdout" 2> "$work/stderr" || result=$?
     if [ "$result" -eq 0 ]; then
         output=$(cat "$work/stdout")
         case "$output" in

@@ -2,7 +2,8 @@
 
 This RM#163 batch completes dependency addition and normal project-run
 preparation. The [project guide](../guides/PROJECTS.md) describes the public
-commands. Delivery takes effect on validated integration into `next`.
+commands. Delivery takes effect on validated integration of
+[PR #927](https://github.com/sproates/panackelty/pull/927) into `next`.
 
 ## Ownership and behaviour
 

@@ -88,10 +88,18 @@ for operation in '' lock update restore; do
   else
     run_clean deps --help >deps-help.stdout 2>deps-help.stderr
   fi
-  grep -F 'usage: panack deps lock --project PATH' deps-help.stdout >/dev/null || fail "package help missing"
+  grep -F 'usage: panack deps add ALIAS SOURCE' deps-help.stdout >/dev/null || fail "dependency addition help missing"
+  grep -F 'panack deps lock --project PATH' deps-help.stdout >/dev/null || fail "package lock help missing"
+  grep -F 'panack deps update --project PATH' deps-help.stdout >/dev/null || fail "package update help missing"
+  grep -F 'panack deps restore --project PATH' deps-help.stdout >/dev/null || fail "package restore help missing"
   grep -F -- '--offline forbids network access' deps-help.stdout >/dev/null || fail "offline help missing"
   test ! -s deps-help.stderr || fail "package help wrote stderr"
 done
+run_clean deps add --help >deps-help.stdout 2>deps-help.stderr
+for source in 'add http' '--path DIRECTORY' '--archive ARCHIVE_OR_HTTPS_URL' '--git HTTPS_URL --ref REF'; do
+  grep -F -- "$source" deps-help.stdout >/dev/null || fail "dependency source help missing: $source"
+done
+test ! -s deps-help.stderr || fail "dependency addition help wrote stderr"
 mkdir -p app/src library/src command-link
 cat >app/panack.json <<EOF
 {"schema":1,"package":"installed.app","version":"1.0.0","language":"modules-v1","toolchain":"$release_version","source":"src","entry":"main.panack","exports":{},"dependencies":{"lib":{"archive":"../library.tar.gz"}}}

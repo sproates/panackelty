@@ -92,7 +92,10 @@ show custom APIs, Map coexistence and typed callbacks.
 
 Alpha.15 provides [explicit locks and local, archive and Git dependencies](docs/guides/TOOLCHAIN.md#locked-local-dependencies-on-next) through a separate package tool written in Panack.
 [Package diagnostics](docs/design/PACKAGE_DIAGNOSTIC_EXAMPLES.md) explain failures, show dependency context and guide safe recovery.
-Run `panack deps --help` for lock, update and restore guidance, including offline behaviour.
+Use `panack deps add http` for the bundled HTTP package, or add a dependency from
+an explicit path, archive or Git source. `panack run` prepares missing dependencies
+without moving existing pins. See [project creation and run modes](docs/guides/PROJECTS.md)
+and `panack deps add --help`.
 Its generic host APIs also provide exact-environment process launch and confined
 symbolic-link operations; see the [standard-library contracts](src/stdlib/README.md).
 Git dependencies support pinned HTTPS commits and shared repository subdirectories.

@@ -1,3 +1,5 @@
+import project/src/packages/project_guard::{project_ready}
+import stdlib/filesystem/confined as root_files
 import project/src/packages/input_diagnostic::{input_problem, encoding_problem, input_read_problem}
 pub import project/src/packages/diagnostic::{PackageProblem}
 import project/src/packages/diagnostic::{host_detail, package_problem, explain_problem, problem_context, problem_dependency, package_result, problem_label, problem_value, manifest_specification}
@@ -133,6 +135,7 @@ physical_source_roots_overlap(left: Str, right: Str): Result[Bool, PackageProble
 }
 
 pub read_manifest_project(path: Str, options: AcquisitionOptions): Result[ManifestProject, PackageProblem] {
+  project_ready(path_support.parent(path_support.resolve(path))) or return
   match read_manifest_project_file(path, true) {
     Error(message) => Error(message),
     Ok(declaration) => manifest_project_with_dependencies(
@@ -141,13 +144,18 @@ pub read_manifest_project(path: Str, options: AcquisitionOptions): Result[Manife
   }
 }
 
+pub pure invalid_manifest_filename(resolved: Str): PackageProblem {
+  problem_label(explain_problem(package_problem("PKG_MANIFEST_INVALID", "Cannot use the selected manifest because its filename is not panack.json."),
+    "Panack requires the package manifest to be named panack.json in the package's root directory.",
+    "Pass the path to the package's panack.json using --project. If this is the intended manifest, rename the file to panack.json."), "Selected file", resolved)
+}
+
 read_manifest_project_file(path: Str, is_project_manifest: Bool): Result[ManifestPackageDeclaration, PackageProblem] {
   resolved: Str = path_support.resolve(path)
   package_root: Str = path_support.parent(resolved)
+  project_ready(package_root) or return
   if resolved != package_root + "/panack.json" {
-    Error(problem_label(explain_problem(package_problem("PKG_MANIFEST_INVALID", "Cannot use the selected manifest because its filename is not panack.json."),
-      "Panack requires the package manifest to be named panack.json in the package's root directory.",
-      "Pass the path to the package's panack.json using --project. If this is the intended manifest, rename the file to panack.json."), "Selected file", resolved))
+    Error(invalid_manifest_filename(resolved))
   } else {
     match std_path.from_text(package_root) {
       Error(error) => Error(package_problem("PKG_FILESYSTEM", "Cannot load the package because its directory path cannot be represented on this system.")),
@@ -514,4 +522,19 @@ pure declaring_manifest(owner: ManifestProject, graph: PackageDependencyGraph): 
     Some(snapshot) => { location = snapshot.source.url + " @ " + snapshot.source.commit + ":" + git_relative(owner.package_root, snapshot) + "/panack.json" }
   }
   location
+}
+
+// Candidate metadata stays out of the user's manifest until its graph is valid.
+pub read_candidate_project(root: Str, data: Bytes, options: AcquisitionOptions,
+    redirects: Map[Str,Str]): Result[ManifestProject, PackageProblem] {
+  identity <- root_files.root_identity(std_path.from_text(root).value_or(std_path.current())) or error { return Error(package_problem("PKG_FILESYSTEM", error.render())) }
+  declaration <- manifest_project_from_read(root, FilesystemRootRead(identity, data), true)
+  mut dependencies: [PackageManifestDependency] = []
+  for item in declaration.dependencies {
+    resolved = path_support.resolve(path_support.join(root, item.path))
+    dependencies = dependencies.append(if item.kind == "path" && redirects.has(resolved) {
+      PackageManifestDependency(item.alias, item.kind, redirects.get(resolved), item.selector, item.subdir)
+    } else { item })
+  }
+  manifest_project_with_dependencies(declaration.project, dependencies, options)
 }

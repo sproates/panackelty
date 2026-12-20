@@ -334,6 +334,18 @@
     {
       "path": "src/packages/project_init.panack",
       "reason": "Project creation is exercised by source, relocated-installation and protected-runtime acceptance outside this bounded source coverage corpus."
+    },
+    {
+      "path": "src/packages/project_commands.panack",
+      "reason": "Dependency addition, automatic preparation and recovery are exercised by focused source and installed CLI checks outside the bounded source-execution corpus."
+    },
+    {
+      "path": "src/packages/project_transaction.panack",
+      "reason": "Dependency addition, automatic preparation and recovery are exercised by focused source and installed CLI checks outside the bounded source-execution corpus."
+    },
+    {
+      "path": "src/packages/project_guard.panack",
+      "reason": "Dependency addition, automatic preparation and recovery are exercised by focused source and installed CLI checks outside the bounded source-execution corpus."
     }
   ],
   "units": [

@@ -1,0 +1,11 @@
+pub import project/src/packages/diagnostic::{PackageProblem}
+import project/src/packages/diagnostic::{package_problem}
+import stdlib/filesystem/legacy as files
+import stdlib/path as path
+
+pub project_ready(root: Str): Result[Unit, PackageProblem] {
+  match files.metadata(path.from_text(root + "/.panack-project-transaction").value_or(path.current())) {
+    Ok(info) => Error(package_problem("PKG_RECOVERY", "An interrupted project change requires panack deps restore --project " + root + "/panack.json before this command can continue.")),
+    Error(error) => if error.code == "not_found" { Ok(()) } else { Error(package_problem("PKG_FILESYSTEM", error.code)) }
+  }
+}

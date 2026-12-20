@@ -22,15 +22,21 @@ The integrated [application publishing batch](../../internals/APPLICATION_PUBLIS
 adds pack, explicit asset selection, directory/Git source snapshots and updates,
 and offline Git reuse by full commit. [PR #925](https://github.com/sproates/panackelty/pull/925) is merged with hosted checks passed.
 
-The current [project creation batch](../../internals/PROJECT_CREATION.md) adds
+The integrated [project creation batch](../../internals/PROJECT_CREATION.md) adds
 init, a self-contained HTTP starter, current-directory run and distribution-owned
-HTTP dispatch. It takes effect on validated integration.
+HTTP dispatch. [PR #926](https://github.com/sproates/panackelty/pull/926) is merged
+with hosted checks passed.
+
+The current [dependency preparation batch](../../internals/PROJECT_PREPARATION.md)
+adds dependency editing, automatic first-run preparation and locked/offline/frozen
+run modes, with preservation of existing pins and interrupted-change recovery.
+It takes effect on validated integration.
 
 The owner-approved model keeps one `panack` command on PATH. Remaining functional
 work includes application repair/rollback,
 uncertain-lease recovery and offline HTTPS root caching. Distribution-owned HTTP
-registration and project creation are addressed by the current batch. General
-dependency editing and automatic project-run preparation remain open. Signing/notarisation, clean-Mac graphical
+registration and project creation are integrated; dependency editing and
+automatic project-run preparation are addressed by the current batch. Signing/notarisation, clean-Mac graphical
 acceptance and published-version interoperability remain separate release gates.
 The wider scope correction remains recorded in PRs #788 and #787.
 
@@ -91,8 +97,9 @@ journey and its implementation dependencies before setting delivery slices.
 Application installation adds one-time compilation and bounded integrity I/O on
 invocation. The compiler and VM are unchanged; startup performance at large
 application sizes has not been accepted. Remaining batches cover repair/rollback, uncertain-lease recovery,
-offline HTTPS root caching, general dependency editing and automatic run
-preparation. See the acceptance record for concrete tests and limits.
+offline HTTPS root caching and release acceptance. The current dependency batch
+addresses general dependency editing and automatic run preparation.
+See the acceptance record for concrete tests and limits.
 
 Website follow-up: after alpha.17 is released, the website maintainer must update
 installation, toolchain/package guidance and the HTTP playbook to use verified
@@ -104,5 +111,7 @@ Document exact install/use/list, local versus official provenance and offline
 requirements from the toolchain guide at the same release gate.
 Include exact update, rollback and its postcommit recovery instructions.
 Include project creation and named HTTP invocation from the [project guide](../../guides/PROJECTS.md).
+Include dependency source options, run modes and interrupted-change recovery from
+that guide when alpha.17 ships.
 Use the [repository application guide](../../guides/APPLICATIONS.md) as the source.
 This batch prepares repository documentation; it changes no live website content.

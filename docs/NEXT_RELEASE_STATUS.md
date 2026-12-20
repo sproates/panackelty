@@ -1,10 +1,17 @@
 # Next release status
 
-**Project creation and bundled HTTP, 19 December 2026:** the current
+**Dependency addition and project preparation, 20 December 2026:** the current
+[batch](internals/PROJECT_PREPARATION.md) adds path/archive/Git/bundled dependency
+addition, pin-preserving run preparation, strict/offline modes and interrupted
+change recovery. Delivery takes effect on validated integration; remaining
+application lifecycle and release acceptance stay open. Website guidance waits
+for alpha.17.
+
+**Project creation and bundled HTTP, 19 December 2026:** the integrated
 [batch](internals/PROJECT_CREATION.md) adds `init` with an optional HTTP starter,
 prepared manifests/locks, current-directory run and named bundled-server dispatch.
-Delivery takes effect on validated integration. General dependency editing and
-automatic run preparation remain open; no website or release is published.
+[PR #926](https://github.com/sproates/panackelty/pull/926) passed hosted checks and
+is merged into `next`; no website or release is published.
 
 **Application publishing and source installation, 19 December 2026:** the current
 [batch](internals/APPLICATION_PUBLISHING.md) adds `pack`, explicit asset selection,

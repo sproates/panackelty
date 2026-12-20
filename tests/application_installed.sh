@@ -38,7 +38,25 @@ case_name=application-relocated-publishing-and-directory-install
 pass
 
 # Repeat the author and bundled-tool journey through the relocated distribution.
+printf 'local coordination only\n' > "$work/relocated runtime/packages/http/.panack-project.lock"
 PANACK_CREATION_COMMAND="$installed" sh tests/project_creation.sh
+PANACK_CREATION_COMMAND="$installed" sh tests/project_dependencies.sh
+
+case_name=bundled-project-metadata-is-not-published-or-hidden
+"$installed" init "$work/bundle-tool" --http > "$work/out" 2> "$work/error"
+test ! -e "$work/bundle-tool/vendor/http/.panack-project.lock" || fail 'init copied bundle coordinator'
+"$installed" init "$work/add-bundle-tool" > "$work/out" 2> "$work/error"
+"$installed" deps add http --project "$work/add-bundle-tool/panack.json" > "$work/out" 2> "$work/error"
+test ! -e "$work/add-bundle-tool/vendor/http/.panack-project.lock" || fail 'deps add copied bundle coordinator'
+mkdir "$work/relocated runtime/packages/http/.panack-project-transaction"
+if "$installed" init "$work/refused-bundle-tool" --http > "$work/out" 2> "$work/error"; then fail 'init hid unfinished bundle edit'; fi
+test ! -e "$work/refused-bundle-tool" || fail 'failed init published a project'
+"$installed" init "$work/refused-add-tool" > "$work/out" 2> "$work/error"
+cp "$work/refused-add-tool/panack.json" "$work/before"
+if "$installed" deps add http --project "$work/refused-add-tool/panack.json" > "$work/out" 2> "$work/error"; then fail 'deps add hid unfinished bundle edit'; fi
+cmp "$work/before" "$work/refused-add-tool/panack.json" || fail 'failed addition changed manifest'
+rmdir "$work/relocated runtime/packages/http/.panack-project-transaction"
+pass
 
 case_name=project-init-missing-bundle-preserves-empty-destination
 mv "$work/relocated runtime/packages/http" "$work/held-http"

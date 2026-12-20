@@ -6,6 +6,7 @@ trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
 mkdir -p "$work/bin" "$work/bootstrap" "$work/src/stdlib" "$work/build/tools"
 cp bin/panack "$work/bin/panack"
+cp build/tools/application-runner "$work/build/tools/application-runner"
 touch "$work/bootstrap/compiler-v10.bc" "$work/build/tools/panack-packages.bc"
 printf 'test\n' > "$work/VERSION"
 cat > "$work/panack-vm" <<'VM'
@@ -30,16 +31,16 @@ for interpreter in sh bash dash; do
   command -v "$interpreter" >/dev/null 2>&1 || continue
   for cache in '' "$work/cache"; do
     export PANACKELTY_COMPILE_CACHE_DIR=$cache
-    "$interpreter" "$work/bin/panack" run --project unused < "$work/input" > "$work/out"
+    "$interpreter" "$work/bin/panack" run --project "$work/panack.json" < "$work/input" > "$work/out"
     cmp "$work/input" "$work/out"
-    cat "$work/input" | "$interpreter" "$work/bin/panack" run --project unused > "$work/out"
+    cat "$work/input" | "$interpreter" "$work/bin/panack" run --project "$work/panack.json" > "$work/out"
     cmp "$work/input" "$work/out"
-    "$interpreter" "$work/bin/panack" run --project unused < /dev/null > "$work/out"
+    "$interpreter" "$work/bin/panack" run --project "$work/panack.json" < /dev/null > "$work/out"
     test ! -s "$work/out"
-    PROJECT_STDIN_CASE=closed "$interpreter" "$work/bin/panack" run --project unused <&-
+    PROJECT_STDIN_CASE=closed "$interpreter" "$work/bin/panack" run --project "$work/panack.json" <&-
     for failure in prepare-failure compiler-failure; do
       result=0
-      PROJECT_STDIN_CASE=$failure "$interpreter" "$work/bin/panack" run --project unused < "$work/input" > "$work/out" || result=$?
+      PROJECT_STDIN_CASE=$failure "$interpreter" "$work/bin/panack" run --project "$work/panack.json" < "$work/input" > "$work/out" || result=$?
       case "$failure" in prepare-failure) expected=17 ;; *) expected=23 ;; esac
       [ "$result" = "$expected" ] || { echo 'project failure status lost' >&2; exit 1; }
     done

@@ -41,6 +41,50 @@ pub bundled_digest(root: Str): Result[Str, PackageProblem] {
   tree_digest(root, entries)
 }
 
+pure revision_name(value: Str): Bool {
+  if !value.starts_with_at("app.", 0) || value.len() <= 4 || value.len() > 80 { return false }
+  for index in 4..value.len() {
+    character = value[index]
+    if !(character >= "a" && character <= "z") && !(character >= "A" && character <= "Z") && !(character >= "0" && character <= "9") { return false }
+  }
+  true
+}
+
+pure revision_digest(value: Str): Bool {
+  if value.len() != 64 { return false }
+  for index in 0..value.len() {
+    character = value[index]
+    if !(character >= "a" && character <= "f") && !(character >= "0" && character <= "9") { return false }
+  }
+  true
+}
+
+// Independent copies retain exact bytes: no hardlinks, publisher reads, compiler
+// invocation or execution of application code. Publication is create-only.
+copy_revision(source: Str, parent: Str, name: Str, expected: Str, previous: Str): Result[Unit, PackageProblem] {
+  if !revision_name(name) || !revision_digest(expected) { return Error(problem("Invalid revision copy identity.")) }
+  if previous != "" {
+    mut separator: Nat = previous.len()
+    for index in 0..previous.len() { if previous[index] == " " { separator = index; break } }
+    if separator == previous.len() || !revision_name(previous.slice(0, separator)) || !revision_digest(previous.slice(separator + 1, previous.len())) {
+      return Error(problem("Invalid previous revision pin."))
+    }
+  }
+  before <- hash_tree(source)
+  if before != expected { return Error(problem("Recovery source differs from the recorded revision; nothing activated.")) }
+  entries <- tree_inventory(source)
+  handle <- staging.begin(location(parent)) or error { return Error(problem(error.code)) }
+  copy_entries(source, handle, entries) or return
+  prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
+  prepared_text <- prepared.to_text() or error { return Error(problem("Invalid recovery staging path.")) }
+  copied <- hash_tree(prepared_text)
+  after <- hash_tree(source)
+  if copied != expected || after != expected { return Error(problem("Recovery source changed while copying; nothing activated.")) }
+  if previous != "" { bounded.atomic_write(location(prepared_text + "/previous"), (previous + "\n").encode_utf8()) or error { return Error(problem(error.code)) } }
+  staging.publish(handle, location(name), false) or error { return Error(problem("Cannot publish the private recovery copy: " + error.code)) }
+  Ok(())
+}
+
 pure problem(message: Str): PackageProblem { package_problem("APP_SOURCE", message) }
 pure location(text: Str): Path { path.from_text(text).value_or(path.current()) }
 pure entry_less(a: ArchiveEntry, b: ArchiveEntry): Bool { a.path < b.path }
@@ -234,6 +278,9 @@ acquire_git(url: Str, selector: Str, subdir: Str, parent: Str): Result[Unit, Pac
 
 pub application_source_operation(arguments: [Str]): Result[Unit, PackageProblem] {
   operation = arguments[0]
+  if operation == "app-source-copy-revision" && arguments.len() == 6 {
+    return copy_revision(arguments[1], arguments[2], arguments[3], arguments[4], arguments[5])
+  }
   if operation == "app-source-git-input" && arguments.len() == 4 {
     if !manifest_https_archive_url(arguments[1]) || !manifest_git_ref(arguments[2]) {
       return Error(problem("Git installation needs a credential-free HTTPS URL and a valid explicit ref."))

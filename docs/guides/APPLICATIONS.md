@@ -102,8 +102,40 @@ from stale offline data. Cleanup can remove that retained source; offline Git
 reuse is not a permanent repository mirror.
 
 `panack info my-tool` includes source kind, source digest and Git provenance. Installation and
-invocation never implicitly update an application. Repair and rollback remain
-later work.
+invocation never implicitly update an application.
+
+## Repair an installation or undo an update
+
+```sh
+panack repair my-tool
+panack rollback my-tool
+```
+
+Repair restores the exact installed source, dependencies, runtime and compiled
+commands from a verified local recovery copy. It does not contact the publisher,
+resolve a newer version or compile again. `--offline` is accepted explicitly;
+repair already works offline without it. An intact installation with an intact
+recovery copy is left unchanged.
+
+Rollback restores the most recent retained previous revision, including all its
+commands and its required runtime. Names added by the update disappear and names
+removed by the update return. A collision with another installed application
+prevents the entire change. Repeating rollback returns to the revision just left.
+Repair preserves that history. Neither command changes the default toolchain.
+
+New installs and updates keep an independent recovery copy of each retained
+revision. This costs one extra full copy, including its private VM and dependency
+cache. Each copy uses the existing 256 MiB and 16,384-entry tree limits. Repair
+can recreate a missing revision, but cannot recover when both the original and
+its recovery copy are missing or changed. Older installations can acquire a
+recovery copy by running repair while their contents are still intact. If exact
+recovery is unavailable, the command fails without changing registration; preserve
+any local edits before reinstalling from trusted publisher files.
+
+Damaged originals and recovery copies are marked as quarantined and left in place.
+Existing invocations keep their original paths; repair cannot undo edits already
+made to files that a running program is reading. Quarantined files are preserved
+and reported by cleanup for inspection. There is no automatic quarantine removal.
 
 ## Remove an application and reclaim space
 
@@ -119,7 +151,8 @@ tools and any background work they started, run:
 panack cleanup
 ```
 
-Cleanup keeps each active revision and one verified previous revision. Once an
+Cleanup keeps each active revision, one verified previous revision and their
+recovery copies. Quarantined revisions remain preserved. Once an
 application is uninstalled, all its recognised revisions become eligible for
 removal. Active or uncertain invocations prevent cleanup. A launcher crash leaves
 an uncertain lease even if its PID no longer exists; automatic recovery of those

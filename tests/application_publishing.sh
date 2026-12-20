@@ -153,3 +153,28 @@ cmp "$work/requests" "$work/requests-before" || fail 'offline Git operation cont
 kill "$pid"; wait "$pid" 2>/dev/null || :; pid=
 "$panack" published-tool > "$work/out"; contains "$work/out" 'git updated asset'
 pass
+
+case_name=application-offline-git-reuse-after-repair-quarantine
+store=$HOME/.local/share/panackelty/applications-v1
+# Every retained Git source is damaged so the search must use verified copies,
+# regardless of random revision-directory ordering. The publisher is stopped.
+for revision in "$store/versions"/app.*; do
+    [ -f "$revision/source-kind" ] && [ "$(cat "$revision/source-kind")" = git ] || continue
+    printf changed > "$revision/source/src/main.panack"
+done
+"$panack" repair published-tool --offline > "$work/out" 2> "$work/error"
+"$panack" update published-tool --ref "$first" --offline > "$work/out" 2> "$work/error"
+"$panack" published-tool > "$work/out"; contains "$work/out" 'changed asset'
+cmp "$work/requests" "$work/requests-before" || fail 'offline recovery contacted publisher'
+pass
+
+case_name=application-offline-git-reuse-from-recovery-only
+"$panack" update published-tool --ref "$second" --offline > "$work/out" 2> "$work/error"
+for revision in "$store/versions"/app.*; do
+    [ -f "$revision/source-commit" ] && [ "$(cat "$revision/source-commit")" = "$first" ] || continue
+    rm -rf "$revision"
+done
+"$panack" update published-tool --ref "$first" --offline > "$work/out" 2> "$work/error"
+"$panack" published-tool > "$work/out"; contains "$work/out" 'changed asset'
+cmp "$work/requests" "$work/requests-before" || fail 'recovery-only cache contacted publisher'
+pass

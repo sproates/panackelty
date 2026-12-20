@@ -295,6 +295,31 @@ cmp "$prefix/generations/$before/runtime" "$prefix/generations/$after/runtime" |
 if "$panack" toolchain uninstall "$required" > "$work/out" 2> "$work/error"; then fail 'previous application runtime reclaimed'; fi
 pass
 
+case_name=application-managed-repair-rollback-and-runtime-retention
+app_store=$HOME/.local/share/panackelty/applications-v1
+before=$(cat "$prefix/active")
+app_revision=$(awk '$1=="required-tool" {print $2}' "$prefix/generations/$before/registry")
+printf changed > "$app_store/versions/$app_revision/metadata"
+cp "$work/requests" "$work/no-network"
+"$panack" repair required-tool --offline > "$work/out" 2> "$work/error"
+after=$(cat "$prefix/active")
+test "$before" != "$after" || fail 'repair did not publish generation'
+cmp "$prefix/generations/$before/runtime" "$prefix/generations/$after/runtime" || fail 'repair changed default runtime'
+"$panack" rollback required-tool > "$work/out" 2> "$work/error"
+"$panack" info required-tool > "$work/out"; contains "$work/out" "$required"
+"$panack" rollback required-tool > "$work/out" 2> "$work/error"
+"$panack" info required-tool > "$work/out"; contains "$work/out" "$required_update"
+active=$(cat "$prefix/active")
+app_revision=$(awk '$1=="required-tool" {print $2}' "$prefix/generations/$active/registry")
+app_previous=$(awk '{print $1}' "$app_store/versions/$app_revision/previous")
+printf changed > "$app_store/versions/$app_previous/metadata"
+if "$panack" toolchain uninstall "$required" > "$work/out" 2> "$work/error"; then fail 'recovery-backed previous runtime reclaimed'; fi
+contains "$work/error" 'current or previous application runtime'
+"$panack" rollback required-tool > "$work/out" 2> "$work/error"
+"$panack" rollback required-tool > "$work/out" 2> "$work/error"
+cmp "$work/requests" "$work/no-network" || fail 'repair or rollback attempted network'
+pass
+
 # All discovery fixtures use the public wire shape and fixed official URLs.
 release() {
     release_version=$1

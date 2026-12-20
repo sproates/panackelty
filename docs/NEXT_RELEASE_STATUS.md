@@ -1,9 +1,16 @@
 # Next release status
 
-**Dependency addition and project preparation, 20 December 2026:** the current
+**Application repair and rollback, 20 December 2026:** the current
+[batch](internals/APPLICATION_RECOVERY.md) adds exact offline repair and complete
+command-set rollback with independent recovery copies, immutable history and
+preserved damaged originals. Delivery takes effect on validated integration.
+Uncertain-lease recovery, offline HTTPS root caching and release acceptance
+remain open. Website guidance waits for alpha.17.
+
+**Dependency addition and project preparation, 20 December 2026:** the integrated
 [batch](internals/PROJECT_PREPARATION.md) adds path/archive/Git/bundled dependency
 addition, pin-preserving run preparation, strict/offline modes and interrupted
-change recovery. Delivery takes effect on validated integration; remaining
+change recovery. PR #927 is merged with hosted checks passed; remaining
 application lifecycle and release acceptance stay open. Website guidance waits
 for alpha.17.
 
@@ -67,8 +74,9 @@ invocation protects running tools with use leases; explicit cleanup preserves
 active/previous revisions and resumes interrupted deletion while refusing altered
 survivors. Focused tests and independent review pass with findings addressed;
 integration is complete through PR #923. See the [lifecycle record](internals/APPLICATION_LIFECYCLE.md).
-Repair/rollback, automatic uncertain-lease recovery, offline HTTPS root caching
-remain open. Shared generations are covered by the foundation above.
+Repair/rollback are addressed by the current batch. Automatic uncertain-lease
+recovery and offline HTTPS root caching remain open. Shared generations are
+covered by the foundation above.
 
 **Application installation and dispatch, 19 December 2026:** local/HTTPS archives
 can declare named tools, restore publisher-locked dependencies and compile once
@@ -77,9 +85,9 @@ directory; list/info/uninstall and atomic multi-command registration are include
 Focused tests and independent review are complete, with findings addressed;
 integration is complete through PR #923. See the [application acceptance record](internals/APPLICATION_INSTALLATION.md).
 Git/working-directory root sources and pack are integrated through PR #925.
-Built-in HTTP dispatch and project creation are addressed by the current batch.
-Remaining lifecycle work, general dependency editing and automatic run preparation
-remain open. RM#163 is still in progress; no release is published.
+Built-in HTTP dispatch and project creation are integrated through PR #926;
+dependency editing and automatic run preparation through PR #927. Remaining
+lifecycle work is recorded above. RM#163 is still in progress; no release is published.
 
 **Installer foundation, 19 December 2026:** automatic Bash/zsh PATH integration,
 verified local-archive installation and the macOS arm64 `.pkg` build/bootstrap

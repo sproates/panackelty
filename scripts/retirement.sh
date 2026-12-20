@@ -19,18 +19,24 @@ runtime_retire() {
     done
     printf '%s\n' "$manager_runtime" "$manager_previous" > "$retire_stage/roots"
     retire_store=$HOME/.local/share/panackelty/applications-v1
+    retire_application_path() {
+        retire_app=$retire_store/versions/$1
+        if "$runtime_vm" run "$runtime_package_tool" app-verify "$retire_app" "$2" >/dev/null 2>&1; then return 0; fi
+        manager_owned_dir "$retire_store/recovery" || return 1
+        retire_app=$retire_store/recovery/$1
+        manager_owned_dir "$retire_app" || return 1
+        "$runtime_vm" run "$runtime_package_tool" app-verify "$retire_app" "$2" >/dev/null
+    }
     : > "$retire_stage/app-versions"
     for retire_revision in $(awk '{print $2}' "$manager_generation/registry" | sort -u); do
         retire_digest=$(awk -v r="$retire_revision" '$2==r {print $3; exit}' "$manager_generation/registry")
-        retire_app=$retire_store/versions/$retire_revision
-        "$runtime_vm" run "$runtime_package_tool" app-verify "$retire_app" "$retire_digest" >/dev/null || return 1
+        retire_application_path "$retire_revision" "$retire_digest" || return 1
         sed -n '3p' "$retire_app/metadata" >> "$retire_stage/app-versions"
         if [ -e "$retire_app/previous" ] || [ -L "$retire_app/previous" ]; then
             manager_file "$retire_app/previous" || return 1
             awk 'NR!=1 || NF!=2 || $1!~/^app\.[A-Za-z0-9]+$/ || length($2)!=64 || $2~/[^0-9a-f]/ {bad=1} END {exit (bad || NR!=1)}' "$retire_app/previous" || return 1
             read -r retire_previous retire_previous_digest < "$retire_app/previous"
-            retire_app=$retire_store/versions/$retire_previous
-            "$runtime_vm" run "$runtime_package_tool" app-verify "$retire_app" "$retire_previous_digest" >/dev/null || return 1
+            retire_application_path "$retire_previous" "$retire_previous_digest" || return 1
             sed -n '3p' "$retire_app/metadata" >> "$retire_stage/app-versions"
         fi
     done

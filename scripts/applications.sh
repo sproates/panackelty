@@ -72,7 +72,7 @@ if [ "$operation" = pack ]; then
     exit 0
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --help ]; then
-    printf '%s\n' 'Usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first; active or uncertain leases prevent cleanup.'
+    printf '%s\n' 'Usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack repair NAME [--offline]' '       panack rollback NAME' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first; active or uncertain leases prevent cleanup.'
     exit 0
 fi
 case "${HOME:-}" in /*) ;; *) fail 'HOME must be absolute for application commands' ;; esac
@@ -154,6 +154,7 @@ fi
 stage=
 registry_stage=
 committed=false
+recovery_created=false
 use_lock=false
 lease=
 candidates=
@@ -162,6 +163,7 @@ cleanup() {
     if [ -n "$stage" ] && ! "$committed"; then
         rm -rf "$stage"
         rm -f "$store/receipts/${stage##*/}"
+        if [ "${recovery_created:-false}" = true ]; then rm -rf "$store/recovery/${stage##*/}"; fi
     fi
     [ -z "$candidates" ] || rm -f "$candidates"
     if [ -n "$lease" ] && ! "$run_started"; then lease_end; fi
@@ -225,7 +227,7 @@ lease_end() { rm "$lease/supervisor"; rmdir "$lease"; lease=; }
 verify_revision() {
     revision_path=$store/versions/$revision
     secure_directory "$revision_path"
-    tool app-verify "$revision_path" "$digest" >/dev/null || fail 'installed application changed; reinstall from its publisher before running it'
+    tool app-verify "$revision_path" "$digest" >/dev/null || fail 'installed application changed; use panack repair NAME or rollback before running it'
     [ -x "$revision_path/runtime/panack-vm" ] || fail 'installed runtime is not executable'
 }
 lookup() {
@@ -235,7 +237,129 @@ lookup() {
     digest=${record#* }
     if [ "${2:-verify}" = verify ]; then verify_revision; fi
 }
+owned_directory() {
+    [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] &&
+        [ -z "$(find "$1" -prune \( -perm -002 -o -perm -020 \) -print)" ]
+}
+recovery_directory() {
+    if ! exists "$store/recovery"; then mkdir "$store/recovery"; fi
+    secure_directory "$store/recovery"
+}
+save_recovery() {
+    recovery_directory
+    recovery_path=$store/recovery/${stage##*/}
+    if exists "$recovery_path"; then
+        secure_directory "$recovery_path"
+        tool app-verify "$recovery_path" "$digest" >/dev/null || fail 'recorded recovery copy changed; nothing activated'
+    else
+        tool app-source-copy-revision "$stage" "$store/recovery" "${stage##*/}" "$digest" ''
+        recovery_created=true
+    fi
+}
+trusted_revision() {
+    trusted_path=$store/versions/$revision
+    trusted_damaged=false
+    if owned_directory "$trusted_path" && tool app-verify "$trusted_path" "$digest" >/dev/null 2>&1 && [ -x "$trusted_path/runtime/panack-vm" ]; then return; fi
+    trusted_damaged=true
+    [ -d "$store/recovery" ] || fail 'no verified recovery copy; exact repair is unavailable for this revision'
+    secure_directory "$store/recovery"
+    trusted_path=$store/recovery/$revision
+    owned_directory "$trusted_path" && tool app-verify "$trusted_path" "$digest" >/dev/null || fail 'no verified recovery copy; preserve the damaged files and reinstall exact publisher bytes'
+}
+quarantine_revision() {
+    if ! exists "$store/quarantine"; then mkdir "$store/quarantine"; fi
+    secure_directory "$store/quarantine"
+    quarantine=$store/quarantine/$revision
+    if exists "$quarantine"; then
+        regular_owned "$quarantine"
+        [ "$(cat "$quarantine")" = "$digest" ] || fail 'quarantine pin differs; nothing activated'
+    else (set -C; printf '%s\n' "$digest" > "$quarantine") || fail 'cannot record logical quarantine'; fi
+}
+check_replacement_names() {
+    while IFS= read -r name; do
+        if awk -v name="$name" -v old="$old_revision" '$1==name && $2!=old {found=1} END {exit !found}' "$registry"; then fail "command already installed: $name"; fi
+    done < "$stage/commands"
+    if "$managed"; then
+        selected_runtime=$manager_root/$manager_runtime
+        "$selected_runtime/libexec/panackelty/panack-vm" run \
+            "$selected_runtime/share/panackelty/panack-packages-v1.bc" app-reserved > "$stage/reserved"
+        while IFS= read -r name; do
+            if grep -Fqx "$name" "$stage/reserved"; then fail "application command conflicts with selected runtime: $name"; fi
+        done < "$stage/commands"
+        rm "$stage/reserved"
+    fi
+}
+activate_replacement() {
+    revision=${stage##*/}
+    if ! exists "$store/receipts"; then mkdir "$store/receipts"; fi
+    secure_directory "$store/receipts"
+    (set -C; printf '%s\n' "$digest" > "$store/receipts/$revision") || fail 'revision receipt already exists'
+    registry_stage=$(mktemp "$store/.registry.XXXXXX")
+    awk -v old="$old_revision" '$2!=old {print}' "$registry" > "$registry_stage"
+    while IFS= read -r name; do printf '%s %s %s\n' "$name" "$revision" "$digest" >> "$registry_stage"; done < "$stage/commands"
+    validate_registry "$registry_stage"
+    committed=true
+    publish_registry
+}
 case "$operation" in
+    repair|rollback)
+        target=; offline=false
+        for argument do
+            case "$argument" in
+                --offline) [ "$operation" = repair ] && ! "$offline" || fail '--offline is accepted once by repair only'; offline=true ;;
+                --*) fail 'usage: panack repair NAME [--offline] | panack rollback NAME' ;;
+                *) [ -z "$target" ] || fail 'one installed command name is required'; target=$argument ;;
+            esac
+        done
+        [ -n "$target" ] || fail 'one installed command name is required'
+        mutate
+        lookup "$target" remove
+        old_revision=$revision; old_digest=$digest
+        trusted_revision
+        current_trusted=$trusted_path
+        old_package=$(sed -n '1p' "$current_trusted/metadata")
+        if "$trusted_damaged"; then quarantine_revision; fi
+        if [ "$operation" = repair ] && ! "$trusted_damaged"; then
+            # Healthy repair is a verified no-op; legacy intact revisions can
+            # acquire their first independent recovery copy without activation.
+            recovery_directory
+            if ! exists "$store/recovery/$revision" ||
+                { owned_directory "$store/recovery/$revision" && tool app-verify "$store/recovery/$revision" "$digest" >/dev/null 2>&1; }; then
+                stage=$trusted_path; committed=true
+                save_recovery
+                printf '%s\n' 'Application is intact; verified recovery copy available.' >&2
+                exit 0
+            fi
+            # Preserve a damaged recovery copy too. A fresh immutable pair can
+            # be reconstructed from the intact original without overwriting it.
+            quarantine_revision
+        fi
+        previous_pin=
+        if [ "$operation" = rollback ]; then
+            exists "$current_trusted/previous" || fail 'no retained previous revision; nothing activated'
+            regular_owned "$current_trusted/previous"
+            previous_pin=$(cat "$current_trusted/previous")
+            printf 'previous %s\n' "$previous_pin" | awk 'NF!=3 || $2!~/^app\.[A-Za-z0-9]+$/ || length($2)>80 || length($3)!=64 || $3~/[^0-9a-f]/ {exit 1}' || fail 'invalid retained previous revision'
+            revision=${previous_pin%% *}; digest=${previous_pin#* }
+            trusted_revision
+            [ "$(sed -n '1p' "$trusted_path/metadata")" = "$old_package" ] || fail 'previous revision belongs to a different package'
+            if "$trusted_damaged"; then quarantine_revision; fi
+            previous_pin="$old_revision $old_digest"
+        fi
+        reservation=$(mktemp "$store/.revision.XXXXXXXX")
+        new_revision=app.${reservation##*.}
+        rm "$reservation"
+        tool app-source-copy-revision "$trusted_path" "$store/versions" "$new_revision" "$digest" "$previous_pin"
+        stage=$store/versions/$new_revision
+        chmod 700 "$stage/runtime/panack-vm"
+        check_replacement_names
+        # Saved artifacts are verified by the pinned VM, never by a newer compiler.
+        while IFS= read -r name; do "$stage/runtime/panack-vm" check "$stage/commands-bytecode/$name.bc" >&2; done < "$stage/commands"
+        digest=$(tool app-hash "$stage")
+        save_recovery
+        activate_replacement
+        printf '%s\n' "Application $operation complete; exact pinned contents activated." >&2
+        ;;
     install|update)
         source= expected= offline=online target= old_revision= old_digest= old_package=
         source_kind=archive source_ref= source_subdir=. source_commit= source_format= source_git_tree=
@@ -304,11 +428,19 @@ case "$operation" in
                 if [ "$offline" = offline ]; then
                     if "$ref_given" || [ "$operation" = install ]; then source_commit=$source_ref; fi
                     printf '%s\n' "$source_commit" | grep -Eq '^([0-9a-f]{40}|[0-9a-f]{64})$' || fail 'offline Git installation requires a cached full commit; branch/tag discovery is online only'
-                    cached=false
-                    for cache_path in "$store/versions/"*; do
+                    cached=false; cache_seen=
+                    if exists "$store/recovery"; then secure_directory "$store/recovery"; fi
+                    if exists "$store/receipts"; then secure_directory "$store/receipts"; fi
+                    for cache_path in "$store/versions/"* "$store/recovery/"*; do
                         [ -d "$cache_path" ] && [ -f "$store/receipts/${cache_path##*/}" ] || continue
-                        revision=${cache_path##*/}; digest=$(cat "$store/receipts/$revision")
-                        verify_revision
+                        revision=${cache_path##*/}
+                        printf '%s\n' "$revision" | grep -Eq '^app\.[A-Za-z0-9]{1,76}$' || fail 'invalid cached revision identity'
+                        case " $cache_seen " in *" $revision "*) continue ;; esac
+                        cache_seen="$cache_seen $revision"
+                        regular_owned "$store/receipts/$revision"
+                        digest=$(cat "$store/receipts/$revision")
+                        trusted_revision
+                        revision_path=$trusted_path
                         [ -f "$revision_path/source-kind" ] && [ "$(cat "$revision_path/source-kind")" = git ] || continue
                         [ "$(cat "$revision_path/source-location")" = "$source" ] && [ "$(cat "$revision_path/source-subdir")" = "$source_subdir" ] && [ "$(cat "$revision_path/source-commit")" = "$source_commit" ] || continue
                         tool app-source-snapshot "$revision_path/source" "$stage" '' > "$stage/archive-digest"
@@ -442,6 +574,7 @@ case "$operation" in
         printf '%s\n' "$source" > "$stage/source-location"
         printf '%s\n' application-lifecycle-v1 > "$stage/lifecycle"
         digest=$(tool app-hash "$stage")
+        save_recovery
         revision=${stage##*/}
         if ! exists "$store/receipts"; then mkdir "$store/receipts"; fi
         secure_directory "$store/receipts"
@@ -531,22 +664,30 @@ case "$operation" in
         registry_stage=$(mktemp "$store/.registry.XXXXXX")
         for revision in $(awk '{print $2}' "$registry" | sort -u); do
             digest=$(awk -v rev="$revision" '$2==rev {print $3; exit}' "$registry")
-            verify_revision
+            trusted_revision
+            revision_path=$trusted_path
             printf '%s\n' "$revision" >> "$registry_stage"
             if exists "$revision_path/previous"; then
                 regular_owned "$revision_path/previous"
                 previous=$(cat "$revision_path/previous")
                 printf 'previous %s\n' "$previous" | awk 'NF!=3 || $2!~/^app\.[A-Za-z0-9]+$/ || length($2)>80 || length($3)!=64 || $3~/[^0-9a-f]/ {exit 1}' || fail 'invalid retained previous revision'
                 revision=${previous%% *}; digest=${previous#* }
-                verify_revision
+                trusted_revision
                 printf '%s\n' "$revision" >> "$registry_stage"
             fi
         done
         candidates=$(mktemp "$store/.cleanup.XXXXXX")
-        for directory in "$store/versions"/*; do
+        if exists "$store/recovery"; then secure_directory "$store/recovery"; fi
+        if exists "$store/quarantine"; then secure_directory "$store/quarantine"; fi
+        for directory in "$store/versions"/* "$store/recovery"/*; do
             exists "$directory" || continue
             revision=${directory##*/}
             if grep -Fqx "$revision" "$registry_stage"; then continue; fi
+            if exists "$store/quarantine/$revision"; then
+                regular_owned "$store/quarantine/$revision"
+                printf 'Retained quarantined revision: %s\n' "$revision" >&2
+                continue
+            fi
             if ! exists "$store/receipts/$revision"; then
                 printf 'Retained unrecognised or unfinished revision: %s\n' "$revision" >&2
                 continue
@@ -555,35 +696,41 @@ case "$operation" in
             regular_owned "$store/receipts/$revision"
             digest=$(cat "$store/receipts/$revision")
             printf 'candidate %s %s\n' "$revision" "$digest" | awk 'NF!=3 || $2!~/^app\.[A-Za-z0-9]+$/ || length($3)!=64 || $3~/[^0-9a-f]/ {exit 1}' || fail 'invalid cleanup receipt'
-            verify_revision
+            secure_directory "$directory"
+            tool app-verify "$directory" "$digest" >/dev/null || fail 'installed application changed; repair it before cleanup'
+            revision_path=$directory
             [ "$(cat "$revision_path/lifecycle")" = application-lifecycle-v1 ] || fail 'unknown application lifecycle'
-            printf '%s\n' "$revision" >> "$candidates"
+            printf '%s\n' "${directory#"$store/"}" >> "$candidates"
         done
         if ! exists "$store/retired"; then mkdir "$store/retired"; fi
         secure_directory "$store/retired"
         if ! exists "$store/retirement-inventories"; then mkdir "$store/retirement-inventories"; fi
         secure_directory "$store/retirement-inventories"
         if exists "$store/receipts"; then secure_directory "$store/receipts"; fi
-        while IFS= read -r revision; do
-            ! exists "$store/retired/$revision" || fail 'duplicate retired revision'
+        while IFS= read -r candidate; do
+            revision=${candidate##*/}
+            retired_name=$revision
+            case "$candidate" in recovery/*) retired_name=recovery.$revision ;; esac
+            ! exists "$store/retired/$retired_name" || fail 'duplicate retired revision'
             # Only a completely verified, unreferenced revision enters retired.
             # Its atomic move records deletion authority before removing bytes.
-            inventory=$store/retirement-inventories/$revision
+            inventory=$store/retirement-inventories/$retired_name
             ! exists "$inventory" || regular_owned "$inventory"
-            tool app-entry-digests "$store/versions/$revision" > "$inventory"
+            tool app-entry-digests "$store/$candidate" > "$inventory"
             # Recheck the original pin after inventory creation before retirement.
             digest=$(cat "$store/receipts/$revision")
-            verify_revision
-            mv "$store/versions/$revision" "$store/retired/$revision"
+            tool app-verify "$store/$candidate" "$digest" >/dev/null || fail 'retirement candidate changed'
+            mv "$store/$candidate" "$store/retired/$retired_name"
         done < "$candidates"
         for directory in "$store/retired"/*; do
             exists "$directory" || continue
-            revision=${directory##*/}
+            retired_name=${directory##*/}
+            revision=${retired_name#recovery.}
             printf '%s\n' "$revision" | grep -Eq '^app\.[A-Za-z0-9]+$' || fail 'unrecognised retired revision'
             secure_directory "$directory"
             regular_owned "$store/receipts/$revision"
             grep -Eq '^[0-9a-f]{64}$' "$store/receipts/$revision" || fail 'invalid retired revision receipt'
-            inventory=$store/retirement-inventories/$revision
+            inventory=$store/retirement-inventories/$retired_name
             regular_owned "$inventory"
             [ "$(wc -c < "$inventory")" -le 1064960 ] || fail 'invalid retirement inventory size'
             awk 'length($0)!=64 || $0~/[^0-9a-f]/ {exit 1}' "$inventory" || fail 'invalid retirement inventory'
@@ -593,7 +740,10 @@ case "$operation" in
             cleanup_difference=$(LC_ALL=C comm -23 "$candidates" "$registry_stage") || fail 'cannot compare retirement inventory'
             [ -z "$cleanup_difference" ] || fail 'retired application has changed or new entries; nothing removed from it'
             rm -rf "$directory"
-            rm "$store/receipts/$revision"
+            if ! exists "$store/versions/$revision" && ! exists "$store/recovery/$revision" &&
+                ! exists "$store/retired/$revision" && ! exists "$store/retired/recovery.$revision"; then
+                rm "$store/receipts/$revision"
+            fi
             rm "$inventory"
             printf 'Removed inactive revision: %s\n' "$revision" >&2
         done

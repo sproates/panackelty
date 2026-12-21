@@ -134,6 +134,13 @@ are now resolved before replacement begins; the race exercises only the intended
 compiler loader. Mixed output, unknown errors and failure to observe a changed
 identity still fail. The harness also requires preparation to precede the race.
 
+Hosted Linux then reached the distribution harness's 480-second combined
+watchdog in both compiler lanes. The independent package lane on the same head
+passed relocated archive smoke in 353 seconds and quick-start in one second.
+The harness runs beside compiler probes, so its finite watchdog now allows
+900 seconds for contention and prints the existing per-phase timings. Assertions
+and reported performance budgets are unchanged; this is not performance acceptance.
+
 ## Governing checklist
 
 The checklist below is copied from the governing release checklist. All boxes

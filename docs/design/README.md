@@ -10,6 +10,12 @@ Completed stdlib and language-extension discussions are in the
 [alpha.16 archive](../history/alpha16/README.md). Completed performance trials are
 in the [performance archive](../history/performance/README.md).
 
+The [ergonomics discussion](LANGUAGE_ERGONOMICS_DISCUSSION.md),
+[implementation design](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md) and
+[example review](LANGUAGE_ERGONOMICS_EXAMPLES.md) preserve the December design
+history. The [ergonomics guide](../guides/LANGUAGE_ERGONOMICS.md) describes the
+implemented alpha.17 syntax.
+
 - [Install Panackelty, install tools, run tools](INSTALL_CREATE_RUN.md): preserved reviewed design; follow its current-guide links for delivered behaviour.
 - [HTML/crawl planning reconciliation](../roadmap/records/alpha17-planning-reconciliation.md): original profile, corpus and representation evidence with current-contract links.
 

@@ -25,8 +25,7 @@ complete the repository ergonomics/concurrency guide gap.
 regenerated locks now select `0.1.0-alpha.17`. The changelog and v10 migration
 guidance are prepared. This is an unpublished candidate; advertised downloads
 and installer defaults still select verified alpha.16. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
-tracks the complete remaining sequence: reconcile main/next divergence, review
-and promote the exact source;
+tracks the complete remaining sequence: review and promote the reconciled source;
 run release checks and publish/verify native archives, signed macOS package and
 browser runtime bundle; promote installer defaults and test public acquisition;
 publish the matching browser playground; assemble and review the full website

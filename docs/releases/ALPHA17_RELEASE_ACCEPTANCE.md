@@ -47,13 +47,16 @@ evidence while preparing the candidate; perform the full release gate once the
 candidate is ready, rather than once per documentation edit. A changed source
 after validation requires an explicit assessment of invalidated evidence.
 
-A merge preview against published `main` at
-`d9ec8ebe` found 26 conflicting files, principally documentation and CI contracts.
-Reconcile that divergence before declaring the final release source selected.
-Preserve the delivered integration behaviour and useful main-only changes; do
-not resolve the whole merge by discarding either side. No merge was performed
-by this preparation check. The final validation plan must cover any executable
-workflow or harness resolutions as well as the release product.
+Reconciliation with published `main` at `d9ec8ebe` resolves 26 conflicting files.
+The executable conflicts retain the current integration versions: bounded
+artifact-download retries, signing-gated release publication, focused CI routing
+and nightly source/failure diagnostics. Main's corresponding earlier fixes are
+already present there. Documentation conflicts retain current scope, v10 cache
+behaviour, acceptance evidence and navigation. Four main-only ergonomics design
+records are retained with explicit historical status; the completed GI#274
+assessment is preserved. The merge introduces no executable changes relative to
+the preparation branch. Focused workflow contracts verify the retained wiring;
+the final release pipeline remains pending.
 
 The release workflow must sign, notarise and verify the macOS package. Repeat the
 applicable graphical Installer, administrator, Gatekeeper, fresh-Terminal,
@@ -86,7 +89,16 @@ separately before changing them.
 - Documentation/local links, whitespace and release-workflow contract checks
   passed. The release-request helper extracts the candidate changelog section;
   this was a local input check, not a workflow dispatch.
-- Relocated macOS archive smoke: pending.
+- After reconciliation, workflow YAML/action-pin contracts, nightly source and
+  failure-reporting contracts, repository layout checks and documentation checks
+  passed. Self-review compared every conflict with its main-branch change;
+  executable files are identical to preparation commit `3a8e787c`.
+- `make package-checksum` passed on macOS arm64. Its relocated archive smoke
+  passed in 194 seconds, including source/saved execution, diagnostics, coverage
+  commands and independent HTTP client checks. The historical 15-second warning
+  was emitted; this is not new validation-speed acceptance or a final signed
+  release package. This preparation archive was assembled before the history-only
+  main reconciliation, which changes no packaged executable or manifest bytes.
 
 No final release artifact, publication or cross-version acceptance is claimed
 by this preparation record.

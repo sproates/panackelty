@@ -127,6 +127,13 @@ expected installed-file list. The list is now C-locale sorted with an identical
 file set, and the fast layout check requires that ordering. This changes test
 data order only; it does not add or remove distribution files.
 
+The local runtime suite also exposed a fixture scope error: the package-root
+replacement race included project preparation, whose transaction inspection can
+correctly refuse the unstable path before source loading. Both project identities
+are now resolved before replacement begins; the race exercises only the intended
+compiler loader. Mixed output, unknown errors and failure to observe a changed
+identity still fail. The harness also requires preparation to precede the race.
+
 ## Governing checklist
 
 The checklist below is copied from the governing release checklist. All boxes

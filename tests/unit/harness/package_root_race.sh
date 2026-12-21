@@ -8,6 +8,8 @@ cat > "$work/checkout/panack-vm" <<'VM'
 set -eu
 if [ "$2" = build/tools/panack-packages.bc ]; then
     [ "$3" = prepare ] || exit 91
+    # Preparation must finish before the root-replacement worker starts.
+    [ ! -e "${5%/active/panack.json}/running" ] || exit 94
     if [ "$RACE_CONTROL" = preparation ]; then
         echo 'unexpected preparation failure' >&2
         exit 1
@@ -44,7 +46,9 @@ for mode in coherent mixed unknown unchanged preparation; do
             mixed) contains "$work/error" 'mixed or unexpected successful package output: MIXED' ;;
             unknown) contains "$work/error" 'unexpected package race failure: unexpected compiler failure' ;;
             unchanged) contains "$work/error" 'race did not exercise a package-root identity change' ;;
-            preparation) contains "$work/error" 'unexpected package race failure: unexpected preparation failure' ;;
+            preparation)
+                contains "$work/error" 'unexpected preparation failure'
+                contains "$work/error" 'package race preparation failed before source loading' ;;
         esac
     fi
     pass

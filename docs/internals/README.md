@@ -13,3 +13,5 @@
 - [Incremental compiler internals](COMPILER_PERSISTENT_REUSE.md): cache formats, invalidation and implementation evidence.
 
 - [Workflow dependencies](WORKFLOW_DEPENDENCIES.md): pinned actions, reviewed updates and non-publishing verification.
+
+- [macOS Installer release delivery](MACOS_RELEASE_DELIVERY.md): signing prerequisites, mandatory package publication and remaining real-system acceptance.

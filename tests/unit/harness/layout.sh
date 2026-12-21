@@ -98,10 +98,10 @@ contains .github/workflows/release.yml 'target: linux-x86_64
             runner: ubuntu-22.04'
 contains .github/workflows/release.yml 'target: macos-arm64
             runner: macos-15'
-contains .github/workflows/release.yml 'needs: [validate, package]'
+contains .github/workflows/release.yml 'needs: [validate, package, macos_installer]'
 contains .github/workflows/release.yml 'uses: actions/download-artifact@'
-contains .github/workflows/release.yml 'sha256sum -c "${archive}.sha256"'
-contains .github/workflows/release.yml 'grep -Fx "source_commit=$GITHUB_SHA"'
+contains .github/workflows/release.yml 'sh scripts/release_assets.sh release-assets'
+contains scripts/release_assets.sh 'expect_field "$1.provenance" source_commit "$source_commit"'
 contains .github/workflows/release.yml 'gh release create "$expected_tag"'
 contains .github/workflows/release.yml 'GH_TOKEN: ${{ github.token }}'
 contains .github/workflows/release.yml --verify-tag
@@ -192,7 +192,7 @@ done
 for text in build/coverage/summary.txt build/coverage/html/ 'VALIDATION_TIMINGS_FILE: ${{ github.workspace }}/validation-timings.tsv' \
     'suite: [compiler, runtime, bootstrap, sanitize-vm, sanitize-oracle, sanitize-runner, coverage]' \
     "if: startsWith(matrix.suite, 'sanitize-')" "if: matrix.suite == 'coverage'"; do contains "$work/test-job" "$text"; done
-test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 3 || fail 'release checkout credential policy'
+test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 4 || fail 'release checkout credential policy'
 test "$(grep -c 'contents: write' .github/workflows/release.yml)" = 1 || fail 'release permission policy'
 pass
 case_name=required-bug-report-fields

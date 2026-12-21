@@ -38,6 +38,8 @@ jobs:
         run: sh tests/workflow_yaml.sh
       - name: Run workflow and repository layout contracts
         run: sh tests/unit/harness/layout.sh
+      - name: Test release asset and signing-adapter contracts
+        run: sh tests/release_delivery.sh
       - name: Run CI routing contracts
         run: node --test tests/source_coverage/route.test.cjs
       - name: Test isolated dependency installer contracts

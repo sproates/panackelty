@@ -61,3 +61,31 @@ acceptance = report.fetch('steps').find { |step| step.fetch('run', '').include?(
 abort 'missing source acceptance' unless acceptance && acceptance['if'] == 'always()' && !acceptance['continue-on-error']
 abort 'selected branch resolved more than once' unless File.read(ARGV[0]).scan("ref: ${{ inputs.branch || 'next' }}").length == 1
 RUBY
+
+ruby - ".github/workflows/release.yml" <<'RUBY'
+require 'yaml'
+jobs=YAML.load_file(ARGV[0]).fetch('jobs')
+abort 'expensive validation bypasses signing preflight' unless jobs.fetch('validate').fetch('needs') == 'prerequisites'
+preflight=jobs.fetch('prerequisites')
+abort 'preflight lacks signing environment' unless preflight.fetch('environment') == 'macos-release'
+abort 'preflight permits a non-release source' unless preflight.fetch('if') == "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))"
+installer=jobs.fetch('macos_installer')
+abort 'installer bypasses validated runtime' unless installer.fetch('needs') == 'package'
+abort 'installer has wrong runner/environment' unless installer.fetch('runs-on') == 'macos-15' && installer.fetch('environment') == 'macos-release'
+steps=installer.fetch('steps')
+source=steps.find{|step| step.fetch('uses','').start_with?('actions/checkout@')}
+abort 'installer source not pinned' unless source.fetch('with').fetch('ref') == '${{ github.sha }}' && source.fetch('with').fetch('persist-credentials') == false
+verify=steps.index{|step| step.fetch('run','').include?('scripts/release_assets.sh')}
+sign=steps.index{|step| step.fetch('run','').include?('bash scripts/release_macos_package.sh')}
+provenance=steps.index{|step| step['name'] == 'Record signed package checksum and provenance'}
+upload=steps.index{|step| step.fetch('uses','').start_with?('actions/upload-artifact@')}
+abort 'installer step order changed' unless verify < sign && sign < provenance && provenance < upload
+[verify,sign,provenance,upload].each do |index|
+  abort 'installer evidence can survive failure' if steps[index]['if'] || steps[index]['continue-on-error']
+end
+abort 'signing secrets mismatch' unless steps[sign].fetch('env') == preflight.fetch('steps').first.fetch('env')
+abort 'missing unconditional credential cleanup' unless steps.any?{|step| step['name']=='Remove temporary signing material' && step['if']=='always()'}
+abort 'publication bypasses installer' unless jobs.fetch('publish').fetch('needs').sort == %w[macos_installer package validate]
+abort 'unsigned package in release job' if File.read(ARGV[0]).include?('--unsigned-test-package')
+puts 'Release signing, provenance and publication dependency contracts passed.'
+RUBY

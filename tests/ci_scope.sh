@@ -54,7 +54,7 @@ commit; route workflow
 printf 'int changed;\n' >> src/main.c
 commit; route full
 # Dependency setup helpers stay on the focused CI route.
-for path in scripts/ci_apt.sh tests/ci_apt.sh; do
+for path in scripts/ci_apt.sh tests/ci_apt.sh scripts/release_assets.sh scripts/release_macos_package.sh tests/release_delivery.sh tests/unit/harness/release.sh; do
   fixture
   mkdir -p "$(dirname "$path")"
   printf '#!/bin/sh\nexit 0\n' > "$path"

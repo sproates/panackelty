@@ -70,7 +70,7 @@ class ActionPinsTest
     assert_includes recovery, "pages.cname !== 'panackelty.com'"
     assert_match(/actions\/deploy-pages@[0-9a-f]{40}/, recovery)
     release = File.read('.github/workflows/release.yml')
-    assert_includes release, 'needs: [validate, package]'
+    assert_includes release, 'needs: [validate, package, macos_installer]'
     assert_includes release, 'sh scripts/release_request.sh'
   end
   def test_artifact_reads_have_one_retry_and_fail_on_exhaustion

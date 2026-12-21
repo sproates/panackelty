@@ -778,6 +778,9 @@ ci-runtime: package-tool
 
 ci-runtime-phases: unit-runtime functional
 
+.PHONY: ci-runtime-groups
+ci-runtime-groups: functional-groups
+
 # One bounded Linux gate for next PRs; the full compiler/runtime suites and
 # cross-platform matrix run in nightly validation.
 ci-next-smoke: native-registry-check native-contract-proof native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture $(BUILD_DIR)/vm/test_typed_execution $(BUILD_DIR)/experiments/process-launch

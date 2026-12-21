@@ -31,7 +31,7 @@ run() {
     result=0
     (cd "$work/tree"; PATH="$work/bin:$PATH" sh tests/without_interpreter.sh "$@") > "$work/output" 2>&1 || result=$?
 }
-for suite in compiler runtime bootstrap conformance-source conformance-bytecode; do
+for suite in compiler runtime runtime-groups bootstrap conformance-source conformance-bytecode; do
     run "$suite"
     [ "$result" = 0 ] || fail "dispatch failed: $suite"
     printf 'clean\nci-%s\n' "$suite" > "$work/expected"

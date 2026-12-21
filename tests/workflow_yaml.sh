@@ -106,7 +106,7 @@ abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ i
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
 end
 steps = job.fetch('steps')
-measure = steps.find { |step| step.fetch('run', '').include?('runtime-groups make functional-groups') }
+measure = steps.find { |step| step.fetch('run', '') == 'make check-no-interpreter CI_SUITE=runtime-groups' }
 abort 'runtime measurement omits or masks assertions' unless measure && !measure['continue-on-error'] && !measure['if']
 archive = steps.find { |step| step['uses'].to_s.start_with?('actions/upload-artifact@') }
 abort 'runtime timing evidence missing on failure' unless archive && archive['if'] == 'always()'

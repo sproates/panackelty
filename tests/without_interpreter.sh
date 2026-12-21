@@ -5,7 +5,7 @@ set -eu
 [ "$#" -le 1 ] || { echo 'expected at most one isolated validation suite' >&2; exit 2; }
 suite=${1:-all}
 case "$suite" in
-    all|compiler|runtime|bootstrap|conformance-source|conformance-bytecode|next-smoke) ;;
+    all|compiler|runtime|runtime-groups|bootstrap|conformance-source|conformance-bytecode|next-smoke) ;;
     *) echo 'unknown isolated validation suite' >&2; exit 2 ;;
 esac
 root=$(pwd -P)
@@ -49,7 +49,7 @@ done
 PATH=$work/bin
 export PATH
 case "$suite" in
-    all|runtime)
+    all|runtime|runtime-groups)
         for utility in curl ps pgrep; do
             command -v "$utility" >/dev/null || { printf 'isolated runtime requires %s on PATH\n' "$utility" >&2; exit 1; }
         done ;;

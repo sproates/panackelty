@@ -3,7 +3,7 @@
 HTML document, end-tag recovery and worker/crawler validation now use the
 [bounded group runner](README.md#html-and-crawler-validation-scheduling).
 The same source/saved assertions, corpora, error paths and oracle mutations are
-retained. Scheduling contracts check all 19 groups exactly once, serial and
+retained. Scheduling contracts check all 34 units exactly once, serial and
 parallel operation, failure propagation and cache/fixture isolation. Real-compiler
 contracts prove that alternating entry points can reuse compilation while changed
 dependencies and invalid programs remain observable. These are harness changes,

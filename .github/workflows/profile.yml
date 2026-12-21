@@ -295,14 +295,13 @@ jobs:
         if: runner.os == 'Linux'
         timeout-minutes: 5
         run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
-      - name: Prepare native fixtures
+      - name: Prepare timing directory
         run: |
           mkdir -p runtime-validation/calls
-          make native-module-build package-tool build/vm/http_client build/vm/test_html_handles
       - name: Check scheduling contracts
         run: sh tests/validation_groups_test.sh
       - name: Measure complete affected groups
-        run: sh tests/profile_command.sh runtime-groups make functional-groups
+        run: make check-no-interpreter CI_SUITE=runtime-groups
       - name: Record environment
         if: always()
         run: |

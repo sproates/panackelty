@@ -279,10 +279,12 @@ end-tag recovery and worker/crawler groups. Full `make functional` includes this
 target once. The original `sh tests/html_document.sh`, `sh tests/html_end_tags.sh`
 and `sh tests/worker_dispatch.sh` commands still run their complete groups.
 
-These groups schedule 19 independent suites through one bounded Make pool.
+These groups schedule 34 independent suites/cases through one bounded Make pool.
 `RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
 comparison. The focused `tests/html_check.mk` keeps its existing outer worker
 pool and runs each nested group with one worker to avoid multiplying concurrency.
+Recovery cases retain their original assertion blocks, selected individually so
+the pool can schedule their compilation and execution independently.
 Every scheduled suite runs even if another fails; any failure fails the group.
 Each suite retains its own fixture workspace, HTTP peers and output assertions.
 
@@ -300,7 +302,8 @@ suite wall times; the latter records command kind, elapsed whole seconds, exit
 status and source/artifact path in one file per invocation. Source/run timings
 include compilation and execution; explicit compile and saved-bytecode calls
 help distinguish those costs. Long-lived peers terminated during cleanup do not
-produce completed-call records. Nested suite durations overlap their parents
+produce completed-call records. The lifetime suite is timed only as a whole,
+preserving the VM process tree used by its memory assertions. Nested suite durations overlap their parents
 and must not be summed twice. Non-zero invocation statuses can be expected
 negative cases; the enclosing suite determines whether their assertions passed.
 
@@ -312,8 +315,9 @@ groups after changing their harness.
 
 The manual **Validation profile** workflow accepts `runtime_groups_trial=true`
 to run only these groups on Linux and macOS. `runtime_workers` and `runtime_reuse`
-control the comparison. Preparation is separate from the measured target, and
-suite/command timings and runner identity are archived even on failure. Ordinary
+control the comparison. It uses the release jobs' restricted native-tool PATH;
+suite timings distinguish the assertion workload from clean native preparation.
+Command timings and runner identity are archived even on failure. Ordinary
 pushes and pull requests do not start this measurement workflow.
 
 The complete workflow builds the stage-2 self-hosted compiler once, before the

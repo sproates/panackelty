@@ -19,7 +19,6 @@ crawl_lifetime
 crawl_worker_http
 html_doctypes
 html_document_cases
-html_end_tags_cases
 html_foreign
 html_fragments
 html_framesets
@@ -30,6 +29,22 @@ html_instructions
 html_noscript
 html_queries
 html_templates
+recovery-html_adoption
+recovery-html_body
+recovery-html_end_tags
+recovery-html_formatting
+recovery-html_formatting_profile
+recovery-html_forms
+recovery-html_foster
+recovery-html_foster_profile
+recovery-html_generic
+recovery-html_head_recovery
+recovery-html_markers
+recovery-html_select
+recovery-html_select_profile
+recovery-html_table_profile
+recovery-html_tables
+recovery-html_wrappers
 worker_dispatch_cases
 LIST
 export VALIDATION_TEST_CONTROL="$work/control"
@@ -38,6 +53,7 @@ while IFS= read -r suite; do
 #!/bin/sh
 set -eu
 suite=${0##*/}; suite=${suite%.sh}
+if [ "$suite" = html_end_tags_cases ]; then suite=recovery-$1; fi
 control=$VALIDATION_TEST_CONTROL
 while ! mkdir "$control/lock" 2>/dev/null; do sleep 0.01; done
 active=$(cat "$control/active")
@@ -56,8 +72,9 @@ echo "output:$suite"
 if [ "$suite" = "${VALIDATION_TEST_FAIL:-}" ]; then echo "failure:$suite" >&2; exit 7; fi
 SH
 done < "$work/expected"
+cp "$work/tree with spaces/tests/recovery-html_end_tags.sh" "$work/tree with spaces/tests/html_end_tags_cases.sh"
 for jobs in 1 2; do
-    for fault in none html_document_cases crawl_acceptance html_end_tags_cases; do
+    for fault in none html_document_cases crawl_acceptance recovery-html_end_tags; do
         printf '0\n' > "$work/control/active"
         : > "$work/control/calls"; : > "$work/control/concurrency"; : > "$work/control/roots"
         status=0
@@ -80,6 +97,13 @@ for jobs in 0 5 invalid; do
         echo "accepted invalid worker count: $jobs" >&2; exit 1
     fi
 done
+grep '^recovery-' "$work/expected" > "$work/expected-recovery"
+sed -n 's/^all|\(html_[a-z_]*\))$/recovery-\1/p' "$root/tests/html_end_tags_cases.sh" | sort > "$work/actual-recovery"
+cmp "$work/expected-recovery" "$work/actual-recovery"
+status=0
+sh "$root/tests/html_end_tags_cases.sh" unknown > "$work/output" 2> "$work/error" || status=$?
+test "$status" = 2
+grep -qx 'unknown recovery case' "$work/error"
 
 # Both full validation and the focused parent commands must use the same list.
 # The other functional groups remain in their original serial recipe.

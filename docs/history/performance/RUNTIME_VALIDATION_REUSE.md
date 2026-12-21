@@ -46,9 +46,10 @@ identity and verifies reused bytecode. It caches no program results and introduc
 no persisted or downloaded CI cache. Concurrent writes use the existing atomic
 compiler cache protocol; invalid or mismatched data falls back to compilation.
 
-A Make pool schedules the same 19 independent suites, with two workers by default
+A Make pool schedules the same assertions in 34 independent units, with two workers by default
 and an explicit limit of one to four. It waits for all scheduled groups and fails
-if any fails. Existing source/saved execution, pinned corpora, oracle mutations,
+if any fails. The recovery script's 16 independent assertion blocks are selected
+separately rather than leaving one long serial task. Existing source/saved execution, pinned corpora, oracle mutations,
 negative cases and native ownership checks remain. Other functional groups retain
 their serial recipe. Existing focused parent commands remain available.
 

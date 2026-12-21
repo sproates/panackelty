@@ -48,6 +48,8 @@ RM#191 / GI#789: [robots rules and per-origin pacing](docs/roadmap/records/crawl
 
 # Roadmap
 
+RM#163: the [managed-startup assessment](docs/internals/MANAGED_LAUNCH_PERFORMANCE.md#alpha17-assessment-21-december-2026) recommends retaining permission batching and accepting its current latency as an alpha.17 limitation. Owner acceptance remains pending; no further performance implementation or release is authorised by this recommendation.
+
 RM#191 / GI#789: [concurrent crawling in bounded groups](docs/roadmap/records/crawl-concurrent-groups.md) adds 1–16 overlapping page invocations, one serial sink and one finalisation callback. The linked-site example defaults to four pages. Reports preserve context order and prior outcomes on failure; rolling replacement and whole-run policy remain ahead. Delivery takes effect on validated integration into `next`.
 
 RM#191 / GI#789: [bounded linked-page traversal](docs/roadmap/records/crawl-frontier-links.md) adds HTTP URL resolution, same-origin FIFO admission, persistent duplicate detection and a working sequential source crawl example. Capacity stops retain visible pending work. Concurrent scheduling and whole-run policy/reporting remain ahead. Delivery takes effect on validated integration into `next`.

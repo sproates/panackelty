@@ -122,6 +122,11 @@ stdin and complete author/recipient journey checks pass locally. This packaging
 correction changes the candidate after the initial archive rehearsal; final
 hosted checks must cover the corrected head before promotion.
 
+The resumed archive check passed and then exposed unsorted entries in the
+expected installed-file list. The list is now C-locale sorted with an identical
+file set, and the fast layout check requires that ordering. This changes test
+data order only; it does not add or remove distribution files.
+
 ## Governing checklist
 
 The checklist below is copied from the governing release checklist. All boxes

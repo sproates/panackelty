@@ -1,6 +1,7 @@
 # Request count and uptime: named contextual handler
 
-Requires the alpha.16 development toolchain; released alpha.15 does not support State.
+Requires the development toolchain from `next` after the language ergonomics
+changes (PRs #780–#783). Released alpha.16 does not support this example syntax.
 From the repository root:
 
 ```sh
@@ -11,7 +12,7 @@ Then request `http://127.0.0.1:8082/status`, for example with
 `curl -i http://127.0.0.1:8082/status`. The optional port defaults to 8082;
 the server binds to loopback. Ctrl-C stops it.
 
-Each response reports the committed request count and monotonic uptime in seconds.
+Each response reports the committed request count and monotonic uptime in seconds, formatted to three decimal places with HalfEven rounding.
 The exact duration can be fractional; it is not the calendar time. The count is
 shared across handler calls and resets when the server restarts. Only this route
 is counted. Requests rejected before reaching the handler are not counted.

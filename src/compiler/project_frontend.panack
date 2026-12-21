@@ -1,11 +1,38 @@
 pub import project/src/compiler/loader::{LoadedProject}
-import project/src/compiler/loader::{ProjectPreparationContext, loaded_package_binding_graph}
+pub import project/src/compiler/loader::{ProjectPreparationContext}
+import project/src/compiler/loader::{loaded_package_binding_graph}
 pub import project/src/project_model/package_project::{ManifestDependencyProject}
 pub import stdlib/package_filesystem::{FilesystemRootIdentity}
-import project/src/compiler/module_emission::{ModuleBindingGraph, ModuleEmissionResult, module_emission_program}
+import project/src/compiler/module_emission::{ModuleBindingGraph, ModuleEmissionResult, module_emission_program, opaque_emission_diagnostics}
 pub import project/src/compiler/module_bindings::{ModuleIdentity}
 pub import project/src/compiler/parser::{Program}
-pub import project/src/compiler/types::{Diagnostic}
+pub import project/src/compiler/types::{Diagnostic, SourcePos}
+
+// Tooling validates the checked graph without requiring an executable legacy
+// Program. The context stamp prevents reuse under different package identities.
+pub pure check_project_preparation(
+  project: LoadedProject, requested: ProjectPreparationContext
+): Result[Unit, [Diagnostic]] {
+  mut diagnostics: [Diagnostic] = []
+  for diagnostic in project.diagnostics {
+    if !namespace_gate_diagnostic(diagnostic) { diagnostics = diagnostics.append(diagnostic) }
+  }
+  if diagnostics.len() > 0 { return Error(diagnostics) }
+  if !project.identity_ready && opaque_emission_diagnostics(project.modules).len() == 0 {
+    // Preserve detailed deferred-body diagnostics for transparent projects.
+    // Opaque graphs must never enter legacy executable preparation.
+    match prepare_project_program_with_dependencies(project, requested.project_root,
+        requested.stdlib_root, requested.entry, requested.package_confined,
+        requested.package_root_identity, requested.dependencies) {
+      Error(errors) => { return Error(errors) },
+      Ok(program) => {}
+    }
+  }
+  if !project.identity_ready || !project.effects_checked || project.preparation != Some(requested) {
+    return Error([Diagnostic("project semantic preparation is incomplete or has a different context", SourcePos("", 0, 1, 1))])
+  }
+  Ok(())
+}
 
 pub pure namespace_gate_diagnostic(diagnostic: Diagnostic): Bool {
   diagnostic.message == "namespace syntax is parsed but execution is not yet supported (language namespace migration pending)"
@@ -35,7 +62,7 @@ pub pure prepare_project_program_with_dependencies(
   package_root_identity: FilesystemRootIdentity,
   dependencies: [ManifestDependencyProject]
 ): Result[Program, [Diagnostic]] {
-  mut diagnostics: [Diagnostic] = []
+  mut diagnostics: [Diagnostic] = opaque_emission_diagnostics(project.modules)
   for diagnostic in project.diagnostics {
     if !namespace_gate_diagnostic(diagnostic) {
       diagnostics = diagnostics.append(diagnostic)

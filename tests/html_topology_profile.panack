@@ -1,0 +1,118 @@
+import project/packages/html/src/topology_slots as slots
+import stdlib/time as time
+import stdlib/host as host
+
+pure payload(index: Nat): slots.Links {
+  slots.Links(Some(index), Some(index + 1), Some(index + 2), Some(index + 3), Some(index + 4))
+}
+
+tree_sample(count: Nat, sample: Nat, wrong: Bool): Result[Unit, Str] {
+  mut table = slots.empty()
+  mut work: Nat = 0
+  start <- time.now() or problem { return Error("Clock unavailable") }
+  for index in 0..count {
+    changed <- slots.append(table, payload(index), work, 1000000000, count) or problem { return Error("Tree append failed") }
+    table = changed.table; work = changed.work
+  }
+  appended <- time.now() or problem { return Error("Clock unavailable") }
+  append_work = work
+  frozen = table
+  mut sum: Nat = 0
+  work = 0
+  read_start <- time.now() or problem { return Error("Clock unavailable") }
+  for index in 0..count {
+    item <- slots.read(table, index, work, 1000000000) or problem { return Error("Tree lookup failed") }
+    sum += item.links.parent ?? 0; work = item.work
+  }
+  read_end <- time.now() or problem { return Error("Clock unavailable") }
+  lookup_work = work
+  work = 0
+  mut remaining = count
+  update_start <- time.now() or problem { return Error("Clock unavailable") }
+  while remaining > 0 {
+    remaining -= 1
+    changed <- slots.write(table, remaining, payload(remaining + count), work, 1000000000) or problem { return Error("Tree update failed") }
+    table = changed.table; work = changed.work
+  }
+  update_end <- time.now() or problem { return Error("Clock unavailable") }
+  mut expected: Nat = 0
+  for index in 0..count {
+    expected += index
+    old <- slots.read(frozen, index, 0, 1000000) or problem { return Error("Snapshot lookup failed") }
+    current <- slots.read(table, index, 0, 1000000) or problem { return Error("Final lookup failed") }
+    if old.links != payload(index) || current.links != payload(index + count) { return Error("Tree payload mismatch") }
+  }
+  if sum != expected + if wrong { 1 } else { 0 } { return Error("Tree checksum mismatch") }
+  a = appended.difference(start).as_nanoseconds()
+  r = read_end.difference(read_start).as_nanoseconds()
+  u = update_end.difference(update_start).as_nanoseconds()
+  print("tree,${count},${sample},${a},${r},${u},${append_work},${lookup_work},${work}")
+  Ok(())
+}
+
+map_sample(count: Nat, sample: Nat, wrong: Bool): Result[Unit, Str] {
+  mut table: Map[Nat, slots.Links] = map()
+  mut work: Nat = 0
+  start <- time.now() or problem { return Error("Clock unavailable") }
+  for index in 0..count {
+    work += 10 * (table.len() + 1)
+    table = table.put(index, payload(index))
+  }
+  appended <- time.now() or problem { return Error("Clock unavailable") }
+  append_work = work
+  frozen = table
+  mut sum: Nat = 0
+  work = 0
+  read_start <- time.now() or problem { return Error("Clock unavailable") }
+  for index in 0..count {
+    work += table.len() + 1
+    sum += table.get(index).parent ?? 0
+  }
+  read_end <- time.now() or problem { return Error("Clock unavailable") }
+  lookup_work = work
+  work = 0
+  mut remaining = count
+  update_start <- time.now() or problem { return Error("Clock unavailable") }
+  while remaining > 0 {
+    remaining -= 1
+    work += 10 * (table.len() + 1)
+    if !table.has(remaining) { return Error("Map update index missing") }
+    table = table.put(remaining, payload(remaining + count))
+  }
+  update_end <- time.now() or problem { return Error("Clock unavailable") }
+  mut expected: Nat = 0
+  for index in 0..count {
+    expected += index
+    if frozen.get(index) != payload(index) || table.get(index) != payload(index + count) { return Error("Map payload mismatch") }
+  }
+  if sum != expected + if wrong { 1 } else { 0 } { return Error("Map checksum mismatch") }
+  a = appended.difference(start).as_nanoseconds()
+  r = read_end.difference(read_start).as_nanoseconds()
+  u = update_end.difference(update_start).as_nanoseconds()
+  print("map,${count},${sample},${a},${r},${u},${append_work},${lookup_work},${work}")
+  Ok(())
+}
+
+run(): Result[Unit, Str] {
+  args = host.arguments()
+  if (args.len() != 2 && args.len() != 3) || (args[0] != "tree" && args[0] != "map") { return Error("Usage: html_topology_profile tree|map COUNT [--wrong]") }
+  wrong = args.len() == 3
+  if wrong && args[2] != "--wrong" { return Error("Unknown profile option") }
+  print("backend,count,sample,append_ns,lookup_ns,update_ns,append_work,lookup_work,update_work")
+  mut found = false
+  for count in [32, 128, 512, 2048, 8192] {
+    if args[1] != "${count}" { continue }
+    found = true
+    for sample in 0..3 {
+      if args[0] == "tree" { tree_sample(count, sample, wrong) or problem { return Error(problem) } }
+      else { map_sample(count, sample, wrong) or problem { return Error(problem) } }
+    }
+  }
+  if !found { return Error("Unsupported profile count") }
+  Ok(())
+}
+
+main(): Unit {
+  run() or problem { host.stderr(problem); host.exit(1) }
+  ()
+}

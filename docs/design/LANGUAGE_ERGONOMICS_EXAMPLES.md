@@ -1,5 +1,11 @@
 # Language ergonomics: complete example review
 
+Historical design sketches, preserved during alpha.17 preparation. Later
+implementation and release allocation supersede pending-work statements below.
+Use the tested [ergonomics guide](../guides/LANGUAGE_ERGONOMICS.md) for current
+examples and the [readiness record](../releases/ALPHA17_RELEASE_READINESS.md)
+for release status.
+
 Design review, 2 December 2026; implementation links added 3 December 2026.
 The code blocks preserve design sketches, not executable fixtures. The [discussion record](LANGUAGE_ERGONOMICS_DISCUSSION.md)
 owns the decisions. The [implementation design](LANGUAGE_ERGONOMICS_IMPLEMENTATION_SPEC.md)

@@ -38,14 +38,14 @@ function trap(artifact) {
   return {function:fields[1],pc:Number(fields[2])};
 }
 function expectLocation(built,point,file,start,end,line,column,expression) {
-  const text=`source-map: expression\nfunction: ${point.function}\ninstruction: ${point.pc}\nfile: project/${file}\nrange: ${start}..${end}\nstart: ${line}:${column}\nend: ${line}:${column+end-start}\nexpression: ${expression}\n`;
+  const text=`source-map: lowered\nfunction: ${point.function}\ninstruction: ${point.pc}\nfile: project/${file}\nrange: ${start}..${end}\nstart: ${line}:${column}\nend: ${line}:${column+end-start}\nexpression: ${expression}\nreason: typed lowering\n`;
   const actual=locate(built,point);
   check(actual===text,`exact ${file} ${point.pc}: ${actual}`);
 }
 // Positions in a known-good file, for controlled forged/duplicate/truncated
 // mutations. Production never parses attacker-controlled fields this way.
 function layout(data) {
-  let offset=Buffer.byteLength('PANACKMAP1\nlocal-replay-v9\n');
+  let offset=Buffer.byteLength('PANACKMAP1\nlocal-replay-v10\n');
   const u32=()=>{const value=data.readUInt32BE(offset);offset+=4;return value;};
   const blob=()=>{const lengthOffset=offset,length=u32(),start=offset;offset+=length;return {lengthOffset,start,end:offset,text:data.subarray(start,offset).toString()};};
   const entry=blob(),artifact=blob(),sourceCount=offset,sources=[];
@@ -53,7 +53,7 @@ function layout(data) {
   const functionCount=offset,functions=[];
   for(let n=u32();n>0;n--) {
     const name=blob(),count=offset,entries=[];
-    for(let m=u32();m>0;m--){entries.push(offset);offset+=33;}
+    for(let m=u32();m>0;m--){entries.push(offset);offset+=33;blob();}
     functions.push({name,count,entries});
   }
   assert.equal(offset,data.length);
@@ -70,12 +70,12 @@ try {
   let baseline;
   for(const [name,fn,file,start,end,line,pc=2,expression='items[index]'] of cases) {
     const built=compile(name),plain=compile(name,'plain');
-    check(built.bytes.equals(plain.bytes),'mapping leaves v9 bytes unchanged');
+    check(built.bytes.equals(plain.bytes),'mapping leaves v10 bytes unchanged');
     const error=command('./bin/panack',['run',built.file],1).stderr;
     check(error.includes('VM trap: index is out of bounds'),'public source execution trap retained');
     check(command('./bin/panack',['run',built.artifact],1).stderr===error,'source and artifact failure agree');
     const point=trap(built.artifact);
-    const runtimeFunction=`$module1_${fn}`;
+    const runtimeFunction=name==='imported' ? `$module1_${fn}` : fn;
     check(point.function===runtimeFunction && point.pc===pc,
       `actual function and instruction: ${point.function}/${point.pc}`);
     const mappedPoint={...point,function:fn};
@@ -95,7 +95,7 @@ try {
     check(result.stdout === '' && result.stderr.startsWith('error: cannot validate ' + reason),
       'invalid lookup must fail without a location: ' + result.stderr);
   }
-  const shape=layout(b.map), pick=shape.functions.find(f=>f.name.text==='$module1_pick'), entry=pick.entries[2];
+  const shape=layout(b.map), pick=shape.functions.find(f=>f.name.text==='pick'), entry=pick.entries[2];
   const damaged=path.join(work,'damaged.pmap');
   const reject=raw=>{fs.writeFileSync(damaged,raw);invalid({...b,sidecar:damaged}, "the source map at ");};
   for(const raw of [Buffer.alloc(0),Buffer.from('{'),Buffer.from('null'),Buffer.from('[]'),Buffer.from([255]),
@@ -109,7 +109,7 @@ try {
       [entry+12,1],[entry+16,1],[entry+24,1],[entry+28,1]]) {
     const changed=Buffer.from(b.map);changed.writeUInt32BE(b.map.readUInt32BE(offset)===value?value+1:value,offset);reject(changed);
   }
-  const changedKind=Buffer.from(b.map);changedKind[entry+32]=1;reject(changedKind);
+  const changedKind=Buffer.from(b.map);changedKind[entry+32]=0;reject(changedKind);
   for(const name of ['../outside.panack','/absolute.panack','stdlib/forged.panack']) {
     const source=shape.sources.find(s=>s.name.text==='project/local.panack').name;
     const bytes=Buffer.from(name),length=Buffer.alloc(4);length.writeUInt32BE(bytes.length);
@@ -119,14 +119,15 @@ try {
   const source=shape.sources[0],sourceEnd=source.text.end;
   const duplicateSource=Buffer.concat([b.map.subarray(0,sourceEnd),b.map.subarray(source.name.lengthOffset,sourceEnd),b.map.subarray(sourceEnd)]);
   duplicateSource.writeUInt32BE(shape.sources.length+1,shape.sourceCount);reject(duplicateSource);
-  const duplicateEntry=Buffer.concat([b.map.subarray(0,entry+33),b.map.subarray(entry,entry+33),b.map.subarray(entry+33)]);
+  const entryEnd=entry+37+b.map.readUInt32BE(entry+33);
+  const duplicateEntry=Buffer.concat([b.map.subarray(0,entryEnd),b.map.subarray(entry,entryEnd),b.map.subarray(entryEnd)]);
   duplicateEntry.writeUInt32BE(pick.entries.length+1,pick.count);reject(duplicateEntry);
   invalid({...b,sidecar:path.join(work,'missing')}, 'the source map at ');
   invalid({...b,artifact:path.join(work,'missing.bc')}, 'the compiled artifact at ');
   const wrong=path.join(work,'wrong.bc');fs.writeFileSync(wrong,Buffer.concat([b.bytes,Buffer.from([0])]));invalid({...b,artifact:wrong}, 'the compiled artifact at ');
   unavailable(b,{function:'unknown',pc:2});const implicitReturn = locate(b,{function:'pick',pc:3});
-  check(implicitReturn.startsWith('source-map: lowered\nfunction: pick\ninstruction: 3\nfile: project/local.panack\nrange: 41..59\n') &&
-    implicitReturn.includes('reason: Return the result of this function body.'), 'implicit return points to the function body');unavailable(b,{function:'pick',pc:999999});
+  check(implicitReturn.startsWith('source-map: lowered\nfunction: pick\ninstruction: 3\nfile: project/local.panack\nrange: 0..59\n') &&
+    implicitReturn.includes('reason: typed function epilogue'), 'implicit return points to the function declaration');unavailable(b,{function:'pick',pc:999999});
   const original=fs.readFileSync(b.file);
   for(const data of [Buffer.concat([Buffer.from('// changed\n'),original]),Buffer.from([255]),Buffer.alloc(1048577,32)]) {
     fs.writeFileSync(b.file,data);invalid(b, 'the source map');
@@ -159,16 +160,16 @@ try {
     const earlierPoint={...trap(earlier.artifact),function:'other'};
     check(locate(earlier,earlierPoint).includes('range: 57..69\n'),'binding trap uses own range, never later tail');
   }
-  fs.writeFileSync(b.file,original.toString().replace('pure pick','pure aaa(): Nat { 1 }\npure pick'));
+  fs.writeFileSync(b.file,original.toString().replace('pure pick','pure aaa(): Nat { 1 }\npure pick').replace('main(): Void {','main(): Void { keep = @aaa;'));
   const shifted=compile('local'),point=trap(shifted.artifact);
   const shiftedMapPoint={...point,function:'pick'};
-  check(point.function==='$module1_pick' && point.pc===2 && locate(shifted,shiftedMapPoint).includes('expression: items[index]\n'),'function identity survives table reorder');
+  check(point.function==='pick' && point.pc===2 && locate(shifted,shiftedMapPoint).includes('expression: items[index]\n'),'function identity survives table reorder');
   invalid(b, 'the compiled artifact at ');fs.writeFileSync(b.file,original);
   // No automatic execution: a lookup of a trapping program succeeds above.
   // Reproducible core snapshot is required, including unused declarations.
   const stdlib=path.join(work,'stdlib');fs.mkdirSync(stdlib);fs.copyFileSync('src/stdlib/core.panack',path.join(stdlib,'core.panack'));
-  const env={...process.env,PANACKELTY_STDLIB_PATH:stdlib};
-  const nativeLocate=(status=0)=>command('./panack-vm',['run','bootstrap/compiler-v9.bc','locate',b.artifact,'--source',b.file,'--source-map',b.sidecar,'--function','pick','--instruction','2'],status,env);
+  const env={...process.env,PANACKELTY_STDLIB_PATH:stdlib,PANACKELTY_VM_PATH:path.resolve('panack-vm')};
+  const nativeLocate=(status=0)=>command('./panack-vm',['run','bootstrap/compiler-v10.bc','locate',b.artifact,'--source',b.file,'--source-map',b.sidecar,'--function','pick','--instruction','2'],status,env);
   check(nativeLocate().stdout===locate(b,b.point),'stdlib relocation preserves identity');
   fs.appendFileSync(path.join(stdlib,'core.panack'),'\n// changed unused core\n');
   check(nativeLocate(1).stderr.includes('cannot validate the source map at '),'implicit core changes invalidate');

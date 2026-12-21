@@ -1,0 +1,101 @@
+import stdlib/digest/sha256 as sha256
+pub import http/url as urls
+pub import "site.panack" as sites
+
+record Entry { origin: Str, site: Option[sites.Site] }
+pub opaque record Scope { entries: [Entry], key: Str }
+
+pure entry_key(entry: Entry): Str {
+  policy = match entry.site {
+    None() => "unmanaged",
+    Some(site) => sites.identity(site)
+  }
+  "${entry.origin.len()}:${entry.origin}:${policy.len()}:${policy}"
+}
+
+pure before(left: Str, right: Str): Bool {
+  a = left.encode_utf8()
+  b = right.encode_utf8()
+  common = if a.len() < b.len() { a.len() } else { b.len() }
+  for index in 0..common {
+    if a.at(index) != b.at(index) { return a.at(index) < b.at(index) }
+  }
+  a.len() < b.len()
+}
+
+// Native policy keys have an 8 KiB component limit. Hash the bounded canonical
+// encoding once; the full scope payload still pays ordinary snapshot budgets.
+pure fingerprint(entries: [Entry]): Str {
+  mut encoded = "scope-v1:"
+  for entry in entries { encoded += entry_key(entry) }
+  digest = sha256.hash(encoded.encode_utf8())
+  digits = "0123456789abcdef"
+  mut key = "scope-v1:"
+  for index in 0..digest.len() {
+    byte = digest.at(index)
+    key += digits[byte.divide(16)] + digits[byte % 16]
+  }
+  key
+}
+
+// Canonical origin order makes equivalent allowlists share processing identity.
+pure prepare(entries: [Entry]): Result[Scope, Str] {
+  if entries.len() == 0 || entries.len() > 64 {
+    return Error("crawl scope requires 1..64 distinct origins")
+  }
+  mut ordered: [Entry] = []
+  for entry in entries {
+    mut next: [Entry] = []
+    mut inserted = false
+    for previous in ordered {
+      if entry.origin == previous.origin { return Error("duplicate crawl scope origin") }
+      if !inserted && before(entry.origin, previous.origin) {
+        next = next.append(entry)
+        inserted = true
+      }
+      next = next.append(previous)
+    }
+    if !inserted { next = next.append(entry) }
+    ordered = next
+  }
+  Ok(Scope(ordered, fingerprint(ordered)))
+}
+
+// Paths, queries and fragments in these URLs do not restrict the origin.
+pub pure unmanaged(origins: [urls.Url]): Result[Scope, Str] {
+  if origins.len() == 0 || origins.len() > 64 {
+    return Error("crawl scope requires 1..64 distinct origins")
+  }
+  mut entries: [Entry] = []
+  for url in origins { entries = entries.append(Entry(urls.origin(url), None())) }
+  prepare(entries)
+}
+
+// Every listed origin has its own prepared robots and pacing policy.
+pub pure managed(policies: [sites.Site]): Result[Scope, Str] {
+  if policies.len() == 0 || policies.len() > 64 {
+    return Error("crawl scope requires 1..64 distinct origins")
+  }
+  mut entries: [Entry] = []
+  for site in policies { entries = entries.append(Entry(sites.origin(site), Some(site))) }
+  prepare(entries)
+}
+
+pub pure single(site: sites.Site): Scope {
+  entry = Entry(sites.origin(site), Some(site))
+  Scope([entry], fingerprint([entry]))
+}
+
+pub pure contains(scope: Scope, url: urls.Url): Bool {
+  origin = urls.origin(url)
+  for entry in scope.entries { if entry.origin == origin { return true } }
+  false
+}
+
+pub pure site(scope: Scope, url: urls.Url): Option[sites.Site] {
+  origin = urls.origin(url)
+  for entry in scope.entries { if entry.origin == origin { return entry.site } }
+  None()
+}
+
+pub pure identity(scope: Scope): Str { scope.key }

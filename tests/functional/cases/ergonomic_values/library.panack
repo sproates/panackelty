@@ -1,0 +1,5 @@
+pub record Item { label: Str, number: Nat }
+pub pure item(number: Nat): Item { { number, label: "imported" } }
+pub pure increment(number: Nat): Nat { number + 1 }
+pub pure factory(): PureFn[Nat,Nat] { @increment }
+pub pure choose(number: Option[Nat]): Nat { number ?? 9 }

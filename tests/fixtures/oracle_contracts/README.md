@@ -24,8 +24,12 @@ Python; the captured data retains the independence of its original calculation.
   exact reduced numerator/denominator for all 96 expectations.
 - `builtin.names/stdout`: All 84 stage-0 builtin names, arities and purity flags.
   The native C lookup must also find a non-null handler for each name.
-- `driver-*.hex`, `stdlib.hex`, `euler001.hex`: Bytes produced by the independent
-  stage-0 compiler; original sources are listed in the inventory.
+- `driver-*.hex`, `stdlib.hex`, `euler001.hex`: The original stage-0 bytes
+  were replaced on 2026-12-14 for the switch to v10. The public launcher at
+  81549756 and the new direct compiler agreed on every byte. Native verification
+  passed for all five files. Each program produced the same output as its saved
+  v9 predecessor and the independent stdout fixture. Source paths and current
+  digests are listed in the inventory.
   The stdlib fixture was extended on 2026-09-29 using that unmodified historical
   compiler outside the repository, against the updated library. The reviewed
   disassembly adds only `array_sort_by` and `text_ends_with`; all existing function

@@ -1,0 +1,40 @@
+import http/server as http
+import stdlib/host/async as host
+import stdlib/state/async as state
+import stdlib/time/async as time
+
+record Stats { requests: Nat, active: Nat, peak: Nat }
+async serve(request: http.Request, response: http.ResponseWriter, stats: State[Stats]): Result[Unit,Str] {
+  if request.path == "/ready" { response.send("ready"); return Ok(()) }
+  if request.path == "/reset" {
+    old = await state.read(stats)
+    if old.active != 0 { response.status(409); response.send("active"); return Ok(()) }
+    reset = await state.update(stats,pure (s: Stats): Stats => Stats(0,0,0))
+    response.send("reset"); return Ok(())
+  }
+  if request.path == "/stats" {
+    value = await state.read(stats)
+    response.send("requests=${value.requests} active=${value.active} peak=${value.peak}")
+    return Ok(())
+  }
+  if !request.path.starts_with_at("/page/",0) { response.status(404); response.send("missing"); return Ok(()) }
+  id = request.path.slice(6,request.path.len()).parse_nat()
+  if id >= 32 { response.status(404); response.send("bad id"); return Ok(()) }
+  started = await state.update(stats,pure (s: Stats): Stats => Stats(s.requests+1,s.active+1,if s.active+1 > s.peak { s.active+1 } else { s.peak }))
+  await time.sleep(time.milliseconds(40)) or problem { return Error("fixture timer") }
+  mut text = "x"
+  for doubling in 0..12 { text += text }
+  next = if id + 4 < 32 { "<a class=next href=/page/${id+4}>next</a>" } else { "" }
+  response.header("Content-Type","text/html; charset=utf-8")
+  response.send("<!doctype html><h1>Page ${id}</h1><p class=body>"+text+"</p>"+next)
+  ended = await state.update(stats,pure (s: Stats): Stats => { active = s.active; Stats(s.requests,if active > 0 { active-1 } else { 0 },s.peak) })
+  Ok(())
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  stats = await state.create(Stats(0,0,0))
+  server = http.create_bound_server("127.0.0.1",arguments[0].parse_nat())
+  server.fallback(async (request: http.Request, response: http.ResponseWriter): Result[Unit,Str] => { await serve(request,response,stats) })
+  await server.listen() or problem { reported = await host.stderr(problem.message); await host.exit(1) }
+  ()
+}

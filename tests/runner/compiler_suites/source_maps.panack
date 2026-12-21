@@ -9,6 +9,8 @@ import stdlib/bytes as byte_buffer
 import stdlib/environment as std_environment
 import stdlib/host as std_host
 import stdlib/testing::{TestResult}
+import project/src/compiler/source_maps::{SourceMapView, serialize_source_map_view, SourcePos, SourceSpan, FunctionSources}
+import project/src/compiler/emitter::{InstructionSource}
 pub run_suite(): Void {
   mut results: [TestResult] = []
   for text in ["", "-1", "1.5", " 1", "1x", "4294967296", "99999999999", "١"] {
@@ -34,7 +36,7 @@ pub run_suite(): Void {
   results = results.append(std_testing.equal_str("map root path", source_relative_path("/", "/file.panack"), "file.panack"))
   results = results.append(std_testing.equal_str("map stdlib namespace", source_identifier("/a/std/core.panack", "/a", "/a/std"), "stdlib/core.panack"))
   results = results.append(std_testing.equal_str("map prefix boundary", source_identifier("/a/stdlib/core.panack", "/a", "/a/std"), "project/stdlib/core.panack"))
-  for file in ["tests/experiments/source_mapping/fixtures/local.panack", "tests/experiments/source_mapping/fixtures/generic.panack", "tests/fixtures/compiler_contracts/instruction_sources/main.panack"] {
+  for file in ["tests/experiments/source_mapping/fixtures/local.panack", "tests/experiments/source_mapping/fixtures/interpolation.panack", "tests/experiments/source_mapping/fixtures/generic.panack", "tests/fixtures/compiler_contracts/instruction_sources/main.panack"] {
     entry: Str = path_support.resolve(file)
     root: Str = path_support.parent(entry)
     stdlib: Str = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
@@ -42,6 +44,16 @@ pub run_suite(): Void {
     mapped: SourceMappedProgram = compile_program_with_sources(project.program)
     artifact: Bytes = serialize_bytecode(mapped.bytecode)
     sidecar: Bytes = serialize_source_map(project, mapped, artifact, entry, root, stdlib)
+    for span in [
+      SourceSpan(SourcePos(entry, 0, 1, 1), SourcePos(entry, project.sources.get(entry).len() + 1, 1, 2)),
+      SourceSpan(SourcePos(entry, 1, 1, 2), SourcePos(entry, 0, 1, 1)),
+      SourceSpan(SourcePos(entry, 0, 0, 1), SourcePos(entry, 1, 1, 2)),
+      SourceSpan(SourcePos(entry, 0, 1, 1), SourcePos("missing", 1, 1, 2))
+    ] {
+      invalid = SourceMapView([FunctionSources("main", [InstructionSource(0, span, true, "typed lowering")])], map(), map(), "local-replay-v10")
+      results = results.append(std_testing.expect("typed map rejects invalid origin/" + file,
+        serialize_source_map_view(project, invalid, artifact, entry, root, stdlib).length() == 0, "invalid span was serialised"))
+    }
     results = results.append(std_testing.expect(
       "map bounded loader diagnostics/" + file,
       project.diagnostics.len() == 0 || project.identity_ready,
@@ -53,6 +65,9 @@ pub run_suite(): Void {
     results = results.append(std_testing.expect("map entire loaded closure/" + file, source_snapshots(project, root, stdlib).len() == project.source_paths.len() && project.source_paths.len() >= 2, "source closure lost core/entry"))
     results = results.append(std_testing.equal_str("map missing function/" + file, source_map_location(project, mapped, "unknown", "unknown", 0, root, stdlib), "source-map: unavailable"))
     results = results.append(std_testing.equal_str("map invalid PC/" + file, source_map_location(project, mapped, "main", "main", 4294967295, root, stdlib), "source-map: unavailable"))
+    if file.ends_with("interpolation.panack") {
+      results = results.append(std_testing.equal_str("map expression inside dedented Unicode string", source_map_location(project, mapped, "$module1_select", "select", 3, root, stdlib), "source-map: expression\nfunction: select\ninstruction: 3\nfile: project/interpolation.panack\nrange: 60..73\nstart: 3:9\nend: 3:22\nexpression: values[index]"))
+    }
     if file.ends_with("generic.panack") {
       results = results.append(std_testing.equal_str("map Unicode codepoint coordinates", source_map_location(project, mapped, "$module1_pick_generic", "pick_generic", 2, root, stdlib), "source-map: expression\nfunction: pick_generic\ninstruction: 2\nfile: project/generic.panack\nrange: 134..146\nstart: 3:3\nend: 3:15\nexpression: items[index]"))
     }

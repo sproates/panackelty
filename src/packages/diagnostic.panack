@@ -54,7 +54,8 @@ pub pure package_problem(code: Str, message: Str): PackageProblem {
     phase = "checking package contents"
     reason = "The package failed a checksum or identity check against the lockfile. Panack has refused to use the unexpected contents."
     help = "Obtain the original package identified by the lockfile and retry your command. If you intend to use changed contents instead, review those contents before running panack deps update."
-  } else if code == "PKG_MANIFEST_MISSING" {
+  }
+  if code == "PKG_MANIFEST_MISSING" {
     phase = "finding panack.json"
     reason = "Panack needs panack.json to read the package's name, version and dependencies."
     help = "Check the dependency path in the declaring manifest. If the path is wrong, correct the path. If the path is right, restore the missing panack.json or obtain a complete copy of the package."
@@ -79,7 +80,8 @@ pub pure package_problem(code: Str, message: Str): PackageProblem {
   } else if code == "PKG_IDENTITY_CONFLICT" {
     reason = "These directories declare the same package name and version, but refer to separate physical package directories. Panack cannot choose which copy to use."
     help = "Correct the dependency paths so all references to this package use the same directory, then retry your command."
-  } else if code == "PKG_LIMIT" {
+  }
+  if code == "PKG_LIMIT" {
     phase = "checking size and count limits"
     reason = "Panack stopped because the reported resource limit was exceeded."
     help = "Reduce the affected size or count to the stated limit. If you do not maintain the package, ask the package maintainer for a package within the limit."
@@ -122,7 +124,8 @@ pub pure package_problem(code: Str, message: Str): PackageProblem {
     phase = "following a download redirect"
     reason = "Panack could not follow the archive server's redirect."
     help = "Use a direct HTTPS archive URL, or ask the server administrator to correct the redirect."
-  } else if code == "PKG_GIT_VERSION" {
+  }
+  if code == "PKG_GIT_VERSION" {
     help = "Install Git 2.29 or newer, or put a supported Git installation earlier on PATH, then retry your command. Git is needed only when Panack must obtain a Git dependency."
   } else if code == "PKG_GIT_VERSION_UNKNOWN" {
     help = "Check the Git executable by running git --version. Use a Git 2.29 or newer installation that reports its version in the standard Git format, then retry your command."
@@ -151,7 +154,8 @@ pub pure package_problem(code: Str, message: Str): PackageProblem {
     help = "If you maintain this package, correct the reported repository contents. Otherwise, ask the package maintainer for a compatible package."
   } else if code == "PKG_SYMLINK_INVALID" || code == "PKG_SYMLINK_ESCAPE" || code == "PKG_SYMLINK_LIMIT" {
     help = "If you maintain this package, correct the symbolic link so its relative target stays inside the repository. Otherwise, ask the package maintainer for a corrected package."
-  } else if code == "PKG_GIT_RESOLVE" {
+  }
+  if code == "PKG_GIT_RESOLVE" {
     phase = "looking up a Git branch or tag"
     reason = "Panack could not select a Git commit for this dependency."
     help = "Check the repository URL and ref field in panack.json. Correct the reported selection problem, then retry your command."

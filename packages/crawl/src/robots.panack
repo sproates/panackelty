@@ -1,0 +1,227 @@
+// Bounded robots rules. Parsing and matching have no network effects.
+import stdlib/encoding/utf8 as utf8
+pub opaque record Rules { packed: Bytes }
+pub record Decision { allowed: Bool, matched: Bool }
+
+// Binary-carry assembly avoids copying a growing rules buffer for every line.
+pure append(levels: [Bytes], chunk: Bytes): [Bytes] {
+  mut next: [Bytes] = []
+  mut carry = chunk
+  for previous in levels {
+    if carry.len() == 0 { next = next.append(previous) }
+    else if previous.len() == 0 { next = next.append(carry)
+      carry = bytes() }
+    else { carry = previous.join(carry)
+      next = next.append(bytes()) }
+  }
+  if carry.len() > 0 { next = next.append(carry) }
+  next
+}
+pure assemble(levels: [Bytes]): Bytes {
+  mut output = bytes()
+  mut cursor = levels.len()
+  while cursor > 0 { cursor -= 1
+    output = output.join(levels[cursor]) }
+  output
+}
+pure lower(value: Str): Str {
+  mut out = bytes()
+  data = value.encode_utf8()
+  for i in 0..data.len() { b = data.at(i)
+    out = out.push(if b >= 65 && b <= 90 { b+32 } else { b }) }
+  out.decode_utf8()
+}
+pub pure valid_agent(value: Str): Bool {
+  value.encode_utf8().len() <= 128 && agent_chars(value)
+}
+pure agent_chars(value: Str): Bool {
+  data = value.encode_utf8()
+  if data.len() == 0 { return false }
+  for i in 0..data.len() { b = data.at(i)
+    if !((b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 45 || b == 95) { return false } }
+  true
+}
+pure field(data: Bytes, begin: Nat, end: Nat): Bytes {
+  mut first = begin
+  mut last = end
+  while first < last && (data.at(first) == 32 || data.at(first) == 9) { first += 1 }
+  while last > 0 {
+    previous = last-1
+    if last <= first || (data.at(previous) != 32 && data.at(previous) != 9) { break }
+    last = previous
+  }
+  data.slice(first,last)
+}
+pure hex(b: Nat): Option[Nat] {
+  if b >= 48 && b <= 57 { return Some(b-48) }
+  if b >= 65 && b <= 70 { return Some(b-55) }
+  if b >= 97 && b <= 102 { return Some(b-87) }
+  None()
+}
+pure unreserved(b: Nat): Bool {
+  (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 46 || b == 95 || b == 126
+}
+pure tokens(value: Str, pattern: Bool): Result[[Nat],Str] {
+  data = value.encode_utf8()
+  if data.len() > 8192 { return Error("robots path exceeds 8192 bytes") }
+  mut out: [Nat] = []
+  mut i: Nat = 0
+  while i < data.len() {
+    b = data.at(i)
+    if b == 37 {
+      if i+2 >= data.len() { return Error("invalid robots percent escape") }
+      high = hex(data.at(i+1))
+      low = hex(data.at(i+2))
+      Some(h) <- high {
+        Some(l) <- low {
+          decoded = h*16+l
+          out = out.append(if unreserved(decoded) { decoded } else { decoded+512 })
+          i += 3
+          continue
+        }
+      }
+      return Error("invalid robots percent escape")
+    }
+    if b < 33 || b == 127 { return Error("invalid robots path character") }
+    token = if pattern && b == 42 { 256 } else if pattern && b == 36 && i+1 == data.len() { 257 }
+      else if b >= 128 || b == 42 || b == 36 { b+512 } else { b }
+    out = out.append(token)
+    i += 1
+  }
+  Ok(out)
+}
+
+// A single scan accepts CR, LF and CRLF without allocating a whole-file line list.
+pub pure parse(source: Bytes, agent: Str): Result[Rules,Str] {
+  if !valid_agent(agent) { return Error("invalid robots product token") }
+  if source.len() > 524288 { return Error("robots file exceeds 512 KiB") }
+  wanted = lower(agent)
+  mut specific: [Bytes] = []
+  mut specific_count: Nat = 0
+  mut wildcard: [Bytes] = []
+  mut wildcard_count: Nat = 0
+  mut exact_seen = false
+  mut group: Nat = 0
+  mut in_rules = false
+  mut start: Nat = 0
+  mut cursor: Nat = if source.len() >= 3 && source.at(0) == 239 && source.at(1) == 187 && source.at(2) == 191 { 3 } else { 0 }
+  start = cursor
+  while cursor <= source.len() {
+    if cursor == source.len() || source.at(cursor) == 10 || source.at(cursor) == 13 {
+      mut end = cursor
+      mut colon: Option[Nat] = None()
+      for offset in start..cursor {
+        byte = source.at(offset)
+        if byte == 35 { end = offset
+          break }
+        if byte == 58 && colon == None() { colon = Some(offset) }
+      }
+      line_start = start
+      cursor += 1
+      start = cursor
+      Some(split) <- colon {
+        raw_key = field(source,line_start,split)
+        // Unknown/oversized field names require no decoding or Unicode indexing.
+        if raw_key.len() > 10 { continue }
+        decoded_key = utf8.decode(raw_key)
+        Ok(key_text) <- decoded_key {
+          key = lower(key_text)
+          if key != "user-agent" && key != "allow" && key != "disallow" { continue }
+          raw_value = field(source,split+1,end)
+          if raw_value.len() > 8192 { return Error("robots field exceeds 8192 bytes") }
+          decoded_value = utf8.decode(raw_value)
+          Ok(value) <- decoded_value {
+          if key == "user-agent" {
+            if agent_chars(value) || value == "*" {
+              if in_rules { group = 0
+                in_rules = false }
+              if lower(value) == wanted { group = 2
+                exact_seen = true
+                wildcard = []
+                wildcard_count = 0 }
+              else if value == "*" && group < 1 { group = 1 }
+            }
+          } else if key == "allow" || key == "disallow" {
+            if value == "" { in_rules = true }
+            else if value.starts_with_at("/",0) {
+              compiled = tokens(value,true)
+              Ok(pattern) <- compiled {
+                in_rules = true
+                if group == 0 || (group == 1 && exact_seen) { continue }
+                if specific_count+wildcard_count >= 4096 { return Error("robots rule limit exceeded") }
+                raw_pattern = value.encode_utf8()
+                size = raw_pattern.len()
+                mut rank: Nat = 0
+                for token in pattern { rank += if token >= 512 { 3 } else { 1 } }
+                rule = bytes().push(if key == "allow" { 1 } else { 0 }).push(size.divide(256)).push(size%256)
+                  .push(rank.divide(256)).push(rank%256).join(raw_pattern)
+                if group == 2 { specific = append(specific,rule)
+                  specific_count += 1 }
+                else { wildcard = append(wildcard,rule)
+                  wildcard_count += 1 }
+              }
+            }
+          }
+          }
+        }
+      }
+    } else { cursor += 1 }
+  }
+  Ok(Rules(assemble(if exact_seen { specific } else { wildcard })))
+}
+
+pure matches(pattern: [Nat], path: [Nat], allowance: Nat): Result[[Nat],Str] {
+  mut p: Nat = 0
+  mut t: Nat = 0
+  mut star: Option[Nat] = None()
+  mut retry: Nat = 0
+  mut work: Nat = 0
+  while true {
+    work += 1
+    if work > allowance { return Error("robots matching work limit exceeded") }
+    if p == pattern.len() { return Ok([1,work]) }
+    if pattern[p] == 257 && p+1 == pattern.len() && t == path.len() { return Ok([1,work]) }
+    if pattern[p] == 256 { star = Some(p)
+      p += 1
+      retry = t
+    } else if t < path.len() && pattern[p] == path[t] { p += 1
+      t += 1
+    } else {
+      Some(previous) <- star {
+        if retry < path.len() { retry += 1
+          t = retry
+          p = previous+1
+          continue }
+      }
+      return Ok([0,work])
+    }
+  }
+  Error("robots matcher ended unexpectedly")
+}
+pub pure decide(rules: Rules, path: Str): Result[Decision,Str] {
+  if path == "/robots.txt" { return Ok(Decision(true,false)) }
+  target <- tokens(path,false)
+  mut allowed = true
+  mut found = false
+  mut longest: Nat = 0
+  mut remaining: Nat = 8388608
+  data = rules.packed
+  mut cursor: Nat = 0
+  while cursor < data.len() {
+    allow = data.at(cursor) == 1
+    size = data.at(cursor+1)*256 + data.at(cursor+2)
+    specificity = data.at(cursor+3)*256 + data.at(cursor+4)
+    raw = data.slice(cursor+5,cursor+5+size).decode_utf8()
+    pattern <- tokens(raw,true)
+    result <- matches(pattern,target,remaining)
+    if result[1] > remaining { return Error("robots matching work limit exceeded") }
+    remaining = (remaining / 1 - result[1]).nat()
+    if result[0] == 1 && (!found || specificity > longest || (specificity == longest && allow)) {
+      found = true
+      longest = specificity
+      allowed = allow
+    }
+    cursor += 5+size
+  }
+  Ok(Decision(allowed,found))
+}

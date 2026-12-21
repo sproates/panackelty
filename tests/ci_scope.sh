@@ -53,6 +53,13 @@ printf '// CI diagnostics\n' > .github/actions/artifact-network/index.cjs
 commit; route workflow
 printf 'int changed;\n' >> src/main.c
 commit; route full
+# Dependency setup helpers stay on the focused CI route.
+for path in scripts/ci_apt.sh tests/ci_apt.sh scripts/release_assets.sh scripts/release_macos_package.sh tests/release_delivery.sh tests/unit/harness/release.sh; do
+  fixture
+  mkdir -p "$(dirname "$path")"
+  printf '#!/bin/sh\nexit 0\n' > "$path"
+  commit; route workflow
+done
 # The package design is an informational document: edits use the documentation
 # route while its local links and formatting remain checked.
 fixture
@@ -329,7 +336,7 @@ site/extra.js unknown
 VERSION package
 examples/hello.panack examples
 SPEC.md shared
-bootstrap/compiler-v9.bc shared
+bootstrap/compiler-v10.bc shared
 Makefile shared
 unrecognised/input.data unknown
 CASES
@@ -407,6 +414,7 @@ mkdir -p scripts .github/workflows tests/unit/harness tests/source_coverage .git
 cp "$root"/scripts/{ci_docs.sh,ci_scope.sh,validation_components.sh,validate_change.sh,check_docs.sh,doc_links.awk} scripts/
 cp "$root"/Makefile .
 printf '%s\n' 'printf "ci_scope\\n" >> "$VALIDATION_CALLS"' > tests/ci_scope.sh
+printf '%s\n' 'printf "ci_apt\\n" >> "$VALIDATION_CALLS"' > tests/ci_apt.sh
 printf '%s\n' 'printf "workflow_yaml\\n" >> "$VALIDATION_CALLS"' > tests/workflow_yaml.sh
 printf '%s\n' 'printf "layout\\n" >> "$VALIDATION_CALLS"' > tests/unit/harness/layout.sh
 printf '%s\n' "require('node:test')('workflow route contract dispatch', () => require('node:fs').appendFileSync(process.env.VALIDATION_CALLS, 'route\\n'));" > tests/source_coverage/route.test.cjs
@@ -423,7 +431,7 @@ chmod +x "$work/no-make/make"
 export VALIDATION_CALLS="$work/validation-calls"
 : > "$VALIDATION_CALLS"
 PATH="$work/no-make:$PATH" bash scripts/validate_change.sh --run "$base" > "$work/output" 2>&1 || { cat "$work/output"; fail 'local workflow route'; }
-printf 'ci_scope\nworkflow_yaml\nlayout\nnetwork\nroute\n' > "$work/expected-calls"
+printf 'ci_scope\nci_apt\nworkflow_yaml\nlayout\nnetwork\nroute\n' > "$work/expected-calls"
 cmp "$VALIDATION_CALLS" "$work/expected-calls" || fail 'workflow route ran the wrong focused checks'
 unset VALIDATION_CALLS
 printf '\n[broken](absent.md)\n' >> ROADMAP.md

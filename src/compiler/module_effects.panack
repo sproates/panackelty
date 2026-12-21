@@ -1,4 +1,7 @@
+pub import project/src/compiler/body_model::{BodySignatures}
+import project/src/compiler/body_types::{body_signatures}
 pub import project/src/compiler/module_bodies::{SignatureType}
+import project/src/compiler/lexer::{prior_index}
 import project/src/compiler/module_bodies::{body_state_payload_restricted}
 import project/src/compiler/module_bodies::{body_functions_with_anonymous}
 import project/src/compiler/resolver::{is_async_builtin}
@@ -44,6 +47,23 @@ pub record CheckedModuleEffects {
   diagnostics: [Diagnostic],
   evidence: [EffectEvidence],
   function_types: Map[Str, Bool]
+}
+
+// A generated argument-evaluation block retains the caller's await-result rule.
+pure awaited_result_node(body: BoundBody): BodyNode {
+  mut node = body.node
+  match body.node {
+    BodyBlock(value, span, spans) => {
+      if value && span == None() && body.children.len() > 0 {
+        node = awaited_result_node(body.children[prior_index(body.children.len())])
+      }
+    },
+    BodyLiteral(v) => {}, BodyInterpolation(p) => {}, BodyLocalUse(i,d) => {}, BodyFunction(b) => {},
+    BodyAnonymousFunction(a) => {}, BodyCall(t,g,a) => {}, BodyArray() => {}, BodyUnary(o) => {},
+    BodyBinary(o) => {}, BodyField(f) => {}, BodyIndex() => {}, BodyIf(v) => {}, BodyMatch(t,l,s) => {},
+    BodyBinding(i,t,m,n,e) => {}, BodyAssignment(i,e) => {}, BodyWhile() => {}, BodyFor(i) => {}, BodyEmpty() => {}
+  }
+  node
 }
 
 pure module_effect_mode(effect: Option[SignatureEffect]): Str {
@@ -233,7 +253,7 @@ pure module_local_body(context: BodyContext, body: BoundBody, known: Set[Declara
 }
 
 pure module_local_functions(graph: ModuleBindingGraph, modules: [LoadedModule],
-    signatures: [ModuleSignature], functions: [BoundFunctionBody], retain: Bool): LocalPermissions {
+    signatures: BodySignatures, functions: [BoundFunctionBody], retain: Bool): LocalPermissions {
   mut reasons: Map[DeclarationIdentity,[EffectDependency]] = map()
   mut known: Set[DeclarationIdentity] = set()
   mut changed = true
@@ -242,7 +262,7 @@ pure module_local_functions(graph: ModuleBindingGraph, modules: [LoadedModule],
     for function in body_functions_with_anonymous(functions) {
       identity = function.signature.binding.identity
       if function.status != BodyInvalid() && function.signature.effect == Some(SignatureOrdinary()) && !known.has(identity) {
-        context = BodyContext(graph, modules, signatures, identity, function.signature.parameters, map(), false)
+        context = BodyContext(graph, modules, signatures, identity, function.signature.parameters, map(), false, None(), 0, false, identity.module)
         summary = module_local_body(context, function.body, known, retain)
         if summary.safe && summary.local {
           if retain { reasons = reasons.put(identity, summary.dependencies) }
@@ -443,11 +463,11 @@ pure module_effect_expression(
       mut index: Nat = 0
       for child in expression.children {
         if index < statement_count {
-          match child.node {
+          match awaited_result_node(child) {
             BodyUnary(operator) => if operator == "await" {
               match child.type {
                 None() => {},
-                Some(type) => if type.identity != SignatureCore("Unit") {
+                Some(type) => if type.identity != SignatureCore("Unit") && type.identity != SignatureCore("$NoCompletion") {
                   reason: Str = "bind, match or return a non-Unit await result"
                   result = combine_effects(result, CheckedEffects(
                     [Diagnostic(reason, child.span.start)],
@@ -501,6 +521,16 @@ pub pure check_module_effects(
   functions: [BoundFunctionBody],
   retain: Bool
 ): CheckedModuleEffects {
+  check_module_effects_indexed(graph, modules, body_signatures(signatures), functions, retain)
+}
+
+pub pure check_module_effects_indexed(
+  graph: ModuleBindingGraph,
+  modules: [LoadedModule],
+  signatures: BodySignatures,
+  functions: [BoundFunctionBody],
+  retain: Bool
+): CheckedModuleEffects {
   mut diagnostics: [Diagnostic] = []
   mut evidence: [EffectEvidence] = []
   mut function_types: Map[Str, Bool] = map()
@@ -517,7 +547,7 @@ pub pure check_module_effects(
         function.signature.binding.identity,
         function.signature.parameters,
         map(),
-        false
+        false, None(), 0, false, function.signature.binding.identity.module
       )
       context: ModuleEffectContext = ModuleEffectContext(
         body_context,
@@ -641,11 +671,11 @@ pure effect_check_facts(expression: BoundBody, mode: Str, awaited: Bool): [Effec
       mut index: Nat = 0
       for child in expression.children {
         if index < statements {
-          match child.node {
+          match awaited_result_node(child) {
             BodyUnary(operator) => if operator == "await" {
               match child.type {
                 None() => {},
-                Some(type) => if type.identity != SignatureCore("Unit") {
+                Some(type) => if type.identity != SignatureCore("Unit") && type.identity != SignatureCore("$NoCompletion") {
                   checks = checks.append(EffectStaticCheck(Diagnostic("bind, match or return a non-Unit await result", child.span.start)))
                 }
               }
@@ -705,13 +735,20 @@ pub pure check_function_effect_facts(
   graph: ModuleBindingGraph, modules: [LoadedModule], signatures: [ModuleSignature],
   functions: [FunctionEffectFacts]
 ): CheckedModuleEffects {
+  check_function_effect_facts_indexed(graph, modules, body_signatures(signatures), functions)
+}
+
+pub pure check_function_effect_facts_indexed(
+  graph: ModuleBindingGraph, modules: [LoadedModule], signatures: BodySignatures,
+  functions: [FunctionEffectFacts]
+): CheckedModuleEffects {
   mut known: Set[DeclarationIdentity] = set()
   mut changed = true
   while changed {
     changed = false
     for function in functions {
       if function.status != BodyInvalid() && function.effect == Some(SignatureOrdinary()) && !known.has(function.identity) {
-        context = BodyContext(graph, modules, signatures, function.identity, [], map(), false)
+        context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0, false, function.identity.module)
         mut safe = true
         mut local = false
         for call in function.local_calls {
@@ -733,7 +770,7 @@ pub pure check_function_effect_facts(
     valid = function.status != BodyInvalid()
     function_types = function_types.put(function.identity.name, valid && function.status == BodyIdentityChecked())
     if valid {
-      context = BodyContext(graph, modules, signatures, function.identity, [], map(), false)
+      context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0, false, function.identity.module)
       checking = ModuleEffectContext(context, function.identity.name, function.owner_file,
         module_effect_mode(function.effect), known, map())
       for check in function.checks {
@@ -828,6 +865,43 @@ pure state_parameter_indices(type: SignatureType, owner: DeclarationIdentity): [
 // same facts and checks them against every current call-site instantiation.
 pub pure check_state_payload_facts(graph: ModuleBindingGraph, modules: [LoadedModule],
   signatures: [ModuleSignature], functions: [FunctionEffectFacts]): [Diagnostic] {
+  check_state_payload_facts_indexed(graph, modules, body_signatures(signatures), functions)
+}
+
+pub pure check_state_payload_facts_indexed(graph: ModuleBindingGraph, modules: [LoadedModule],
+  signatures: BodySignatures, functions: [FunctionEffectFacts]): [Diagnostic] {
+  mut facts: [StateFunctionFacts] = []
+  for function in functions {
+    if function.state_calls.len() > 0 || function.state_payloads.len() > 0 {
+      facts = facts.append(StateFunctionFacts(function.identity, function.state_payloads, function.state_calls))
+    }
+  }
+  check_state_requirements(graph, modules, signatures, facts)
+}
+
+// A typed module may be reused after an edit to its caller. Retain the
+// generic call edges and payload types needed to check new instantiations.
+pub record StateFunctionFacts {
+  identity: DeclarationIdentity,
+  state_payloads: [SignatureType],
+  state_calls: [StateCallFact]
+}
+
+pub pure collect_state_requirements(functions: [BoundFunctionBody]): [StateFunctionFacts] {
+  mut facts: [StateFunctionFacts] = []
+  for function in body_functions_with_anonymous(functions) {
+    identity = function.signature.binding.identity
+    payloads = state_payload_facts(function.body)
+    calls = state_call_facts(function.body, identity)
+    if payloads.len() > 0 || calls.len() > 0 {
+      facts = facts.append(StateFunctionFacts(identity, payloads, calls))
+    }
+  }
+  facts
+}
+
+pub pure check_state_requirements(graph: ModuleBindingGraph, modules: [LoadedModule],
+  signatures: BodySignatures, functions: [StateFunctionFacts]): [Diagnostic] {
   mut required: Map[DeclarationIdentity,[Nat]] = map()
   for function in functions {
     mut parameters: [Nat] = []
@@ -858,7 +932,7 @@ pub pure check_state_payload_facts(graph: ModuleBindingGraph, modules: [LoadedMo
   }
   mut diagnostics: [Diagnostic] = []
   for function in functions {
-    context = BodyContext(graph, modules, signatures, function.identity, [], map(), false)
+    context = BodyContext(graph, modules, signatures, function.identity, [], map(), false, None(), 0, false, function.identity.module)
     for call in function.state_calls {
       if required.has(call.target) {
         for index in required.get(call.target) {

@@ -1,4 +1,5 @@
 #include "state.h"
+#include "schema.h"
 
 static StateStatus payload_status(Value *value)
 {
@@ -9,11 +10,22 @@ static StateStatus payload_status(Value *value)
     }
 }
 
+/* A stamped cell is invariant even when reached through an untyped VM or the
+ * native reservation API. Reads remain valid after its owner budget closes. */
+static bool payload_matches(const Value *cell, const Value *payload)
+{
+    if (!value_schema(cell)) return true;
+    if (!payload || payload->kind==V_VOID) return false;
+    if (vm_schema_handle_kind(value_schema(cell)) != SCHEMA_STATE) return false;
+    bool matches = false;
+    return vm_schema_runtime_check(vm_schema_handle_argument(value_schema(cell), 0), payload, &matches) == SCHEMA_OK && matches;
+}
+
 Value *state_create(Value *initial, StateStatus *status)
 {
     *status = payload_status(initial);
     if (*status != STATE_OK) return NULL;
-    Value *cell = value_new(V_STATE);
+    Value *cell = value_new_extended(V_STATE);
     if (!cell) { *status = STATE_OUT_OF_MEMORY; return NULL; }
     cell->as.state.payload = retain(initial);
     return cell;
@@ -21,7 +33,7 @@ Value *state_create(Value *initial, StateStatus *status)
 
 Value *state_read(Value *cell, StateStatus *status)
 {
-    *status = !cell || cell->kind != V_STATE || !cell->as.state.payload ? STATE_INVALID :
+    *status = !cell || cell->kind != V_STATE || !cell->as.state.payload || !payload_matches(cell, cell->as.state.payload) ? STATE_INVALID :
               cell->as.state.reservation ? STATE_BUSY : STATE_OK;
     return *status == STATE_OK ? retain(cell->as.state.payload) : NULL;
 }
@@ -29,7 +41,7 @@ Value *state_read(Value *cell, StateStatus *status)
 StateStatus state_reserve(Value *cell, StateReservation *reservation)
 {
     if (!reservation || reservation->cell || !cell || cell->kind != V_STATE ||
-        !cell->as.state.payload) return STATE_INVALID;
+        !cell->as.state.payload || !payload_matches(cell, cell->as.state.payload)) return STATE_INVALID;
     if (cell->as.state.reservation) return STATE_BUSY;
     reservation->cell = retain(cell);
     cell->as.state.reservation = reservation;
@@ -44,7 +56,8 @@ static bool owns_reservation(const StateReservation *reservation)
 
 Value *state_reserved_read(const StateReservation *reservation)
 {
-    return owns_reservation(reservation) ? retain(reservation->cell->as.state.payload) : NULL;
+    return owns_reservation(reservation) && payload_matches(reservation->cell, reservation->cell->as.state.payload)
+        ? retain(reservation->cell->as.state.payload) : NULL;
 }
 
 void state_abort(StateReservation *reservation)
@@ -59,6 +72,8 @@ void state_abort(StateReservation *reservation)
 StateStatus state_commit(StateReservation *reservation, Value *replacement)
 {
     if (!owns_reservation(reservation)) return STATE_INVALID;
+    if (!payload_matches(reservation->cell, reservation->cell->as.state.payload) ||
+        !payload_matches(reservation->cell, replacement)) return STATE_INVALID;
     StateStatus status = payload_status(replacement);
     if (status != STATE_OK) return status;
     Value *cell = reservation->cell;

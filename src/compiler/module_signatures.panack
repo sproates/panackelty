@@ -202,14 +202,15 @@ pub pure signature_type(
       shape.base == "Bytes" ||
       shape.base == "Path" ||
       shape.base == "Duration" ||
-      shape.base == "Instant" || shape.base == "HttpResponseState" || shape.base == "Sha256Context" || shape.base == "GzipDecoder" || shape.base == "HttpStream" || shape.base == "DirectoryStage"
+      shape.base == "Instant" || shape.base == "HttpResponseState" || shape.base == "Sha256Context" || shape.base == "GzipDecoder" || shape.base == "HttpStream" || shape.base == "WorkerEndpoint" || shape.base == "DirectoryStage"
     if shape.base == "Void" {
       known = true
       if !allow_void {
         failure = Some("Void is only valid as a function return type")
       }
     }
-    if shape.base == "Array" || shape.base == "Set" || shape.base == "Option" || shape.base == "State" {
+    if shape.base == "Array" || shape.base == "Set" || shape.base == "Option" || shape.base == "State" ||
+        (shape.base == "WorkerEndpoint" && shape.arguments.len() > 0) {
       known = true
       arity = 1
     }
@@ -540,7 +541,7 @@ pub pure check_module_signatures(
           owner,
           parameters,
           field.type_name,
-          syntax.is_public,
+          syntax.is_public && !syntax.is_opaque,
           field_index + 1 == fields.len() && result_void
         ) {
           Error(message) => {

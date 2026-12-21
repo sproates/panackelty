@@ -4,10 +4,15 @@ enum Choice { First(), Second() }
 pure unused(): Nat { 99 }
 pure choose(value: Bool): Nat { if value { 7 } else { 9 } }
 pure arms(value: Choice): Nat { match value { First() => 2, Second() => 3 } }
+argument_count(): Nat { std_host.arguments().len() }
+pure shadow(std_host: Str): Nat { std_host.len() }
 main(): Void {
   value = std_host.arguments()[0] == "true"
   mut total: Nat = 0
   for i in 0..3 { total = total + choose(value); }
   if value && (total > 0 || false) { print(arms(First())); } else { print(arms(Second())); }
+  print(argument_count())
+  print(shadow("hello"))
   print(total)
+  print("hello".ends_with(if value { "lo" } else { "longer than hello" }))
 }

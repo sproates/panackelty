@@ -6,7 +6,7 @@ unset PANACK_TEST_RUNNER_REPORT PANACK_TEST_CAPTURE_RUNNER_REPORT
 
 vm=${PANACK_NATIVE_BINARY:-./panack-vm}
 modules=${PANACK_NATIVE_MODULE_TEST:-./build/vm/test_modules}
-seed=${SEED_COMPILER:-bootstrap/compiler-v9.bc}
+seed=${SEED_COMPILER:-bootstrap/compiler-v10.bc}
 fixtures=tests/fixtures/oracle_contracts
 [ "$#" -le 1 ] || { echo "expected at most one oracle group" >&2; exit 2; }
 mode=${1:-all}

@@ -7,6 +7,7 @@ The same command path works in a built source checkout.
 
 | Example | What it demonstrates |
 | --- | --- |
+| [Typed HTTP services](typed_http/README.md) | Two independent services, explicit JSON contracts and bounded POST requests (alpha.17) |
 | [TCP exchange](tcp_exchange.panack) | A bounded request/response exchange; requires a listening peer |
 | [Finite TCP server](tcp_serve.panack) | Explicit client counts, concurrency and deadlines |
 | [Routed HTTP server](http_server/README.md) | GET and POST handlers with response writers (alpha.14) |

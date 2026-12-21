@@ -1,5 +1,10 @@
 # End-to-end release checklist
 
+For alpha.17, include the mandatory signed/notarised macOS Installer asset and
+its [signing prerequisites and delivery gates](../internals/MACOS_RELEASE_DELIVERY.md).
+Do not dispatch release validation until signing configuration is available.
+
+
 This is the governing sequence for completing a Panackelty release across the
 core, browser and website repositories. The individual repositories' procedures
 provide implementation details; completing one repository's procedure does not

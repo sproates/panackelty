@@ -1,0 +1,188 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pub pure context(name: Str, namespace: html.Namespace = html.Namespace.Html()): html.FragmentContext {
+  html.FragmentContext(namespace, name, [], html.DocumentMode.NoQuirks(), false)
+}
+
+pure checked(source: Str, name: Str, expected: Str, namespace: html.Namespace = html.Namespace.Html()): Bool {
+  fragment <- html.parse_fragment(source, context(name, namespace), structure.options()) or problem { return false }
+  structure.tree(fragment.nodes) == expected
+}
+
+pure ordinary(): Bool {
+  checked("<p>one<p>two", "div", "| <p>\n|   \"one\"\n| <p>\n|   \"two\"\n") &&
+  checked("</div><body ignored=x><a href=x>link</a>", "div", "| <a>\n|   href=\"x\"\n|   \"link\"\n")
+}
+
+pure text_contexts(): Bool {
+  for name in ["title", "textarea"] {
+    if !checked("\n</" + name + "><b>&amp;", name, "| \"\n</" + name + "><b>&\"\n") { return false }
+  }
+  for name in ["style", "script", "xmp", "iframe", "noembed", "noframes", "plaintext"] {
+    if !checked("</" + name + "><b>&amp;", name, "| \"</" + name + "><b>&amp;\"\n") { return false }
+  }
+  true
+}
+
+pure tables(): Bool {
+  checked("<td>x<td>y", "tr", "| <td>\n|   \"x\"\n| <td>\n|   \"y\"\n") &&
+  checked("<tr><td>x", "table", "| <tbody>\n|   <tr>\n|     <td>\n|       \"x\"\n") &&
+  checked("<tr><td>x", "tbody", "| <tr>\n|   <td>\n|     \"x\"\n") &&
+  checked("</caption><p>x", "caption", "| <p>\n|   \"x\"\n") &&
+  checked("<col></colgroup><col>", "colgroup", "| <col>\n| <col>\n")
+}
+
+pure foreign(): Bool {
+  checked("<circle/><foreignObject><p>x</p></foreignObject>", "svg", "| <svg circle>\n| <svg foreignObject>\n|   <p>\n|     \"x\"\n", html.Namespace.Svg()) &&
+  checked("<p>x</p><circle/>", "svg", "| <p>\n|   \"x\"\n| <svg circle>\n", html.Namespace.Svg())
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("ordinary fragments omit document wrappers", ordinary(), "ordinary tree"),
+   testing.expect("context text modes have no appropriate closing tag", text_contexts(), "text tree"),
+   testing.expect("table fragment context is separate from open stack", tables(), "table tree"),
+   testing.expect("foreign fragment context controls integration", foreign(), "foreign tree"),
+   testing.expect("template context retains nested content ownership", templates(), "template tree"),
+   testing.expect("external forms and template context keep distinct scopes", forms(), "form context"),
+   testing.expect("context attributes control foreign integration", integration(), "integration attributes"),
+   testing.expect("select and frameset contexts use fragment rules", special_contexts(), "special context"),
+   testing.expect("fragment diagnostics preserve source offsets and caps", diagnostics(), "diagnostics"),
+   testing.expect("fragment metadata and internal roots consume limits", resources(), "resource boundaries"),
+   testing.expect("fragment modes and extraction retain their contracts", modes_and_extraction(), "mode or extraction"),
+   testing.expect("invalid fragment contexts fail explicitly", invalid_contexts(), "context validation"),
+   testing.expect("fostered fragment content falls back to the synthetic root", foster_fallback(), "foster fallback"),
+   testing.expect("template table forms preserve the outside pointer", template_table_forms(), "template table form"),
+   testing.expect("noscript fragment context honours scripting policy", noscript(), "noscript context")]
+}
+
+pure templates(): Bool {
+  checked("<tr><td>x", "template", "| <tr>\n|   <td>\n|     \"x\"\n") &&
+  checked("<template><p>x</template><b>y", "template", "| <template>\n|   content\n|     <p>\n|       \"x\"\n| <b>\n|   \"y\"\n") &&
+  checked("<b><p>x</b>y", "div", "| <b>\n| <p>\n|   <b>\n|     \"x\"\n|   \"y\"\n")
+}
+
+pure forms(): Bool {
+  source = "<form id=ignored><input></form><form id=kept><input></form>"
+  for name in ["form", "div"] {
+    parsed <- html.parse_fragment(source, { ..context(name), form_ancestor: true }, structure.options()) or problem { return false }
+    if structure.tree(parsed.nodes) != "| <input>\n| <form>\n|   id=\"kept\"\n|   <input>\n" { return false }
+  }
+  nested <- html.parse_fragment("<form><form><input></form></form>", { ..context("template"), form_ancestor: true }, structure.options()) or problem { return false }
+  structure.tree(nested.nodes) == "| <form>\n|   <form>\n|     <input>\n"
+}
+
+pure integration(): Bool {
+  for name in ["foreignObject", "desc", "title"] {
+    if !checked("<b>x</b><circle/>", name, "| <b>\n|   \"x\"\n| <circle>\n", html.Namespace.Svg()) { return false }
+  }
+  ctx = { ..context("annotation-xml", html.Namespace.MathMl()), attributes: [html.Attribute(html.Namespace.NoNamespace(), "", "encoding", "TeXt/HtMl")] }
+  parsed <- html.parse_fragment("<b>x</b>", ctx, structure.options()) or problem { return false }
+  structure.tree(parsed.nodes) == "| <b>\n|   \"x\"\n"
+}
+
+pure special_contexts(): Bool {
+  checked("<option>a<option>b<input><select><option>c", "select", "| <option>\n|   \"a\"\n| <option>\n|   \"b\"\n| <option>\n|   \"c\"\n") &&
+  checked("<frame><frameset><frame></frameset><frame></frameset>", "frameset", "| <frame>\n| <frameset>\n|   <frame>\n| <frame>\n") &&
+  checked("<title>x</title><p>y", "html", "| <head>\n|   <title>\n|     \"x\"\n| <body>\n|   <p>\n|     \"y\"\n")
+}
+
+pure diagnostics(): Bool {
+  source = "</div><!doctype html><body>"
+  for cap in [0, 1, 16] {
+    parsed <- html.parse_fragment(source, context("div"), { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if parsed.diagnostic_count != 3 || parsed.diagnostics.len() != (if cap == 0 { 0 } else if cap == 1 { 1 } else { 3 }) { return false }
+    if cap > 0 && parsed.diagnostics[0].span.start.offset != 0 { return false }
+    Error(problem) <- html.parse_fragment(source, context("div"), { ..structure.options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.UnexpectedEndTag() || problem.offset != 0 { return false } } or { return false }
+    } or { return false }
+  }
+  script <- html.parse_fragment("<!--", context("script"), structure.options()) or problem { return false }
+  script.diagnostic_count == 1 && script.diagnostics[0].code == html.comments.Code.EofInScriptHtmlCommentLikeText() && script.diagnostics[0].span.start.offset == 4
+}
+
+pure resources(): Bool {
+  exact <- html.parse_fragment("x", context("div"), { ..structure.options(), nodes: 3, depth: 2, output_bytes: 8 }) or problem { return false }
+  if exact.nodes.len() != 2 || exact.nodes[0].kind != html.Kind.FragmentRoot() || exact.nodes[1].depth != 1 { return false }
+  Error(problem) <- html.parse_fragment("x", context("div"), { ..structure.options(), nodes: 2 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false }
+  Error(problem) <- html.parse_fragment("x", context("div"), { ..structure.options(), depth: 1 }) { if problem.kind != html.Problem.DepthLimit() { return false } } or { return false }
+  Error(problem) <- html.parse_fragment("x", context("div"), { ..structure.options(), output_bytes: 7 }) { if problem.kind != html.Problem.OutputLimit() { return false } } or { return false }
+  for source in ["x", "<template><p>x</template>", "<b><p>x</b>y", "<table><b>x</b><tr><td>y"] {
+    parsed <- html.parse_fragment(source, context("div"), structure.options()) or problem { return false }
+    bounded <- html.parse_fragment(source, context("div"), { ..structure.options(), work: parsed.work }) or problem { return false }
+    if bounded != parsed { return false }
+    used = parsed.work
+    if used > 0 { Error(problem) <- html.parse_fragment(source, context("div"), { ..structure.options(), work: used - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+  }
+  true
+}
+
+pure modes_and_extraction(): Bool {
+  parsed <- html.parse_fragment("<a href=x>one<template>hidden</template>two</a>", context("div"), structure.options()) or problem { return false }
+  extracted <- html.extract_fragment(parsed, 100000) or problem { return false }
+  if extracted.title != None() || extracted.links != [html.Link("x", "onetwo")] { return false }
+  for mode in [html.DocumentMode.NoQuirks(), html.DocumentMode.LimitedQuirks(), html.DocumentMode.Quirks()] {
+    fragment <- html.parse_fragment("<!doctype html><p><table>", { ..context("div"), mode }, structure.options()) or problem { return false }
+    if fragment.mode != mode { return false }
+    expected = if mode == html.DocumentMode.Quirks() { "| <p>\n|   <table>\n" } else { "| <p>\n| <table>\n" }
+    if structure.tree(fragment.nodes) != expected { return false }
+  }
+  true
+}
+
+pure invalid_contexts(): Bool {
+  // Context bytes and attributes share the input tree's cumulative quotas.
+  metadata = { ..context("div"), attributes: [html.Attribute(html.Namespace.NoNamespace(), "", "id", "é")] }
+  exact <- html.parse_fragment("<b id=x>y", metadata, { ..structure.options(), output_bytes: 16, attributes: 2 }) or problem { return false }
+  if exact.nodes.len() != 3 { return false }
+  Error(problem) <- html.parse_fragment("<b id=x>y", metadata, { ..structure.options(), output_bytes: 15, attributes: 2 }) { if problem.kind != html.Problem.OutputLimit() { return false } } or { return false }
+  Error(problem) <- html.parse_fragment("<b id=x>y", metadata, { ..structure.options(), output_bytes: 16, attributes: 1 }) { if problem.kind != html.Problem.AttributeLimit() { return false } } or { return false }
+
+  for ctx in [context(""), context("DIV"), context("bad name"), context("div", html.Namespace.NoNamespace())] {
+    Error(problem) <- html.parse_fragment("", ctx, structure.options()) { if problem.kind != html.Problem.InvalidOptions() { return false } } or { return false }
+  }
+  ctx = { ..context("div"), attributes: [html.Attribute(html.Namespace.NoNamespace(), "", "id", "x")] }
+  Error(problem) <- html.parse_fragment("", ctx, { ..structure.options(), attributes: 0 }) { return problem.kind == html.Problem.AttributeLimit() }
+  false
+}
+
+pure foster_fallback(): Bool {
+  if !checked("<tr>hello", "table", "| <tbody>\n|   <tr>\n| \"hello\"\n") { return false }
+  for name in ["tbody", "template"] {
+    if !checked("<tr>hello", name, "| <tr>\n| \"hello\"\n") ||
+      !checked("<tr><b>hello</b>", name, "| <tr>\n| <b>\n|   \"hello\"\n") { return false }
+  }
+  true
+}
+
+pure template_table_forms(): Bool {
+  for ancestor in [false, true] {
+    parsed <- html.parse_fragment("<tr><form id=x><form id=y><td>z", { ..context("template"), form_ancestor: ancestor }, structure.options()) or problem { return false }
+    if structure.tree(parsed.nodes) != "| <tr>\n|   <form>\n|     id=\"x\"\n|   <form>\n|     id=\"y\"\n|   <td>\n|     \"z\"\n" { return false }
+  }
+  document <- html.parse("<!doctype html><form id=outer><template><tr><form id=inner><td>x</template><input></form><form id=after>", structure.options()) or problem { return false }
+  mut outer: Nat = 0
+  mut inner = false
+  mut after = false
+  mut input_parent: Option[Nat] = None()
+  for index in 0..document.nodes.len() {
+    node = document.nodes[index]
+    if html.attribute(node, "id") == Some("outer") { outer = index }
+    if html.attribute(node, "id") == Some("inner") { inner = true }
+    if html.attribute(node, "id") == Some("after") { after = true }
+    if node.name == "input" { input_parent = node.parent }
+  }
+  outer > 0 && inner && after && input_parent == Some(outer)
+}
+
+pure noscript(): Bool {
+  for scripting in [false, true] {
+    fragment <- html.parse_fragment("<b>x</b>", context("noscript"), { ..structure.options(), scripting }) or problem { return false }
+    expected = if scripting { "| \"<b>x</b>\"\n" } else { "| <b>\n|   \"x\"\n" }
+    if structure.tree(fragment.nodes) != expected { return false }
+  }
+  true
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

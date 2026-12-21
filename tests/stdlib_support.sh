@@ -8,76 +8,8 @@ panack() {
     PANACKELTY_STDLIB_PATH="$PWD/src/stdlib" ./panack-vm run "$PANACK_TEST_COMPILER" "$@"
   else "${PANACK_TEST_COMMAND:-./bin/panack}" "$@"; fi
 }
-cat > "$work/async.panack" <<'SOURCE'
-import stdlib/testing/reporting/async as testing
-import stdlib/testing/filesystem/async as workspaces
-import stdlib/testing/process/async as commands
-import stdlib/testing::{TestResult, TestOutcome.TestPassed, TestOutcome.TestFailed}
-import stdlib/filesystem/legacy/async as files
-import stdlib/process/async as process
-import stdlib/path as path
-import stdlib/time as time
-pure expect(value: Bool): Unit { check = [0][if value { 0 } else { 1 }]; () }
-pure p(text: Str): Path { path.from_text(text).value_or(path.current()) }
-pure passed(result: TestResult): Bool {
-  match result.outcome { TestPassed() => true, TestFailed(_) => false }
-}
-pure count_result(result: Result[Nat,testing.ConsoleError]): Nat {
-  match result { Ok(count) => count, Error(_) => { expect(false); 0 } }
-}
-async main(): Unit {
-  args = await process.arguments()
-  workspace = match await workspaces.create_workspace(p(args[0])) {
-    Ok(value) => value, Error(_) => { expect(false); workspaces.TestWorkspace(path.current()) }
-  }
-  a = workspace.root.join(p("a")).value_or(path.current())
-  b = workspace.root.join(p("b")).value_or(path.current())
-  file = workspace.root.join(p("file")).value_or(path.current())
-  made_b = await files.create_directory(b)
-  made_a = await files.create_directory(a)
-  wrote = await files.write(file, "sentinel".encode_utf8())
-  fixtures = await workspaces.discover_fixtures(workspace.root)
-  expect(fixtures == Ok([a,b]))
-  refused = await workspaces.remove_empty(workspace)
-  match refused { Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_empty") }
-  cmd = commands.TestCommand(p("/bin/sh"), ["-c", "printf hello; printf error >&2; exit 7"],
-    "".encode_utf8(), path.current(), [], time.seconds(2), 100)
-  expected = commands.ProcessOutput(7, 0, "hello".encode_utf8(), "error".encode_utf8())
-  accepted = await commands.run("command", cmd, expected)
-  expect(passed(accepted))
-  wrong = commands.ProcessOutput(0, 0, "hello".encode_utf8(), "error".encode_utf8())
-  rejected = await commands.run("mismatch", cmd, wrong)
-  expect(!passed(rejected))
-  captured = await commands.capture_report("capture", cmd, expected, Some(file))
-  expect(passed(captured))
-  contents = await files.read(file, 100)
-  expect(contents == Ok("hello".encode_utf8()))
-  reset = await files.write(file, "sentinel".encode_utf8())
-  not_captured = await commands.capture_report("mismatch", cmd, wrong, Some(file))
-  expect(!passed(not_captured))
-  unchanged = await files.read(file, 100)
-  expect(unchanged == Ok("sentinel".encode_utf8()))
-  bad_destination = await commands.capture_report("write failure", cmd, expected, Some(a))
-  expect(!passed(bad_destination))
-  missing = commands.TestCommand(p("/panack-missing-command"), [], "".encode_utf8(), path.current(), [], time.seconds(2), 100)
-  launch_error = await commands.expect_command_error("missing", missing, "launch_failed")
-  expect(passed(launch_error))
-  unexpected_success = await commands.expect_command_error("unexpected", cmd, "launch_failed")
-  expect(!passed(unexpected_success))
-  removed_file = await files.remove_file(file)
-  removed_a = await files.remove_directory(a)
-  removed_b = await files.remove_directory(b)
-  removed_workspace = await workspaces.remove_empty(workspace)
-  expect(removed_workspace == Ok(()))
-  discovery_error = await workspaces.discover_fixtures(workspace.root)
-  match discovery_error { Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_found") }
-  results = [testing.expect("first", true, ""), testing.expect("second", false, "expected failure")]
-  failures = count_result(await testing.report(results))
-  expect(failures == 1)
-}
-SOURCE
-sed 's|stdlib/testing/reporting/async|stdlib/testing/reporting|;s|stdlib/testing/filesystem/async|stdlib/testing/filesystem|;s|stdlib/testing/process/async|stdlib/testing/process|;s|stdlib/filesystem/legacy/async|stdlib/filesystem/legacy|;s|stdlib/process/async|stdlib/process|;s/async main/main/;s/await //g' "$work/async.panack" > "$work/ordinary.panack"
-printf 'PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\n' > "$work/expected"
+sh tests/fixtures/stdlib/testing_support/prepare.sh "$work"
+printf 'PASS first\nFAIL second: expected failure\ntests: 2, failures: 1\ntests: 0, failures: 0\n' > "$work/expected"
 for mode in ordinary async; do
   panack run "$work/$mode.panack" "$work" > "$work/output"
   cmp "$work/expected" "$work/output"
@@ -135,3 +67,17 @@ reject 'import stdlib/testing/filesystem/async as files
 import stdlib/path as path
 async main(): Unit { workspace = files.create_workspace(path.current()); () }' 'async call requires await'
 printf '%s\n' 'Stdlib testing and nested-runtime modules: ordinary/async, source/bytecode, failures and effects passed.'
+# Direct wrapper contract: exit returns the requested status and never resumes.
+cat > "$work/exit.panack" <<'SOURCE'
+import stdlib/process as process
+main(): Unit { process.exit(7); print("unexpected continuation"); () }
+SOURCE
+panack compile "$work/exit.panack" -o "$work/exit.bc" > /dev/null
+for entry in "$work/exit.panack" "$work/exit.bc"; do
+  status=0
+  panack run "$entry" > "$work/stdout" 2> "$work/stderr" || status=$?
+  test "$status" = 7
+  test ! -s "$work/stdout"
+  test ! -s "$work/stderr"
+done
+printf '%s\n' 'Ordinary process.exit preserves status and stops source/bytecode execution.'

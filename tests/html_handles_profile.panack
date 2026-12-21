@@ -1,0 +1,96 @@
+import project/packages/html/src/html as html
+import project/packages/html/src/document as parser
+import project/packages/html/src/query as query
+import stdlib/time as time
+import stdlib/host as host
+
+sample(count: Nat, repeat: Nat): Result[Unit, Str] {
+  mut source = "<!doctype html><main>"
+  for index in 0..count { source += "<article><p>text</p></article>" }
+  source += "</main>"
+  start <- time.now() or problem { return Error("clock") }
+  raw <- parser.parse(source, html.options()) or problem { return Error(problem.detail) }
+  parsed <- time.now() or problem { return Error("clock") }
+  prepared <- query.prepare(raw.nodes, { ..query.defaults(), work: html.options().work }, raw.mode) or problem { return Error(problem.detail) }
+  ready <- time.now() or problem { return Error("clock") }
+  selected <- query.select_first(raw.nodes, 0, "p", query.defaults()) or problem { return Error(problem.detail) }
+  if selected.indices.len() != 1 { return Error("missing scope") }
+  scope = selected.indices[0]
+  old_start <- time.now() or problem { return Error("clock") }
+  for index in 0..64 {
+    result <- query.text(raw.nodes, scope, query.defaults()) or problem { return Error(problem.detail) }
+    if result.value != "text" { return Error("old query mismatch") }
+  }
+  old_end <- time.now() or problem { return Error("clock") }
+  new_start <- time.now() or problem { return Error("clock") }
+  for index in 0..64 {
+    result <- query.prepared_text(prepared.tree, scope, query.defaults()) or problem { return Error(problem.detail) }
+    if result.value != "text" { return Error("prepared query mismatch") }
+  }
+  new_end <- time.now() or problem { return Error("clock") }
+  public_start <- time.now() or problem { return Error("clock") }
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  public_end <- time.now() or problem { return Error("clock") }
+  handles_start <- time.now() or problem { return Error("clock") }
+  handles <- document.select("article") or problem { return Error(problem.render()) }
+  handles_end <- time.now() or problem { return Error("clock") }
+  if handles.len() != count { return Error("handle count") }
+  equal_document <- html.parse(source) or problem { return Error(problem.detail) }
+  equal_handles <- equal_document.select("article") or problem { return Error(problem.render()) }
+  same_handles <- document.select("article") or problem { return Error(problem.render()) }
+  same_start <- time.now() or problem { return Error("clock") }
+  for index in 0..16 { if handles != same_handles { return Error("same-tree equality") } }
+  same_end <- time.now() or problem { return Error("clock") }
+  cross_start <- time.now() or problem { return Error("clock") }
+  for index in 0..16 { if handles != equal_handles { return Error("cross-tree equality") } }
+  cross_end <- time.now() or problem { return Error("clock") }
+  mut keys: Set[html.Element] = set()
+  key_start <- time.now() or problem { return Error("clock") }
+  for handle in handles { keys = keys.add(handle) }
+  if keys.len() != count { return Error("key identity") }
+  key_end <- time.now() or problem { return Error("clock") }
+  parse_ns = parsed.difference(start).as_nanoseconds()
+  prepare_ns = ready.difference(parsed).as_nanoseconds()
+  old_ns = old_end.difference(old_start).as_nanoseconds()
+  new_ns = new_end.difference(new_start).as_nanoseconds()
+  public_ns = public_end.difference(public_start).as_nanoseconds()
+  handles_ns = handles_end.difference(handles_start).as_nanoseconds()
+  same_ns = same_end.difference(same_start).as_nanoseconds()
+  cross_ns = cross_end.difference(cross_start).as_nanoseconds()
+  keys_ns = key_end.difference(key_start).as_nanoseconds()
+  print("${count},${repeat},${parse_ns},${prepare_ns},${old_ns},${new_ns},${public_ns},${handles_ns},${same_ns},${cross_ns},${keys_ns},${prepared.work}")
+  Ok(())
+}
+
+nonpreorder(count: Nat): Result[Unit, Str] {
+  mut source = ""
+  for index in 0..count { source += "<tr>hello<td><b>x</b>" }
+  configuration = html.options()
+  context = html.FragmentContext(html.Namespace.Html(), "tbody", [], html.DocumentMode.NoQuirks(), false)
+  raw <- parser.parse_fragment(source, context, configuration) or problem {
+    print("recovered,${count},parse-limit,${problem.detail}")
+    return Ok(())
+  }
+  remaining = if configuration.work >= raw.work { (configuration.work / 1 - raw.work).nat() } else { 0 }
+  start <- time.now() or problem { return Error("clock") }
+  prepared <- query.prepare(raw.nodes, { ..query.defaults(), work: remaining }, raw.mode) or problem {
+    print("recovered,${count},prepare-limit,${problem.detail}")
+    return Ok(())
+  }
+  end <- time.now() or problem { return Error("clock") }
+  elapsed = end.difference(start).as_nanoseconds()
+  if prepared.tree.nodes == raw.nodes { return Error("expected displaced creation order") }
+  print("recovered,${count},${raw.nodes.len()},${elapsed},${raw.work},${prepared.work}")
+  Ok(())
+}
+
+main(): Unit {
+  print("cards,sample,parse_ns,prepare_ns,old_text64_ns,prepared_text64_ns,public_parse_ns,handles_ns,same_equal16_ns,cross_equal16_ns,keys_ns,prepare_work")
+  for repeat in 0..3 {
+    for count in [32, 128, 256] {
+      sample(count, repeat) or problem { host.stderr(problem); host.exit(1) }
+    }
+  }
+  for count in [32, 128, 512, 1024] { nonpreorder(count) or problem { host.stderr(problem); host.exit(1) } }
+  ()
+}

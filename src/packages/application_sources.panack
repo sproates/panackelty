@@ -1,0 +1,338 @@
+// One explicit source inventory feeds publishing, directory installation and Git
+// applications. Only selected ordinary files enter the immutable snapshot.
+import project/src/packages/applications::{application_manifest}
+import project/src/packages/manifest::{PackageManifest, manifest_https_archive_url, manifest_git_ref}
+pub import project/src/packages/diagnostic::{PackageProblem}
+import project/src/packages/diagnostic::{package_problem}
+pub import project/src/packages/tree_digest::{ArchiveEntry}
+import project/src/packages/tree_digest::{tree_digest, tree_inventory, hash_tree}
+import project/src/packages/project_guard::{project_ready}
+import project/src/packages/tar_header::{normalize_package_path}
+import project/src/packages/case_fold::{CaseFolder, case_folder, fold_path}
+import project/src/packages/git_refs::{git_executable, resolve_git_ref}
+import project/src/packages/git_snapshot::{stage_git_commit}
+import project/src/packages/local_lock::{read_local_lock, verify_local_lock}
+import project/src/packages/acquisition::{AcquisitionOptions, verify_cache_state}
+import project/src/packages/project_graph::{read_manifest_project}
+import stdlib/filesystem as files
+import stdlib/filesystem_stage as staging
+import stdlib/bounded_filesystem as bounded
+import stdlib/compiler_paths as paths
+import stdlib/environment as environment
+import stdlib/path as path
+
+record Inventory { entries: [ArchiveEntry], bytes: Nat, names: Set[Str], folded: Set[Str] }
+
+// Trusted bundled source may have been inspected with dependency commands.
+// Its local process-coordination inode is not part of the portable package.
+pub bundled_entries(root: Str): Result[[ArchiveEntry], PackageProblem] {
+  project_ready(root) or return
+  entries <- tree_inventory(root)
+  mut selected: [ArchiveEntry] = []
+  for entry in entries {
+    if entry.path != ".panack-project.lock" { selected = selected.append(entry) }
+    else if entry.directory { return Error(package_problem("PKG_CACHE_INVALID", "Bundled coordinator must be an ordinary file.")) }
+  }
+  Ok(selected)
+}
+
+pub bundled_digest(root: Str): Result[Str, PackageProblem] {
+  entries <- bundled_entries(root)
+  tree_digest(root, entries)
+}
+
+pure revision_name(value: Str): Bool {
+  if !value.starts_with_at("app.", 0) || value.len() <= 4 || value.len() > 80 { return false }
+  for index in 4..value.len() {
+    character = value[index]
+    if !(character >= "a" && character <= "z") && !(character >= "A" && character <= "Z") && !(character >= "0" && character <= "9") { return false }
+  }
+  true
+}
+
+pure revision_digest(value: Str): Bool {
+  if value.len() != 64 { return false }
+  for index in 0..value.len() {
+    character = value[index]
+    if !(character >= "a" && character <= "f") && !(character >= "0" && character <= "9") { return false }
+  }
+  true
+}
+
+// Independent copies retain exact bytes: no hardlinks, publisher reads, compiler
+// invocation or execution of application code. Publication is create-only.
+copy_revision(source: Str, parent: Str, name: Str, expected: Str, previous: Str): Result[Unit, PackageProblem] {
+  if !revision_name(name) || !revision_digest(expected) { return Error(problem("Invalid revision copy identity.")) }
+  if previous != "" {
+    mut separator: Nat = previous.len()
+    for index in 0..previous.len() { if previous[index] == " " { separator = index; break } }
+    if separator == previous.len() || !revision_name(previous.slice(0, separator)) || !revision_digest(previous.slice(separator + 1, previous.len())) {
+      return Error(problem("Invalid previous revision pin."))
+    }
+  }
+  before <- hash_tree(source)
+  if before != expected { return Error(problem("Recovery source differs from the recorded revision; nothing activated.")) }
+  entries <- tree_inventory(source)
+  handle <- staging.begin(location(parent)) or error { return Error(problem(error.code)) }
+  copy_entries(source, handle, entries) or return
+  prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
+  prepared_text <- prepared.to_text() or error { return Error(problem("Invalid recovery staging path.")) }
+  copied <- hash_tree(prepared_text)
+  after <- hash_tree(source)
+  if copied != expected || after != expected { return Error(problem("Recovery source changed while copying; nothing activated.")) }
+  if previous != "" { bounded.atomic_write(location(prepared_text + "/previous"), (previous + "\n").encode_utf8()) or error { return Error(problem(error.code)) } }
+  staging.publish(handle, location(name), false) or error { return Error(problem("Cannot publish the private recovery copy: " + error.code)) }
+  Ok(())
+}
+
+pure problem(message: Str): PackageProblem { package_problem("APP_SOURCE", message) }
+
+// Reuse the verified restored source, including locked dependency caches. Archive
+// provenance is bound by the whole revision pin; no publisher files are reread.
+cached_source(revision: Str, parent: Str, expected: Str): Result[Unit, PackageProblem] {
+  before <- hash_tree(revision)
+  if !revision_digest(expected) || before != expected { return Error(problem("Cached application differs from its recorded revision.")) }
+  root = revision + "/source"
+  entries <- tree_inventory(root)
+  original <- tree_digest(root, entries)
+  handle <- staging.begin(location(parent)) or error { return Error(problem(error.code)) }
+  result = copy_cached_source(revision, root, handle, entries, original, expected)
+  match result {
+    Error(error) => { closed = staging.close(handle); Error(error) },
+    Ok(value) => Ok(value)
+  }
+}
+
+copy_cached_source(revision: Str, root: Str, handle: Nat, entries: [ArchiveEntry], original: Str, expected: Str): Result[Unit, PackageProblem] {
+  copy_entries(root, handle, entries) or return
+  prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
+  prepared_text <- prepared.to_text() or error { return Error(problem("Invalid cached source staging path.")) }
+  copied <- hash_tree(prepared_text)
+  after <- hash_tree(revision)
+  if copied != original || after != expected { return Error(problem("Cached application changed while copying; nothing activated.")) }
+  staging.publish(handle, location("source"), false) or error { return Error(problem(error.code)) }
+  Ok(())
+}
+pure location(text: Str): Path { path.from_text(text).value_or(path.current()) }
+pure entry_less(a: ArchiveEntry, b: ArchiveEntry): Bool { a.path < b.path }
+
+pure source_path(text: Str): Result[Str, PackageProblem] {
+  normalized <- normalize_package_path(text) or error { return Error(problem(error.message)) }
+  if normalized != text { return Error(problem("Use canonical project-relative paths: " + text)) }
+  bytes = text.encode_utf8()
+  for index in 0..bytes.length() {
+    if bytes.at(index) < 32 || bytes.at(index) == 127 {
+      return Error(problem("Application paths must not contain control characters."))
+    }
+  }
+  Ok(text)
+}
+
+pure reserved_path(text: Str): Bool {
+  mut start: Nat = 0
+  for index in 0..text.len() + 1 {
+    if index == text.len() || text[index] == "/" {
+      part = text.slice(start, index)
+      if part == ".git" || part.starts_with_at(".panack", 0) || part == ".ds_store" { return true }
+      start = index + 1
+    }
+  }
+  false
+}
+
+scan(root: Str, relative: Str, excluded: Str, folder: CaseFolder,
+  state: Inventory, descend: Bool): Result[Inventory, PackageProblem] {
+  source_path(relative) or return
+  if reserved_path(fold_path(folder, relative)) || root + "/" + relative == excluded || root + "/" + relative == excluded + ".sha256" {
+    return Ok(state)
+  }
+  if state.names.has(relative) {
+    if !descend { return Ok(state) }
+    info <- files.metadata(location(root + "/" + relative)) or error { return Error(problem(error.render())) }
+    if info.kind != files.FileKind.Directory() { return Ok(state) }
+    mut current = state
+    children <- files.list_directory(location(root + "/" + relative)) or error { return Error(problem(error.render())) }
+    for child in children {
+      name <- child.to_text() or error { return Error(problem("Application filename is not UTF-8.")) }
+      next <- scan(root, relative + "/" + name, excluded, folder, current, true)
+      current = next
+    }
+    return Ok(current)
+  }
+  folded = fold_path(folder, relative)
+  if state.folded.has(folded) { return Error(problem("Case-colliding application paths: " + relative)) }
+  info <- files.metadata(location(root + "/" + relative)) or error { return Error(problem(error.render())) }
+  directory = info.kind == files.FileKind.Directory()
+  if !directory && info.kind != files.FileKind.RegularFile() {
+    return Error(problem("Application source contains a symlink or special file: " + relative))
+  }
+  size = if directory { 0 } else { info.size }
+  if state.entries.len() >= 16384 || state.bytes + size > 268435456 {
+    return Error(problem("Application source exceeds 16,384 entries or 256 MiB."))
+  }
+  mut current = Inventory(state.entries.append(ArchiveEntry(relative, size, directory, true)),
+    state.bytes + size, state.names.add(relative), state.folded.add(folded))
+  if directory && descend {
+    children <- files.list_directory(location(root + "/" + relative)) or error { return Error(problem(error.render())) }
+    for child in children {
+      name <- child.to_text() or error { return Error(problem("Application filename is not UTF-8.")) }
+      next <- scan(root, relative + "/" + name, excluded, folder, current, true)
+      current = next
+    }
+  }
+  Ok(current)
+}
+
+inventory(root: Str, excluded: Str): Result[[ArchiveEntry], PackageProblem] {
+  manifest <- application_manifest(root, true)
+  if manifest.commands.len() == 0 { return Error(problem("Publishing requires declared application commands.")) }
+  mut selected = ["panack.json", manifest.source]
+  lock <- read_local_lock(root)
+  if lock != None() { selected = selected.append("panack.lock.json") }
+  if manifest.dependencies.len() > 0 && lock == None() {
+    return Error(problem("Publisher must create panack.lock.json with panack deps lock before publishing."))
+  }
+  for item in manifest.files { selected = selected.append(item) }
+  folder = case_folder()
+  mut state = Inventory([], 0, set(), set())
+  for item in selected {
+    source_path(item) or return
+    if reserved_path(fold_path(folder, item)) { return Error(problem("Cannot explicitly include managed or VCS records: " + item)) }
+    for index in 0..item.len() {
+      if item[index] == "/" {
+        parent = item.slice(0, index)
+        next <- scan(root, parent, excluded, folder, state, false)
+        state = next
+      }
+    }
+    next <- scan(root, item, excluded, folder, state, true)
+    state = next
+  }
+  Ok(state.entries.sort_by(@entry_less))
+}
+
+pub copy_entries(root: Str, stage: Nat, entries: [ArchiveEntry]): Result[Unit, PackageProblem] {
+  for entry in entries {
+    target = location(entry.path)
+    if entry.directory {
+      staging.directory(stage, target) or error { return Error(problem(error.code)) }
+    } else {
+      mut offset: Nat = 0
+      while true {
+        data <- bounded.read_chunk(location(root + "/" + entry.path), offset, 65536) or error {
+          return Error(problem("Cannot read source without following links: " + error.code))
+        }
+        if offset + data.length() > entry.size { return Error(problem("Source changed during snapshot: " + entry.path)) }
+        if data.length() > 0 || offset == 0 {
+          staging.write(stage, target, data, offset) or error { return Error(problem(error.code)) }
+        }
+        offset += data.length()
+        if data.length() == 0 { break }
+      }
+      if offset != entry.size { return Error(problem("Source changed during snapshot: " + entry.path)) }
+    }
+  }
+  Ok(())
+}
+
+snapshot(root: Str, parent: Str, excluded: Str): Result[Str, PackageProblem] {
+  entries <- inventory(root, excluded)
+  handle <- staging.begin(location(parent)) or error { return Error(problem(error.code)) }
+  result = copy_snapshot(root, handle, excluded, entries)
+  match result {
+    Error(error) => { closed = staging.close(handle); Error(error) },
+    Ok(digest) => Ok(digest)
+  }
+}
+
+copy_snapshot(root: Str, handle: Nat, excluded: Str, entries: [ArchiveEntry]): Result[Str, PackageProblem] {
+  copy_entries(root, handle, entries) or return
+  prepared <- staging.path(handle) or error { return Error(problem(error.code)) }
+  prepared_text <- prepared.to_text() or error { return Error(problem("Invalid snapshot path.")) }
+  digest <- hash_tree(prepared_text)
+  after <- inventory(root, excluded)
+  if after != entries { return Error(problem("Application inventory changed during snapshot; retry.")) }
+  original <- tree_digest(root, entries)
+  if original != digest { return Error(problem("Application contents changed during snapshot; retry.")) }
+  staging.publish(handle, location("source"), false) or error { return Error(problem(error.code)) }
+  Ok(digest)
+}
+
+verify_pack(root: Str, excluded: Str): Result[Unit, PackageProblem] {
+  entries <- inventory(root, excluded)
+  existing <- read_local_lock(root)
+  match existing {
+    Some(lock) => { verify_cache_state(root, lock) or return },
+    None() => {}
+  }
+  project <- read_manifest_project(root + "/panack.json", AcquisitionOptions(root, false, existing, true, false, [], Some(root)))
+  verify_local_lock(project) or return
+  // Each non-cache local dependency must be delivered as a complete selected
+  // directory. The normal confined graph checks reject paths outside the root.
+  for dependency in project.dependencies {
+    directory = dependency.package_root
+    if directory.starts_with_at(root + "/", 0) && !directory.starts_with_at(root + "/.panack_modules/", 0) {
+      relative = directory.slice(root.len() + 1, directory.len())
+      required <- scan(root, relative, excluded, case_folder(), Inventory([], 0, set(), set()), true)
+      for entry in required.entries {
+        mut included = false
+        for selected in entries { if selected.path == entry.path { included = true } }
+        if !included { return Error(problem("Include local dependency in files before publishing: " + relative)) }
+      }
+    }
+  }
+  Ok(())
+}
+
+acquire_git(url: Str, selector: Str, subdir: Str, parent: Str): Result[Unit, PackageProblem] {
+  if !manifest_https_archive_url(url) || !manifest_git_ref(selector) {
+    return Error(problem("Git installation needs a credential-free HTTPS URL and a valid explicit ref."))
+  }
+  if subdir != "." { source_path(subdir) or return }
+  executable <- git_executable()
+  source <- resolve_git_ref(location(parent), executable, url, selector, environment.get("CURL_CA_BUNDLE"))
+  git <- stage_git_commit(location(parent), executable, source, environment.get("CURL_CA_BUNDLE"))
+  root = if subdir == "." { git.root } else { git.root + "/" + subdir }
+  result = snapshot(root, parent, "")
+  closed <- staging.close(git.handle) or error { return Error(problem(error.code)) }
+  digest <- result
+  print(digest)
+  print(source.object_format)
+  print(source.commit)
+  print(git.tree_sha256)
+  Ok(())
+}
+
+pub application_source_operation(arguments: [Str]): Result[Unit, PackageProblem] {
+  operation = arguments[0]
+  if operation == "app-source-cached" && arguments.len() == 4 {
+    return cached_source(arguments[1], arguments[2], arguments[3])
+  }
+  if operation == "app-source-copy-revision" && arguments.len() == 6 {
+    return copy_revision(arguments[1], arguments[2], arguments[3], arguments[4], arguments[5])
+  }
+  if operation == "app-source-git-input" && arguments.len() == 4 {
+    if !manifest_https_archive_url(arguments[1]) || !manifest_git_ref(arguments[2]) {
+      return Error(problem("Git installation needs a credential-free HTTPS URL and a valid explicit ref."))
+    }
+    if arguments[3] != "." { source_path(arguments[3]) or return }
+    return Ok(())
+  }
+  if operation == "app-source-git" && arguments.len() == 5 {
+    return acquire_git(arguments[1], arguments[2], arguments[3], arguments[4])
+  }
+  if operation == "app-source-snapshot" && arguments.len() == 4 {
+    digest <- snapshot(paths.resolve(arguments[1]), arguments[2], arguments[3])
+    print(digest)
+    return Ok(())
+  }
+  if (operation == "app-source-list" || operation == "app-source-hash" || operation == "app-source-verify") && arguments.len() == 3 {
+    root = paths.resolve(arguments[1])
+    if operation == "app-source-verify" { return verify_pack(root, arguments[2]) }
+    entries <- inventory(root, arguments[2])
+    if operation == "app-source-hash" { digest <- tree_digest(root, entries); print(digest) }
+    else { for entry in entries { print(entry.path) } }
+    return Ok(())
+  }
+  Error(problem("Invalid application source operation."))
+}

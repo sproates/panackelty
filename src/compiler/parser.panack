@@ -1,5 +1,5 @@
-import project/src/compiler/expression_contracts::{decode_string_literal, split_interpolated_string}
-pub import project/src/compiler/lexer::{lex, Token, Diagnostic, SourcePos, SourceSpan, TokenKind, TokenKind.Identifier, TokenKind.Number, TokenKind.DecimalNumber, TokenKind.StringLiteral, TokenKind.Punctuation}
+import project/src/compiler/expression_contracts::{decoded_escape}
+pub import project/src/compiler/lexer::{lex, scan_interpolation, prior_index, Token, Diagnostic, SourcePos, SourceSpan, TokenKind, TokenKind.Identifier, TokenKind.Number, TokenKind.DecimalNumber, TokenKind.StringLiteral, TokenKind.Punctuation}
 
 // Build located syntax and retain module metadata without enabling staged features.
 // Parsing errors refer to the original token stream, including import boundaries.
@@ -21,7 +21,7 @@ pub enum Expr {
   CallExpr(Str, [Expr], [Str]),
   // Raw dot calls retain the receiver and spelling until namespace resolution.
   DotCallExpr(Expr, Str, [Expr], [Str]),
-  // Internal owned-call normalization after dot classification; never parsed syntax.
+  // Internal owned-call normalization and generated direct callable invocation.
   OwnedCallExpr(Expr, Str, [Expr], [Str]),
   FieldExpr(Expr, Str),
   IndexExpr(Expr, Expr),
@@ -92,7 +92,10 @@ pub record EnumVariant {
 
 pub record FunctionParameter {
   name: Str,
-  type_name: Str
+  type_name: Str,
+  fallback: Option[Expr],
+  // Source field names paired with their local binding names.
+  fields: [RecordField]
 }
 
 pub record IndexedVariant {
@@ -335,21 +338,214 @@ record ParsedFunctionParameterList {
   next: Nat
 }
 
-// The splitter reports a decoded character offset. Walk the original token
-// to account for escape pairs and physical newlines in the source location.
-pure interpolation_position(token: Token, offset: Nat): SourcePos {
-  mut raw: Nat = 1
-  mut decoded: Nat = 0
+record PreparedString { text: Str, offsets: [Nat] }
+
+pure string_source_position(token: Token, offset: Nat): SourcePos {
   mut line = token.position.line
-  mut column = token.position.column + 1
-  while decoded < offset {
-    if token.text[raw] == "\\" { raw = raw + 1; column = column + 1 }
-    if token.text[raw] == "\n" { line = line + 1; column = 1 }
+  mut column = token.position.column
+  for index in 0..offset {
+    if token.text[index] == "\n" { line = line + 1; column = 1 }
     else { column = column + 1 }
-    raw = raw + 1
-    decoded = decoded + 1
   }
-  SourcePos(token.position.file, token.position.offset + raw, line, column)
+  SourcePos(token.position.file, token.position.offset + offset, line, column)
+}
+
+pure string_horizontal(character: Str): Bool { character == " " || character == "\t" }
+
+pure prepare_string(token: Token): Result[PreparedString, Diagnostic] {
+  multiline = token.text.starts_with("\"\"\"")
+  width: Nat = if multiline { 3 } else { 1 }
+  finish = if multiline { prior_index(prior_index(prior_index(token.text.len()))) } else { prior_index(token.text.len()) }
+  mut text = ""
+  mut offsets: [Nat] = []
+  mut start = width
+  mut end = finish
+  mut failure: Option[Diagnostic] = None()
+  if multiline {
+    while start < finish && string_horizontal(token.text[start]) { start = start + 1 }
+    if start < finish && token.text[start] == "\r" { start = start + 1 }
+    if start >= finish || token.text[start] != "\n" {
+      failure = Some(Diagnostic("multiline opening delimiter requires its own line", string_source_position(token, start)))
+    } else {
+      start = start + 1
+      while end > start && string_horizontal(token.text[prior_index(end)]) { end = prior_index(end) }
+      if end == start { end = start }
+      else if token.text[prior_index(end)] != "\n" {
+        failure = Some(Diagnostic("multiline closing delimiter requires its own line", string_source_position(token, end)))
+      } else {
+        end = prior_index(end)
+        if end > start && token.text[prior_index(end)] == "\r" { end = prior_index(end) }
+      }
+    }
+  }
+  match failure {
+    Some(problem) => Error(problem),
+    None() => {
+      mut prefix: Option[Str] = None()
+      mut cursor = start
+      if multiline {
+        while cursor < end {
+          line_start = cursor
+          while cursor < end && string_horizontal(token.text[cursor]) { cursor = cursor + 1 }
+          indentation = token.text.slice(line_start, cursor)
+          if cursor < end && token.text[cursor] != "\r" && token.text[cursor] != "\n" {
+            match prefix {
+              None() => { prefix = Some(indentation) },
+              Some(previous) => {
+                mut common: Nat = 0
+                while common < previous.len() && common < indentation.len() && previous[common] == indentation[common] { common = common + 1 }
+                prefix = Some(previous.slice(0, common))
+              }
+            }
+          }
+          while cursor < end && token.text[cursor] != "\n" { cursor = cursor + 1 }
+          if cursor < end { cursor = cursor + 1 }
+        }
+      }
+      cursor = start
+      mut line_start = true
+      while cursor < end {
+        if multiline && line_start {
+          mut whitespace = cursor
+          while whitespace < end && string_horizontal(token.text[whitespace]) { whitespace = whitespace + 1 }
+          blank = whitespace == end || token.text[whitespace] == "\n" || token.text[whitespace] == "\r"
+          cursor = if blank { whitespace } else { cursor + prefix.value_or("").len() }
+        }
+        if cursor < end {
+          if multiline && token.text[cursor] == "\r" && cursor + 1 < end && token.text[cursor + 1] == "\n" { cursor = cursor + 1 }
+          text = text + token.text[cursor]
+          offsets = offsets.append(cursor)
+          line_start = token.text[cursor] == "\n"
+          cursor = cursor + 1
+        }
+      }
+      Ok(PreparedString(text, offsets.append(end)))
+    }
+  }
+}
+
+pure quote_string(value: Str): Str {
+  mut output = "\""
+  for index in 0..value.len() {
+    character = value[index]
+    output = output + if character == "\"" { "\\\"" } else if character == "\\" { "\\\\" }
+      else if character == "\n" { "\\n" } else if character == "\r" { "\\r" }
+      else if character == "\t" { "\\t" } else { character }
+  }
+  output + "\""
+}
+
+pure string_expression_tokens(token: Token, prepared: PreparedString, start: Nat, end: Nat): Result[[Token], Diagnostic] {
+  raw_start = prepared.offsets[start]
+  raw_end = prepared.offsets[end]
+  match lex(token.text.slice(raw_start, raw_end)) {
+    Error(problems) => {
+      problem = problems[0]
+      Error(Diagnostic(problem.message, string_source_position(token, raw_start + problem.position.offset)))
+    },
+    Ok(tokens) => {
+      mut mapped: [Token] = []
+      for item in tokens {
+        first = string_source_position(token, raw_start + item.start)
+        last = string_source_position(token, raw_start + item.end)
+        mapped = mapped.append(Token(item.kind, item.text, first.offset, last.offset, first, last.line, last.column))
+      }
+      Ok(mapped)
+    }
+  }
+}
+
+// Preserve ordinary literal/local interpolation nodes and avoid source-map arrays
+// unless multiline preparation or expression parsing is actually required.
+pure simple_string_token(text: Str): Bool {
+  mut simple = !text.starts_with("\"\"\"")
+  mut cursor: Nat = 1
+  while cursor + 1 < text.len() && simple {
+    if text.starts_with_at("$" + "{", cursor) {
+      mut end = cursor + 2
+      if end + 1 == text.len() { cursor = end }
+      else if end < text.len() && (text[end].is_letter() || text[end] == "_") {
+        while end < text.len() && (text[end].is_letter() || text[end].is_digit() || text[end] == "_") { end = end + 1 }
+        name = text.slice(cursor + 2, end)
+        simple = end < text.len() && text[end] == "}" && name != "true" && name != "false"
+        cursor = end + 1
+      } else { simple = false }
+    } else { cursor = cursor + 1 }
+  }
+  simple
+}
+
+pure parse_string_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
+  if simple_string_token(tokens[index].text) {
+    Ok(ParsedExpr(located_expression(tokens, index, index + 1, StringExpr(tokens[index].text)), index + 1))
+  } else { parse_expanded_string_expression(tokens, index) }
+}
+
+pure parse_expanded_string_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
+  token = tokens[index]
+  match prepare_string(token) {
+    Error(problem) => Error(problem),
+    Ok(prepared) => {
+      mut cursor: Nat = 0
+      mut part = ""
+      mut pieces: [Expr] = []
+      mut failure: Option[Diagnostic] = None()
+      mut simple = !token.text.starts_with("\"\"\"")
+      while cursor < prepared.text.len() && failure == None() {
+        if prepared.text.starts_with_at("$" + "{", cursor) {
+          closing = scan_interpolation(prepared.text, cursor + 2)
+          if !closing.terminated {
+            if cursor + 2 == prepared.text.len() { part = part + "$" + "{"; cursor = cursor + 2 }
+            else { failure = Some(Diagnostic("unterminated string interpolation", string_source_position(token, prepared.offsets[cursor]))) }
+          } else {
+            if part != "" { pieces = pieces.append(StringExpr(quote_string(part))) }
+            part = ""
+            match string_expression_tokens(token, prepared, cursor + 2, closing.end) {
+              Error(problem) => { failure = Some(problem) },
+              Ok(inner) => if inner.len() == 0 {
+                failure = Some(Diagnostic("empty string interpolation", string_source_position(token, prepared.offsets[cursor])))
+              } else {
+                match parse_expression(inner, 0) {
+                  Error(problem) => { failure = Some(problem) },
+                  Ok(value) => if value.next != inner.len() {
+                    failure = Some(Diagnostic("expected one interpolation expression", token_position(inner, value.next)))
+                  } else {
+                    simple = simple && inner.len() == 1 && inner[0].kind == Identifier() &&
+                      prepared.text.slice(cursor + 2, closing.end) == inner[0].text &&
+                      inner[0].text != "true" && inner[0].text != "false"
+                    site = expression_span(value.value).value_or(token_span(tokens, index, index + 1))
+                    name = "$interpolation${cursor}"
+                    rendered = StringExpr(quote_string("$" + "{" + name + "}"))
+                    block = Block([BindingStatement(name, "", None(), false, value.value)],
+                      TailBlockValue(LocatedExpr(site, rendered, [])), Some(site), [site])
+                    pieces = pieces.append(LocatedExpr(site, BlockExpr(block), []))
+                  }
+                }
+              }
+            }
+            cursor = closing.end + 1
+          }
+        } else if prepared.text[cursor] == "\\" && cursor + 1 < prepared.text.len() {
+          if prepared.text[cursor + 1] == "$" { cursor = cursor + 1 }
+          else { part = part + decoded_escape(prepared.text[cursor + 1]); cursor = cursor + 2 }
+        } else { part = part + prepared.text[cursor]; cursor = cursor + 1 }
+      }
+      match failure {
+        Some(problem) => Error(problem),
+        None() => {
+          mut value = StringExpr(quote_string(part))
+          if simple { value = StringExpr(token.text) }
+          else if pieces.len() > 0 {
+            if part != "" { pieces = pieces.append(value) }
+            value = pieces[0]
+            mut item: Nat = 1
+            while item < pieces.len() { value = BinaryExpr("+", value, pieces[item]); item = item + 1 }
+          }
+          Ok(ParsedExpr(located_expression(tokens, index, index + 1, value), index + 1))
+        }
+      }
+    }
+  }
 }
 
 pure parse_error(message: Str, position: SourcePos): Diagnostic {
@@ -678,6 +874,17 @@ pure parse_variant_payload(tokens: [Token], index: Nat): Result[ParsedTypeRefLis
   }
 }
 
+pure parse_list_item(tokens: [Token], index: Nat, closing: Str): Result[ParsedExpr, Diagnostic] {
+  if closing == ")" && index + 1 < tokens.len() &&
+    tokens[index].kind == Identifier() && tokens[index + 1].text == ":" {
+    match parse_expression(tokens, index + 2) {
+      Error(problem) => Error(problem),
+      Ok(value) => Ok(ParsedExpr(located_expression(tokens, index, value.next,
+        UnaryExpr("$argument$" + tokens[index].text, value.value)), value.next))
+    }
+  } else { parse_expression(tokens, index) }
+}
+
 pure parse_expression_list_tail(
   tokens: [Token],
   values: [Expr],
@@ -691,7 +898,7 @@ pure parse_expression_list_tail(
       Ok(ParsedExprList(values, index + 1))
     } else {
       if tokens[index].text == "," {
-        match parse_expression(tokens, index + 1) {
+        match parse_list_item(tokens, index + 1, closing) {
           Ok(parsed) => parse_expression_list_tail(
             tokens,
             values.append(parsed.value),
@@ -716,7 +923,7 @@ pure parse_expression_list(
     values: [Expr] = []
     Ok(ParsedExprList(values, index + 1))
   } else {
-    match parse_expression(tokens, index) {
+    match parse_list_item(tokens, index, closing) {
       Ok(parsed) => {
         values: [Expr] = [parsed.value]
         parse_expression_list_tail(tokens, values, parsed.next, closing)
@@ -1130,6 +1337,40 @@ pub pure parse_anonymous_header(tokens: [Token], index: Nat): Result[Option[Pars
   }
 }
 
+pure parse_record_literal_fields(tokens: [Token], start: Nat, index: Nat,
+  fields: [Expr]): Result[ParsedExpr, Diagnostic] {
+  if index >= tokens.len() {
+    Error(parse_error("expected closing record literal brace", token_position(tokens, index)))
+  } else if tokens[index].text == ";" {
+    parse_record_literal_fields(tokens, start, index + 1, fields)
+  } else if tokens[index].text == "}" {
+    Ok(ParsedExpr(located_expression(tokens, start, index + 1,
+      UnaryExpr("$record", ArrayExpr(fields))), index + 1))
+  } else if tokens[index].kind == Identifier() || tokens[index].text == ".." {
+    name = tokens[index].text
+    value = if name == ".." {
+      parse_expression(tokens, index + 1)
+    } else if index + 1 < tokens.len() && tokens[index + 1].text == ":" {
+      parse_expression(tokens, index + 2)
+    } else { Ok(ParsedExpr(NameExpr(name), index + 1)) }
+    match value {
+      Error(error) => Error(error),
+      Ok(parsed) => {
+        if name == ".." && fields.len() != 0 {
+          Error(parse_error("record update requires one leading base", tokens[index].position))
+        } else if parsed.next < tokens.len() &&
+          (tokens[parsed.next].text == "," || tokens[parsed.next].text == ";" || tokens[parsed.next].text == "}") {
+          next = if tokens[parsed.next].text == "}" { parsed.next } else { parsed.next + 1 }
+          parse_record_literal_fields(tokens, start, next,
+            fields.append(located_expression(tokens, index, parsed.next, UnaryExpr(name, parsed.value))))
+        } else {
+          Error(parse_error("expected comma or closing record literal brace", token_position(tokens, parsed.next)))
+        }
+      }
+    }
+  } else { Error(parse_error("expected record field name", tokens[index].position)) }
+}
+
 pure parse_named_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
   match parse_call_type_arguments(tokens, index + 1) {
     Error(error) => Error(error),
@@ -1212,16 +1453,7 @@ pure parse_non_anonymous_primary(tokens: [Token], index: Nat): Result[ParsedExpr
               ))
             } else {
               if token.kind == StringLiteral() {
-                match split_interpolated_string(decode_string_literal(token.text)).invalid {
-                  None() => Ok(ParsedExpr(
-                    located_expression(tokens, index, index + 1, StringExpr(token.text)),
-                    index + 1
-                  )),
-                  Some(offset) => Error(parse_error(
-                    "string interpolation requires a local name; assign the expression to a local, then interpolate that name",
-                    interpolation_position(token, offset)
-                  ))
-                }
+                parse_string_expression(tokens, index)
               } else {
                 if token.text == "true" || token.text == "false" {
                   Ok(ParsedExpr(
@@ -1257,7 +1489,9 @@ pure parse_non_anonymous_primary(tokens: [Token], index: Nat): Result[ParsedExpr
                         }
                       }
                     } else {
-                      if token.text == "[" {
+                      if token.text == "{" {
+                        parse_record_literal_fields(tokens, index, index + 1, [])
+                      } else if token.text == "[" {
                         match parse_expression_list(tokens, index + 1, "]") {
                           Ok(items) => Ok(ParsedExpr(
                             located_expression(tokens, index, items.next, ArrayExpr(items.values)),
@@ -1281,7 +1515,14 @@ pure parse_non_anonymous_primary(tokens: [Token], index: Nat): Result[ParsedExpr
 }
 
 pure parse_postfix_tail(tokens: [Token], left: Expr, index: Nat): Result[ParsedExpr, Diagnostic] {
-  if index < tokens.len() && tokens[index].text == "[" {
+  if index < tokens.len() && tokens[index].text == "(" {
+    match parse_expression_list(tokens, index + 1, ")") {
+      Error(error) => Error(error),
+      Ok(arguments) => parse_postfix_tail(tokens,
+        extended_expression(tokens, left, arguments.next,
+          OwnedCallExpr(UnaryExpr("$callable", left), "call", arguments.values, [])), arguments.next)
+    }
+  } else if index < tokens.len() && tokens[index].text == "[" {
     match parse_expression(tokens, index + 1) {
       Ok(parsed_index) => {
         if parsed_index.next < tokens.len() && tokens[parsed_index.next].text == "]" {
@@ -1534,7 +1775,27 @@ pure parse_range_tail(tokens: [Token], left: Expr, index: Nat): Result[ParsedExp
 
 pure parse_expression(tokens: [Token], index: Nat): Result[ParsedExpr, Diagnostic] {
   match parse_or(tokens, index) {
-    Ok(left) => parse_range_tail(tokens, left.value, left.next),
+    Ok(left) => match parse_range_tail(tokens, left.value, left.next) {
+      Error(error) => Error(error),
+      Ok(value) => {
+        if value.next < tokens.len() && tokens[value.next].text == "??" {
+          match parse_expression(tokens, value.next + 1) {
+            Error(error) => Error(error),
+            Ok(fallback) => {
+              span = tokens[value.next].position
+              site = SourceSpan(span, span)
+              offset = value.next
+              name = "$option${offset}"
+              Ok(ParsedExpr(extended_expression(tokens, value.value, fallback.next,
+                MatchExpr(UnaryExpr("$option", value.value), [
+                  MatchArm(MatchPattern("Some", [name], site), NameExpr(name)),
+                  MatchArm(MatchPattern("None", [], site), fallback.value)
+                ])), fallback.next))
+            }
+          }
+        } else { Ok(value) }
+      }
+    },
     Error(error) => Error(error)
   }
 }
@@ -1560,7 +1821,9 @@ pure parse_while_statement(
 ): Result[ParsedBlock, Diagnostic] {
   match parse_expression(tokens, index + 1) {
     Ok(condition) => {
-      match parse_block(tokens, condition.next) {
+      if condition.next < tokens.len() && tokens[condition.next].text == "<-" {
+        parse_conditional_statement(tokens, condition, statements, spans, index, true)
+      } else { match parse_block(tokens, condition.next) {
         Ok(body) => {
           next: Nat = if body.next < tokens.len() && tokens[body.next].text == ";" {
             body.next + 1
@@ -1571,9 +1834,100 @@ pure parse_while_statement(
           parse_block_items(tokens, statements.append(statement), spans.append(token_span(tokens, index, body.next)), next)
         },
         Error(error) => Error(error)
-      }
+      } }
     },
     Error(error) => Error(error)
+  }
+}
+
+record ParsedRecordPattern { fields: [RecordField], next: Nat }
+
+pure parse_record_pattern(tokens: [Token], index: Nat, fields: [RecordField]): Result[ParsedRecordPattern, Diagnostic] {
+  if index < tokens.len() && tokens[index].text == "}" { Ok(ParsedRecordPattern(fields, index + 1)) }
+  else if index >= tokens.len() || tokens[index].kind != Identifier() {
+    Error(parse_error("expected record field in destructuring pattern", token_position(tokens, index)))
+  } else {
+    renamed = index + 1 < tokens.len() && tokens[index + 1].text == ":"
+    binding_index = if renamed { index + 2 } else { index }
+    if binding_index >= tokens.len() || tokens[binding_index].kind != Identifier() {
+      Error(parse_error("expected binding name; nested destructuring is not supported", token_position(tokens, binding_index)))
+    } else {
+      field = tokens[index].text
+      binding = tokens[binding_index].text
+      mut duplicate = false
+      for previous in fields { duplicate = duplicate || previous.name == field || previous.type_name == binding }
+      next = binding_index + 1
+      if duplicate { Error(parse_error("duplicate destructured field or binding", tokens[index].position)) }
+      else if next < tokens.len() && tokens[next].text == "," {
+        parse_record_pattern(tokens, next + 1, fields.append(RecordField(field, binding)))
+      } else if next < tokens.len() && tokens[next].text == "}" {
+        Ok(ParsedRecordPattern(fields.append(RecordField(field, binding)), next + 1))
+      } else { Error(parse_error("expected comma or closing destructuring brace", token_position(tokens, next))) }
+    }
+  }
+}
+
+pure destructured_fields(name: Str, fields: [RecordField]): [Statement] {
+  mut statements: [Statement] = []
+  for field in fields {
+    statements = statements.append(BindingStatement(field.type_name, "", None(), false,
+      FieldExpr(UnaryExpr("$destructure", NameExpr(name)), field.name)))
+  }
+  statements
+}
+
+pure destructured_parameters(parameters: [FunctionParameter], body: Block): Block {
+  mut statements: [Statement] = []
+  mut spans: [SourceSpan] = []
+  for parameter in parameters {
+    if parameter.name.starts_with("$parameter") || parameter.name.starts_with("$item") {
+      statements = statements.append(ExpressionStatement(UnaryExpr("$destructure", NameExpr(parameter.name))))
+      match body.span { None() => {}, Some(span) => { spans = spans.append(span) } }
+    }
+    for statement in destructured_fields(parameter.name, parameter.fields) {
+      statements = statements.append(statement)
+      match body.span { None() => {}, Some(span) => { spans = spans.append(span) } }
+    }
+  }
+  Block(statements.concat(body.statements), body.value, body.span, spans.concat(body.statement_spans))
+}
+
+pure record_binding_start(tokens: [Token], index: Nat): Bool {
+  mut cursor = index + 1
+  while cursor < tokens.len() && tokens[cursor].text != "}" && tokens[cursor].text != "{" { cursor = cursor + 1 }
+  cursor + 1 < tokens.len() && tokens[cursor].text == "}" &&
+    (tokens[cursor + 1].text == "=" || tokens[cursor + 1].text == ":")
+}
+
+pure parse_destructured_binding(tokens: [Token], statements: [Statement], spans: [SourceSpan], index: Nat): Result[ParsedBlock, Diagnostic] {
+  match parse_record_pattern(tokens, index + 1, []) {
+    Error(problem) => Error(problem),
+    Ok(pattern) => {
+      annotation = if pattern.next < tokens.len() && tokens[pattern.next].text == ":" {
+        parse_type_ref(tokens, pattern.next + 1)
+      } else { Ok(ParsedTypeRef("", token_span(tokens, index, pattern.next), pattern.next)) }
+      match annotation {
+        Error(problem) => Error(problem),
+        Ok(type) => if type.next >= tokens.len() || tokens[type.next].text != "=" {
+          Error(parse_error("expected = after destructuring pattern", token_position(tokens, type.next)))
+        } else { match parse_expression(tokens, type.next + 1) {
+          Error(problem) => Error(problem),
+          Ok(value) => {
+            site = token_span(tokens, index, value.next)
+            name = "$destructure${index}"
+            mut added = [BindingStatement(name, type.text, if type.text == "" { None() } else { Some(type.span) }, false,
+              UnaryExpr("$destructure", value.value))]
+            added = added.concat(destructured_fields(name, pattern.fields))
+            mut sites: [SourceSpan] = []
+            for statement in added { sites = sites.append(site) }
+            if value.next < tokens.len() && (tokens[value.next].text == ";" || tokens[value.next].text == "}") {
+              parse_block_items(tokens, statements.concat(added), spans.concat(sites),
+                if tokens[value.next].text == ";" { value.next + 1 } else { value.next })
+            } else { Error(parse_error("expected statement boundary after destructuring", token_position(tokens, value.next))) }
+          }
+        } }
+      }
+    }
   }
 }
 
@@ -1585,33 +1939,212 @@ pure parse_for_statement(
 ): Result[ParsedBlock, Diagnostic] {
   variable_index: Nat = index + 1
 
-  if variable_index >= tokens.len() || tokens[variable_index].kind != Identifier() {
-    Error(parse_error("expected loop variable", token_position(tokens, variable_index)))
-  } else {
-    in_index: Nat = variable_index + 1
-    if in_index >= tokens.len() || tokens[in_index].text != "in" {
-      Error(parse_error("expected in after loop variable", token_position(tokens, in_index)))
-    } else {
-      match parse_expression(tokens, in_index + 1) {
-        Ok(iterable) => {
-          match parse_block(tokens, iterable.next) {
-            Ok(body) => {
-              next: Nat = if body.next < tokens.len() && tokens[body.next].text == ";" {
-                body.next + 1
-              } else {
-                body.next
+  pattern = if variable_index < tokens.len() && tokens[variable_index].text == "{" {
+    parse_record_pattern(tokens, variable_index + 1, [])
+  } else { Ok(ParsedRecordPattern([], variable_index + 1)) }
+  match pattern {
+    Error(problem) => Error(problem),
+    Ok(parsed_pattern) => {
+      patterned = variable_index < tokens.len() && tokens[variable_index].text == "{"
+      if variable_index >= tokens.len() || (!patterned && tokens[variable_index].kind != Identifier()) {
+        Error(parse_error("expected loop variable", token_position(tokens, variable_index)))
+      } else {
+        in_index: Nat = parsed_pattern.next
+        if in_index >= tokens.len() || tokens[in_index].text != "in" {
+          Error(parse_error("expected in after loop variable", token_position(tokens, in_index)))
+        } else {
+          match parse_expression(tokens, in_index + 1) {
+            Ok(iterable) => {
+              match parse_block(tokens, iterable.next) {
+                Ok(body) => {
+                  next: Nat = if body.next < tokens.len() && tokens[body.next].text == ";" {
+                    body.next + 1
+                  } else {
+                    body.next
+                  }
+                  name = if patterned { "$item${index}" } else { tokens[variable_index].text }
+                  checked_body = if patterned {
+                    destructured_parameters([FunctionParameter(name, "", None(), parsed_pattern.fields)], body.value)
+                  } else { body.value }
+                  statement: Statement = ForStatement(
+                    name,
+                    iterable.value,
+                    checked_body
+                  )
+                  parse_block_items(tokens, statements.append(statement), spans.append(token_span(tokens, index, body.next)), next)
+                },
+                Error(error) => Error(error)
               }
-              statement: Statement = ForStatement(
-                tokens[variable_index].text,
-                iterable.value,
-                body.value
-              )
-              parse_block_items(tokens, statements.append(statement), spans.append(token_span(tokens, index, body.next)), next)
             },
             Error(error) => Error(error)
           }
-        },
-        Error(error) => Error(error)
+        }
+      }
+    }
+  }
+}
+
+pure checked_result_expression(subject: Expr, error_name: Str, handler: Expr, span: SourceSpan): Expr {
+  offset = span.start.offset
+  success = "$checked${offset}"
+  LocatedExpr(span, MatchExpr(UnaryExpr("$result", subject), [
+    MatchArm(MatchPattern("Ok", [success], span), NameExpr(success)),
+    MatchArm(MatchPattern("Error", [error_name], span), handler)
+  ]), [])
+}
+
+pure conditional_body(block: Block): Expr {
+  mut spans = block.statement_spans
+  statements = match block.value {
+    NoBlockValue() => block.statements,
+    TailBlockValue(value) => {
+      match expression_span(value) {
+        Some(span) => { spans = spans.append(span) },
+        None() => {}
+      }
+      block.statements.append(ExpressionStatement(value))
+    }
+  }
+  BlockExpr(Block(statements, NoBlockValue(), block.span, spans))
+}
+
+pure conditional_pattern(expression: Expr, span: SourceSpan): Result[MatchPattern, Diagnostic] {
+  mut name = ""
+  mut arguments: [Expr] = []
+  match unlocated_expression(expression) {
+    CallExpr(callee, values, types) => { if types.len() == 0 { name = callee; arguments = values } },
+    DotCallExpr(target, callee, values, types) => {
+      path = expression_reference_path(target)
+      if path != "" && types.len() == 0 { name = path + "." + callee; arguments = values }
+    },
+    LocatedExpr(site, value, types) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {},
+    BoolExpr(b) => {}, NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {},
+    ArrayExpr(a) => {}, UnaryExpr(o, v) => {}, BinaryExpr(o, a, b) => {}, OwnedCallExpr(t, n, a, g) => {},
+    FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {}, BlockExpr(b) => {}, MatchExpr(v, a) => {}
+  }
+  mut bindings: [Str] = []
+  for argument in arguments {
+    match unlocated_expression(argument) {
+      NameExpr(binding) => { bindings = bindings.append(binding) },
+      LocatedExpr(site, value, types) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {},
+      BoolExpr(b) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {},
+      ArrayExpr(a) => {}, UnaryExpr(o, v) => {}, BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {},
+      DotCallExpr(t, n, a, g) => {}, OwnedCallExpr(t, n, a, g) => {},
+      FieldExpr(t, n) => {}, IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {}, BlockExpr(b) => {}, MatchExpr(v, a) => {}
+    }
+  }
+  if name == "" || bindings.len() != arguments.len() {
+    Error(parse_error("conditional extraction requires a variant pattern with named payload bindings", span.start))
+  } else { Ok(MatchPattern(name, bindings, span)) }
+}
+
+pure parse_conditional_statement(tokens: [Token], pattern_expression: ParsedExpr,
+  statements: [Statement], spans: [SourceSpan], start: Nat, looping: Bool): Result[ParsedBlock, Diagnostic] {
+  match conditional_pattern(pattern_expression.value, token_span(tokens, start, pattern_expression.next)) {
+    Error(problem) => Error(problem),
+    Ok(pattern) => {
+      rhs = pattern_expression.next + 1
+      if rhs < tokens.len() && (tokens[rhs].text == "if" || tokens[rhs].text == "match" || tokens[rhs].text == "{") {
+        Error(parse_error("parenthesise a block-bearing conditional extraction expression", tokens[rhs].position))
+      } else { match parse_expression(tokens, rhs) {
+        Error(problem) => Error(problem),
+        Ok(subject) => match parse_block(tokens, subject.next) {
+          Error(problem) => Error(problem),
+          Ok(body) => {
+            mut cursor = body.next
+            mut error_bindings: [Str] = []
+            mut alternative: Result[ParsedBlock, Diagnostic] = Ok(ParsedBlock(Block([], NoBlockValue(), None(), []), cursor))
+            if cursor < tokens.len() && tokens[cursor].text == "or" {
+              cursor = cursor + 1
+              if cursor < tokens.len() && tokens[cursor].kind == Identifier() {
+                error_bindings = [tokens[cursor].text]
+                cursor = cursor + 1
+              }
+              alternative = parse_block(tokens, cursor)
+            }
+            match alternative {
+              Error(problem) => Error(problem),
+              Ok(other) => {
+                span = token_span(tokens, start, other.next)
+                value = LocatedExpr(span, MatchExpr(subject.value, [
+                  MatchArm(pattern, conditional_body(body.value)),
+                  MatchArm(MatchPattern("$otherwise", error_bindings, span), conditional_body(other.value))
+                ]), [])
+                next = if other.next < tokens.len() && tokens[other.next].text == ";" { other.next + 1 } else { other.next }
+                statement = if looping { UnaryExpr("$pattern_loop", value) } else { value }
+                parse_block_items(tokens, statements.append(ExpressionStatement(statement)), spans.append(span), next)
+              }
+            }
+          }
+        }
+      } }
+    }
+  }
+}
+
+pure parse_result_handler(tokens: [Token], subject: ParsedExpr, start: Nat): Result[ParsedExpr, Diagnostic] {
+  cursor = subject.next
+  span = token_span(tokens, start, cursor)
+  offset = span.start.offset
+  error_name = "$error${offset}"
+  propagation = UnaryExpr("$return", CallExpr("Error", [NameExpr(error_name)], []))
+  if cursor >= tokens.len() || tokens[cursor].text != "or" {
+    Ok(ParsedExpr(checked_result_expression(subject.value, error_name, propagation, span), cursor))
+  } else if cursor + 1 < tokens.len() && tokens[cursor + 1].text == "return" {
+    Ok(ParsedExpr(checked_result_expression(subject.value, error_name, propagation,
+      token_span(tokens, start, cursor + 2)), cursor + 2))
+  } else if cursor + 1 < tokens.len() && tokens[cursor + 1].kind == Identifier() {
+    match parse_block(tokens, cursor + 2) {
+      Error(problem) => Error(problem),
+      Ok(handler) => Ok(ParsedExpr(checked_result_expression(subject.value,
+        tokens[cursor + 1].text, BlockExpr(handler.value), token_span(tokens, start, handler.next)), handler.next))
+    }
+  } else { Error(parse_error("expected an error binding or return after or", token_position(tokens, cursor + 1))) }
+}
+
+pure parse_checked_binding(tokens: [Token], statements: [Statement], spans: [SourceSpan], index: Nat): Result[ParsedBlock, Diagnostic] {
+  if tokens[index].text == "_" {
+    Error(parse_error("bind a success name or use expression or return", tokens[index].position))
+  } else { match parse_expression(tokens, index + 2) {
+    Error(problem) => Error(problem),
+    Ok(subject) => match parse_result_handler(tokens, subject, index) {
+      Error(problem) => Error(problem),
+      Ok(value) => {
+        if value.next < tokens.len() && (tokens[value.next].text == ";" || tokens[value.next].text == "}") {
+          parse_block_items(tokens, statements.append(BindingStatement(tokens[index].text, "", None(), false, value.value)),
+            spans.append(token_span(tokens, index, value.next)),
+            if tokens[value.next].text == ";" { value.next + 1 } else { value.next })
+        } else { Error(parse_error("expected a statement boundary after checked binding", token_position(tokens, value.next))) }
+      }
+    }
+  } }
+}
+
+// Control operators are internal syntax nodes, never accepted as source unary
+// operators. Keeping the operand in the expression tree preserves every source,
+// capture, effect and module traversal; only statement parsing creates them.
+pure parse_control_statement(
+  tokens: [Token], statements: [Statement], spans: [SourceSpan], index: Nat
+): Result[ParsedBlock, Diagnostic] {
+  keyword = tokens[index].text
+  parsed = if keyword == "return" {
+    parse_expression(tokens, index + 1)
+  } else {
+    Ok(ParsedExpr(CallExpr("$unit", [], []), index + 1))
+  }
+  match parsed {
+    Error(problem) => Error(problem),
+    Ok(value) => {
+      if value.next < tokens.len() &&
+        (tokens[value.next].text == ";" || tokens[value.next].text == "}") {
+        statement = ExpressionStatement(located_expression(tokens, index, value.next,
+          UnaryExpr("$" + keyword, value.value)))
+        parse_block_items(tokens, statements.append(statement),
+          spans.append(token_span(tokens, index, value.next)),
+          if tokens[value.next].text == ";" { value.next + 1 } else { value.next })
+      } else {
+        Error(parse_error("expected line break, semicolon, or closing brace after " + keyword,
+          token_position(tokens, value.next)))
       }
     }
   }
@@ -1629,7 +2162,14 @@ pure parse_block_items(
     if tokens[index].text == "}" {
       Ok(ParsedBlock(Block(statements, NoBlockValue(), None(), spans), index + 1))
     } else {
-      if tokens[index].text == "mut" ||
+      if tokens[index].text == "{" && record_binding_start(tokens, index) {
+        parse_destructured_binding(tokens, statements, spans, index)
+      } else if tokens[index].kind == Identifier() && index + 1 < tokens.len() && tokens[index + 1].text == "<-" {
+        parse_checked_binding(tokens, statements, spans, index)
+      } else if tokens[index].text == "return" || tokens[index].text == "break" ||
+        tokens[index].text == "continue" {
+        parse_control_statement(tokens, statements, spans, index)
+      } else if tokens[index].text == "mut" ||
         (tokens[index].kind == Identifier() &&
         index + 1 < tokens.len() &&
         tokens[index + 1].text == ":") {
@@ -1710,11 +2250,22 @@ pure parse_block_items(
           } else {
             if tokens[index].kind == Identifier() &&
               index + 1 < tokens.len() &&
-              tokens[index + 1].text == "=" {
+              (tokens[index + 1].text == "=" || tokens[index + 1].text == "+=" ||
+                tokens[index + 1].text == "-=" || tokens[index + 1].text == "*=" ||
+                tokens[index + 1].text == "/=" || tokens[index + 1].text == "%=" ||
+                tokens[index + 1].text == "++" || tokens[index + 1].text == "--") {
               name: Str = tokens[index].text
-              match parse_expression(tokens, index + 2) {
+              operator = tokens[index + 1].text
+              postfix = operator == "++" || operator == "--"
+              rhs = if postfix { Ok(ParsedExpr(NatExpr(1), index + 2)) } else { parse_expression(tokens, index + 2) }
+              match rhs {
                 Ok(value) => {
-                  statement: Statement = AssignmentStatement(name, value.value)
+                  left = located_expression(tokens, index, index + 1,
+                    if postfix { UnaryExpr("$whole_update", NameExpr(name)) } else { NameExpr(name) })
+                  updated = if operator == "=" { value.value } else {
+                    located_expression(tokens, index, value.next, UnaryExpr("$update", BinaryExpr(operator.slice(0, 1), left, value.value)))
+                  }
+                  statement: Statement = AssignmentStatement(name, updated)
                   if value.next < tokens.len() && tokens[value.next].text == ";" {
                     parse_block_items(tokens, statements.append(statement), spans.append(token_span(tokens, index, value.next)), value.next + 1)
                   } else {
@@ -1731,9 +2282,22 @@ pure parse_block_items(
                 Error(error) => Error(error)
               }
             } else {
-              match parse_expression(tokens, index) {
+              initial = parse_expression(tokens, index)
+              standalone_handler = match initial {
+                Error(problem) => false,
+                Ok(value) => value.next < tokens.len() && tokens[value.next].text == "or"
+              }
+              handled = match initial {
+                Error(problem) => Error(problem),
+                Ok(value) => if value.next < tokens.len() && tokens[value.next].text == "or" {
+                  parse_result_handler(tokens, value, index)
+                } else { Ok(value) }
+              }
+              match handled {
                 Ok(expression) => {
-                  if expression.next < tokens.len() && tokens[expression.next].text == ";" {
+                  if expression.next < tokens.len() && tokens[expression.next].text == "<-" {
+                    parse_conditional_statement(tokens, expression, statements, spans, index, false)
+                  } else if expression.next < tokens.len() && tokens[expression.next].text == ";" {
                     statement: Statement = ExpressionStatement(expression.value)
                     parse_block_items(
                       tokens,
@@ -1743,7 +2307,10 @@ pure parse_block_items(
                   } else {
                     if expression.next < tokens.len() && tokens[expression.next].text == "}" {
                       Ok(ParsedBlock(
-                        Block(statements, TailBlockValue(expression.value), None(), spans),
+                        if standalone_handler {
+                          Block(statements.append(ExpressionStatement(expression.value)), NoBlockValue(), None(),
+                            spans.append(token_span(tokens, index, expression.next)))
+                        } else { Block(statements, TailBlockValue(expression.value), None(), spans) },
                         expression.next + 1
                       ))
                     } else {
@@ -2038,50 +2605,50 @@ pure parse_enum_declaration(tokens: [Token], index: Nat): Result[ParsedTopLevel,
 }
 
 pure parse_function_parameter_items(
-  tokens: [Token],
-  parameters: [FunctionParameter],
-  type_spans: [SourceSpan],
-  index: Nat
+  tokens: [Token], parameters: [FunctionParameter], type_spans: [SourceSpan], index: Nat
 ): Result[ParsedFunctionParameterList, Diagnostic] {
-  if index >= tokens.len() {
-    Error(parse_error("expected function parameter", token_position(tokens, index)))
-  } else {
-    if tokens[index].kind != Identifier() {
-      Error(parse_error("expected function parameter", tokens[index].position))
-    } else {
-      name: Str = tokens[index].text
-      colon_index: Nat = index + 1
-      if colon_index >= tokens.len() || tokens[colon_index].text != ":" {
-        Error(parse_error(
-          "expected colon after parameter name",
-          token_position(tokens, colon_index)
-        ))
+  pattern = if index < tokens.len() && tokens[index].text == "{" { parse_record_pattern(tokens, index + 1, []) }
+    else { Ok(ParsedRecordPattern([], index + 1)) }
+  match pattern {
+    Error(problem) => Error(problem),
+    Ok(parsed_pattern) => {
+      patterned = index < tokens.len() && tokens[index].text == "{"
+      if index >= tokens.len() || (!patterned && tokens[index].kind != Identifier()) {
+        Error(parse_error("expected function parameter", token_position(tokens, index)))
+      } else if parsed_pattern.next >= tokens.len() || tokens[parsed_pattern.next].text != ":" {
+        Error(parse_error("expected colon after parameter name", token_position(tokens, index + 1)))
       } else {
-        match parse_type_ref(tokens, colon_index + 1) {
+        match parse_type_ref(tokens, parsed_pattern.next + 1) {
+          Error(problem) => Error(problem),
           Ok(type_ref) => {
-            parameter: FunctionParameter = FunctionParameter(name, type_ref.text)
-            values: [FunctionParameter] = parameters.append(parameter)
-            if type_ref.next >= tokens.len() {
-              Error(parse_error(
-                "expected closing function parenthesis",
-                token_position(tokens, type_ref.next)
-              ))
-            } else {
-              if tokens[type_ref.next].text == ")" {
-                Ok(ParsedFunctionParameterList(values, type_spans.append(type_ref.span), type_ref.next + 1))
-              } else {
-                if tokens[type_ref.next].text == "," {
-                  parse_function_parameter_items(tokens, values, type_spans.append(type_ref.span), type_ref.next + 1)
+            has_default = type_ref.next < tokens.len() && tokens[type_ref.next].text == "="
+            value = if has_default { parse_expression(tokens, type_ref.next + 1) }
+              else { Ok(ParsedExpr(NameExpr(""), type_ref.next)) }
+            match value {
+              Error(problem) => Error(problem),
+              Ok(parsed) => {
+                mut missing_default = false
+                for parameter in parameters { missing_default = missing_default || parameter.fallback != None() }
+                if missing_default && !has_default {
+                  Error(parse_error("required parameters must precede defaulted parameters", tokens[index].position))
                 } else {
-                  Error(parse_error(
-                    "expected comma or closing function parenthesis",
-                    tokens[type_ref.next].position
-                  ))
+                  parameter = FunctionParameter(if patterned { "$parameter${index}" } else { tokens[index].text }, type_ref.text,
+                    if has_default { Some(parsed.value) } else { None() }, parsed_pattern.fields)
+                  values = parameters.append(parameter)
+                  spans = type_spans.append(type_ref.span)
+                  if parsed.next >= tokens.len() {
+                    Error(parse_error("expected closing function parenthesis", token_position(tokens, parsed.next)))
+                  } else if tokens[parsed.next].text == ")" {
+                    Ok(ParsedFunctionParameterList(values, spans, parsed.next + 1))
+                  } else if parsed.next < tokens.len() && tokens[parsed.next].text == "," {
+                    parse_function_parameter_items(tokens, values, spans, parsed.next + 1)
+                  } else {
+                    Error(parse_error("expected comma or closing function parenthesis", token_position(tokens, parsed.next)))
+                  }
                 }
               }
             }
-          },
-          Error(error) => Error(error)
+          }
         }
       }
     }
@@ -2142,7 +2709,7 @@ pure parse_function_declaration(tokens: [Token], index: Nat): Result[ParsedTopLe
                           return_type.text,
                           is_pure,
                           is_async,
-                          body.value,
+                          destructured_parameters(parameters.values, body.value),
                           generics.values
                         )
                         Ok(ParsedTopLevel(
@@ -2191,7 +2758,8 @@ pub record DeclarationSyntax {
   type_spans: [SourceSpan],
   is_public: Bool,
   binding: ImportBindingSyntax,
-  method: Option[OwnedMethodSyntax]
+  method: Option[OwnedMethodSyntax],
+  is_opaque: Bool
 }
 
 pub record OwnedImplementationSyntax {
@@ -2367,13 +2935,13 @@ pure parse_impl_items(
         FunctionDeclaration(name, parameters, result, pure_flag, async_flag, body, types) => {
           method: TopLevel = FunctionDeclaration(
             owned_method_name(owner, name),
-            [FunctionParameter("self", owner_type)].concat(parameters),
+            [FunctionParameter("self", owner_type, None(), [])].concat(parameters),
             result, pure_flag, async_flag, body, owner_parameters.concat(types)
           )
           metadata: DeclarationSyntax = DeclarationSyntax(
             SourceSpan(token_position(tokens, index), token_end_position(tokens, parsed.next)),
             [owner_span].concat(parsed.type_spans), is_public, NoImportBinding(),
-            Some(OwnedMethodSyntax(owner, owner_parameters, name))
+            Some(OwnedMethodSyntax(owner, owner_parameters, name)), false
           )
           parse_impl_items(tokens, declarations.append(method), syntax.append(metadata), owner, owner_span, owner_parameters, owner_type, parsed.next)
         },
@@ -2434,11 +3002,17 @@ pure parse_module_items(
       parse_impl_declaration(tokens, declarations, syntax, index)
     } else {
       is_public: Bool = tokens[index].text == "pub"
-      start: Nat = if is_public {
+      modifier: Nat = if is_public {
         index + 1
       } else {
         index
       }
+      is_opaque = modifier + 1 < tokens.len() && tokens[modifier].text == "opaque" &&
+        tokens[modifier + 1].text == "record"
+      if is_opaque && !is_public {
+        return Error(parse_error("opaque record requires pub; use an ordinary private record", token_position(tokens, modifier)))
+      }
+      start = if is_opaque { modifier + 1 } else { modifier }
       if start < tokens.len() && tokens[start].text == "import" {
         match parse_import_path(tokens, start + 1) {
           Error(error) => Error(error),
@@ -2449,7 +3023,7 @@ pure parse_module_items(
                 SourceSpan(token_position(tokens, index), token_end_position(tokens, parsed.next)),
                 [],
                 is_public,
-                parsed.binding, None()
+                parsed.binding, None(), false
               )
               if parsed.next == tokens.len() || tokens[parsed.next].text == ";" {
                 next: Nat = if parsed.next == tokens.len() {
@@ -2480,7 +3054,7 @@ pure parse_module_items(
               SourceSpan(token_position(tokens, index), token_end_position(tokens, parsed.next)),
               parsed.type_spans,
               is_public,
-              NoImportBinding(), None()
+              NoImportBinding(), None(), is_opaque
             )
             parse_module_items(
               tokens,
@@ -2495,8 +3069,52 @@ pure parse_module_items(
   }
 }
 
+pub pure parameter_default_name(function: Str, index: Nat): Str {
+  "$default$" + function + "$${index}"
+}
+
+// Pure declaration-owned helpers preserve lexical lookup and check every default,
+// including defaults that no call in this module happens to omit.
+pure module_parameter_defaults(module: ParsedModule): ParsedModule {
+  mut declarations = module.program.declarations
+  mut syntax = module.syntax
+  mut declaration_index: Nat = 0
+  for declaration in module.program.declarations {
+    metadata = module.syntax[declaration_index]
+    match declaration {
+      FunctionDeclaration(name, parameters, output, pure_flag, async_flag, body, types) => {
+        mut earlier: [FunctionParameter] = []
+        mut spans: [SourceSpan] = []
+        mut index: Nat = 0
+        for parameter in parameters {
+          site = if index < metadata.type_spans.len() { metadata.type_spans[index] } else { metadata.span }
+          match parameter.fallback {
+            None() => {},
+            Some(value) => {
+              default_site = expression_span(value).value_or(metadata.span)
+              declarations = declarations.append(FunctionDeclaration(parameter_default_name(name, index),
+                earlier, parameter.type_name, true, false,
+                destructured_parameters(earlier, Block([], TailBlockValue(value), Some(default_site), [])), types))
+              syntax = syntax.append(DeclarationSyntax(default_site, spans.append(site), false, NoImportBinding(), None(), false))
+            }
+          }
+          earlier = earlier.append(FunctionParameter(parameter.name, parameter.type_name, None(), parameter.fields))
+          spans = spans.append(site)
+          index = index + 1
+        }
+      },
+      ImportDeclaration(path) => {}, TypeDeclaration(name, base, guard, expression) => {},
+      RecordDeclaration(name, types, fields) => {}, EnumDeclaration(name, types, variants) => {}
+    }
+    declaration_index = declaration_index + 1
+  }
+  ParsedModule(indexed_program(declarations), syntax, module.implementations)
+}
+
 pub pure parse_module_complete(tokens: [Token]): Result[ParsedModule, Diagnostic] {
-  parse_module_items(tokens, [], [], 0)
+  match parse_module_items(tokens, [], [], 0) {
+    Error(problem) => Error(problem), Ok(module) => Ok(module_parameter_defaults(module))
+  }
 }
 
 // The standalone parser has no module graph, so callers that need namespace
@@ -2664,7 +3282,10 @@ pub pure render_expr(expression: Expr): Str {
     },
     UnaryExpr(operator, operand) => {
       operand_text: Str = render_expr(operand)
-      if operator == "await" {
+      if operator == "$return" { "return ${operand_text}" }
+      else if operator == "$break" { "break" }
+      else if operator == "$continue" { "continue" }
+      else if operator == "await" {
         "(await ${operand_text})"
       } else {
         "(${operator}${operand_text})"

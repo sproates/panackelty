@@ -272,3 +272,4 @@ if ./bin/panack check --project "$work/app/panack.json" > "$work/rejected.stdout
     echo 'obsolete HTTP service module accepted' >&2; exit 1
 fi
 printf '%s\n' 'Routed HTTP public package, lifecycle, protocol and limit contracts: ok'
+sh tests/profile_command.sh functional/typed-http sh tests/typed_http.sh

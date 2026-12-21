@@ -11,7 +11,7 @@ mkdir "$checkout"
 for name in Makefile VERSION src tests; do
     ln -s "$root/$name" "$checkout/$name"
 done
-cp bootstrap/compiler-v9.bc "$work/compiler.bc"
+cp bootstrap/compiler-v10.bc "$work/compiler.bc"
 printf '\377' | dd of="$work/compiler.bc" bs=1 count=1 conv=notrunc 2>/dev/null
 cd "$checkout"
 capture failure 60 make bootstrap "BUILD_DIR=$work/build" "SEED_COMPILER=$work/compiler.bc"

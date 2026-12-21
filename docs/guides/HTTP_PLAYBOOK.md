@@ -6,6 +6,11 @@ Each example includes the complete code, so you can read it here or try it with
 your alpha.16 release package. For individual methods and their options, see the
 [API reference](../reference/http-server.md).
 
+For the new installed-tool workflow, see [create an HTTP service](PROJECTS.md#create-an-http-service)
+and [serve an existing folder](PROJECTS.md#serve-an-existing-folder). Those commands
+remove the source-layout steps below; the existing examples remain an alpha.16
+reference until the release documentation is updated.
+
 ## Your first server
 
 ### Open your alpha.16 release package

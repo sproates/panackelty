@@ -13,6 +13,8 @@ typedef struct {
     const char *error;
     size_t exit_status;
     bool pending, queued, async_read;
+    VMWorkerOperation worker_operation;
+    Value *endpoint;
 } Task;
 
 typedef struct {
@@ -27,13 +29,22 @@ struct VMTasks {
     Completion *events;
     size_t count, capacity, event_capacity, event_head, event_count, cursor;
     uint64_t identity, now;
-    size_t registered, released;
-    bool pumping;
+    size_t registered, released, terminal_count, ready_roots;
+    bool pumping, pumped, settle_dirty;
+    uint64_t worker_owner;
+    VMWorkerAdmission worker_admission;
+    void *worker_context;
 };
 
 /* This experiment, including session creation, belongs to one owning thread.
  * Exhaustion fails closed; addresses are never used as durable identities. */
 static uint64_t last_session;
+static uint64_t last_worker_owner;
+
+uint64_t vm_worker_owner_identity(void)
+{
+    return last_worker_owner == UINT64_MAX ? 0 : ++last_worker_owner;
+}
 
 static const Task *lookup(const VMTasks *tasks, VMTaskId id)
 {
@@ -48,6 +59,16 @@ static Task *mutable_task(VMTasks *tasks, VMTaskId id)
     return (Task *)lookup(tasks, id);
 }
 
+/* Initial admission is counted only after execution creation succeeds. */
+static void set_status(Task *task, VMTaskStatus status)
+{
+    if (!task->parent && task->status != status) {
+        if (task->status == TASK_READY) task->owner->ready_roots--;
+        if (status == TASK_READY) task->owner->ready_roots++;
+    }
+    task->status = status;
+}
+
 static bool terminal(const Task *task)
 {
     return task->status >= TASK_COMPLETED;
@@ -60,6 +81,9 @@ static void release_request(Task *task)
         task->queued = false;
         release(task->input);
         task->input = NULL;
+        release(task->endpoint);
+        task->endpoint = NULL;
+        task->worker_operation = VM_WORKER_NONE;
         task->owner->released++;
     }
 }
@@ -75,6 +99,34 @@ static bool register_request(void *context, Value *value, const char **error)
     task->input = retain(value);
     task->pending = true;
     task->owner->registered++;
+    return true;
+}
+
+static bool register_worker(void *context, VMWorkerOperation operation, Value *endpoint,
+                            Value *input, const char **error)
+{
+    Task *task = context;
+    if (!task->owner->worker_owner) {
+        *error = "VM trap: worker service is unavailable";
+        return false;
+    }
+    bool typed = value_schema(endpoint) != NULL;
+    if (typed && !task->owner->worker_admission) {
+        *error = "VM trap: typed worker admission unavailable";
+        return false;
+    }
+    if (!register_request(context, typed ? NULL : input, error)) {
+        return false;
+    }
+    task->endpoint = retain(endpoint);
+    task->worker_operation = operation;
+    if (typed && !task->owner->worker_admission(task->owner->worker_context,
+        (VMOperationId){{task->owner->identity, task->slot}, task->generation},
+        operation, endpoint, input)) {
+        release_request(task);
+        *error = "VM trap: typed worker admission failed";
+        return false;
+    }
     return true;
 }
 
@@ -109,6 +161,8 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
     tasks->template_vm.http_streams = NULL;
     tasks->template_vm.digests = NULL;
     tasks->template_vm.resource_parent = NULL;
+    tasks->template_vm.crawl_registries = NULL; tasks->template_vm.crawl_active_registry = NULL;
+    tasks->template_vm.crawl_registries_borrowed = false;
     if (!template_vm->coverage_run) vm_coverage_gap(template_vm->coverage);
     tasks->template_vm.coverage = NULL;
     tasks->template_vm.error = NULL;
@@ -118,13 +172,16 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
     return tasks;
 }
 
-VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
-                        uint64_t deadline, const char **error)
+static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Value **arguments,
+                      size_t arity, bool captured, uint64_t deadline, const char **error,
+                      bool typed, VMSchemaHandle *const *types, size_t type_count)
 {
     *error = NULL;
+    Function *function = callable.function;
     const Task *ancestor = lookup(tasks, parent);
     bool root = !parent.session && !parent.slot;
-    if (!tasks || tasks->pumping || tasks->count == tasks->capacity ||
+    if (!tasks || !function || (arity && !arguments) || tasks->pumping ||
+        tasks->count == tasks->capacity ||
         (!root &&
          (!ancestor || (ancestor->status != TASK_READY && ancestor->status != TASK_WAITING)))) {
         *error = "task admission rejected";
@@ -140,20 +197,65 @@ VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Val
                    .parent = parent.slot,
                    .deadline = deadline,
                    .status = TASK_READY};
-    task->vm.coverage_run = vm_coverage_child(ancestor ? ancestor->vm.coverage_run : tasks->template_vm.coverage_run,
-        task->vm.program, NULL, 0, "task\n");
+    task->vm.coverage_run =
+        vm_coverage_child(ancestor ? ancestor->vm.coverage_run : tasks->template_vm.coverage_run,
+                          task->vm.program, NULL, 0, "task\n");
     task->vm.coverage = vm_coverage_run_collector(task->vm.coverage_run);
     task->async_read = function->is_async;
-    task->execution = function->is_async
-        ? vm_execution_create_async(&task->vm, function, arguments, register_request, task, error)
-        : vm_execution_create_pending(&task->vm, function, arguments, register_request, task, error);
+    task->execution =
+        typed ? vm_execution_create_typed_pending(&task->vm, function, arguments, types, type_count,
+                                                   register_request, task, error)
+        : captured ? vm_execution_create_callable_async(&task->vm, callable, arguments, arity,
+                                                      register_request, task, error)
+        : function->is_async ? vm_execution_create_async(&task->vm, function, arguments,
+                                                         register_request, task, error)
+                             : vm_execution_create_pending(&task->vm, function, arguments,
+                                                           register_request, task, error);
     if (!task->execution) {
-        if (!vm_coverage_run_close(task->vm.coverage_run)) vm_coverage_gap(tasks->template_vm.coverage);
+        if (!vm_coverage_run_close(task->vm.coverage_run)) {
+            vm_coverage_gap(tasks->template_vm.coverage);
+        }
         *task = (Task){0};
         return (VMTaskId){0};
     }
+    vm_execution_enable_worker(task->execution, register_worker, task);
     tasks->count++;
+    if (!task->parent) tasks->ready_roots++;
     return (VMTaskId){tasks->identity, task->slot};
+}
+
+VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
+                        uint64_t deadline, const char **error)
+{
+    return spawn(tasks, parent, (VMCallable){function, NULL}, arguments,
+                 function ? function->param_count : 0, false, deadline, error, false, NULL, 0);
+}
+
+bool vm_tasks_enable_network(VMTasks *tasks, VMTaskId id)
+{
+    Task *task = mutable_task(tasks, id);
+    return task && !tasks->pumped && !tasks->pumping && task->status == TASK_READY &&
+           vm_execution_enable_tcp(task->execution);
+}
+
+VMTaskId vm_tasks_spawn_typed(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
+    VMSchemaHandle *const *types, size_t type_count, uint64_t deadline, const char **error)
+{
+    return spawn(tasks, parent, (VMCallable){function, NULL}, arguments,
+                 function ? function->param_count : 0, false, deadline, error, true, types, type_count);
+}
+
+VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *value, Value **arguments,
+                                 size_t arity, uint64_t deadline, const char **error)
+{
+    *error = NULL;
+    VMCallable callable =
+        tasks ? vm_resolve_callable(&tasks->template_vm, value, arity) : (VMCallable){0};
+    if (!callable.function || !callable.function->is_async || callable.function->pure) {
+        *error = "invalid async worker callable";
+        return (VMTaskId){0};
+    }
+    return spawn(tasks, parent, callable, arguments, arity, true, deadline, error, false, NULL, 0);
 }
 
 static bool descendant(const VMTasks *tasks, const Task *task, size_t parent)
@@ -188,7 +290,8 @@ static void finish_body(Task *task, VMTaskStatus outcome)
     task->vm.coverage = NULL;
     release_request(task);
     task->outcome = outcome;
-    task->status = TASK_JOINING;
+    set_status(task, TASK_JOINING);
+    task->owner->settle_dirty = true;
 }
 
 static void cancel_tree(VMTasks *tasks, size_t root)
@@ -198,7 +301,8 @@ static void cancel_tree(VMTasks *tasks, size_t root)
         Task *task = &tasks->tasks[i];
         if (!terminal(task) && descendant(tasks, task, root)) {
             finish_body(task, TASK_CANCELLED);
-            task->status = TASK_CANCELLED;
+            set_status(task, TASK_CANCELLED);
+            tasks->terminal_count++;
         }
     }
 }
@@ -209,13 +313,17 @@ static void cancel_children(VMTasks *tasks, size_t parent)
         Task *task = &tasks->tasks[i];
         if (task->slot != parent && !terminal(task) && descendant(tasks, task, parent)) {
             finish_body(task, TASK_CANCELLED);
-            task->status = TASK_CANCELLED;
+            set_status(task, TASK_CANCELLED);
+            tasks->terminal_count++;
         }
     }
 }
 
 static void settle(VMTasks *tasks)
 {
+    if (!tasks->settle_dirty) {
+        return;
+    }
     /* Parent ids precede children, so one reverse traversal propagates failure
      * and joins all ancestors without recursive native calls. */
     for (size_t i = tasks->count; i-- > 0;) {
@@ -228,7 +336,8 @@ static void settle(VMTasks *tasks)
                 }
             }
             if (joined) {
-                task->status = task->outcome;
+                set_status(task, task->outcome);
+                tasks->terminal_count++;
             }
         }
         if (terminal(task) && task->status != TASK_COMPLETED && task->parent) {
@@ -241,6 +350,7 @@ static void settle(VMTasks *tasks)
             }
         }
     }
+    tasks->settle_dirty = false;
 }
 
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId id)
@@ -265,11 +375,31 @@ bool vm_tasks_pending(const VMTasks *tasks, VMTaskId id, VMOperationId *operatio
     return true;
 }
 
-static bool complete(VMTasks *tasks, VMOperationId operation, const char *error, Value *result, bool read)
+VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation)
+{
+    const Task *task = lookup(tasks, operation.task);
+    if (!task || !task->pending || task->generation != operation.generation) {
+        return TASK_WAIT_NONE;
+    }
+    if (task->queued) {
+        return TASK_WAIT_QUEUED;
+    }
+    if (task->worker_operation == VM_WORKER_SEND) {
+        return TASK_WAIT_WORKER_SEND;
+    }
+    if (task->worker_operation == VM_WORKER_RECEIVE) {
+        return TASK_WAIT_WORKER_RECEIVE;
+    }
+    return task->async_read ? TASK_WAIT_READ : TASK_WAIT_VOID;
+}
+
+static bool complete(VMTasks *tasks, VMOperationId operation, const char *error, Value *result,
+                     VMTaskWait kind)
 {
     Task *task = mutable_task(tasks, operation.task);
-    if (!task || tasks->pumping || task->async_read != read || !task->pending || task->queued ||
-        task->generation != operation.generation || tasks->event_count == tasks->event_capacity) {
+    if (!task || tasks->pumping || vm_tasks_wait(tasks, operation) != kind || !task->pending ||
+        task->queued || task->generation != operation.generation ||
+        tasks->event_count == tasks->event_capacity) {
         return false;
     }
     size_t tail = (tasks->event_head + tasks->event_count) % tasks->event_capacity;
@@ -290,7 +420,9 @@ static void deliver_completions(VMTasks *tasks)
             release(event.result);
             continue;
         }
-        if (task->async_read) {
+        if (task->worker_operation != VM_WORKER_NONE) {
+            vm_execution_complete_worker(task->execution, task->worker_operation, event.result);
+        } else if (task->async_read) {
             vm_execution_complete_read(task->execution, event.result);
         } else {
             vm_execution_complete_print(task->execution, event.error);
@@ -302,7 +434,7 @@ static void deliver_completions(VMTasks *tasks)
             cancel_children(tasks, task->slot);
             settle(tasks);
         } else {
-            task->status = TASK_READY;
+            set_status(task, TASK_READY);
         }
     }
 }
@@ -313,6 +445,7 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
         return false;
     }
     tasks->pumping = true;
+    tasks->pumped = true;
     tasks->now = now;
     deliver_completions(tasks);
     for (size_t i = 0; i < tasks->count; i++) {
@@ -323,7 +456,7 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
                    vm_execution_poll_network(task->execution, 0)) {
             /* Poll real services without waiting. An unfinished operation will
              * return to TASK_WAITING on its next budgeted dispatch. */
-            task->status = TASK_READY;
+            set_status(task, TASK_READY);
         }
     }
     settle(tasks);
@@ -343,7 +476,7 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
         budget--;
         VMExecutionStatus status = vm_execution_advance(task->execution, 1);
         if (status == VM_WAITING) {
-            task->status = TASK_WAITING;
+            set_status(task, TASK_WAITING);
         } else if (status != VM_YIELDED) {
             VMTaskStatus outcome = status == VM_COMPLETED ? TASK_COMPLETED
                                    : status == VM_EXITED  ? TASK_EXITED
@@ -357,6 +490,16 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
     }
     tasks->pumping = false;
     return true;
+}
+
+size_t vm_tasks_ready_roots(const VMTasks *tasks)
+{
+    return tasks ? tasks->ready_roots : 0;
+}
+
+size_t vm_tasks_terminal_count(const VMTasks *tasks)
+{
+    return tasks ? tasks->terminal_count : 0;
 }
 
 VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId id)
@@ -428,10 +571,58 @@ bool vm_tasks_destroy(VMTasks *tasks)
 
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error)
 {
-    return complete(tasks, operation, error, NULL, false);
+    return complete(tasks, operation, error, NULL, TASK_WAIT_VOID);
 }
 
 bool vm_tasks_complete_read(VMTasks *tasks, VMOperationId operation, Value *result)
 {
-    return complete(tasks, operation, NULL, result, true);
+    return complete(tasks, operation, NULL, result, TASK_WAIT_READ);
+}
+
+bool vm_tasks_worker_request(const VMTasks *tasks, VMTaskId id, VMOperationId *operation,
+                             Value **endpoint, Value **input)
+{
+    const Task *task = lookup(tasks, id);
+    if (!task || task->worker_operation == VM_WORKER_NONE || !task->pending) {
+        return false;
+    }
+    *operation = (VMOperationId){id, task->generation};
+    *endpoint = task->endpoint;
+    *input = task->input;
+    return true;
+}
+
+bool vm_tasks_complete_worker(VMTasks *tasks, VMOperationId operation, VMWorkerOperation kind,
+                              Value *result)
+{
+    if (kind != VM_WORKER_SEND && kind != VM_WORKER_RECEIVE) {
+        return false;
+    }
+    return complete(tasks, operation, NULL, result,
+                    kind == VM_WORKER_SEND ? TASK_WAIT_WORKER_SEND : TASK_WAIT_WORKER_RECEIVE);
+}
+
+bool vm_tasks_worker_owner(VMTasks *tasks, uint64_t owner, bool enable)
+{
+    if (!tasks || !owner || tasks->pumping ||
+        (tasks->worker_owner && tasks->worker_owner != owner)) {
+        return false;
+    }
+    tasks->worker_owner = enable ? owner : 0;
+    if (!enable) {
+        tasks->worker_admission = NULL;
+        tasks->worker_context = NULL;
+    }
+    return true;
+}
+
+bool vm_tasks_worker_admission(VMTasks *tasks, uint64_t owner,
+                               VMWorkerAdmission admission, void *context)
+{
+    if (!tasks || !owner || tasks->pumping || tasks->worker_owner != owner || !admission ||
+        (tasks->worker_admission &&
+         (tasks->worker_admission != admission || tasks->worker_context != context))) return false;
+    tasks->worker_admission = admission;
+    tasks->worker_context = context;
+    return true;
 }

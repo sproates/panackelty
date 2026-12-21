@@ -3,14 +3,11 @@ import project/src/compiler/filesystem_support as filesystem_support
 import stdlib/environment as std_environment
 import stdlib/host as std_host
 import project/src/compiler/coverage::{coverage_mapped_project, CoverageEdge, coverage_edge, coverage_probe_key, coverage_source_function_name, EmissionProbe, Instruction, Instruction.ReturnInstruction, Instruction.ConstInstruction, Instruction.LoadInstruction, Instruction.StoreInstruction, Instruction.PopInstruction, Instruction.UnaryInstruction, Instruction.BinaryInstruction, Instruction.MakeRangeInstruction, Instruction.MakeArrayInstruction, Instruction.IndexGetInstruction, Instruction.InterpolateInstruction, Instruction.IterInitInstruction, Instruction.IterNextInstruction, Instruction.MakeRecordInstruction, Instruction.FieldGetInstruction, Instruction.MakeVariantInstruction, Instruction.MatchVariantInstruction, Instruction.MatchFailInstruction, Instruction.CallInstruction, Instruction.CallValueInstruction, Instruction.AwaitCallInstruction, Instruction.AwaitValueInstruction, Instruction.JumpFalseInstruction, Instruction.JumpInstruction, Instruction.PendingEndJumpInstruction, LoadedProject}
-import project/src/compiler/loader::{load_project_for_inventory, loaded_binding_graph}
-import project/src/compiler/module_bindings::{DeclarationIdentity, source_module_identity}
-import project/src/compiler/module_emission::{module_emission_symbol}
-import project/src/compiler/module_resolution::{resolve_module_path, ResolvedModuleTarget.DeclarationTarget, ResolvedModuleTarget.NamespaceTarget}
-import project/src/compiler/emitter::{SourceMappedProgram}
+import project/src/compiler/loader::{load_coverage_project, loaded_binding_graph}
+import project/src/compiler/coverage::{CoverageProgram}
 import project/src/compiler/source_inventory::{inventory_module, serialize_source_inventory_checked}
 import project/src/compiler/source_maps::{source_map_blob, source_map_join, source_map_position, source_map_write, source_snapshots, source_snapshots_unchanged}
-import project/src/bytecode/codec::{encode_text, encode_u8, encode_u32, serialize_bytecode, sort_functions}
+import project/src/bytecode/codec::{encode_text, encode_u8, encode_u32, sort_functions}
 
 pure plan_parent_id(id: Str): Str {
   mut end: Nat = 0
@@ -46,10 +43,10 @@ main(): Void {
   project_root = path_support.resolve(std_environment.get("PANACKELTY_BOOTSTRAP_ROOT").value_or(""))
   stdlib = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
   compiler = filesystem_support.read_file_bytes(std_environment.get("PANACKELTY_COMPILER_PATH").value_or(""))
-  project = load_project_for_inventory(entry)
+  project = load_coverage_project(entry)
   match coverage_mapped_project(project, entry, project_root, stdlib) {
     Error(diagnostics) => {
-      for diagnostic in diagnostics { std_host.stderr(diagnostic.message); }
+      std_host.stderr(diagnostics)
       std_host.stderr("coverage plan: checked namespace failed")
       std_host.exit(1)
     },
@@ -59,7 +56,7 @@ main(): Void {
 
 coverage_plan(
   project: LoadedProject,
-  mapped: SourceMappedProgram,
+  mapped: CoverageProgram,
   entry: Str,
   project_root: Str,
   source_root: Str,
@@ -67,22 +64,28 @@ coverage_plan(
   compiler: Bytes,
   args: [Str]
 ): Void {
-  artifact = serialize_bytecode(mapped.bytecode)
+  artifact = mapped.artifact
   inner = match serialize_source_inventory_checked(project, artifact, compiler, entry, source_root, stdlib) {
     Error(problem) => { std_host.stderr("coverage plan: " + problem); std_host.exit(1); "".encode_utf8() },
     Ok(data) => data
   }
   inventory = source_map_join(["PANACKINVENTORY1\n".encode_utf8(), encode_u32(1), source_map_blob(inner)], 0, 3)
   if inventory.length() > 67108864 { std_host.stderr("coverage plan: source inventory envelope exceeds the 64 MiB serialized-size limit"); std_host.exit(1); }
-  codes = sort_functions(mapped.bytecode.functions)
+  codes = sort_functions(mapped.layout.functions)
   mut indices: Map[Str,Nat] = map()
   mut probes: Map[Str,Map[Str,[EmissionProbe]]] = map()
+  // Keep each Bytes array below the typed call validation work limit.
+  mut blocks: [Bytes] = []
   mut chunks: [Bytes] = ["PANACKPLAN1\n".encode_utf8(), source_map_blob(compiler), source_map_blob(artifact), source_map_blob(inventory), encode_u32(codes.len())]
   for i in 0..codes.len() {
     code = codes[i]
     indices = indices.put(code.name, i)
     chunks = chunks.append(encode_text(code.name)).append(encode_u32(code.instructions.len()))
     for pc in 0..code.instructions.len() {
+      if chunks.len() >= 8192 {
+        blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+        chunks = []
+      }
       edge: CoverageEdge = coverage_edge(code.instructions[pc], pc)
       chunks = chunks.append(source_map_join([
         encode_u8(if edge.conditional { 1 } else { 0 }),
@@ -102,9 +105,9 @@ coverage_plan(
   }
   snapshots = source_snapshots(project, source_root, stdlib)
   graph = loaded_binding_graph(project.modules, project_root, stdlib)
-  entry_identity = source_module_identity(entry, project_root, stdlib)
   chunks = chunks.append(encode_u32(snapshots.len()))
-  header = source_map_join(chunks, 0, chunks.len())
+  blocks = blocks.append(source_map_join(chunks, 0, chunks.len()))
+  header = source_map_join(blocks, 0, blocks.len())
   if !source_map_write(args[1] + ".plan", header) {
     size = header.length()
     std_host.stderr("coverage plan: header output failure (${size} bytes)")
@@ -114,17 +117,17 @@ coverage_plan(
   for snapshot in snapshots {
     for module in project.modules {
       if module.source_path == snapshot.path {
-        items = inventory_module(module)
+        items = inventory_module(module, graph)
         mut decisions: Map[Str,Str] = map()
         for item in items { if item.kind == "decision" { decisions = decisions.put(item.id, item.detail); } }
         chunks = [encode_text(snapshot.name), encode_text(snapshot.text), encode_u32(items.len())]
         mut name: Str = ""
         mut declaration: Nat = 0
         for item in items {
-          if item.kind == "function" || item.kind == "excluded" {
+          if item.kind == "function" {
             while declaration < module.parsed.program.declarations.len() && item.id != "declaration/${declaration}" { declaration = declaration + 1; }
             if declaration < module.execution_program.declarations.len() {
-              name = coverage_source_function_name(graph, entry_identity, module.bindings.identity,
+              name = coverage_source_function_name(mapped.names, module.bindings.identity,
                 module.execution_program.declarations[declaration])
             }
           }
@@ -136,24 +139,8 @@ coverage_plan(
             parent = plan_parent_id(item.id)
             kind = if item.kind == "expression" || item.kind == "statement" { "expression" }
               else { if item.kind == "decision" { if item.detail == "match" { "expression" } else { item.detail } }
-              else { if decisions.has(parent) && item.id == parent + "/" + item.detail { decisions.get(parent) } else { "arm:" + item.detail } } }
-            mut probe_kind: Str = kind
-            if item.kind == "outcome" && kind.len() > 4 && kind.slice(0, 4) == "arm:" {
-              variant: DeclarationIdentity = match resolve_module_path(graph, module.bindings.identity, item.detail) {
-                Error(message) => DeclarationIdentity(module.bindings.identity, item.detail),
-                Ok(target) => match target {
-                  DeclarationTarget(binding) => binding.identity,
-                  NamespaceTarget(identity) => DeclarationIdentity(module.bindings.identity, item.detail)
-                }
-              }
-              emitted_variant: Str = module_emission_symbol(graph, entry_identity,
-                variant)
-              emitted_key: Str = coverage_probe_key("arm:" + emitted_variant, item.span)
-              if probes.has(name) && probes.get(name).has(emitted_key) {
-                probe_kind = "arm:" + emitted_variant
-              }
-            }
-            key = coverage_probe_key(probe_kind, item.span)
+              else { if decisions.has(parent) && item.id == parent + "/" + item.detail { decisions.get(parent) } else { "arm" } } }
+            key = coverage_probe_key(kind, item.span)
             if probes.has(name) && probes.get(name).has(key) && probes.get(name).get(key).len() == 1 {
               probe = probes.get(name).get(key)[0]
               start = probe.start

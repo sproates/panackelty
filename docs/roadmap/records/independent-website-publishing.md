@@ -83,13 +83,122 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
-- **Decimal formatting, 3 December 2026.** The
-  [agreed contract](../../design/DECIMAL_FORMATTING_CONTRACT.md) is unimplemented.
-  After implementation and a matching native release, the website maintainer
-  should document stdlib/format, guarded precision and rounding, and review the
-  HTTP uptime example for adoption. There is no promised release version.
-  Published article changes require separate owner review and preview; this
-  entry does not authorise edits, deployment or publication.
+- **Alpha.17 language/concurrency guides, 20 December 2026:** the
+  [repository delivery](alpha17-language-guides.md) supplies complete ergonomics,
+  migration and supported cooperative ownership guidance. After alpha.17 release,
+  the website maintainer should integrate these journeys, update variable-only
+  interpolation advice and retain the limits on public worker construction,
+  multicore execution and cleanup. The core author owns handover; matching
+  released toolchains and website candidate review are prerequisites. This does
+  not authorise edits to published articles or early website publication.
+
+- **Toolchain management proposal, 19 December 2026:** RM#163's
+  [design](../../design/TOOLCHAIN_INSTALL_UPGRADES.md) will require installation
+  and toolchain guides covering default selection versus application pins,
+  explicit upgrades and channel/offline behaviour. The author owns handover to
+  the website maintainer through the existing website roadmap. Implementation,
+  release acceptance and alpha.17 publication are prerequisites; do not advertise
+  proposed commands as available. No live content changes in this design batch.
+
+- **Application installation, 19 December 2026:** after alpha.17 release,
+  publish install/named-run, explicit updates/cleanup, discovery and publisher-manifest guidance from the
+  [application guide](../../guides/APPLICATIONS.md). Update the HTTP playbook when
+  distribution-owned HTTP registration is delivered; do not advertise that
+  command early. Exact-version support and lifecycle limits must match the
+  released implementation. Explain cleanup's stopped-tools requirement,
+  previous-revision retention and uncertain leases. RM#163 owns core prerequisites; the author owns
+  handover to the website maintainer through the
+  [website roadmap](https://github.com/sproates/panackelty-website/blob/main/ROADMAP.md).
+  No website or article is changed by this implementation batch.
+
+- **Installer foundation, 19 December 2026:** after alpha.17 release acceptance,
+  document automatic PATH setup and the macOS arm64 `.pkg` alongside the terminal
+  installer. Explain system versus per-user upgrades/removal and verify the actual
+  signed artifact and clean-Mac journey before adding download links. Keep the
+  eventual one-command application journey aligned with RM#163. This batch changes
+  no live pages, published articles or release pins.
+
+- Owner requirement, 18 December 2026: HTML and crawler documentation must match
+  the existing stdlib/HTTP quality bar in both the repository and website. The
+  [audited documentation delivery plan](html-crawl-documentation.md) defines
+  complete reference entries, public-surface coverage, worked playbooks, checked
+  examples, source/snapshot consistency and phone/desktop preview acceptance.
+  Core RM#191 / GI#789 owns source-content completion; the website maintainer
+  owns rendering, navigation and publication through the
+  [website roadmap](https://github.com/sproates/panackelty-website/blob/main/ROADMAP.md).
+  Prepare content before release; publish only with the owner-selected release
+  and normal website approval. Existing HTML/crawl bullets below are detailed
+  content inputs to this delivery, not substitutes for a full user reference.
+
+- Pending the release containing the crawl package: the website maintainer should
+  document [registered immutable route captures](crawl-route-captures.md), shared
+  capture/context byte accounting, rejected capability captures and the catalogue
+  selector example. Publish with the matching package release, not alpha.16; the
+  core delivery owner retains this handover. No article changes are authorised.
+
+- Pending the release containing HTML: the website maintainer should document
+  the local `panackelty.html` dependency, `html/document` import and installed
+  package location, using the [package acceptance record](html-package.md).
+  Published alpha.16 does not contain this package. Publish only with the
+  matching release; no current article edit or deployment is authorised here.
+
+- Pending HTML package/release acceptance: the website maintainer should include
+  `html.identifier` and the [dynamic-ID extraction example](../../../examples/html/extract_by_id/README.md)
+  in the HTML reference. Explain literal-name interpolation, empty/NUL errors,
+  byte limits and supported CSS identifier syntax. The
+  [implementation record](html-identifier-implementation.md) owns the core evidence.
+  This does not authorise website publication or changes to existing articles.
+
+- Pending package/release acceptance: the website maintainer should document the
+  opaque HTML facade, scoped selectors, template fragments and complete product
+  extraction workflow. Use the [checkout API](../../reference/html.md) and
+  [delivery evidence](html-public-handles.md), including retained-tree ownership
+  and recovered-page limits. Publish only with the corresponding released package;
+  this entry does not authorise website or article changes.
+
+- **Opaque records, 17 December 2026.** After release allocation and acceptance,
+  the website maintainer should document `pub opaque record`, owner-only
+  construction and fields, and redacted display in the versioned language
+  reference. The [implementation record](opaque-record-implementation.md) tracks
+  core delivery. Public HTML examples additionally depend on the planned facade
+  and package. This is promotion pending; the core delivery owner retains the
+  handover until accepted by the website maintainer. No publication or article
+  changes are authorised here.
+
+- **JSON standard library, 15 December 2026.** After release allocation and
+  acceptance, the website maintainer should add the [JSON reference](../../reference/json.md)
+  to the versioned standard-library index, with exact numeric semantics,
+  duplicate-key policy, Unicode rules, limits and a complete example. The
+  [delivery record](json-stdlib-parsing.md) tracks prerequisites. This is promotion
+  pending for a new API, not a defect in the site’s existing release claims.
+  The core delivery owner retains the handover until the website maintainer
+  takes it up. No article edit or publication is authorised here.
+
+- **Language ergonomics, 3 December 2026.** The [implementation register](language-ergonomics-implementation.md)
+  tracks Result/control flow, lazy Option defaults, contextual records, direct
+  and named calls, destructuring, interpolation, multiline text and local updates.
+  Complete-example adoption covers the temporary-note reference, guarded validation
+  and both HTTP State handlers. The website maintainer must update these examples
+  and language references after a native release containing these features.
+  Keep alpha.16 syntax claims unchanged until then. Any adoption in the published
+  HTTP State article or filesystem guide requires the owner's explicit content
+  review and the normal preview/publication checks. This entry does not authorise
+  article edits or publication.
+
+- **API reference consistency, 30 November 2026.** The owner approved removing
+  duplicated standard-library index contracts and correcting the child-page
+  format gaps. Core HTTP references now give the diagnostic and compatibility
+  client signatures together and document Request and ResponseWriter methods.
+  The website maintainer must mirror those references alongside the value-method
+  entries and TCP/HTTP-stream error corrections. These are corrections for the
+  released alpha.16 APIs; no release-pin or runtime change is needed. Website
+  PR [#89](https://github.com/sproates/panackelty-website/pull/89) is approved,
+  merged and published at `86ed3b7`. Publication run
+  [46495115549](https://github.com/sproates/panackelty-website/actions/runs/46495115549)
+  reused successful PR validation and passed deployed-byte/provenance checks;
+  the live index was also verified in a browser. The website follow-up is complete.
+  Core documentation integration completes with PR #769. No separate issue was
+  opened for this cleanup. Runtime performance is unaffected.
 
 - **Incremental compilation, alpha.16 candidate.** No live-site change is needed
   for the current alpha.15 claims. After integration and release acceptance,
@@ -393,9 +502,14 @@ this does not add Windows or other architecture support. Verify clean install
 through Hello World and check/compile/run, failure handling, upgrades and removal.
 Update release delivery and website/README instructions once verified.
 
-Provisional M–L / 2–3 PRs; signing credentials, costs and release maintenance
-require assessment before commitment. Independent of Homebrew and the terminal
-installer. Priority remains unset.
+Owner decision, 19 December 2026: deliver a macOS arm64 `.pkg` within alpha.17
+[RM#163](install-and-run-usability.md), alongside the terminal installer. The
+[reviewed design](../../design/INSTALL_CREATE_RUN.md) preserves system/per-user
+ownership, PATH integration, upgrade/removal and clean-Mac requirements. The
+package builder is implemented; signed/notarised release delivery and clean-Mac
+acceptance remain open in the [release checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
+This is one installer programme, not a separate 2–3 PR allocation. Homebrew and
+additional architectures remain outside this scope.
 
 <a id="rm-121"></a>
 

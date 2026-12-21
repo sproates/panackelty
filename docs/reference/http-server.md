@@ -515,23 +515,125 @@ restarted.
 - `method`: The HTTP method.
 - `path`: The raw request path.
 - `query`: The raw query string without the leading question mark.
-- `headers`: Headers in request order. `request.header(name)` returns the
-  first case-insensitive match; `header_values(name)` preserves repeated
-  values.
+- `headers`: Headers in request order, including repeated fields.
 - `body`: The buffered request body bytes.
+
+### Request.header()
+
+```panack
+pure header(name: Str): Option[Str]
+```
+
+**Parameters**
+
+- `name: Str`: the header name, matched case-insensitively.
+
+**Returns:** `Option[Str]`. `Some` contains the first matching value in request order;
+`None` means no header matches.
+
+Pure. Use [header_values](#requestheader_values) when repeated values matter.
+
+### Request.header_values()
+
+```panack
+pure header_values(name: Str): [Str]
+```
+
+**Parameters**
+
+- `name: Str`: the header name, matched case-insensitively.
+
+**Returns:** `[Str]`, all matching values in request order, or an empty list when
+none match.
+
+Pure. Values are returned separately without combining repeated fields.
 
 ### ResponseWriter
 
-`ResponseWriter` starts with status 200. A handler can:
+`ResponseWriter` starts with status 200 and belongs to one request. Its methods
+are ordinary effectful calls, including inside async handlers. They return
+`Unit`, not `Result`; invalid responses and writer misuse follow the
+[request failure rules](#routing-and-errors). Send exactly once and do not
+change headers or status after sending. The server supplies framing headers
+and closes each connection after one response.
 
-- Set the status with `status`.
-- Replace a header with `header`, or append a repeated header with
-  `add_header`.
-- Finish the response once with `send` or `send_bytes`.
+### ResponseWriter.status()
 
-Text responses default to UTF-8 plain text; byte responses default to
-`application/octet-stream`. The server supplies framing headers and closes
-each connection after one response.
+```panack
+status(code: Nat): Unit
+```
+
+**Parameters**
+
+- `code: Nat`: the final HTTP status, from 200 through 599.
+
+**Returns:** `Unit`. Sets the status for the response.
+
+**Errors:** An invalid status rejects the response. Statuses 204 and 304 require an empty body.
+
+### ResponseWriter.header()
+
+```panack
+header(name: Str, value: Str): Unit
+```
+
+**Parameters**
+
+- `name: Str`: a nonempty HTTP token identifying the header.
+- `value: Str`: printable ASCII text or tab, without line breaks.
+
+**Returns:** `Unit`. Replaces all existing case-insensitive matches with this header.
+
+**Errors:** Invalid fields or headers exceeding the response limit reject the response. `Content-Length`, `Transfer-Encoding` and `Connection` are reserved for the server.
+
+### ResponseWriter.add_header()
+
+```panack
+add_header(name: Str, value: Str): Unit
+```
+
+**Parameters**
+
+- `name: Str`: a header name under the same rules as `header`.
+- `value: Str`: a header value under the same rules as `header`.
+
+**Returns:** `Unit`. Appends a header, preserving existing values with the same name.
+
+**Errors:** Uses the validation, reserved-name and size rules of [header](#responsewriterheader).
+
+### ResponseWriter.send()
+
+```panack
+send(text: Str): Unit
+```
+
+**Parameters**
+
+- `text: Str`: the complete response body, encoded as UTF-8.
+
+**Returns:** `Unit`. Commits the response with the selected status and headers.
+
+Defaults to `Content-Type: text/plain; charset=utf-8` unless the handler set a content type.
+
+**Errors:** The encoded body must fit the 1 MiB response limit and must be empty for status 204 or 304. Invalid responses are rejected under the [request failure rules](#routing-and-errors).
+
+### ResponseWriter.send_bytes()
+
+```panack
+send_bytes(body: Bytes): Unit
+```
+
+**Parameters**
+
+- `body: Bytes`: the complete response body, at most 1 MiB.
+
+**Returns:** `Unit`. Commits the response bytes with the selected status and headers.
+
+Defaults to `Content-Type: application/octet-stream` unless the handler set a content type.
+
+**Errors:** Uses the size, status and lifecycle rules of [send](#responsewritersend).
+
+### Response example
 
 ```panack
 async echo(request: http.Request,
@@ -611,6 +713,3 @@ in [`tcp_server.c`](../../src/vm/tcp_server.c). Behaviour is checked by
 [`tests/http_package.sh`](../../tests/http_package.sh),
 [`http_state.c`](../../tests/unit/vm/http_state.c), and the HTTP package tests
 described in the [test guide](../../tests/README.md).
-
-This is the first Server reference page for review. It does not extend the
-format to other HTTP types or the wider standard library.

@@ -1,0 +1,6 @@
+pure select(values: [Nat], index: Nat): Str {
+  """
+    λ ${values[index]}
+    """
+}
+main(): Void { print(select([2], 0)) }

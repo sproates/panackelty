@@ -1,0 +1,7 @@
+versions={"Scrapy": "2.20.0", "Twisted": "26.10.0", "beautifulsoup4": "4.15.0", "html5lib": "1.1", "lxml": "6.2.1", "parsel": "1.12.1", "soupsieve": "4.1.5"}
+Beautiful Soup/html.parser: 3/4 exact records; observed omitted-p-end recovery mismatch=[('catalogue', 'Milk & cream', '£2.50Delivery extra\n')]
+Beautiful Soup/lxml: four exact extraction records passed
+Beautiful Soup/html5lib: four exact extraction records passed
+Panackelty saved v10: exact crawl records and policy controls passed; wall_seconds=1.142
+Scrapy/lxml: exact crawl records and policy controls passed; wall_seconds=1.108
+Scope: small controlled fixture; wall times include pacing/retries, not a throughput ranking.

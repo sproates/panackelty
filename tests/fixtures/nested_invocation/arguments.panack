@@ -1,0 +1,2 @@
+import stdlib/host as host
+main(): [Str] { host.arguments() }

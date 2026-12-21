@@ -1,0 +1,41 @@
+import stdlib/time/async as time
+import stdlib/time as ordinary_time
+import stdlib/environment/async as environment
+import stdlib/host/async as host
+import stdlib/async_host as legacy_host
+
+pure expect(value: Bool): Unit {
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+
+async main(): Unit {
+  expect(await time.sleep(time.nanoseconds(0)) == Ok(()))
+  expect(await time.sleep(time.nanoseconds(1)) == Ok(()))
+  match await time.sleep(time.nanoseconds(-1)) {
+    Ok(_) => expect(false), Error(problem) => expect(problem.native.code == "negative_duration")
+  }
+  match await time.sleep(time.seconds(31536001)) {
+    Ok(_) => expect(false), Error(problem) => expect(problem.native.code == "out_of_range")
+  }
+  expect(time.seconds(1) == ordinary_time.milliseconds(1000))
+  expect(time.nanoseconds(1000000) == ordinary_time.milliseconds(1))
+  expect(time.from_fractional_seconds(1 / 2) == Ok(time.milliseconds(500)))
+  expect(ordinary_time.from_fractional_seconds(1 / 10000000000) == Error(time.FractionalNanosecond()))
+  expect(ordinary_time.nanoseconds(-1) == ordinary_time.from_nanoseconds(-1))
+  expect(await environment.get("PANACK_ASYNC_VALUE") == Some("ready"))
+  expect(await environment.get("PANACK_ASYNC_EMPTY") == Some(""))
+  expect(await environment.get("PANACK_ASYNC_MISSING") == None())
+  expect(await host.arguments() == await legacy_host.arguments())
+  match await time.now() {
+    Error(problem) => expect(false),
+    Ok(start) => match await time.now() {
+      Error(problem) => expect(false),
+      Ok(end) => expect(!end.is_before(start))
+    }
+  }
+  match await host.stdout("async stdlib: ok") {
+    Ok(done) => (),
+    Error(problem) => expect(false)
+  }
+}

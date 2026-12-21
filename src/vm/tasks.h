@@ -3,10 +3,11 @@
 
 #include "vm.h"
 
-/* Experimental, single-thread, fake-host lifecycle harness. No stable ABI,
- * source spawning, OS callbacks or network service is implied. Async functions
- * use fixed typed read completions; ordinary functions retain fake print waits. The template
- * VM's verified program and snapshots must outlive the session. */
+/* Experimental, single-thread native task owner. No stable ABI, source spawning
+ * or OS callback API. Network service requires an explicit native grant. Async
+ * functions use typed read completions or owner-enabled worker operations;
+ * ordinary functions retain fake print waits. The template VM's verified program
+ * and snapshots must outlive the session. */
 typedef struct VMTasks VMTasks;
 
 typedef struct {
@@ -44,6 +45,19 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
  */
 VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
                         uint64_t deadline, const char **error);
+/* Explicit native-owner permission for this task's TCP/HTTP client operations.
+ * Grant before the session's first pump (including a zero-budget pump). Never
+ * inherited by children; grants neither listeners nor other host services. */
+bool vm_tasks_enable_network(VMTasks *, VMTaskId);
+/* Native synchronous typed entry with a closed generic environment. */
+VMTaskId vm_tasks_spawn_typed(VMTasks *, VMTaskId, Function *, Value **,
+    VMSchemaHandle *const *, size_t, uint64_t, const char **);
+/* Admit a named/closure async callable from this verified program. Explicit arity
+ * excludes captures. Successful admission retains captures/arguments in the frame;
+ * the caller may release the callable immediately. No capture/State rules change. */
+VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *callable,
+                                 Value **arguments, size_t arity, uint64_t deadline,
+                                 const char **error);
 /* FIFO completions, expired deadlines and nonblocking service polls, then
  * round-robin bytecode dispatch.
  * Zero budget still processes events/deadlines. Time may not move backwards.
@@ -53,6 +67,10 @@ VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Val
  */
 bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget);
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId task);
+/* READY roots only; descendants do not contribute to this count. */
+size_t vm_tasks_ready_roots(const VMTasks *tasks);
+/* Monotonic: each admitted slot becomes terminal at most once, bounded by capacity. */
+size_t vm_tasks_terminal_count(const VMTasks *tasks);
 VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId task);
 /* Borrowed task result/error, valid until session destruction. Results exist
  * only for TASK_COMPLETED. Errors are static strings. Exit status is meaningful
@@ -65,6 +83,29 @@ size_t vm_tasks_exit_status(const VMTasks *tasks, VMTaskId task);
  * rejects stale/wrong-session/duplicate operations and a full queue without
  * changing the wait; retry after pumping. No VM execution occurs inline. */
 bool vm_tasks_pending(const VMTasks *tasks, VMTaskId task, VMOperationId *operation, Value **input);
+/* Inspect the exact generation without submitting an event. A queued completion
+ * is still pending but cannot be claimed by another native adapter. */
+typedef enum {
+    TASK_WAIT_NONE,
+    TASK_WAIT_VOID,
+    TASK_WAIT_READ,
+    TASK_WAIT_QUEUED,
+    TASK_WAIT_WORKER_SEND,
+    TASK_WAIT_WORKER_RECEIVE
+} VMTaskWait;
+
+bool vm_tasks_worker_request(const VMTasks *, VMTaskId, VMOperationId *, Value **, Value **);
+bool vm_tasks_complete_worker(VMTasks *, VMOperationId, VMWorkerOperation, Value *);
+/* One native source adapter per task session. Nonzero owners cannot replace
+ * another live owner. Clear only the matching owner's grant on teardown. */
+/* Called synchronously during registration with borrowed input, before suspension.
+ * The owner must decide admission without retaining the original input. */
+typedef bool (*VMWorkerAdmission)(void *, VMOperationId, VMWorkerOperation, Value *, Value *);
+bool vm_tasks_worker_admission(VMTasks *, uint64_t, VMWorkerAdmission, void *);
+/* Shared native adapter identity namespace; owning-thread only, zero on exhaustion. */
+uint64_t vm_worker_owner_identity(void);
+bool vm_tasks_worker_owner(VMTasks *, uint64_t, bool);
+VMTaskWait vm_tasks_wait(const VMTasks *tasks, VMOperationId operation);
 bool vm_tasks_complete(VMTasks *tasks, VMOperationId operation, const char *error);
 /* Typed async completion is retained only if enqueued, including invalid data
  * whose delivery must trap. Cancellation discards queued results safely. */

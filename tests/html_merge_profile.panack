@@ -1,0 +1,48 @@
+import project/packages/html/src/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 4096, 64, 4096, 1048576, 1000000000, 0, false)
+  print("context,count,sample,parse_ns,work")
+  for count in [32, 128, 512] {
+    for context in ["list", "late-body", "many-edits"] {
+      mut source = "<!doctype html><body>"
+      mut expected = ""
+      if context == "many-edits" {
+        for index in 0..count { source += "<ul>&#32;&#9;</ul>" }
+      } else {
+        for index in 0..count { source += "<div></div>" }
+        if context == "list" { source += "<ul>" }
+        else { source += "x</body></html><!--outer-->"; expected = "x" }
+        for index in 0..count { source += "&#32;"; expected += " " }
+        if context == "list" { source += "</ul>" }
+      }
+      for sample in 0..3 {
+        start <- time.now() or problem { return Error("Clock unavailable") }
+        parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+        end <- time.now() or problem { return Error("Clock unavailable") }
+        if context == "many-edits" {
+          if parsed.nodes.len() != 5 + 2 * count || parsed.diagnostic_count != 0 { return Error("Many-edit size mismatch") }
+          for index in 0..count {
+            at = 5 + 2 * index
+            if parsed.nodes[at].name != "ul" || parsed.nodes[at].parent != Some(4) || parsed.nodes[at + 1].text != " \t" || parsed.nodes[at + 1].parent != Some(at) { return Error("Many-edit tree mismatch") }
+          }
+        } else {
+          if parsed.nodes.len() != count + 7 || parsed.diagnostic_count != 0 { return Error("Size mismatch") }
+          for index in 0..count {
+            node = parsed.nodes[5 + index]
+            if node.name != "div" || node.parent != Some(4) { return Error("Prior tree mismatch") }
+          }
+          at = count + if context == "list" { 6 } else { 5 }
+          if parsed.nodes[at].text != expected || parsed.nodes[at].parent != Some(if context == "list" { count + 5 } else { 4 }) { return Error("Merged text mismatch") }
+          if context == "late-body" && (parsed.nodes[count + 6].text != "outer" || parsed.nodes[count + 6].parent != Some(0)) { return Error("Comment mismatch") }
+        }
+        elapsed = end.difference(start).as_nanoseconds()
+        print("${context},${count},${sample},${elapsed},${parsed.work}")
+      }
+    }
+  }
+  Ok(())
+}
+main(): Unit { run() or problem { host.stderr(problem); host.exit(1) }; () }

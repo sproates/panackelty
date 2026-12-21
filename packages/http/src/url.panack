@@ -1,0 +1,183 @@
+// HTTP URI-reference resolution. ASCII transport profile, not browser URL repair.
+import "client.panack" as client
+
+pub opaque record Url { scheme: Str, authority: Str, path: Str, query: Option[Str], fragment: Option[Str] }
+
+record Reference { scheme: Option[Str], authority: Option[Str], path: Str, query: Option[Str], fragment: Option[Str] }
+
+
+pure lower(value: Str): Str {
+  input = value.encode_utf8()
+  mut output = bytes()
+  for i in 0..input.length() {
+    b = input.at(i)
+    output = output.push(if b >= 65 && b <= 90 { b + 32 } else { b })
+  }
+  output.decode_utf8()
+}
+
+pure alpha(b: Nat): Bool { (b >= 65 && b <= 90) || (b >= 97 && b <= 122) }
+
+pure digit(b: Nat): Bool { b >= 48 && b <= 57 }
+
+pure hex(b: Nat): Bool { digit(b) || (b >= 65 && b <= 70) || (b >= 97 && b <= 102) }
+
+pure valid(value: Str): Bool {
+  input = value.encode_utf8()
+  if input.length() > 8192 { return false }
+  mut i: Nat = 0
+  while i < input.length() {
+    b = input.at(i)
+    if b == 37 {
+      if i + 2 >= input.length() || !hex(input.at(i + 1)) || !hex(input.at(i + 2)) { return false }
+      i += 3
+    } else {
+      if !alpha(b) && !digit(b) && b != 45 && b != 46 && b != 95 && b != 126 &&
+          b != 58 && b != 47 && b != 63 && b != 35 && b != 64 && b != 33 && b != 36 &&
+          b != 38 && b != 39 && b != 40 && b != 41 && b != 42 && b != 43 && b != 44 && b != 59 && b != 61 { return false }
+      i += 1
+    }
+  }
+  true
+}
+
+pure reference(value: Str): Result[Reference, Str] {
+  if !valid(value) {
+    return Error("URL must be an ASCII URI reference of at most 8192 bytes with valid percent escapes")
+  }
+  mut end = value.len()
+  mut fragment: Option[Str] = None()
+  for i in 0..value.len() {
+    if value[i] == "#" {
+      if fragment != None() { return Error("URL fragment contains an unescaped hash") }
+      fragment = Some(value.slice(i + 1, value.len()))
+      end = i
+    }
+  }
+  mut query: Option[Str] = None()
+  mut path_end = end
+  for i in 0..end {
+    if value[i] == "?" && query == None() {
+      query = Some(value.slice(i + 1, end))
+      path_end = i
+    }
+  }
+  mut start: Nat = 0
+  mut scheme: Option[Str] = None()
+  mut scanning = true
+  for i in 0..path_end {
+    if scanning {
+      if value[i] == "/" { scanning = false }
+      else if value[i] == ":" {
+        candidate = value.slice(0, i).encode_utf8()
+        if candidate.length() == 0 || !alpha(candidate.at(0)) { return Error("invalid URL scheme") }
+        for j in 0..candidate.length() {
+          b = candidate.at(j)
+          if !alpha(b) && !digit(b) && b != 43 && b != 45 && b != 46 { return Error("invalid URL scheme") }
+        }
+        scheme = Some(lower(value.slice(0, i)))
+        start = i + 1
+        scanning = false
+      }
+    }
+  }
+  mut authority: Option[Str] = None()
+  if start + 1 < path_end && value.slice(start, start + 2) == "//" {
+    mut stop = start + 2
+    while stop < path_end && value[stop] != "/" { stop += 1 }
+    authority = Some(value.slice(start + 2, stop))
+    start = stop
+  }
+  Ok(Reference(scheme, authority, value.slice(start, path_end), query, fragment))
+}
+
+pure parent(path: Str): Str {
+  mut slash: Nat = 0
+  for i in 0..path.len() { if path[i] == "/" { slash = i } }
+  path.slice(0, slash)
+}
+
+pure dots(path: Str): Str {
+  mut input = path
+  mut output = ""
+  while input.len() > 0 {
+    if input.starts_with("../") { input = input.slice(3, input.len()) }
+    else if input.starts_with("./") { input = input.slice(2, input.len()) }
+    else if input.starts_with("/./") { input = input.slice(2, input.len()) }
+    else if input == "/." { input = "/" }
+    else if input.starts_with("/../") {
+      input = input.slice(3, input.len())
+      output = parent(output)
+    }
+    else if input == "/.." {
+      input = "/"
+      output = parent(output)
+    }
+    else if input == "." || input == ".." { input = "" }
+    else {
+      mut stop: Nat = 1
+      while stop < input.len() && input[stop] != "/" { stop += 1 }
+      output += input.slice(0, stop)
+      input = input.slice(stop, input.len())
+    }
+  }
+  output
+}
+
+pub pure origin(url: Url): Str { url.scheme + "://" + url.authority }
+
+pub pure fetch_address(url: Url): Str {
+  origin(url) + url.path + match url.query { None() => "", Some(value) => "?" + value }
+}
+
+pub pure render(url: Url): Str {
+  fetch_address(url) + match url.fragment { None() => "", Some(value) => "#" + value }
+}
+
+pub pure fragment(url: Url): Option[Str] { url.fragment }
+
+pure make(scheme: Str, authority: Str, path: Str, query: Option[Str], fragment: Option[Str]): Result[Url, Str] {
+  if scheme != "http" && scheme != "https" { return Error("only HTTP and HTTPS URLs are supported") }
+  clean_path = if path == "" { "/" } else { dots(path) }
+  candidate = Url(scheme, lower(authority), clean_path, query, fragment)
+  if render(candidate).len() > 8192 { return Error("resolved URL exceeds 8192 bytes") }
+  parsed <- client.parse_url(fetch_address(candidate)) or problem {
+    return Error("unsupported HTTP URL authority or path")
+  }
+  default_port = (parsed.tls && parsed.port == 443) || (!parsed.tls && parsed.port == 80)
+  normal_authority = lower(parsed.host) + if default_port { "" } else { ":${parsed.port}" }
+  Ok(Url(scheme, normal_authority, clean_path, query, fragment))
+}
+
+pub pure parse(value: Str): Result[Url, Str] {
+  parts <- reference(value)
+  scheme = match parts.scheme {
+    Some(found) => found,
+    None() => { return Error("an absolute HTTP URL is required") }
+  }
+  authority = match parts.authority {
+    Some(found) => found,
+    None() => { return Error("an HTTP URL requires an authority") }
+  }
+  make(scheme, authority, parts.path, parts.query, parts.fragment)
+}
+
+pub pure resolve(base: Url, value: Str): Result[Url, Str] {
+  parts <- reference(value)
+  Some(scheme) <- parts.scheme {
+    authority = match parts.authority {
+      Some(found) => found,
+      None() => { return Error("an HTTP URL requires an authority") }
+    }
+    return make(scheme, authority, parts.path, parts.query, parts.fragment)
+  }
+  Some(authority) <- parts.authority {
+    return make(base.scheme, authority, parts.path, parts.query, parts.fragment)
+  }
+  if parts.path == "" {
+    query = match parts.query { None() => base.query, Some(found) => Some(found) }
+    return make(base.scheme, base.authority, base.path, query, parts.fragment)
+  }
+  path = if parts.path.starts_with("/") { parts.path } else { parent(base.path) + "/" + parts.path }
+  make(base.scheme, base.authority, path, parts.query, parts.fragment)
+}

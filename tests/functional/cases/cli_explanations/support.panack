@@ -19,6 +19,11 @@ pub explain_write(path: Str, text: Str): Void {
     Ok(done) => {}, Error(error) => { std_host.stderr("fixture write failed"); std_host.exit(1); }
   }
 }
+pub pure explain_launch_error(code: Str, native_code: Nat): Str {
+  if native_code == 0 { "command failed: ${code}" }
+  else { "command failed: ${code} (system error ${native_code})" }
+}
+
 pub explain_run(name: Str, arguments: [Str], status: Nat, required: [Str], forbidden: [Str], diagnostic: Str): TestResult {
   mut command: Str = "./bin/panack"
   mut command_arguments: [Str] = arguments
@@ -28,7 +33,7 @@ pub explain_run(name: Str, arguments: [Str], status: Nat, required: [Str], forbi
     for argument in arguments { command_arguments = command_arguments.append(argument) }
   }
   match std_process.run(explain_path(command), command_arguments, byte_buffer.empty(), std_path.current(), [], std_time.seconds(15), 1048576) {
-    Error(error) => std_testing.expect(name, false, "command failed: " + error.code),
+    Error(error) => std_testing.expect(name, false, explain_launch_error(error.code, error.native_code)),
     Ok(actual) => {
       text: Str = actual.stdout.decode_utf8()
       mut valid: Bool = actual.exit_code == status && actual.signal == 0

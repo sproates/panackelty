@@ -635,7 +635,7 @@ pub pure resolve_module_expression_uses(
       }
     },
     CallExpr(name, arguments, types) => {
-      if !module_reserved_binding(name) && !module_internal_primitive_name(identity, name) {
+      if !locals.has(name) && !module_reserved_binding(name) && !module_internal_primitive_name(identity, name) {
         resolved: Result[ResolvedModuleTarget, Str] = match resolve_module_path(
           graph,
           identity,

@@ -1,0 +1,172 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure prefix(): Str { "<!doctype html><body>" }
+pure root(): Str { "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n" }
+pure markers(): [Str] { ["applet", "marquee", "object"] }
+pure end_error(): html.comments.Code { html.comments.Code.UnexpectedEndTag() }
+pure checked(input: Str, expected: Str, codes: [html.comments.Code]): Bool {
+  for cap in [0, 1, 32] {
+    parsed <- html.parse(prefix() + input, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if structure.tree(parsed.nodes) != root() + expected || parsed.diagnostic_count != codes.len() { return false }
+    kept = if codes.len() < cap { codes.len() } else { cap }
+    if parsed.diagnostics.len() != kept || parsed.diagnostics_truncated != (codes.len() > cap) { return false }
+    for index in 0..kept { if parsed.diagnostics[index].code != codes[index] { return false } }
+    if codes.len() > 0 {
+      Error(problem) <- html.parse(prefix() + input, { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind { if issue.code != codes[0] { return false } } or { return false }
+      } or { return false }
+    } else {
+      strict <- html.parse(prefix() + input, { ..structure.options(), strict: true, diagnostics: cap }) or problem { return false }
+      if strict.nodes != parsed.nodes { return false }
+    }
+  }
+  true
+}
+
+pure isolation(): Bool {
+  for name in markers() {
+    if !checked("<i>A<${name}><b><em>x<div>y</b>z</em></div></${name}>B</i>",
+      "|     <i>\n|       \"A\"\n|       <${name}>\n|         <b>\n|           <em>\n|             \"x\"\n|         <em>\n|         <div>\n|           <em>\n|             <b>\n|               \"y\"\n|             \"z\"\n|       \"B\"\n", [end_error(), end_error()]) { return false }
+    if !checked("<b>before<${name}><i>inside</${name}>after</b>",
+      "|     <b>\n|       \"before\"\n|       <${name}>\n|         <i>\n|           \"inside\"\n|       \"after\"\n", [end_error()]) { return false }
+    if !checked("<${name}><b>x</${name}>y", "|     <${name}>\n|       <b>\n|         \"x\"\n|     \"y\"\n", [end_error()]) { return false }
+    if !checked("<b>x<${name}>y</b>z</${name}>w</b>",
+      "|     <b>\n|       \"x\"\n|       <${name}>\n|         \"yz\"\n|       \"w\"\n", [end_error()]) { return false }
+    for inner in markers() {
+      if !checked("<${name}><b>x<${inner}><i>y</${inner}>z</${name}>w",
+        "|     <${name}>\n|       <b>\n|         \"x\"\n|         <${inner}>\n|           <i>\n|             \"y\"\n|         \"z\"\n|     \"w\"\n", [end_error(), end_error()]) { return false }
+    }
+  }
+  true
+}
+
+pure reconstruction(): Bool {
+  for name in markers() {
+    if !checked("<p><b>x</p><${name}>y</${name}>z</b>",
+      "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <${name}>\n|         \"y\"\n|       \"z\"\n", [end_error()]) { return false }
+    // An end outside scope must not clear the current marker or its entries.
+    other = if name == "object" { "marquee" } else { "object" }
+    if !checked("<${name}><p><b>x</p></${other}>y</b></${name}>",
+      "|     <${name}>\n|       <p>\n|         <b>\n|           \"x\"\n|       <b>\n|         \"y\"\n", [end_error(), end_error()]) { return false }
+    if !checked("<${name}><p>x</${name}>y", "|     <${name}>\n|       <p>\n|         \"x\"\n|     \"y\"\n", []) { return false }
+  }
+  checked("<object><b>x</object a=1>y", "|     <object>\n|       <b>\n|         \"x\"\n|     \"y\"\n",
+    [html.comments.Code.EndTagWithAttributes(), end_error()])
+}
+
+pure scope_barriers(): Bool {
+  for name in markers() {
+    for outer in ["div", "h1", "li", "dt", "dd"] {
+      if !checked("<${outer}><${name}>x</${outer}>y</${name}>z</${outer}>",
+        "|     <${outer}>\n|       <${name}>\n|         \"xy\"\n|       \"z\"\n", [end_error()]) { return false }
+    }
+    if !checked("<p><${name}>x</p>y</${name}>z</p>",
+      "|     <p>\n|       <${name}>\n|         \"x\"\n|         <p>\n|         \"y\"\n|       \"z\"\n", [end_error()]) { return false }
+    for ending in ["body", "html"] {
+      if !checked("<${name}>x</${ending}><!--c-->y</${name}>z",
+        "|     <${name}>\n|       \"x\"\n|       <!-- c -->\n|       \"y\"\n|     \"z\"\n", [end_error()]) { return false }
+    }
+  }
+  true
+}
+
+pure buttons(): Bool {
+  if !checked("<button>x<button>y</button>z", "|     <button>\n|       \"x\"\n|     <button>\n|       \"y\"\n|     \"z\"\n", [html.comments.Code.UnexpectedStartTag()]) { return false }
+  if !checked("<button><b>x<button>y</button>z</b>",
+    "|     <button>\n|       <b>\n|         \"x\"\n|     <b>\n|       <button>\n|         \"y\"\n|       \"z\"\n", [html.comments.Code.UnexpectedStartTag()]) { return false }
+  if !checked("<button><b>x</button>y</b>",
+    "|     <button>\n|       <b>\n|         \"x\"\n|     <b>\n|       \"y\"\n", [end_error()]) { return false }
+  if !checked("<p><button>x<div>y</div>z</button>w</p>",
+    "|     <p>\n|       <button>\n|         \"x\"\n|         <div>\n|           \"y\"\n|         \"z\"\n|       \"w\"\n", []) { return false }
+  if !checked("<p><button>x</p>y</button>z</p>",
+    "|     <p>\n|       <button>\n|         \"x\"\n|         <p>\n|         \"y\"\n|       \"z\"\n", [end_error()]) { return false }
+  for name in markers() {
+    if !checked("<button><${name}><button>x</button></${name}></button>",
+      "|     <button>\n|       <${name}>\n|         <button>\n|           \"x\"\n", []) { return false }
+  }
+  checked("<b><button>x</b>y</button>", "|     <b>\n|     <button>\n|       <b>\n|         \"x\"\n|       \"y\"\n", [end_error()])
+}
+
+pure anchor_scope(): Bool {
+  for name in markers() {
+    if !checked("<nobr>A<${name}><nobr>B</nobr>C</${name}>D</nobr>",
+      "|     <nobr>\n|       \"A\"\n|       <${name}>\n|         <nobr>\n|           \"B\"\n|         \"C\"\n|       \"D\"\n", []) { return false }
+    source = prefix() + "<a href=/outer>A<${name}><a href=/inner>B</a>C</${name}>D</a>"
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    if parsed.diagnostic_count != 0 { return false }
+    extracted <- html.extract(parsed, 1000000) or problem { return false }
+    if extracted.links != [html.Link("/outer", "ABCD"), html.Link("/inner", "B")] { return false }
+  }
+  true
+}
+
+pure marker_equivalence(): Bool {
+  // Outer equivalent entries must not evict the three entries after a marker.
+  // Closing the marker discards only the inner list; the outer pending entries
+  // still reconstruct after their containing paragraph is closed.
+  source = prefix() + "<p><b><b><b><object><b><b><b>x</object></p>y</b></b></b>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  expected = "|     <p>\n|       <b>\n|         <b>\n|           <b>\n|             <object>\n|               <b>\n|                 <b>\n|                   <b>\n|                     \"x\"\n|     <b>\n|       <b>\n|         <b>\n|           \"y\"\n"
+  structure.tree(parsed.nodes) == root() + expected && parsed.diagnostic_count == 2
+}
+
+pure limits_and_provenance(): Bool {
+  source = prefix() + "<p><a href='/é'>x</p><object><b>y</object>z</a>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  exact <- html.parse(source, { ..structure.options(), work: parsed.work, nodes: parsed.nodes.len() }) or problem { return false }
+  if exact != parsed { return false }
+  work = parsed.work
+  if work > 0 {
+    Error(problem) <- html.parse(source, { ..structure.options(), work: work - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false }
+  }
+  for node in parsed.nodes {
+    if node.name == "object" && (node.implied || node.offset != (prefix() + "<p><a href='/é'>x</p>").encode_utf8().length()) { return false }
+    if node.name == "a" && node.implied {
+      if node.offset != (prefix() + "<p><a href='/é'>x</p>").encode_utf8().length() || node.attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "href", "/é")] { return false }
+    }
+  }
+  for name in markers().append("button") {
+    for before in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
+      if !structure.early_end(before, name, "") { return false }
+    }
+    if !structure.self_closed(name) { return false }
+  }
+  // A long prefix makes marker-list copying more expensive than locating the
+  // syntax error. Strict mode must diagnose before that recovery copy.
+  mut before = prefix()
+  for index in 0..40 { before += "<b a=${index}>" }
+  before += "<object><i>x"
+  repaired <- html.parse(before + "</object>", structure.options()) or problem { return false }
+  mut low = 1
+  mut high = repaired.work
+  while low < high {
+    middle = (low + high).divide(2)
+    Error(problem) <- html.parse(before + "</object>", { ..structure.options(), strict: true, work: middle }) {
+      if problem.kind == html.Problem.WorkLimit() { low = middle + 1 }
+      else {
+        html.Problem.Syntax(issue) <- problem.kind {
+          if issue.code != end_error() || problem.offset != before.len() { return false }
+          high = middle
+        } or { return false }
+      }
+    } or { return false }
+  }
+  Error(problem) <- html.parse(before + "</object>", { ..structure.options(), work: low }) {
+    return problem.kind == html.Problem.WorkLimit() && problem.offset == before.len()
+  }
+  false
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("formatting markers isolate and clear nested lists", isolation(), "marker isolation mismatch"),
+   testing.expect("marker starts reconstruct and unmatched ends preserve state", reconstruction(), "marker reconstruction mismatch"),
+   testing.expect("marker scopes bound structural and document endings", scope_barriers(), "scope mismatch"),
+   testing.expect("buttons recover without creating formatting markers", buttons(), "button mismatch"),
+   testing.expect("markers isolate anchor matching and nobr scope", anchor_scope(), "anchor scope mismatch"),
+   testing.expect("equivalent formatting entries respect marker boundaries", marker_equivalence(), "equivalence mismatch"),
+   testing.expect("marker operations preserve limits provenance and early recovery", limits_and_provenance(), "limit mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

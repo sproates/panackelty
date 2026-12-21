@@ -1,0 +1,241 @@
+import stdlib/internal/crawl/async as native
+import stdlib/internal/worker/typed as worker
+import stdlib/time/async as time
+import "retry.panack" as retry
+pub import "retry.panack"::{RetryPolicy}
+pub import "robots.panack" as robots
+pub import "site.panack" as sites
+pub import "scope.panack" as scopes
+import "report.panack" as reports
+pub import stdlib/internal/crawl/async::{Limits}
+pub import "report.panack"::{Report}
+
+// One named handler and one item at a time. Sink Error means an uncertain write.
+pub async emit[I](output: WorkerEndpoint[I], item: I): Result[Unit,Str] {
+  await worker.send(output, item)
+}
+pub async run[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], context: C,
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[Report,Str] {
+  raw <- await native.run(handler, context, sink, finish, limits)
+  from_summary(raw)
+}
+
+pure from_summary(raw: native.Summary): Result[Report, Str] {
+  handler_outcome: reports.HandlerOutcome = if raw.handler == 0 { reports.HandlerOutcome.Completed() }
+    else if raw.handler == 1 { reports.HandlerOutcome.Failed(raw.handler_detail) }
+    else if raw.handler == 2 { reports.HandlerOutcome.Trapped(raw.handler_detail) } else { reports.HandlerOutcome.Cancelled() }
+  stop: reports.StopReason = if raw.stop == 0 { reports.StopReason.NoneRequested() }
+    else if raw.stop == 1 { reports.StopReason.Requested() } else if raw.stop == 2 { reports.StopReason.Deadline() }
+    else if raw.stop == 3 { reports.StopReason.LimitReached() }
+    else if raw.stop == 4 { reports.StopReason.HandlerFailure() } else { reports.StopReason.SinkFailure() }
+  sink_outcome: reports.SinkOutcome = if raw.sink_failed { reports.SinkOutcome.FinalisationFailed(raw.sink_detail) }
+    else { reports.SinkOutcome.Finalised() }
+  report <- reports.terminal(handler_outcome, stop,
+    reports.Delivery(raw.accepted, raw.acknowledged, raw.rejected, raw.failed, raw.unknown), sink_outcome)
+    or problem { return Error("invalid native crawl accounting") }
+  Ok(report)
+}
+
+// Results retain input-context order; ready pages share a serial sink selected round-robin.
+pub async batch[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]], contexts: [C],
+  sink: AsyncFn[I,Result[Unit,Str]], finish: AsyncFn[Result[Unit,Str]], limits: Limits): Result[[Report],Str] {
+  summaries <- await native.batch(handler, contexts, sink, finish, limits)
+  mut result: [Report] = []
+  for summary in summaries {
+    report <- from_summary(summary)
+    result = result.append(report)
+  }
+  Ok(result)
+}
+
+pub import stdlib/internal/crawl/async::{ScheduleLimits}
+pub import "report.panack"::{ScheduleReport}
+// next and sink are serial. None means empty now; active pages can discover work.
+pub async schedule[C,I](handler: AsyncFn[C,WorkerEndpoint[I],Result[Unit,Str]],
+  next: AsyncFn[Result[Option[C],Str]], sink: AsyncFn[I,Result[Unit,Str]],
+  finish: AsyncFn[Result[Unit,Str]], limits: ScheduleLimits): Result[ScheduleReport,Str] {
+  raw <- await native.schedule(handler, next, sink, finish, limits)
+  mut pages: [Report] = []
+  for summary in raw.pages {
+    page <- from_summary(summary)
+    pages = pages.append(page)
+  }
+  problem: Option[Str] = if raw.problem == "" { None() } else { Some(raw.problem) }
+  sink_result: reports.SinkOutcome = if raw.sink_failed { reports.SinkOutcome.FinalisationFailed(raw.sink_detail) }
+    else { reports.SinkOutcome.Finalised() }
+  Ok(reports.terminal_schedule(pages, raw.offered, problem, raw.drained, sink_result))
+}
+
+pub import stdlib/internal/crawl/async::{Registry, RegistryLimits, RegistryStatus, Admission}
+pub import http/url as urls
+pub import http/client/async as client
+
+// Redirects are opt-in. Byte limits apply to each response; timeout spans the chain.
+pub enum RedirectPolicy { Refuse, SameOrigin(Nat), InScope(Nat) }
+pub record FetchPolicy { timeout_ms: Nat, header_bytes: Nat, body_bytes: Nat, redirects: RedirectPolicy, scope: Option[scopes.Scope], retries: RetryPolicy }
+pub record RedirectHop { from: urls.Url, to: urls.Url, status: Nat, location: Str }
+pub record FetchResponse { status: Nat, headers: [client.Header], body: Bytes,
+  requested_url: urls.Url, final_url: urls.Url, redirects: [RedirectHop], retries: Nat }
+
+pure validate_policy(policy: FetchPolicy): Result[Nat,Str] {
+  if policy.timeout_ms == 0 || policy.timeout_ms > 60000 || policy.header_bytes == 0 || policy.header_bytes > 65536 ||
+      policy.body_bytes == 0 || policy.body_bytes > 1048576 { return Error("invalid crawl GET policy") }
+  retry.check(policy.retries) or return
+  match policy.redirects {
+    RedirectPolicy.Refuse() => Ok(0),
+    RedirectPolicy.SameOrigin(limit) => {
+      if limit == 0 || limit > 16 { return Error("redirect limit must be between 1 and 16") }
+      Ok(limit)
+    },
+    RedirectPolicy.InScope(limit) => {
+      if policy.scope == None() { return Error("in-scope redirects require an explicit scope") }
+      if limit == 0 || limit > 16 { return Error("redirect limit must be between 1 and 16") }
+      Ok(limit)
+    }
+  }
+}
+
+pure location_name(name: Str): Bool {
+  encoded = name.encode_utf8()
+  wanted = "location".encode_utf8()
+  if encoded.len() != wanted.len() { return false }
+  for index in 0..wanted.len() {
+    byte = encoded.at(index)
+    folded = if byte >= 65 && byte <= 90 { byte + 32 } else { byte }
+    if folded != wanted.at(index) { return false }
+  }
+  true
+}
+pub record Request[C] { url: urls.Url, original: Str, context: C, policy: FetchPolicy }
+pub opaque record Route[C,I] { registered: native.Route[Request[C],I] }
+pub record RoutedReport { schedule: ScheduleReport, registry: RegistryStatus }
+
+pub async registry[I](limits: RegistryLimits): Result[Registry[I],Str] { await native.registry[I](limits) }
+pub async route[C,I](registry: Registry[I], handler: AsyncFn[Request[C],WorkerEndpoint[I],Result[Unit,Str]]): Result[Route[C,I],Str] {
+  registered <- await native.route(registry,handler)
+  Ok(Route(registered))
+}
+pub async submit[C,I](route: Route[C,I], base: urls.Url, reference: Str, context: C,
+  key: Str, policy: FetchPolicy): Result[Admission,Str] {
+  hops <- validate_policy(policy)
+  address <- urls.resolve(base,reference)
+  Some(scope) <- policy.scope {
+    if !scopes.contains(scope, address) { return Error("crawl submission is outside scope") }
+  }
+  scope_key = match policy.scope { Some(scope) => scopes.identity(scope), None() => "unrestricted" }
+  redirect_key = match policy.redirects {
+    RedirectPolicy.Refuse() => "refuse",
+    RedirectPolicy.SameOrigin(count) => "same",
+    RedirectPolicy.InScope(count) => "scope"
+  }
+  retry_key = retry.identity(policy.retries)
+  identity = "get-v5:${policy.timeout_ms}:${policy.header_bytes}:${policy.body_bytes}:${hops}:${redirect_key}:${scope_key}:${retry_key}"
+  await native.submit(route.registered,urls.fetch_address(address),identity,key,Request(address,reference,context,policy))
+}
+pub enum FetchOutcome { Fetched(FetchResponse), Skipped(urls.Url), OutOfScope(urls.Url) }
+// Convenience for callers that require a response. Use fetch_outcome for expected skips.
+pub async fetch[C](request: Request[C]): Result[FetchResponse,Str] {
+  outcome <- await fetch_outcome(request)
+  match outcome { FetchOutcome.Fetched(response) => Ok(response),
+    FetchOutcome.Skipped(url) => Error("robots disallows ${urls.fetch_address(url)}"),
+    FetchOutcome.OutOfScope(url) => Error("crawl fetch is outside scope: ${urls.fetch_address(url)}") }
+}
+pub async fetch_outcome[C](request: Request[C]): Result[FetchOutcome,Str] {
+  limit <- validate_policy(request.policy)
+  started <- await time.now() or problem { return Error("crawl clock unavailable") }
+  deadline = started.add(time.milliseconds(request.policy.timeout_ms))
+  mut used: Nat = 0
+  mut current = request.url
+  mut trace: [RedirectHop] = []
+  mut visited: [Str] = [urls.fetch_address(current)]
+  while true {
+    mut selected: Option[sites.Site] = None()
+    Some(scope) <- request.policy.scope {
+      if !scopes.contains(scope, current) { return Ok(FetchOutcome.OutOfScope(current)) }
+      selected = scopes.site(scope, current)
+    }
+    Some(site) <- selected {
+      permitted <- await sites.permit(site,current,deadline)
+      if !permitted { return Ok(FetchOutcome.Skipped(current)) }
+    }
+    now <- await time.now() or problem { return Error("crawl clock unavailable") }
+    elapsed = now.difference(started).as_nanoseconds()
+    remaining = request.policy.timeout_ms * 1000000 - elapsed
+    if remaining < 1000000 { return Error("crawl redirect chain timed out") }
+    budget = (remaining / 1).nat().divide(1000000)
+    agent = match selected { Some(site) => sites.agent(site), None() => "" }
+    response <- await client.get_identified(urls.fetch_address(current),
+      client.ClientLimits(budget,request.policy.header_bytes,request.policy.body_bytes),agent)
+      or problem {
+        if retry.transient_error(problem.kind) {
+          Some(delay) <- retry.delay(request.policy.retries, used) {
+            await retry_wait(delay, deadline) or return
+            used += 1
+            continue
+          }
+        }
+        if problem.kind == client.HttpError.Timeout() { return Error("crawl redirect chain timed out") }
+        return Error("crawl fetch ${urls.fetch_address(current)} after ${used} retries: ${problem.render()}")
+      }
+    completed <- await time.now() or problem { return Error("crawl clock unavailable") }
+    if completed.difference(started).as_nanoseconds() >= request.policy.timeout_ms * 1000000 {
+      return Error("crawl redirect chain timed out")
+    }
+    if retry.transient_status(response.status) {
+      Some(delay) <- retry.response_delay(request.policy.retries, used, response.headers) {
+        retry_now <- await time.now() or problem { return Error("crawl clock unavailable") }
+        // Preserve the response when its requested wait cannot fit the deadline.
+        if retry_now.add(time.milliseconds(delay + 1)).is_before(deadline) {
+          await retry_wait(delay, deadline) or return
+          used += 1
+          continue
+        }
+      }
+    }
+    redirect = response.status == 301 || response.status == 302 || response.status == 303 ||
+      response.status == 307 || response.status == 308
+    if !redirect || limit == 0 {
+      return Ok(FetchOutcome.Fetched(FetchResponse(response.status,response.headers,response.body,request.url,current,trace,used)))
+    }
+    if trace.len() >= limit { return Error("crawl redirect hop limit exceeded") }
+    mut locations: [Str] = []
+    for header in response.headers {
+      if location_name(header.name) { locations = locations.append(header.value) }
+    }
+    if locations.len() != 1 { return Error("crawl redirect requires exactly one Location header") }
+    target <- urls.resolve(current,locations[0]) or problem { return Error("invalid crawl redirect Location: ${problem}") }
+    RedirectPolicy.SameOrigin(count) <- request.policy.redirects {
+      if urls.origin(target) != urls.origin(request.url) { return Error("off-origin crawl redirect refused") }
+    }
+    address = urls.fetch_address(target)
+    for previous in visited { if address == previous { return Error("crawl redirect cycle") } }
+    trace = trace.append(RedirectHop(current,target,response.status,locations[0]))
+    visited = visited.append(address)
+    current = target
+  }
+  Error("crawl redirect loop ended unexpectedly")
+}
+pub async registry_status[I](registry: Registry[I]): Result[RegistryStatus,Str] { await native.registry_status(registry) }
+pub async run_routes[I](registry: Registry[I], sink: AsyncFn[I,Result[Unit,Str]],
+  finish: AsyncFn[Result[Unit,Str]], limits: ScheduleLimits): Result[RoutedReport,Str] {
+  raw <- await native.routes(registry,sink,finish,limits)
+  mut pages: [Report] = []
+  for summary in raw.pages { page <- from_summary(summary)
+    pages = pages.append(page) }
+  problem: Option[Str] = if raw.problem == "" { None() } else { Some(raw.problem) }
+  sink_result: reports.SinkOutcome = if raw.sink_failed { reports.SinkOutcome.FinalisationFailed(raw.sink_detail) }
+    else { reports.SinkOutcome.Finalised() }
+  status <- await native.registry_status(registry)
+  Ok(RoutedReport(reports.terminal_schedule(pages,raw.offered,problem,raw.drained,sink_result),status))
+}
+
+async retry_wait(delay: Nat, deadline: Instant): Result[Unit, Str] {
+  now <- await time.now() or problem { return Error("crawl clock unavailable") }
+  if !now.add(time.milliseconds(delay + 1)).is_before(deadline) {
+    return Error("crawl retry deadline expired")
+  }
+  await time.sleep(time.milliseconds(delay)) or problem { return Error("crawl retry timer failed") }
+  completed <- await time.now() or problem { return Error("crawl clock unavailable") }
+  if !completed.is_before(deadline) { return Error("crawl retry deadline expired") }
+  Ok(())
+}

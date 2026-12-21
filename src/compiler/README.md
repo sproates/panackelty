@@ -2,6 +2,41 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
+The development launcher and direct compiler emit only v10 for standalone
+sources and resolved applications. The launcher rejects a request for v9
+output before touching the destination. The VM accepts only v10 for checking,
+execution and disassembly, including nested programs. Recompile saved v9
+programs from source before using this toolchain.
+The launcher sets `PANACKELTY_VM_PATH` to the absolute VM path. Direct compiler
+calls need that setting to check or disassemble saved programs.
+Library-only checks keep their existing semantic checks.
+
+Whole-artifact lookup checks the v10 header and digest. The typed writer uses its
+own module snapshot. It never reads v9 body, code or source-summary entries.
+Mapped builds regenerate source origins. Locate requires the same writer
+as the original build and checks exact artifact, source and map bytes.
+Typed inspection uses bounded native disassembly over standard input without
+executing the inspected program.
+
+The typed writer now has an internal mapped-artifact entry point. It retains
+bounded instruction-origin ranges while lowering, then produces ordered
+FunctionSources and emitted-name identities without changing artifact bytes.
+Child origins take precedence over enclosing constructs; generated function
+completion is labelled separately. A shared SourceMapView supports v9 and v10
+serialization and lookup, preserving v9 sidecar bytes. typed_source_maps.panack
+checks native listings against the captured dense instruction sequences.
+Coverage joins typed expression ranges and branch positions to the verified
+v10 instruction layout. Ordinary compilation retains no coverage probes.
+
+Value ergonomics reuse existing representations. The parser lowers `??` to a
+match with an internal Option check; the binder preserves the original payload
+type for fallback checking. Direct calls validate callable types before using
+owned invocation, with method identity taking precedence over callable fields.
+Contextual record literals carry field labels until binding supplies a nominal
+type. The binder saves fields in source order and constructs in declaration
+order. Guarded-update proof examines the saved values' evidence; emission uses
+only their saved locals. None of these forms requires a new VM instruction.
+
 The [Readable Panackelty compiler batch](../../docs/internals/READABLE_COMPILER.md) records
 the source-wide readability pass, behavioural protection and measurement limits.
 
@@ -45,6 +80,17 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   references and patterns through the identity-aware pipeline. The standalone
   raw parser remains available to focused syntax contracts. It preserves dot
   calls for namespace/value classification; value dots enter owned binding.
+  String scanning balances interpolation braces and nested quoted text. Complex
+  placeholders lower to expression bindings and scalar interpolation with original
+  source locations; simple local interpolation retains its existing representation.
+  Multiline preparation removes common literal indentation and normalises CRLF.
+  Compound/postfix local updates reuse checked arithmetic and assignment.
+  Named arguments retain their labels until declaration binding. Parameter
+  metadata carries default expressions and destructuring fields through module
+  summaries. Private pure default helpers are created in the declaring module;
+  body checking saves supplied arguments in written order and calls only omitted
+  defaults afterwards. Destructuring lowers to one source binding and ordinary
+  field reads. Generated argument blocks preserve explicit-await checks.
   `indexed_program` retains declaration order while
   building separate type/record/enum/function indexes and variant metadata.
   Construct programs through this factory, including synthetic test ASTs.
@@ -108,6 +154,32 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   body/effect/emission/tooling migration. The loader
   prepares contracts across the graph before binding function bodies;
   all project programs use both passes. Graph scans are not yet indexed.
+- `body_model.panack` owns checked-body records, identities and evidence types.
+  `module_bodies.panack` re-exports the established names for existing consumers.
+- `intrinsic_contracts.panack` owns shared intrinsic argument/evidence construction
+  and State call checking. HTTP/TCP/State use neutral helper names. It receives
+  value-compatibility checking explicitly as a pure callable and depends on
+  `body_model.panack`, never on the main body checker. Callers validate arity
+  before the shared argument checker indexes matching child/input lists.
+  Nominal/resource traversal lives in `body_types.panack`; general inference
+  remains in `module_bodies.panack`.
+- Body checking has four supporting owners. `body_types.panack` handles signature
+  lookup, compatibility, joins and resource-type traversal. Its `body_signatures`
+  builder pairs an exact ordered signature set with immutable name buckets.
+  The loader and typed preparation each build one index after collecting their
+  complete signature set, then share it through guards, bodies, effects and
+  derived contexts. Lookup compares full declaration identity within a bucket
+  and preserves last-match selection. Standalone array-taking checking APIs
+  build their own index for that call; indexes are not retained in body caches.
+  `body_evidence.panack`
+  contains read-only evidence visitors, including traversal into anonymous bodies.
+  `body_domains.panack` owns guard conversion and flow-fact reasoning over checked
+  values. `body_calls.panack` checks already-bound core calls and constructs their
+  argument and callback evidence.
+  Dependencies flow from calls to domains/types/evidence, and from domains to
+  types. None imports the orchestrator. The expression/statement binding recursion
+  stays together in `module_bodies.panack`, which re-exports established public
+  names so consumers retain their imports. Source-body decisions are unchanged.
 - `module_bodies.panack` retains structural bodies with original declaration/core
   targets, lexical binder paths, source spans and tagged local/callable types. The
   explicit explanation load can also retain proof-bearing guarded conversions;
@@ -196,13 +268,9 @@ documented in `../../docs/guides/SOURCE_MAPS.md`.
   project descriptors and toolchain bytes; hits skip checking/emission, never
   program execution. Tooling modes remain fresh. See the
   [unchanged-compilation trial](../../docs/history/performance/COMPILER_UNCHANGED_REUSE_TRIAL.md).
-- `module_cache.panack` persists encoded functions and compact effect facts for
-  incremental builds, with conservative transitive keys and atomic publication.
-  `body_cache_codec.panack` uses separate bounded formats for code records and
-  the retained checked-body comparison/fallback. The code reader validates exact
-  function ownership/names and canonical encoded bytes. The body reader retains
-  shared-type/depth/expansion bounds. Invalid entries fall back to fresh work.
-  The VM format is unchanged. See
+- `module_cache.panack` stores one bounded typed snapshot per application.
+  Transitive input keys determine reuse. The compiler verifies replayed bytes
+  before publication and rebuilds incompatible entries. See
   [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md).
 - `module_emission.panack` lowers fully identity-checked bodies and canonical
   function/type/variant identities to deterministic private names. Entry `main`
@@ -279,6 +347,33 @@ Async declarations carry a separate AST effect flag. Await uses a unary AST node
 whose operand must be a call; emission rewrites only that call's final invocation,
 leaving argument calls unchanged. The effect pass checks ordinary, pure and async
 contexts, including inferred callable targets. AsyncFn never coerces to Fn/PureFn.
+
+## Explicit control flow and checked Results
+
+The parser lowers checked Result extraction to ordinary exhaustive matches.
+Conditional patterns expand their mismatch arm against the resolved enum, so
+unimported alternative variants retain their declaration identities. Internal
+unary markers represent explicit returns, loop exits and conditional loops;
+source code cannot spell those operators. Existing recursive traversals retain
+their operands, captures, effects and source locations.
+
+Body contexts carry the nearest function result and loop nesting. Internal
+completion evidence lets a terminating branch join a value-producing branch
+without introducing a public `Never` type. Conditional loops invalidate assigned
+guard facts before checking an iteration. Their mismatch handlers use the outer
+loop context.
+
+`completion.panack` proves process termination through resolved, directly
+analysable wrapper declarations. Recursion, unknown callable values and wrappers
+with local bindings or loops remain conservative. Declaration summaries retain
+these wrapper bodies solely as completion evidence; ordinary body checking still
+requires complete modules. Transitive source hashes invalidate cached callers
+when wrapper behaviour changes.
+
+Emission uses existing return and jump instructions. Loop exits discard pending
+expression operands above their loop's entry depth. Conditional-loop success
+arms resolve their own exits before mismatch handlers are emitted in the outer
+context. No VM opcode or exception mechanism is added.
 
 ## Implicit core loading
 
@@ -435,28 +530,67 @@ Run `node --test tests/source_coverage/manifest.test.cjs tests/source_coverage/p
 before integration. These quick inventory/policy checks are separate from
 `make check`; passing the full product suite does not establish manifest completeness.
 
-`module_effects.panack` exposes compact plain-mode effect facts used by the
-encoded-function cache. Ordered call/await checks and transitive permissions are
-rechecked against current signatures without restoring checked body trees. The
-rich checker remains the explanation/source-map path and differential oracle.
-See the [cache trial](../../docs/history/performance/COMPILER_EDIT_PROFILE.md#encoded-function-cache-trial-8-november-2026).
-
 Standalone incremental commands can validate a successful source-input ledger
 before invoking the loader. `compilation_cache.panack` rereads bounded source and
 toolchain bytes and verifies the existing whole-artifact key; a miss returns to
 normal loading. Package confinement and rich tooling retain their current paths.
 See [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
 
-After a standalone input-key miss, `module_summaries.panack` supplies declaration
-projections for exact unchanged sources. `module_cache.panack` validates and stores
-their private bounded encoding. The loader marks missing bodies explicitly, retains
-loader diagnostics and implicit validation imports, and restores complete parsing
-before checking any module without reusable compiled code. Error fallback restarts
-full discovery. Package and rich-tooling entry points keep full loading. See the
-[summary contract](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-declaration-summary-reuse).
+After a standalone input-key miss, the loader reads complete sources before
+the compiler selects reusable modules.
 
 The async stdlib module paths use the existing logical-import hierarchy. The
 parser allows the reserved `async` token as a path segment. Closed primitive
 grants, signatures and effect checks cover `time/async.now` and
 `environment/async.get`; both require await and remain impure. Diagnostics for
 ordinary clock/environment calls in async functions point to these imports.
+
+## Shared native declarations
+
+`native_contracts.panack` owns 127 fixed contracts: nine HTTP-streaming,
+21 directory-staging, 21 digest/gzip resource, 30 filesystem and 19 console,
+process, clock, environment and async host operations, plus 27 pure-value and
+legacy host operations. Each records inputs,
+a direct or fallible result, purity and ordinary/async effect, explicit canonical
+stdlib module/function owner pairs,
+C callback/dispatch, lifecycle and platform family. Resolver, checker, purity,
+bindings and body checking query this leaf module. Their toolchain-package checks
+still protect source ownership; applications cannot declare a native operation.
+
+`NativeSpecialisation` records metadata for the other 82 VM operations: canonical
+compiler and runtime names, arity, purity, async classification, source visibility,
+callback and dispatch. These operations retain compiler-owned type and ownership
+rules, including generic collections, State, closures, HTTP/TCP callbacks and
+nested execution. They never enter the fixed-signature body checker. The three
+virtual call/map/reduce operations have no VM registry row and remain compiler
+instructions. Lowered method and transport aliases keep their existing visibility.
+
+When adding a declaration to `value_native_specialisations`, include its
+compiler name in `value_native_candidate`. This filter skips building the
+value declarations for unrelated names. The declaration still determines
+the result. The native contract suite checks that every specialised name
+returns the complete declared record.
+
+`native_registry.panack` validates these trusted declarations and emits the C
+registry include for all 209 operations. The original row order is preserved
+because VM lookup is linear. Run `make native-registry-write` after editing them; the target
+rebuilds the VM after emission. When moving existing handwritten rows, generate
+the replacement include with the previously registered VM before deleting those
+rows, so the emitter retains the operations it needs. Rebuild the compiler and
+refresh the seed. `make native-registry-check` rejects
+stale output and residual duplicated declarations. The checked-in C include lets
+a clean native VM build run before the seed-built emitter is available.
+
+This schema covers pure and impure operations with direct or `Result` outputs,
+including direct `Void`. Its closed type vocabulary includes `[Path]`, `[Str]`,
+`Option[Bytes]`, `Option[Str]` and `Option[Path]`; it is not a general type parser. Multiple wrappers, including
+testing helpers and owned methods, retain exact module/function grants.
+Pure hashing, UTF-8 decoding, byte slicing and path/time value operations retain
+their pure effect. Legacy I/O and process exit remain impure. CPU-resource callbacks and scheduling remain distinct
+from filesystem and HTTP dispatch. Confined reads and root-identity queries
+retain their dedicated async dispatch; directory-overlap checks use the general
+filesystem scheduler. Existing nominal root-identity/read types retain their
+canonical declaration identities. It adds no generic native declarations, new
+resource kind or dynamic loading.
+Runtime value/owner checks, permissions, cancellation and platform errors stay
+in the VM. See the [migration and proof](../../docs/roadmap/records/native-contract-inventory.md).

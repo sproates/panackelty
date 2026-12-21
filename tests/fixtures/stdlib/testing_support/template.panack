@@ -1,0 +1,73 @@
+import stdlib/testing/reportingSUFFIX as testing
+import stdlib/testing/filesystemSUFFIX as workspaces
+import stdlib/testing/processSUFFIX as commands
+import stdlib/testing::{TestResult, TestOutcome.TestPassed, TestOutcome.TestFailed}
+import stdlib/filesystem/legacySUFFIX as files
+import stdlib/processSUFFIX as process
+import stdlib/path as path
+import stdlib/time as time
+pure expect(value: Bool): Unit { check = [0][if value { 0 } else { 1 }]; () }
+pure p(text: Str): Path { path.from_text(text).value_or(path.current()) }
+pure passed(result: TestResult): Bool {
+  match result.outcome { TestPassed() => true, TestFailed(_) => false }
+}
+pure count_result(result: Result[Nat,testing.ConsoleError]): Nat {
+  match result { Ok(count) => count, Error(_) => { expect(false); 0 } }
+}
+EFFECT main(): Unit {
+  args = WAIT process.arguments()
+  expect(args.len() == 1 || (args.len() == 2 && args[1] == "--filesystem-reporting-only"))
+  workspace = match WAIT workspaces.create_workspace(p(args[0])) {
+    Ok(value) => value, Error(_) => { expect(false); workspaces.TestWorkspace(path.current()) }
+  }
+  expect(WAIT workspaces.discover_fixtures(workspace.root) == Ok([]))
+  a = workspace.root.join(p("a")).value_or(path.current())
+  b = workspace.root.join(p("b")).value_or(path.current())
+  file = workspace.root.join(p("file")).value_or(path.current())
+  made_b = WAIT files.create_directory(b)
+  made_a = WAIT files.create_directory(a)
+  wrote = WAIT files.write(file, "sentinel".encode_utf8())
+  match WAIT workspaces.create_workspace(file) { Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_directory") }
+  match WAIT workspaces.discover_fixtures(file) { Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_directory") }
+  fixtures = WAIT workspaces.discover_fixtures(workspace.root)
+  expect(fixtures == Ok([a,b]))
+  refused = WAIT workspaces.remove_empty(workspace)
+  match refused { Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_empty") }
+  if args.len() == 1 {
+    cmd = commands.TestCommand(p("/bin/sh"), ["-c", "printf hello; printf error >&2; exit 7"],
+      "".encode_utf8(), path.current(), [], time.seconds(2), 100)
+    expected = commands.ProcessOutput(7, 0, "hello".encode_utf8(), "error".encode_utf8())
+    accepted = WAIT commands.run("command", cmd, expected)
+    expect(passed(accepted))
+    wrong = commands.ProcessOutput(0, 0, "hello".encode_utf8(), "error".encode_utf8())
+    rejected = WAIT commands.run("mismatch", cmd, wrong)
+    expect(!passed(rejected))
+    captured = WAIT commands.capture_report("capture", cmd, expected, Some(file))
+    expect(passed(captured))
+    contents = WAIT files.read(file, 100)
+    expect(contents == Ok("hello".encode_utf8()))
+    reset = WAIT files.write(file, "sentinel".encode_utf8())
+    not_captured = WAIT commands.capture_report("mismatch", cmd, wrong, Some(file))
+    expect(!passed(not_captured))
+    unchanged = WAIT files.read(file, 100)
+    expect(unchanged == Ok("sentinel".encode_utf8()))
+    bad_destination = WAIT commands.capture_report("write failure", cmd, expected, Some(a))
+    expect(!passed(bad_destination))
+    missing = commands.TestCommand(p("/panack-missing-command"), [], "".encode_utf8(), path.current(), [], time.seconds(2), 100)
+    launch_error = WAIT commands.expect_command_error("missing", missing, "launch_failed")
+    expect(passed(launch_error))
+    unexpected_success = WAIT commands.expect_command_error("unexpected", cmd, "launch_failed")
+    expect(!passed(unexpected_success))
+  }
+  removed_file = WAIT files.remove_file(file)
+  removed_a = WAIT files.remove_directory(a)
+  removed_b = WAIT files.remove_directory(b)
+  removed_workspace = WAIT workspaces.remove_empty(workspace)
+  expect(removed_workspace == Ok(()))
+  discovery_error = WAIT workspaces.discover_fixtures(workspace.root)
+  match discovery_error { Ok(_) => expect(false), Error(problem) => expect(problem.code == "not_found") }
+  results = [testing.expect("first", true, ""), testing.expect("second", false, "expected failure")]
+  failures = count_result(WAIT testing.report(results))
+  expect(failures == 1)
+  expect(count_result(WAIT testing.report([])) == 0)
+}

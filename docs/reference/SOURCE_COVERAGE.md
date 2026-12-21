@@ -1,8 +1,14 @@
 # Source coverage collection
 
-SC3 / RM#138 adds opt-in observations for one native execution. It uses the
-[SC2 inventory](SOURCE_INVENTORY.md), unchanged bytecode v9 and the shared VM
-dispatcher. It does not establish a test-suite coverage percentage.
+Coverage records a native execution of the default v10 program. Compile the
+program and every nested program with the same launcher and project root
+used to create and replay the [inventory](SOURCE_INVENTORY.md). A v9
+execution cannot supply counts for a v10 inventory.
+
+The typed writer records expression ranges and decision positions during
+replay. The native VM verifies the exact artifact and supplies its instruction
+listing. These observations add no instructions to the executable. The
+compiler coverage plan must contain the checked-in v10 seed byte for byte.
 
 ```sh
 ./bin/panack compile example.panack -o example.bc
@@ -14,7 +20,7 @@ dispatcher. It does not establish a test-suite coverage percentage.
 The raw destination must not exist. Program arguments follow the raw destination.
 Collection preserves program output and traps. A trapped execution still produces
 a terminal record containing its observed prefix; the report labels terminal `2`
-(trapped), compared with `1` (returned). Embedded explicit exit is terminal `3`.
+(trapped), compared with `1` (returned). An explicit exit recorded by a session is terminal `3`.
 Native `process_exit`, killed processes and crashes can leave incomplete output;
 a missing footer is unavailable collection, never zero coverage.
 

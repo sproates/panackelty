@@ -15,7 +15,7 @@ module-qualified identities with the corresponding source-level names.
 **Reuse the validated sidecar identity contract and prototype opt-in instruction
 counters in the real dispatch loop in the next slice. Do not publish a source
 line or branch percentage from the current maps.** The experiment proves bounded
-expression-start-line reach and source-function entry counts. Existing maps
+instruction-origin line reach and source-function entry counts. Existing maps
 omit statement stores, loop machinery and implicit returns; enclosing spans can
 cover untaken arms. A location map is not an executable-source inventory.
 
@@ -31,7 +31,7 @@ VM branch counters alone cannot supply that source denominator.
 | --- | --- | --- |
 | Deterministic sidecar plus execution counters | Reuses exact local reproduction; no executable changes; retains full source closure; validation costs a compilation | Selected foundation; extend coverage inventory separately and version it |
 | Embedded metadata in a new bytecode version | Could make transport a single file; still needs source/compiler identity validation; changes decoder, verifier, tools, seed and bootstrap compatibility | No demonstrated benefit sufficient to justify migration in this slice |
-| Append metadata to v9 | Rejected by the existing verifier in the experiment | Not a compatible extension |
+| Append metadata to v10 | Rejected by the existing verifier in the experiment | Not a compatible extension |
 
 No new versioned embedded format is implemented or benchmarked here. Its
 migration cost is a design comparison, not a measured runtime result. A new
@@ -47,7 +47,8 @@ semantics, not generated from the counters under test.
 
 `basic.panack` calls `choose` twice, once per arm; `main` and the imported erased
 generic `identity` each enter once. `unused` and `unused_import` enter zero
-times. Eight project expression-start lines are reached and two are eligible
+times. References keep both functions in the v10 program. Ten project lines
+with instruction origins are reached and two are eligible
 but unexecuted. Each conditional outcome occurs once. The loop fixture calls
 `multiply` exactly 30,000 times with 30,000 true tests and one false exit.
 Recursive calls have distinct frame entries. Short-circuit and match fixtures
@@ -70,10 +71,10 @@ is not regenerated or instrumented.
 | Category | Meaning in this experiment | Production requirement |
 | --- | --- | --- |
 | Instruction attempt | Increment before executing a verified PC; a trapping instruction counts as attempted | Preserve attempted versus successfully completed distinction |
-| Expression-start-line reach | OR of hits on direct, non-lowered mapped PCs starting on that line; include zero-hit entries from the full map | Label this narrow metric; never mark every line of an enclosing span hit |
+| Origin line reach | A line counts when any instruction labelled `typed lowering` starts there and runs. Include zero-hit entries from the full map | Label this narrow metric; never mark every line of an enclosing span hit |
 | Function entry | Frame activation count, not count of instructions on its first line | Map declarations explicitly, including empty or wholly unmapped bodies |
-| Lowered/unmapped instructions | Retained in raw PC counters, excluded from direct expression reach | Inventory and display exclusions separately; do not silently drop executable source |
-| Unused loaded/imported code | Eligible direct entries remain in the denominator with zero hits | Build inventory before execution, including eligible files never loaded by any test |
+| Function epilogues and unmapped instructions | Retained in raw PC counters and excluded from origin line reach | Inventory and display exclusions separately; do not silently drop executable source |
+| Unused loaded/imported code | Eligible instruction origins remain in the denominator with zero hits | Build inventory before execution, including eligible files never loaded by any test |
 | Generic function | One erased source body across type arguments | Do not claim per-instantiation coverage |
 | Source branch | No percentage supported | Source decision/outcome identities, including short-circuit, loops and match |
 | Tests/generated sources/stdlib | No blanket path exclusion in the experiment | Agree explicit scope and versioned reasoned exclusions before a baseline |

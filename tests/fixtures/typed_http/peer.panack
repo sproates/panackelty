@@ -1,0 +1,26 @@
+import http/server as http
+import stdlib/host/async as host
+
+async main(): Unit {
+  arguments = await host.arguments()
+  app = http.create_bound_server("127.0.0.1", arguments[0].parse_nat())
+  mode = arguments[1]
+  app.get("/health", async (request, response): Result[Unit, Str] => { response.send("ready\n"); Ok(()) })
+  app.post("/greet", async (request, response): Result[Unit, Str] => {
+    if mode == "status" { response.status(503); response.send("unavailable") }
+    else if mode == "malformed" { response.send("{") }
+    else if mode == "version" { response.send("{\"version\":2,\"message\":\"wrong\"}") }
+    else if mode == "type" { response.send("{\"version\":1,\"message\":42}") }
+    else { response.send("{\"version\":1}") }
+    Ok(())
+  })
+  app.post("/echo", async (request, response): Result[Unit, Str] => {
+    if request.header("Content-Type") != Some("application/octet-stream") {
+      response.status(415)
+    }
+    response.send_bytes(request.body)
+    Ok(())
+  })
+  await app.listen() or problem { await host.exit(1) }
+  ()
+}

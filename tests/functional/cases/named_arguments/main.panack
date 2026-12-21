@@ -1,0 +1,38 @@
+import "library.panack" as library
+import "facade.panack" as facade
+
+pure private_suffix(): Str { "caller" }
+
+pure total(first: Nat, second: Nat = first + 2, third: Nat = second + 3): Nat { first + second + third }
+value(label: Str, number: Nat): Nat { print(label); number }
+service(): library.Service { print("source"); library.Service("local", 8082) }
+pure unpack({ name: title, port }: library.Service): Str { title }
+pure retained(number: Nat, extra: Nat = number): PureFn[Nat,Nat] { pure(value: Nat): Nat => { number + extra + value } }
+type Positive = Nat where n => n > 0
+pure keep(value: Positive, other: Nat): Nat { value }
+pure optional(value: Option[Nat] = Some(8)): Nat { value ?? 0 }
+
+main(): Void {
+  print(total(third: value("third", 3), first: value("first", 1), second: value("second", 2)))
+  print(total(2))
+  print(total(2, third: 20))
+  { name: label, port } = service()
+  print(label)
+  print(port)
+  print(unpack({ name: "parameter", port: 80 }))
+  for { name, port: number } in [library.Service("loop", 81)] { print(name); print(number) }
+  print(library.describe(service: { name: "hello-", port: 82 }))
+  print(facade.describe(service: { name: "facade-", port: 83 }))
+  print(library.copy(other: "named", value: "original"))
+  print(library.copy("default"))
+  print(service().label(suffix: "!"))
+  print(service().label())
+  print(retained(extra: 2, number: 1)(3))
+  print(optional())
+  print(optional(None()))
+  mut guarded: Nat = 1
+  if guarded > 0 { print(keep(value: guarded, other: if true { guarded = 0; 0 } else { 0 })) }
+  print(guarded)
+  { name: contextual }: library.Service = { name: "contextual", port: 84 }
+  print(contextual)
+}

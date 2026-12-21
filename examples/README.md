@@ -14,10 +14,23 @@ The same directory is included in release archives. From the extracted
 ./bin/panack run examples/fizzbuzz.panack
 ```
 
-Every runnable example entry is exercised by both functional runners from
+Standalone and namespace examples are exercised by the functional runners from
 source and compiled bytecode. Namespace support modules are compiled and run
-through their example entry. Expected output is kept separately under
-`tests/functional/expected/examples` as test data rather than example code.
+through their example entry. Their expected output is kept separately under
+`tests/functional/expected/examples`. Project examples use their documented
+focused source/saved suites; developer-tools acceptance is registered below.
+
+## Complete tool and service projects
+
+The [typed HTTP services](network/typed_http/README.md) provide a separate
+two-process example with explicit request/response contracts, error handling and
+source/saved/relocated acceptance in `tests/typed_http.sh`.
+
+[Developer tools](tools/developer_tools/README.md) combines configurable recursive
+file discovery, explicit subprocesses and a tiny build loop. It declares the
+installable `dev-tools` command and has focused source/saved, packing/relocation
+and failure acceptance in `tests/developer_tools.sh`, registered in the functional
+suite. See the [guide](../docs/guides/DEVELOPER_TOOLS.md) for complete usage.
 
 ## Practical API recipes
 

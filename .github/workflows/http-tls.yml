@@ -52,17 +52,18 @@ jobs:
       matrix:
         os: [ubuntu-22.04, macos-15]
     runs-on: ${{ matrix.os }}
-    # Covers source and relocated-archive checks for TLS, HTTPS and Git.
-    timeout-minutes: 10
+    # Includes HTML consumer compilation in relocated-archive acceptance.
+    # The complete Linux job needs headroom beyond the former ten-minute limit.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Install native HTTP client dependency
+        timeout-minutes: 5
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes libcurl4-openssl-dev zlib1g-dev libssl-dev
+          sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build native fixture runner
         run: make native package-tool build/vm/http_fixture
       - name: Exercise TLS source and bytecode contracts

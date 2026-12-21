@@ -55,7 +55,7 @@ function validate(built) {
   return exactFile(built.artifact, artifact) && exactFile(built.sidecar, map) ? map : null;
 }
 function decodeLocal(map) {
-  const magic = 'PANACKMAP1\nlocal-replay-v9\n';
+  const magic = 'PANACKMAP1\nlocal-replay-v10\n';
   assert.equal(map.subarray(0, magic.length).toString(), magic);
   let offset = magic.length;
   const u32 = () => { const n = map.readUInt32BE(offset); offset += 4; return n; };
@@ -70,7 +70,8 @@ function decodeLocal(map) {
       const position = offset;
       const [pc, source, start, line, column, end, endLine, endColumn] = Array.from({length:8}, u32);
       const lowered = map[offset++];
-      entries.push({pc, source, start, line, column, end, endLine, endColumn, lowered, position});
+      const reason = blob().toString();
+      entries.push({pc, source, start, line, column, end, endLine, endColumn, lowered, reason, position});
     }
     functions.push({name, entries});
   }
@@ -121,10 +122,10 @@ function sourceReach(map, execution) {
   map.functions.forEach(fn => {
     const index = execution.names.get(fn.name);
     assert.notEqual(index, undefined, 'map function must exist in artifact');
-    const direct = fn.entries.filter(e => !e.lowered);
+    const origins = fn.entries.filter(e => e.reason === 'typed lowering');
     // Empty/unmapped bodies have no proved source-function denominator yet.
-    if (direct.length) functions.set(fn.name, execution.functions.get(index));
-    for (const entry of direct) {
+    if (origins.length) functions.set(fn.name, execution.functions.get(index));
+    for (const entry of origins) {
       const source = map.snapshots[entry.source].name;
       const key = source + ':' + entry.line;
       const counter = execution.pcs.get(index+':'+entry.pc);
@@ -148,7 +149,7 @@ try {
   // once, load/test/return twice; unused bodies remain all-zero.
   for (const [name, expected] of [
     ['identity',[1,1]], ['unused_import',[0,0]], ['choose',[2,2,1,1,1,2]],
-    ['unused',[0,0]], ['main',[1,1,1,1,1,1,1,1,1,1,1,1,1]],
+    ['unused',[0,0]], ['main',Array(17).fill(1)],
   ]) {
     const identity = functionIdentity(counted.names.keys(), name);
     const actual = [...counted.pcs].filter(([key])=>key.startsWith(counted.names.get(identity)+':')).map(([,c])=>c.hits);
@@ -158,7 +159,7 @@ try {
   const expected = [
     ['project/basic.panack:4',true], ['project/basic.panack:5',true], ['project/basic.panack:7',true],
     ['project/basic.panack:11',false], ['project/basic.panack:14',true], ['project/basic.panack:15',true],
-    ['project/basic.panack:16',true], ['project/basic.panack:17',true],
+    ['project/basic.panack:16',true], ['project/basic.panack:17',true], ['project/basic.panack:18',true], ['project/basic.panack:19',true],
     ['project/lib/helper.panack:2',true], ['project/lib/helper.panack:5',false],
   ].sort();
   assert.deepEqual(ownLines, expected); checks++;
@@ -221,7 +222,7 @@ try {
   const indirect = fixture('indirect',`import stdlib/filesystem as filesystem\nimport stdlib/path as path\nimport stdlib/host as host\nchild(raw: Bytes): Void { host.run(raw, []) }\nmain(): Void { match filesystem.read(path.from_text(${childPath}).value_or(path.current()), 16777216) { Ok(raw) => { f: Fn[Bytes,Void] = @child\n f.call(raw) }, Error(error) => host.exit(1) } }\n`);
   check(observe(indirect).gap === 'nested-execution', 'indirect child also invalidates completeness');
   const compiledChild = path.join(work,'nested-output.bc');
-  const compiler = fixture('compiler',`import stdlib/filesystem as filesystem\nimport stdlib/path as path\nimport stdlib/host as host\nmain(): Void { match filesystem.read(path.from_text(${JSON.stringify(path.resolve('bootstrap/compiler-v9.bc'))}).value_or(path.current()), 16777216) { Ok(raw) => host.run(raw, ["compile", ${JSON.stringify(printed.file)}, "-o", ${JSON.stringify(compiledChild)}]), Error(error) => host.exit(1) } }\n`);
+  const compiler = fixture('compiler',`import stdlib/filesystem as filesystem\nimport stdlib/path as path\nimport stdlib/host as host\nmain(): Void { match filesystem.read(path.from_text(${JSON.stringify(path.resolve('bootstrap/compiler-v10.bc'))}).value_or(path.current()), 16777216) { Ok(raw) => host.run(raw, ["compile", ${JSON.stringify(printed.file)}, "-o", ${JSON.stringify(compiledChild)}]), Error(error) => host.exit(1) } }\n`);
   const compilerCount = observe(compiler);
   check(compilerCount.gap === 'nested-execution' && fs.readFileSync(compiledChild).equals(fs.readFileSync(printed.artifact)), 'nested compiler preserves artifact but is not measured');
   const lowering = fixture('lowering',`enum Choice { First, Second, Third }
@@ -254,7 +255,7 @@ main(): Nat {
   // The verifier accepts a RETURN elsewhere; the executed path can still fall
   // off a function. Observation must not read beyond the instruction array.
   const falloff = path.join(work,'falloff.bc');
-  fs.writeFileSync(falloff,Buffer.from('50414e41434b4243000009000100046d61696e00000000000313000000021400000000','hex'));
+  fs.writeFileSync(falloff,require('../typed_falloff.cjs')('00000000'));
   const fallen = observe({artifact:falloff},'count',1);
   check(fallen.status === 2 && fallen.stderr === observe({artifact:falloff},'bulk',1).stderr, 'falloff delegates safely to the VM trap');
   const loop = fixture('loop',fs.readFileSync(path.join(__dirname,'../runtime_provenance/loop.panack'),'utf8'));
@@ -276,7 +277,7 @@ main(): Nat {
     samples.plainCompile.push(compile(basic.file,false).ms);
     samples.mappedCompile.push(compile(basic.file).ms);
   }
-  // Existing v9 rejects appended metadata. A real embedded design needs a new
+  // Existing v10 rejects appended metadata. A real embedded design needs a new
   // format version and a loader/tool/bootstrap migration, not an opaque suffix.
   const extension = path.join(work,'extended.bc');
   fs.writeFileSync(extension,Buffer.concat([fs.readFileSync(basic.artifact),original]));

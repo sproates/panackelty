@@ -151,10 +151,12 @@ Raw HTTP streams accept request bytes and return response bytes; HTTP parsing
 belongs to the HTTP package. An empty successful read means EOF. The timeout
 includes time between reads, and cancelling a pending read closes the stream.
 
-For complete GET requests, use the package export `http/client/async`: its
+For complete GET and POST requests, use the package export `http/client/async`: its
 `get`/`get_with_limits` return `HttpClientError`, retaining the HTTP category,
 optional transport detail and scheme/host/port context. This is a package import,
 not `stdlib/http`. Existing `http/client` and `http/stream` remain compatible.
+Its `post`/`post_with_limits` accept a bounded byte body and content type, with
+the same diagnostic errors. Application codecs remain explicit.
 See [the package documentation](../../packages/http/README.md) and the
 [diagnostic client example](../../examples/network/http_diagnostic_client/README.md).
 

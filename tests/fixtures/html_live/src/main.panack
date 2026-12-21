@@ -1,0 +1,359 @@
+import http/server as http
+import stdlib/host/async as host
+import stdlib/time/async as time
+import stdlib/state/async as state
+
+record Pace { last: Instant, count: Nat, minimum: Int }
+
+pure repeated(value: Str, count: Nat): Str {
+  mut result = ""
+  mut remaining = count
+  mut block = value
+  while remaining > 0 {
+    if remaining % 2 == 1 { result += block }
+    remaining = remaining.divide(2)
+    if remaining > 0 { block += block }
+  }
+  result
+}
+
+async redirect_fixture(request: http.Request, response: http.ResponseWriter): Result[Unit,Str] {
+  if request.path == "/redirect-code" {
+    response.status(request.query.parse_nat())
+    response.header("lOcAtIoN", "/page#arrived")
+    response.send("redirect")
+  } else if request.path == "/redirect-chain" {
+    response.status(302)
+    response.header("Location", "redirect?relative=yes")
+    response.send("chain")
+  } else if request.path == "/redirect-cycle" {
+    response.status(301)
+    response.header("Location", "#again")
+    response.send("cycle")
+  } else if request.path == "/redirect-invalid" {
+    response.status(302)
+    response.header("Location", "%")
+    response.send("invalid")
+  } else if request.path == "/redirect-missing" {
+    response.status(302)
+    response.send("missing")
+  } else if request.path == "/redirect-wait" {
+    await time.sleep(time.milliseconds(500)) or problem { return Error("timer") }
+    response.status(302)
+    response.header("Location", "/redirect-forbidden")
+    response.send("too late")
+  } else if request.path == "/redirect-large" || request.path == "/redirect-headers" {
+    response.status(302)
+    response.header("Location", "/redirect-forbidden")
+    if request.path == "/redirect-headers" { response.header("X-Large",repeated("x",5000)) }
+    response.send(if request.path == "/redirect-large" { repeated("x",5000) } else { "headers" })
+  } else if request.path == "/redirect-duplicate" {
+    response.status(302)
+    response.header("Location", "/page")
+    response.add_header("LOCATION", "/page")
+    response.send("duplicate")
+
+  } else if request.path == "/redirect-delayed" {
+    await time.sleep(time.milliseconds(400)) or problem { return Error("timer") }
+    response.status(302)
+    response.header("Location", "/redirect-delayed-final")
+    response.send("delayed")
+  } else if request.path == "/catalogue-redirect" {
+    response.status(302)
+    response.header("Location", "/moved/catalogue")
+    response.send("catalogue moved")
+  } else {
+    response.status(404)
+    response.send("unknown redirect fixture")
+  }
+  Ok(())
+}
+
+async page(request: http.Request, response: http.ResponseWriter): Result[Unit, Str] {
+  response.header("Content-Type", "text/html; charset=utf-8")
+  if request.path.starts_with_at("/redirect-",0) || request.path == "/catalogue-redirect" {
+    return await redirect_fixture(request,response)
+  } else if request.path == "/crawl/start" {
+    response.send("<title>Start</title><a href=chapter>Chapter</a><a href=other>Other</a><a href=https://example.invalid/>Outside</a><a href=\"%\">Invalid</a>")
+  } else if request.path == "/crawl/failure" {
+    response.send("<title>Before failure</title><a href=/missing>Missing</a>")
+  } else if request.path == "/crawl/chapter" {
+    response.send("<title>Chapter</title><a href=start#cycle>Back</a><a href=other#duplicate>Other</a>")
+  } else if request.path == "/moved/catalogue" {
+    response.send("<a class=product href=milk>Milk</a><a class=product href=tea>Tea</a><a class=product href=milk#again>Milk again</a>")
+  } else if request.path == "/moved/milk" {
+    response.send("<h1>Milk</h1><p class=price>£2</p>")
+  } else if request.path == "/moved/tea" {
+    response.send("<h1>Tea</h1><p class=price>£3</p>")
+  } else if request.path == "/catalogue" {
+    response.send("<title>Catalogue</title><a class=product href=/product/milk>Milk</a><a class=product href=/product/tea>Tea</a><a class=product href=/product/milk#again>Milk again</a>")
+  } else if request.path == "/product/milk" {
+    response.send("<h1>Milk</h1><p class=price>£2</p>")
+  } else if request.path == "/product/tea" {
+    response.send("<h1>Tea</h1><p class=price>£3</p>")
+  } else if request.path == "/crawl/capacity" {
+    response.send("<title>Capacity</title><a href=other>Admitted</a><a href=overflow>Refused</a>")
+  } else if request.path == "/crawl/other" {
+    response.send("<title>Other</title>")
+  } else if request.path == "/page" {
+    response.send("<!doctype html><title>Shop</title><main><p class=price>£12 &amp; delivery<p class=price>€8 <b>today</b></main><script>not extracted</script>")
+  } else if request.path == "/slow" {
+    await host.stdout("slow-request") or problem { return Error("fixture notification failed") }
+    await time.sleep(time.milliseconds(500)) or problem { return Error("fixture timer failed") }
+    response.send("<title>Shop</title>")
+  } else if request.path == "/redirect" {
+    response.status(302)
+    response.header("Location", "/page")
+    response.send("<p>must not extract redirect</p>")
+  } else if request.path == "/invalid" {
+    response.send_bytes(bytes().push(255))
+  } else if request.path == "/many" {
+    response.send(repeated("<p>x</p>", 257))
+  } else if request.path == "/full" {
+    response.send(repeated("<p>x</p>", 256))
+  } else if request.path == "/exact" || request.path == "/over" {
+    extra = if request.path == "/over" { "<p></p>" } else { "" }
+    response.send("<div><p>" + repeated("λ", 16383) + "a</p>" + extra + "</div>")
+  } else if request.path == "/large" {
+    response.send(repeated("x", 65537))
+  } else if request.path == "/overlap" {
+    response.send("<div><div><p>" + repeated("x", 24000) + "</p></div></div>")
+  } else if request.path == "/ready" {
+    response.send("ready")
+  } else {
+    response.status(404)
+    response.send("<p>must not extract error page</p>")
+  }
+  Ok(())
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  server = http.create_bound_server("127.0.0.1", arguments[0].parse_nat())
+  arrivals = await state.create[Nat](0)
+  server.get("/together-count", async (request, response): Result[Unit, Str] => {
+    total = await state.read(arrivals)
+    response.send("${total}")
+    Ok(())
+  })
+  server.get("/together", async (request, response): Result[Unit, Str] => {
+    total = await state.update(arrivals, pure (value: Nat): Nat => value + 1)
+    target = if total % 2 == 0 { total } else { total + 1 }
+    // Neither response can finish until both requests have arrived.
+    mut ready = false
+    for attempt in 0..200 {
+      if await state.read(arrivals) >= target { ready = true
+        break }
+      await time.sleep(time.milliseconds(5)) or problem { return Error("timer") }
+    }
+    if !ready { response.status(503) }
+    response.send(if ready { "together" } else { "serial request" })
+    Ok(())
+  })
+  final_arrivals = await state.create[Nat](0)
+  server.get("/redirect-delayed-final", async (request, response): Result[Unit,Str] => {
+    count = await state.update(final_arrivals,pure (n: Nat): Nat => n+1)
+    await time.sleep(time.milliseconds(400)) or problem { return Error("timer") }
+    response.send("done")
+    Ok(())
+  })
+  server.get("/redirect-final-count", async (request, response): Result[Unit,Str] => {
+    count = await state.read(final_arrivals)
+    response.send("${count}")
+    Ok(())
+  })
+  blocked = await state.create[Nat](0)
+  server.get("/redirect-off-origin", async (request, response): Result[Unit,Str] => {
+    response.status(302)
+    response.header("Location", "http://localhost:${arguments[0]}/redirect-forbidden")
+    response.send("outside")
+    Ok(())
+  })
+  server.get("/redirect-forbidden", async (request, response): Result[Unit,Str] => {
+    count = await state.update(blocked,pure (n: Nat): Nat => n+1)
+    response.send("forbidden")
+    Ok(())
+  })
+  server.get("/redirect-forbidden-count", async (request, response): Result[Unit,Str] => {
+    count = await state.read(blocked)
+    response.send("${count}")
+    Ok(())
+  })
+  server.get("/robots.txt", async (request, response): Result[Unit,Str] => {
+    agent = request.header("User-Agent") ?? ""
+    if agent == "MissingBot" { response.status(404)
+      response.send("missing") }
+    else if agent == "GoneBot" { response.status(410)
+      response.send("gone") }
+    else if agent == "FailedBot" { response.status(503)
+      response.send("unavailable") }
+    else if agent == "LargeBot" { response.send("User-agent: LargeBot\n"+repeated("Disallow: /blocked\n",4096)) }
+    else if agent == "RedirectBot" { response.status(302)
+      response.header("Location","http://localhost:${arguments[0]}/robots-hop?1")
+      response.send("moved") }
+    else if agent == "ScopeBot" { response.send("User-agent: ScopeBot\nDisallow: /scope-denied\n") }
+    else if agent == "Panackelty" { response.send("User-agent: *\nDisallow: /denied\nUser-agent: Panackelty\nDisallow: /denied\nAllow: /denied/allowed\n") }
+    else { response.status(403)
+      response.send("identity required") }
+    Ok(())
+  })
+  server.get("/robots-hop", async (request, response): Result[Unit,Str] => {
+    step = request.query.parse_nat()
+    if step < 5 { response.status(302)
+      response.header("Location","/robots-hop?${step+1}")
+      response.send("hop") }
+    else { response.send("User-agent: RedirectBot\nDisallow: /denied\n") }
+    Ok(())
+  })
+  begun <- await time.now() or problem { return () }
+  pace = await state.create(Pace(begun,0,999999999999))
+  server.get("/paced", async (request, response): Result[Unit,Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    updated = await state.update(pace,pure (prior: Pace): Pace => {
+      gap = now.difference(prior.last).as_nanoseconds()
+      smallest = if prior.count > 0 && gap < prior.minimum { gap } else { prior.minimum }
+      Pace(now,prior.count+1,smallest)
+    })
+    response.send("${updated.count}")
+    Ok(())
+  })
+  server.get("/pace-count", async (request, response): Result[Unit,Str] => {
+    value = await state.read(pace)
+    response.send("${value.count}")
+    Ok(())
+  })
+  server.get("/pace-minimum", async (request, response): Result[Unit,Str] => {
+    value = await state.read(pace)
+    response.send("${value.minimum}")
+    Ok(())
+  })
+  denied = await state.create[Nat](0)
+  server.get("/denied", async (request, response): Result[Unit,Str] => {
+    count = await state.update(denied,pure (n: Nat): Nat => n+1)
+    response.send("must not fetch")
+    Ok(())
+  })
+  server.get("/denied-count", async (request, response): Result[Unit,Str] => {
+    count = await state.read(denied)
+    response.send("${count}")
+    Ok(())
+  })
+  server.get("/robots-redirect", async (request, response): Result[Unit,Str] => {
+    response.status(302)
+    response.header("Location","/denied")
+    response.send("moved")
+    Ok(())
+  })
+  retry_clock <- await time.now() or problem { return () }
+  retry_state = await state.create(Pace(retry_clock, 0, 999999999999))
+  server.get("/retry-reset", async (request, response): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    reset = await state.update(retry_state, pure (prior: Pace): Pace => Pace(now, 0, 999999999999))
+    response.send("reset")
+    Ok(())
+  })
+  server.get("/retry-count", async (request, response): Result[Unit, Str] => {
+    current = await state.read(retry_state)
+    response.send("${current.count}")
+    Ok(())
+  })
+  server.get("/retry-gap", async (request, response): Result[Unit, Str] => {
+    current = await state.read(retry_state)
+    response.send("${current.minimum}")
+    Ok(())
+  })
+  retry_response = async (request: http.Request, response: http.ResponseWriter): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    current = await state.update(retry_state, pure (prior: Pace): Pace => {
+      gap = now.difference(prior.last).as_nanoseconds()
+      minimum = if prior.count > 0 && gap < prior.minimum { gap } else { prior.minimum }
+      Pace(now, prior.count + 1, minimum)
+    })
+    if request.path == "/retry-slow" {
+      await time.sleep(time.milliseconds(100)) or problem { return Error("timer") }
+      response.status(503)
+      response.send("slow")
+      return Ok(())
+    }
+    if request.path == "/retry-large" {
+      response.status(503)
+      response.send(repeated("x", 8192))
+      return Ok(())
+    }
+    if request.path == "/retry-flaky" {
+      response.status(if current.count % 3 == 0 { 200 } else { 503 })
+    } else if request.path == "/retry-hop" {
+      response.status(if current.count == 1 { 503 } else { 302 })
+      response.header("Location", "/retry-status?503")
+    } else if request.path == "/retry-after" {
+      response.status(503)
+      response.header("rEtRy-AfTeR", if request.query == "date" { "Sun, 06 Nov 1994 08:49:37 GMT" } else { request.query })
+    } else if request.path == "/retry-duplicate" {
+      response.status(503)
+      response.header("Retry-After", "0")
+      response.add_header("Retry-After", "0")
+    } else {
+      response.status(request.query.parse_nat())
+    }
+    response.send("${current.count}")
+    Ok(())
+  }
+  for path in ["/retry-flaky", "/retry-hop", "/retry-after", "/retry-status", "/retry-duplicate", "/retry-slow", "/retry-large"] {
+    server.get(path, retry_response)
+  }
+  scope_clock <- await time.now() or problem { return () }
+  scope_state = await state.create(Pace(scope_clock, 0, 999999999999))
+  server.get("/scope-reset", async (request, response): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    reset = await state.update(scope_state, pure (prior: Pace): Pace => Pace(now, 0, 999999999999))
+    response.send("reset")
+    Ok(())
+  })
+  server.get("/scope-count", async (request, response): Result[Unit, Str] => {
+    current = await state.read(scope_state)
+    response.send("${current.count}")
+    Ok(())
+  })
+  server.get("/scope-gap", async (request, response): Result[Unit, Str] => {
+    current = await state.read(scope_state)
+    response.send("${current.minimum}")
+    Ok(())
+  })
+  server.get("/scope-start", async (request, response): Result[Unit, Str] => {
+    path = if request.query == "denied" { "/scope-denied" }
+      else if request.query == "retry" { "/scope-retry" }
+      else if request.query == "cycle" { "/scope-cycle" } else { "/scope-target" }
+    response.status(302)
+    response.header("Location", "http://localhost:${arguments[0]}${path}")
+    response.send("moved")
+    Ok(())
+  })
+  scope_target = async (request: http.Request, response: http.ResponseWriter): Result[Unit, Str] => {
+    now <- await time.now() or problem { return Error("clock") }
+    current = await state.update(scope_state, pure (prior: Pace): Pace => {
+      gap = now.difference(prior.last).as_nanoseconds()
+      minimum = if prior.count > 0 && gap < prior.minimum { gap } else { prior.minimum }
+      Pace(now, prior.count + 1, minimum)
+    })
+    if request.path == "/scope-retry" && current.count % 2 == 1 { response.status(503) }
+    if request.path == "/scope-cycle" {
+      response.status(302)
+      response.header("Location", "http://127.0.0.1:${arguments[0]}/scope-start?cycle")
+    }
+    response.send(request.header("User-Agent") ?? "unmanaged")
+    Ok(())
+  }
+  for path in ["/scope-target", "/scope-denied", "/scope-retry", "/scope-cycle"] {
+    server.get(path, scope_target)
+  }
+  server.get("/catalogue-cross", async (request, response): Result[Unit, Str] => {
+    response.send("<a class=product href='http://localhost:${arguments[0]}/product/milk'>Milk</a><a class=product href='http://localhost:${arguments[0]}/product/milk#again'>Again</a><a class=product href='/product/tea'>Tea</a>")
+    Ok(())
+  })
+  server.fallback(@page)
+  await server.listen() or problem {
+    reported = await host.stderr(problem.message)
+    await host.exit(1)
+  }
+  ()
+}

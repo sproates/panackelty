@@ -1,0 +1,25 @@
+import stdlib/filesystem as fs
+import stdlib/host as host
+import stdlib/path as path
+pure expect(value: Bool): Unit {
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+pure require[T,E](result: Result[T,E]): T {
+  match result { Ok(value) => value, Error(problem) => { failed: [T] = []; failed[0] } }
+}
+main(): Void {
+  parent = path.from_text(host.arguments()[0]).value_or(path.current())
+  directory = require(fs.create_temp_directory(parent))
+  unrelated = require(fs.create_temp_directory(parent))
+  expect(!require(fs.directories_overlap(directory,unrelated)))
+  expect(require(fs.directories_overlap(directory,parent)))
+  removed_unrelated = require(fs.remove_directory(unrelated))
+  file = require(fs.create_temp_file(directory))
+  written = require(fs.write_atomic(file, "abcdef".encode_utf8()))
+  expect(require(fs.read_chunk(file, 2, 3)) == "cde".encode_utf8())
+  expect(require(fs.directories_overlap(directory, directory)))
+  removed_file = require(fs.remove_file(file))
+  removed_directory = require(fs.remove_directory(directory))
+  print("ordinary filesystem canonical names: ok")
+}

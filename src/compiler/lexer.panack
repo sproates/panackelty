@@ -41,24 +41,44 @@ pure scan_comment(source: Str, start: Nat): Nat {
   cursor
 }
 
-pub pure scan_string(source: Str, start: Nat): StringScan {
-  mut cursor: Nat = start + 1
-  mut escaped: Bool = false
-  mut terminated: Bool = false
-
-  // An escape consumes exactly one character. Only an unescaped quote closes
-  // the token; the cursor returned to the lexer includes that closing quote.
-  while cursor < source.len() && !terminated {
-    if escaped {
-      escaped = false
+// Return the matching interpolation brace, respecting nested strings and braces.
+pub pure scan_interpolation(source: Str, start: Nat): StringScan {
+  mut cursor = start
+  mut depth: Nat = 1
+  while cursor < source.len() && depth > 0 {
+    if source[cursor] == "\"" {
+      quoted = scan_string(source, cursor)
+      cursor = quoted.end
+    } else if source.starts_with_at("//", cursor) {
+      cursor = scan_comment(source, cursor)
     } else {
-      escaped = source[cursor] == "\\"
-      terminated = source[cursor] == "\""
+      if source[cursor] == "{" { depth = depth + 1 }
+      if source[cursor] == "}" { depth = prior_index(depth) }
+      if depth > 0 { cursor = cursor + 1 }
     }
-    cursor = cursor + 1
   }
+  StringScan(cursor, depth == 0)
+}
 
-  StringScan(cursor, terminated)
+pub pure scan_string(source: Str, start: Nat): StringScan {
+  multiline = source.starts_with_at("\"\"\"", start)
+  width: Nat = if multiline { 3 } else { 1 }
+  mut cursor = start + width
+  mut terminated = false
+  while cursor < source.len() && !terminated {
+    if source[cursor] == "\\" {
+      cursor = cursor + if source.starts_with_at("$" + "{", cursor + 1) { 1 } else { 2 }
+    }
+    else if source.starts_with_at("$" + "{", cursor) {
+      nested = scan_interpolation(source, cursor + 2)
+      cursor = if nested.terminated { nested.end + 1 } else { cursor + 2 }
+    } else if (multiline && source.starts_with_at("\"\"\"", cursor)) ||
+      (!multiline && source[cursor] == "\"") {
+      terminated = true
+      cursor = cursor + width
+    } else { cursor = cursor + 1 }
+  }
+  StringScan(if cursor > source.len() { source.len() } else { cursor }, terminated)
 }
 
 pure advance_position(source: Str, start: Nat, end: Nat, position: SourcePos): SourcePos {
@@ -91,8 +111,13 @@ pure source_token(
 }
 
 pure is_two_character_symbol(source: Str, cursor: Nat): Bool {
-  source.starts_with_at("=>", cursor) ||
+  source.starts_with_at("+=", cursor) || source.starts_with_at("-=", cursor) ||
+    source.starts_with_at("*=", cursor) || source.starts_with_at("/=", cursor) ||
+    source.starts_with_at("%=", cursor) || source.starts_with_at("++", cursor) ||
+    source.starts_with_at("--", cursor) || source.starts_with_at("=>", cursor) ||
     source.starts_with_at("->", cursor) ||
+    source.starts_with_at("<-", cursor) ||
+    source.starts_with_at("??", cursor) ||
     source.starts_with_at("..", cursor) ||
     source.starts_with_at("==", cursor) ||
     source.starts_with_at("!=", cursor) ||
@@ -118,18 +143,20 @@ pure is_line_prefix_keyword(text: Str): Bool {
   text == "pure" || text == "import" || text == "type" ||
     text == "record" || text == "enum" || text == "mut" ||
     text == "for" || text == "while" || text == "if" ||
-    text == "match" || text == "else" || text == "where" || text == "in"
+    text == "match" || text == "else" || text == "where" || text == "in" ||
+    text == "return" || text == "or"
 }
 
 pure is_line_continuation_keyword(text: Str): Bool {
-  text == "else" || text == "where" || text == "in"
+  text == "else" || text == "where" || text == "in" || text == "or"
 }
 
 pure token_can_end_statement(token: Token): Bool {
   ((token.kind == Identifier() || token.kind == Number() ||
     token.kind == DecimalNumber() || token.kind == StringLiteral()) &&
     !is_line_prefix_keyword(token.text)) ||
-    token.text == ")" || token.text == "]" || token.text == "}"
+    token.text == ")" || token.text == "]" || token.text == "}" ||
+    token.text == "++" || token.text == "--"
 }
 
 pure token_can_start_statement(token: Token): Bool {
@@ -144,6 +171,15 @@ pub pure prior_index(value: Nat): Nat {
     0
   } else {
     value - 1
+  }
+}
+
+pure starts_record_binding(tokens: [Token], index: Nat): Bool {
+  mut cursor = index + 1
+  if tokens[index].text != "{" { false } else {
+    while cursor < tokens.len() && tokens[cursor].text != "}" && tokens[cursor].text != "{" { cursor = cursor + 1 }
+    cursor + 1 < tokens.len() && tokens[cursor].text == "}" &&
+      (tokens[cursor + 1].text == "=" || tokens[cursor + 1].text == ":")
   }
 }
 
@@ -167,8 +203,10 @@ pure normalize_line_breaks(tokens: [Token]): [Token] {
         0
       }
       if soft_depth <= baseline && result.len() > 0 && next_index < tokens.len() &&
-        token_can_end_statement(result[prior_index(result.len())]) &&
-        token_can_start_statement(tokens[next_index]) {
+        (token_can_end_statement(result[prior_index(result.len())]) ||
+          (result.len() >= 2 && result[prior_index(result.len())].text == "return" &&
+           result[prior_index(prior_index(result.len()))].text == "or")) &&
+        (token_can_start_statement(tokens[next_index]) || starts_record_binding(tokens, next_index)) {
         result = result.append(
           Token(
           Punctuation(),

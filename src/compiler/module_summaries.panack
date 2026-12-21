@@ -1,11 +1,12 @@
 pub import project/src/compiler/parser::{ParsedModule}
 import project/src/compiler/parser::{module_execution_diagnostics}
+import project/src/compiler/completion::{completion_wrapper}
 pub import project/src/compiler/types::{Diagnostic}
 import project/src/compiler/parser::{TopLevel, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, indexed_program, Block, BlockValue.NoBlockValue}
 pub import project/src/compiler/module_bindings::{LoadedModule, ModuleBodyAvailability, ModuleBodyAvailability.CompleteModuleBodies, ModuleBodyAvailability.SummaryModuleBodies}
 
-// The projected declaration program has no usable function bodies. Loaded modules
-// carrying it must be marked SummaryModuleBodies; body checking rejects that state.
+// Retain directly analysable wrapper bodies as completion evidence. Other bodies
+// are absent; SummaryModuleBodies still cannot be used for ordinary body checking.
 pub record ModuleSummary { declarations: ParsedModule, uses_validation: Bool, execution_diagnostics: [Diagnostic] }
 pub record SourceSummary { path: Str, source: Str, summary: ModuleSummary }
 
@@ -19,7 +20,7 @@ pub pure declaration_projection(parsed: ParsedModule): ParsedModule {
     match item {
       FunctionDeclaration(name, parameters, result, purity, asynchronous, body, types) => {
         declarations = declarations.append(FunctionDeclaration(name, parameters, result, purity, asynchronous,
-          Block([], NoBlockValue(), None(), []), types))
+          if completion_wrapper(body) { body } else { Block([], NoBlockValue(), None(), []) }, types))
       },
       ImportDeclaration(path) => { declarations = declarations.append(item) },
       TypeDeclaration(name, base, guard, expression) => { declarations = declarations.append(item) },

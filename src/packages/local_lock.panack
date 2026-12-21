@@ -108,6 +108,10 @@ pure local_edges(
 }
 
 pub current_local_lock(project: ManifestProject): Result[PackageLock, PackageProblem] {
+  candidate_local_lock(project, None(), map())
+}
+
+pub candidate_local_lock(project: ManifestProject, candidate: Option[Bytes], redirects: Map[Str,Str]): Result[PackageLock, PackageProblem] {
   toolchain: Str = environment.get("PANACKELTY_VERSION").value_or("")
   resolved: ResolvedProject = package_project_from_manifest(project, project.dependencies, toolchain)
   mut root_hash: Str = ""
@@ -116,12 +120,19 @@ pub current_local_lock(project: ManifestProject): Result[PackageLock, PackagePro
   mut failure: Option[PackageProblem] = None()
   for package in resolved.packages {
     if failure == None() {
-      match read_locked_manifest(package, toolchain) {
+      read_result = if package.id == resolved.root && candidate != None() {
+        data = candidate.value_or("".encode_utf8())
+        manifest <- parse_package_manifest(data, toolchain) or error { return Error(package_problem("PKG_MANIFEST_INVALID", error.message)) }
+        digest <- sha256_bytes(data) or error { return Error(package_problem("PKG_TOOL", error)) }
+        Ok(LockedManifest(manifest, digest))
+      } else { read_locked_manifest(package, toolchain) }
+      match read_result {
         Error(problem) => { failure = Some(problem) },
         Ok(read) => {
           for declaration in read.manifest.dependencies {
-            source: Str = if declaration.path.starts_with_at("https://", 0) { declaration.path }
+            original_source: Str = if declaration.path.starts_with_at("https://", 0) { declaration.path }
               else { paths.resolve(paths.join(package.package_root, declaration.path)) }
+            source = if package.id == resolved.root && redirects.has(original_source) { redirects.get(original_source) } else { original_source }
             mut agrees: Bool = false
             for edge in package.dependencies {
               if edge.alias == declaration.alias {

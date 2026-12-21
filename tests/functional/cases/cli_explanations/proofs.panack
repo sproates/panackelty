@@ -6,10 +6,9 @@ import stdlib/time as std_time
 import stdlib/path as std_path
 import stdlib/filesystem/legacy as std_filesystem
 import stdlib/bytes as byte_buffer
-import stdlib/environment as std_environment
 import stdlib/host as std_host
 
-import "support.panack"::{explain_path, explain_write, explain_run, explain_contains}
+import "support.panack"::{explain_path, explain_write, explain_run, explain_contains, explain_launch_error}
 
 main(): Void {
   match std_testing_files.workspace_create(explain_path("/tmp")) {
@@ -21,7 +20,10 @@ main(): Void {
       other: Str = root + "/right.panack"
       artifact: Str = root + "/main.bc"
       interpolation: Str = "$" + "{name}"
-      mut results: [TestResult] = []
+      mut results: [TestResult] = [
+        std_testing.equal_str("launch failure retains native error", explain_launch_error("launch_failed", 1), "command failed: launch_failed (system error 1)"),
+        std_testing.equal_str("launch failure without native error", explain_launch_error("timeout", 0), "command failed: timeout")
+      ]
       original: Str = "import project/library as library\nmain(): Void { print(library.remaining[Str](\"x\", 5)); print(library.remaining[Nat](7, 4)); }\n"
       explain_write(source, "probe(flag: Bool): Int { if flag { 1 } else { -2 } }\nmain(): Void {}\n")
       results = results.append(explain_run("conditional result explains the combined type", ["explain", source, "--function", "probe"], 0,
@@ -209,7 +211,7 @@ main(): Void {
         results = results.append(explain_run("invalid explain arguments", args, 1, [], ["program:"], "explain usage"))
       }
       match std_process.run(explain_path("/usr/bin/env"), ["-u", "PANACKELTY_STDLIB_PATH", "./panack-vm", "run",
-          "bootstrap/compiler-v9.bc", "explain", source, "--function", "main"], byte_buffer.empty(), std_path.current(), [], std_time.seconds(15), 1048576) {
+          "bootstrap/compiler-v10.bc", "explain", source, "--function", "main"], byte_buffer.empty(), std_path.current(), [], std_time.seconds(15), 1048576) {
         Error(error) => { results = results.append(std_testing.expect("missing embedded stdlib configuration", false, "command failed")); },
         Ok(actual) => { results = results.append(std_testing.expect("missing embedded stdlib configuration",
           actual.exit_code == 1 && actual.signal == 0 && explain_contains(actual.stderr.decode_utf8(), "standard library root is not configured") &&
@@ -405,7 +407,8 @@ main(): Void {
       relation_map = root + "/relation.map"
       results = results.append(explain_run("compile record relationship with source map", ["compile",source,"-o",relation_bc,"--source-map",relation_map],0,["wrote source map"],[],""))
       results = results.append(explain_run("record comparison bytecode maps back to the imported guard", ["locate",relation_bc,"--source",source,"--source-map",relation_map,"--source-file","project/library.panack","--source-at","2","40"],0,
-        ["Source: s.start <= s.end","project/main.panack:main instruction","BINARY|<="],[],""))
+        ["Source: s.start <= s.end","project/main.panack:main instruction",
+          "BINARY|operator=<="],[],""))
       explain_write(source,"record R { a: Int, b: Int }\ntype Ordered = R where r => r.a <= r.b\npure test(x: Ordered,y: Ordered): Ordered { Ordered(R(x.a,y.b)) }\nmain(): Void {}\n")
       results = results.append(explain_run("two ordered inputs do not prove a mixed replacement",["check",source],1,[],[],"cannot prove"))
       explain_write(source,"record R { a: Int, b: Int, note: Bool }\ntype Ordered = R where r => r.a <= r.b\npure test(x: Ordered,y: Ordered): Ordered { mut v = x; Ordered(R(v.a,(if true { v = y; v.b } else { v.b }),true)) }\nmain(): Void {}\n")

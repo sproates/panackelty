@@ -16,6 +16,8 @@ The current release is [alpha.16](https://github.com/sproates/panackelty/release
 | Use the standard library | [Standard-library reference](reference/STANDARD_LIBRARY.md) and [API recipes](guides/API_RECIPES.md) |
 | Use anonymous functions, closures or shared state | [Callables and State](guides/CALLABLES_AND_STATE.md) |
 | Work with async I/O and resources | [Async guides](guides/README.md#async-programs) |
+| Extract data from saved HTML | [HTML extraction guide](guides/HTML_EXTRACTION.md) and [reference](reference/html.md) |
+| Crawl pages and export records | [Crawler guide](guides/CRAWLING.md) and [reference](reference/crawl.md) |
 | Understand a compiler decision | [Compiler explanations](guides/COMPILER_EXPLANATIONS.md) |
 | Define and validate domain types | [Validated domain types](guides/VALIDATED_DOMAIN_TYPES.md) |
 | Compile, run or check a project | [Toolchain guide](guides/TOOLCHAIN.md) and [incremental compilation](guides/INCREMENTAL_COMPILATION.md) |

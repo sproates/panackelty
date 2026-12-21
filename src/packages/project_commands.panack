@@ -1,0 +1,228 @@
+pub import project/src/packages/diagnostic::{PackageProblem}
+import project/src/packages/diagnostic::{package_problem}
+import project/src/packages/project_guard::{project_ready}
+import project/src/packages/project_transaction::{PendingTree, project_path, required_bytes, optional_bytes, preflight_cache, pending_trees, commit_project, transaction_problem}
+import project/src/packages/manifest::{parse_package_manifest, manifest_https_archive_url, manifest_git_ref}
+import project/src/packages/lock::{PackageLock, normalize_dependency_path, lock_json_value, serialize_package_lock}
+import project/src/packages/local_lock::{read_local_lock, candidate_local_lock, locks_match}
+import project/src/packages/project_graph::{read_candidate_project, read_manifest_project, invalid_manifest_filename}
+import project/src/packages/acquisition::{AcquisitionOptions, ensure_directory, verify_cache_state}
+import project/src/packages/sha256::{sha256_bytes}
+import project/src/packages/application_sources::{copy_entries, bundled_entries, bundled_digest}
+import project/src/packages/tree_digest::{hash_tree}
+import project/src/project_model/package_manifest::{ManifestJsonValue, ManifestJsonMember, parse_manifest_json, manifest_identifier}
+import project/src/project_model/package_manifest::{ManifestJsonValue.ManifestJsonObject, ManifestJsonValue.ManifestJsonString, ManifestJsonValue.ManifestJsonArray}
+import stdlib/compiler_paths as paths
+import stdlib/filesystem_stage as staging
+import stdlib/filesystem/confined as confined
+import stdlib/environment as environment
+import stdlib/host as host
+
+version(): Str { environment.get("PANACKELTY_VERSION").value_or("") }
+pure object(members: [ManifestJsonMember]): ManifestJsonValue { ManifestJsonObject(members) }
+pure member(name: Str, value: Str): ManifestJsonMember { ManifestJsonMember(name, ManifestJsonString(value), 0) }
+
+pure segments(text: Str): [Str] {
+  mut output: [Str] = []
+  mut start: Nat = 0
+  for index in 0..text.len() + 1 {
+    if index == text.len() || text[index] == "/" {
+      if start != index { output = output.append(text.slice(start, index)) }
+      start = index + 1
+    }
+  }
+  output
+}
+
+pure relative_path(root: Str, target: Str): Str {
+  left = segments(root)
+  right = segments(target)
+  mut common: Nat = 0
+  while common < left.len() && common < right.len() && left[common] == right[common] { common += 1 }
+  mut result = ""
+  for index in common..left.len() { result = result + "../" }
+  for index in common..right.len() { result = result + right[index] + if index + 1 == right.len() { "" } else { "/" } }
+  if result == "" { "." } else { normalize_dependency_path(result) }
+}
+
+// macOS exposes /tmp and /var through /private. Only collapse these aliases
+// after checking their physical identity; arbitrary symlink traversal stays refused.
+physical_alias(text: Str): Str {
+  for prefix in ["/tmp", "/var"] {
+    if text == prefix || text.starts_with_at(prefix + "/", 0) {
+      left = confined.root_identity(project_path(prefix))
+      right = confined.root_identity(project_path("/private" + prefix))
+      Ok(identity) <- left { Ok(other) <- right { if identity == other { return "/private" + text } } }
+    }
+  }
+  text
+}
+
+pure preserve_pins(old: PackageLock, current: PackageLock): Result[Unit, PackageProblem] {
+  if old.root_name != current.root_name || old.root_version != current.root_version || old.toolchain != current.toolchain {
+    return Error(transaction_problem("Project identity or toolchain changed; update the existing lock explicitly first."))
+  }
+  for edge in old.dependencies {
+    signature = serialize_package_lock(PackageLock("root", "1.0.0", "", "", [edge], []))
+    mut found = false
+    for next in current.dependencies { found = found || signature == serialize_package_lock(PackageLock("root", "1.0.0", "", "", [next], [])) }
+    if !found { return Error(transaction_problem("Adding this dependency would change existing pin: " + edge.alias)) }
+  }
+  for package in old.packages {
+    signature = serialize_package_lock(PackageLock("root", "1.0.0", "", "", [], [package]))
+    mut found = false
+    for next in current.packages { found = found || signature == serialize_package_lock(PackageLock("root", "1.0.0", "", "", [], [next])) }
+    if !found { return Error(transaction_problem("Adding this dependency would change existing package: " + package.name)) }
+  }
+  Ok(())
+}
+
+root_matches(data: Bytes, lock: PackageLock): Result[Unit, PackageProblem] {
+  digest <- sha256_bytes(data) or error { return Error(transaction_problem(error)) }
+  if digest != lock.root_manifest_sha256 { return Error(transaction_problem("Manifest differs from its lock; use deps update explicitly before this operation.")) }
+  Ok(())
+}
+
+// Preserve the established source-aware diagnostics when automatic preparation
+// refuses existing state. This secondary read is strictly verification-only.
+preparation_problem(root: Str, existing: Option[PackageLock], fallback: PackageProblem): PackageProblem {
+  Some(lock) <- existing {
+    match verify_cache_state(root, lock) { Error(problem) => { return problem }, Ok(done) => {} }
+    match read_manifest_project(root + "/panack.json", AcquisitionOptions(root, false, existing, true, false, [], None())) {
+      Error(problem) => { return problem }, Ok(graph) => {}
+    }
+  }
+  fallback
+}
+
+pub prepare_project_run(root: Str, mode: Str, offline: Bool): Result[Unit, PackageProblem] {
+  project_ready(root) or return
+  manifest <- required_bytes(root, "panack.json", 65536)
+  old_bytes <- optional_bytes(root, "panack.lock.json", 1048576)
+  existing <- read_local_lock(root)
+  old_state <- optional_bytes(root, ".panack_modules/.state/lock.json", 1048576) or problem {
+    return Error(preparation_problem(root, existing, problem))
+  }
+  if existing == None() && mode != "default" { return Error(package_problem("PKG_LOCK_REQUIRED", "This run mode requires an existing matching lockfile.")) }
+  mut missing = false
+  Some(lock) <- existing {
+    root_matches(manifest, lock) or return
+    absent <- preflight_cache(root, lock, true) or problem {
+      return Error(preparation_problem(root, existing, problem))
+    }
+    missing = absent
+  }
+  if existing == None() && old_state != None() { return Error(transaction_problem("Cached package state exists without a lock; restore the project lock first.")) }
+  if mode == "frozen" && missing { return Error(transaction_problem("Frozen run requires already prepared dependencies.")) }
+  if existing != None() && !missing { return Ok(()) }
+  graph <- read_candidate_project(root, manifest, AcquisitionOptions(root, true, existing, offline, existing == None(), [], None()), map())
+  current <- candidate_local_lock(graph, Some(manifest), map())
+  Some(lock) <- existing { if !locks_match(lock, current) { return Error(transaction_problem("Prepared graph differs from the existing pins.")) } }
+  commit_project(root, graph.root_identity, manifest, manifest, old_bytes, current, pending_trees(graph), "", old_state)
+}
+
+pub add_dependency(arguments: [Str]): Result[Unit, PackageProblem] {
+  if arguments.len() == 3 && arguments[2] == "--help" {
+    print("Usage: panack deps add http [--project PATH] [--offline]\n       panack deps add ALIAS --path DIRECTORY [--project PATH] [--offline]\n       panack deps add ALIAS --archive ARCHIVE_OR_HTTPS_URL [--project PATH] [--offline]\n       panack deps add ALIAS --git HTTPS_URL --ref REF [--subdir PATH] [--project PATH] [--offline]\nExisting aliases are refused. Other dependency pins never move.")
+    return Ok(())
+  }
+  if arguments.len() < 3 || !manifest_identifier(arguments[2]) { return Error(transaction_problem("deps add requires a valid dependency alias; use deps add --help.")) }
+  alias = arguments[2]
+  mut manifest_path = "./panack.json"
+  mut selected_project = false
+  mut kind = ""
+  mut source = ""
+  mut selector = ""
+  mut subdir = "."
+  mut selected_subdir = false
+  mut offline = false
+  mut index: Nat = 3
+  while index < arguments.len() {
+    option = arguments[index]
+    if option == "--offline" && !offline { offline = true }
+    else if index + 1 < arguments.len() {
+      value = arguments[index + 1]
+      if value == "" { return Error(transaction_problem("Empty dependency option: " + option)) }
+      if option == "--project" && !selected_project { manifest_path = value; selected_project = true }
+      else if (option == "--path" || option == "--archive" || option == "--git") && kind == "" { kind = option.slice(2, option.len()); source = value }
+      else if option == "--ref" && selector == "" { selector = value }
+      else if option == "--subdir" && !selected_subdir { subdir = value; selected_subdir = true }
+      else { return Error(transaction_problem("Unknown or repeated dependency option: " + option)) }
+      index += 1
+    } else { return Error(transaction_problem("Missing or repeated dependency option: " + option)) }
+    index += 1
+  }
+  resolved = paths.resolve(manifest_path)
+  root = paths.parent(resolved)
+  if resolved != root + "/panack.json" { return Error(invalid_manifest_filename(resolved)) }
+  bundled = kind == "" && alias == "http"
+  if kind == "" && !bundled { return Error(transaction_problem("No registry lookup is supported; specify --path, --archive or --git.")) }
+  if kind != "git" && (selector != "" || selected_subdir) { return Error(transaction_problem("--ref and --subdir require --git.")) }
+  if kind == "git" && (!manifest_https_archive_url(source) || !manifest_git_ref(selector)) { return Error(transaction_problem("Git requires a credential-free HTTPS URL and explicit valid --ref.")) }
+  project_ready(root) or return
+  original <- required_bytes(root, "panack.json", 65536)
+  parsed <- parse_package_manifest(original, version()) or error { return Error(transaction_problem(error.message)) }
+  for dependency in parsed.dependencies { if dependency.alias == alias { return Error(transaction_problem("Dependency alias already exists: " + alias)) } }
+  old_bytes <- optional_bytes(root, "panack.lock.json", 1048576)
+  old_state <- optional_bytes(root, ".panack_modules/.state/lock.json", 1048576)
+  existing <- read_local_lock(root)
+  Some(lock) <- existing {
+    root_matches(original, lock) or return
+    missing <- preflight_cache(root, lock, true)
+    if missing { return Error(transaction_problem("Restore existing missing dependencies before adding another dependency.")) }
+  }
+  if existing == None() && old_state != None() { return Error(transaction_problem("Package state exists without a lock; restore the project lock first.")) }
+  mut redirects: Map[Str,Str] = map()
+  mut pending: [PendingTree] = []
+  mut bundle_digest = ""
+  mut declaration = object([])
+  if bundled {
+    bundle = environment.get("PANACKELTY_BUNDLED_HTTP").value_or("")
+    digest <- bundled_digest(bundle)
+    bundle_digest = digest
+    ensure_directory(root + "/vendor", true) or return
+    handle <- staging.begin(project_path(root + "/vendor")) or error { return Error(transaction_problem(error.code)) }
+    entries <- bundled_entries(bundle)
+    copy_entries(bundle, handle, entries) or return
+    stage <- staging.path(handle) or error { return Error(transaction_problem(error.code)) }
+    stage_text <- stage.to_text() or error { return Error(transaction_problem("Invalid bundle stage path.")) }
+    copied <- hash_tree(stage_text)
+    after <- bundled_digest(bundle)
+    if copied != bundle_digest || after != bundle_digest { return Error(transaction_problem("Bundled package changed during copying.")) }
+    redirects = redirects.put(paths.resolve(root + "/vendor/http"), stage_text)
+    pending = pending.append(PendingTree(handle, "vendor/http", bundle_digest, false))
+    declaration = object([member("path", "vendor/http")])
+  } else if kind == "git" {
+    declaration = object([ManifestJsonMember("git", object([member("url", source), member("ref", selector), member("subdir", subdir)]), 0)])
+  } else {
+    stored = if source.starts_with_at("https://", 0) { source } else { relative_path(physical_alias(root), physical_alias(paths.resolve(source))) }
+    declaration = object([member(kind, stored)])
+  }
+  value <- parse_manifest_json(original) or error { return Error(transaction_problem(error.message)) }
+  mut members: [ManifestJsonMember] = []
+  ManifestJsonObject(values) <- value { members = values } or { return Error(transaction_problem("Expected a manifest object.")) }
+  mut updated: [ManifestJsonMember] = []
+  mut found_files = false
+  for item in members {
+    if item.key == "dependencies" {
+      mut dependencies: [ManifestJsonMember] = []
+      ManifestJsonObject(values) <- item.value { dependencies = values } or { return Error(transaction_problem("Expected dependency object.")) }
+      updated = updated.append(ManifestJsonMember(item.key, object(dependencies.append(ManifestJsonMember(alias, declaration, 0))), 0))
+    } else if item.key == "files" && bundled {
+      mut values: [ManifestJsonValue] = []
+      ManifestJsonArray(items) <- item.value { values = items } or { return Error(transaction_problem("Expected files array.")) }
+      updated = updated.append(ManifestJsonMember(item.key, ManifestJsonArray(values.append(ManifestJsonString("vendor/http"))), 0))
+      found_files = true
+    } else { updated = updated.append(item) }
+  }
+  if bundled && !found_files { updated = updated.append(ManifestJsonMember("files", ManifestJsonArray([ManifestJsonString("vendor/http")]), 0)) }
+  candidate = (lock_json_value(object(updated)) + "\n").encode_utf8()
+  valid <- parse_package_manifest(candidate, version()) or error { return Error(transaction_problem(error.message)) }
+  graph <- read_candidate_project(root, candidate, AcquisitionOptions(root, true, existing, offline, existing == None(), [alias], None()), redirects)
+  current <- candidate_local_lock(graph, Some(candidate), redirects)
+  Some(lock) <- existing { preserve_pins(lock, current) or return }
+  for tree in pending_trees(graph) { pending = pending.append(tree) }
+  commit_project(root, graph.root_identity, original, candidate, old_bytes, current, pending, bundle_digest, old_state) or return
+  host.stderr("Added dependency " + alias + ". Existing pins preserved.")
+  Ok(())
+}

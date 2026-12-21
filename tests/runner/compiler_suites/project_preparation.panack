@@ -1,5 +1,7 @@
 import project/src/compiler/loader::{LoadedProject, ProjectPreparationContext, load_project, load_project_explained, load_project_for_inventory}
-import project/src/compiler/project_frontend::{prepare_project_program_with_dependencies}
+import project/src/compiler/project_frontend::{prepare_project_program_with_dependencies, check_project_preparation}
+import project/src/compiler/module_summaries::{summarise_module}
+import project/src/compiler/body_cache_codec::{encode_module_summary, decode_module_summary, encode_checked_bodies, decode_checked_bodies}
 import project/src/compiler/module_bindings::{ModuleIdentity}
 import project/src/project_model/package_project::{ManifestDependencyProject}
 import project/src/compiler/parser::{Program, indexed_program}
@@ -46,6 +48,8 @@ pub preparation_tests(): [TestResult] {
       Some(context) => {
         fresh: LoadedProject = preparation_fixture(project, None(), true, true, [])
         reused: LoadedProject = preparation_fixture(project, project.preparation, true, true, [])
+        results = results.append(testing.expect("semantic preparation accepts completed matching context",
+          check_project_preparation(reused, context) == Ok(()), "matching semantic context rejected"))
         results = results.append(testing.expect(
           "matching context reuses prepared program",
           prepare_with_context(reused, context) == Ok(indexed_program([])),
@@ -59,6 +63,8 @@ pub preparation_tests(): [TestResult] {
         ))
         for flags in [[false, true], [true, false]] {
           unchecked: LoadedProject = preparation_fixture(project, project.preparation, flags[0], flags[1], [])
+          results = results.append(testing.expect("semantic preparation rejects incomplete checks",
+            check_project_preparation(unchecked, context) != Ok(()), "incomplete semantic context accepted"))
           results = results.append(testing.expect(
             "incomplete checks cannot reuse preparation",
             prepare_with_context(unchecked, context) == prepare_with_context(fresh, context),
@@ -102,6 +108,8 @@ pub preparation_tests(): [TestResult] {
             context.package_confined, context.package_root_identity, [changed_dependency]
           )
         ] {
+          results = results.append(testing.expect("semantic preparation rejects changed context",
+            check_project_preparation(reused, changed) != Ok(()), "different semantic context accepted"))
           results = results.append(testing.expect(
             "different context follows fresh preparation",
             prepare_with_context(reused, changed) == prepare_with_context(fresh, changed) &&
@@ -121,6 +129,33 @@ pub preparation_tests(): [TestResult] {
       invalid.preparation == None() && invalid.diagnostics.len() > 0,
       "a failed source read or missing main retained successful preparation"
     ))
+  }
+  opaque_entry = "tests/fixtures/compiler_contracts/opaque_records/main.panack"
+  for project in [load_project(opaque_entry), load_project_explained(opaque_entry), load_project_for_inventory(opaque_entry)] {
+    match project.preparation {
+      None() => { results = results.append(testing.expect("opaque project is semantically prepared", false, "preparation missing")) },
+      Some(context) => {
+        results = results.append(testing.expect("opaque tooling retains checked graph without legacy code",
+          check_project_preparation(project, context) == Ok(()) && project.program.declarations.len() == 0 && project.module_bodies.len() > 0,
+          "opaque graph lost or silently lowered"))
+        results = results.append(testing.expect("opaque executable preparation rejects even with a matching stamp",
+          match prepare_with_context(project, context) {
+            Error(errors) => errors.len() > 0 && errors[0].message == "opaque records require typed bytecode emission",
+            Ok(program) => false
+          }, "opaque graph was lowered to legacy code"))
+        encoded = encode_checked_bodies(project.module_bodies)
+        results = results.append(testing.expect("checked cache retains opaque constructor bindings",
+          match decode_checked_bodies(encoded) {
+            Some(decoded) => encode_checked_bodies(decoded) == encoded,
+            None() => false
+          }, "opaque body metadata lost"))
+        for module in project.modules {
+          summary = summarise_module(module)
+          results = results.append(testing.expect("module summary retains opaque syntax and bindings",
+            decode_module_summary(encode_module_summary(summary)) == Some(summary), "opaque summary metadata lost"))
+        }
+      }
+    }
   }
   results
 }

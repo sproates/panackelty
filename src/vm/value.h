@@ -37,7 +37,8 @@ typedef enum {
     V_SHA256_CONTEXT,
     V_GZIP_DECODER,
     V_CLOSURE,
-    V_STATE
+    V_STATE,
+    V_WORKER_ENDPOINT
 } ValueKind;
 
 typedef struct Value Value;
@@ -57,6 +58,8 @@ typedef struct {
     ArrayStorage *storage;
     CollectionIndex *index;
     size_t lookup_count;
+    /* Every logical array item has the first item's checked nominal stamp/kind. */
+    bool uniform_nominal;
 } Sequence;
 
 typedef struct {
@@ -70,6 +73,10 @@ typedef struct {
     size_t count;
     char **names;
     Value **values;
+    union {
+        struct VMSchemaCall *schema_call; /* Typed closures retain their body environment. */
+        size_t variant_index; /* Checked variants only, local to their enum. */
+    };
 } NamedValues;
 
 typedef struct {
@@ -79,9 +86,16 @@ typedef struct {
 } Iterator;
 
 struct Value {
-    size_t refs; /* SIZE_MAX denotes an immutable immortal value. */
+    union {
+        size_t refs; /* SIZE_MAX denotes an immutable immortal value. */
+        Value *release_next; /* Worklist link only after the last reference dies. */
+    };
     ValueKind kind;
-    bool key_forbidden; /* Logical contents include State or a callable. */
+    /* Keep the flags beside the tag to share its alignment padding. */
+    bool worker_endpoint_contained;
+    bool key_forbidden; /* Logical contents include State, a callable or an endpoint. */
+    bool named_packed; /* Named payload shares the Value allocation. */
+    bool extended; /* First member of an ExtendedValue when set. */
 
     union {
         PnBigInt integer;
@@ -107,6 +121,12 @@ struct Value {
         NamedValues named;
         Iterator iterator;
         struct { Value *payload; const void *reservation; } state;
+
+        /* Identity only: safe to release after the native owner is destroyed. */
+        struct {
+            uint64_t service, generation;
+            size_t queue;
+        } worker_endpoint;
         struct { VMStageOwner *owner; size_t slot; } directory_stage;
         struct { VMHttpStreams *owner; size_t slot; } http_stream;
         struct { VMDigests *owner; size_t slot; } sha256;
@@ -117,11 +137,36 @@ struct Value {
     } as;
 };
 
+/* The base must be first. Only extended constructors reserve this suffix.
+ * Borrow the original pointer rather than copying a base with extended set.
+ * Packed field pointers and names follow the entire allocated header. */
+typedef struct {
+    Value base;
+    struct VMSchemaHandle *schema_type;
+    struct VMSnapshotReservation *snapshot;
+} ExtendedValue;
+
+static inline ExtendedValue *value_extended(Value *value)
+{
+    return value->extended ? (ExtendedValue *)value : NULL;
+}
+
+static inline struct VMSchemaHandle *value_schema(const Value *value)
+{
+    return value->extended ? ((const ExtendedValue *)value)->schema_type : NULL;
+}
+
+static inline struct VMSnapshotReservation *value_snapshot(const Value *value)
+{
+    return value->extended ? ((const ExtendedValue *)value)->snapshot : NULL;
+}
+
 /* NULL is accepted by both reference operations. */
 Value *retain(Value *value);
 void release(Value *value);
 
 Value *value_new(ValueKind kind);
+Value *value_new_extended(ValueKind kind);
 /* Shared immutable Boolean; cannot fail. Balance ownership with retain/release as usual. */
 Value *value_bool(bool value);
 /* Distinct shared immutable Unit and Void values; cannot fail. */
@@ -137,7 +182,8 @@ Value *value_data_join(ValueKind kind, const uint8_t *left, size_t left_length,
                       const uint8_t *right, size_t right_length);
 /* Both inputs must be valid V_STR values with constructor-maintained metadata. */
 Value *value_string_concat(const Value *left, const Value *right);
-/* Valid Map/Set input: key/item position or SIZE_MAX. May memoize a lookup index. */
+/* Position, SIZE_MAX (absent), or VALUE_COLLECTION_ERROR (comparison OOM). */
+#define VALUE_COLLECTION_ERROR (SIZE_MAX - 1)
 size_t value_collection_find(Value *collection, const Value *key);
 /* Both inputs must be arrays; the result retains their elements independently. */
 Value *value_array_concat(const Value *left, const Value *right);
@@ -150,6 +196,7 @@ Value *value_array_append(Value *array, Value *item);
 
 /* Copies names and retains fields/payloads. names is NULL for variants. */
 Value *named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count);
+Value *extended_named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count);
 
 /* Closure environments own retained immutable values and shared State handles.
  * Iterators and native resources are not eligible captures. */
@@ -162,7 +209,9 @@ CaptureCheck value_state_payload_check(Value *value);
 Value *value_closure(const char *target, Value *const *captures, size_t count,
                      CaptureCheck *status);
 
-bool value_equal(const Value *left, const Value *right);
+typedef enum { VALUE_UNEQUAL = 0, VALUE_EQUAL = 1, VALUE_EQUALITY_ERROR = 2 } ValueEquality;
+/* ERROR means traversal allocation failed, never a false equality result. */
+ValueEquality value_equal(const Value *left, const Value *right);
 bool value_index(const Value *value, size_t *index);
 char *copy_text(const char *text);
 

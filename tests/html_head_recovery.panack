@@ -1,0 +1,161 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import project/tests/html_tables as tables
+import stdlib/host as host
+
+pure end_error(): html.comments.Code { html.comments.Code.UnexpectedEndTag() }
+pure start_error(): html.comments.Code { html.comments.Code.UnexpectedStartTag() }
+pure root(): Str { "| <!DOCTYPE html>\n| <html>\n" }
+
+pub pure checked(source: Str, expected: Str, codes: [html.comments.Code]): Bool {
+  for cap in [0, 1, 16] {
+    value <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+    if structure.tree(value.nodes) != expected || value.diagnostic_count != codes.len() ||
+      value.diagnostics_truncated != (codes.len() > cap) { return false }
+    for index in 0..value.diagnostics.len() { if value.diagnostics[index].code != codes[index] { return false } }
+    if codes.len() > 0 {
+      Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+        html.Problem.Syntax(issue) <- problem.kind { if issue.code != codes[0] { return false } } or { return false }
+      } or { return false }
+    } else {
+      strict <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) or problem { return false }
+      if strict.nodes != value.nodes { return false }
+    }
+  }
+  true
+}
+
+pure metadata(): Bool {
+  for name in ["base", "basefont", "bgsound", "link", "meta"] {
+    for late in [false, true] {
+      prefix = if late { "<!doctype html><head></head>" } else { "<!doctype html><head>" }
+      codes = if late { [html.comments.Code.UnexpectedHeadElementAfterHead()] } else { [] }
+      if !checked(prefix + "<${name} a='&amp;'/><body>x", root() + "|   <head>\n|     <${name}>\n|       a=\"&\"\n|   <body>\n|     \"x\"\n", codes) { return false }
+    }
+    if !tables.checked("<p><b>x</p><${name} a=x>y</b>", "|     <p>\n|       <b>\n|         \"x\"\n|     <${name}>\n|       a=\"x\"\n|     <b>\n|       \"y\"\n", [end_error()]) { return false }
+    if !tables.checked("<table><${name}></table>", "|     <${name}>\n|     <table>\n", [html.comments.Code.UnexpectedTableContent()]) { return false }
+  }
+  true
+}
+
+pure ignored_ends(): Bool {
+  for prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
+    for name in ["div", "p", "b", "widget", "template", "svg", "frameset", "base", "img"] {
+      if !structure.early_end(prefix, name, "<!--c--><style>x</style>") { return false }
+    }
+  }
+  if !structure.early_end("<!doctype html><head></head>", "head") { return false }
+  // An ignored end before html must not cause the following comment to move.
+  checked("<!doctype html></div><!--c--><title>x</title>", "| <!DOCTYPE html>\n| <!-- c -->\n| <html>\n|   <head>\n|     <title>\n|       \"x\"\n|   <body>\n", [end_error()])
+}
+
+pure exceptional_ends(): Bool {
+  for prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
+    for name in ["body", "html"] {
+      if !checked(prefix + "</${name}>", root() + "|   <head>\n|   <body>\n", []) { return false }
+    }
+    if !checked(prefix + "</br>x", root() + "|   <head>\n|   <body>\n|     <br>\n|     \"x\"\n", [end_error()]) { return false }
+  }
+  for prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>"] {
+    if !checked(prefix + "</head><title>x</title>", root() + "|   <head>\n|     <title>\n|       \"x\"\n|   <body>\n", [html.comments.Code.UnexpectedHeadElementAfterHead()]) { return false }
+  }
+  checked("</div>", "| <html>\n|   <head>\n|   <body>\n", [html.comments.Code.MissingDoctype(), end_error()])
+}
+
+pure aliases(): Bool {
+  if !tables.checked("<image src=x/><keygen a=x />z", "|     <img>\n|       src=\"x/\"\n|     <keygen>\n|       a=\"x\"\n|     \"z\"\n", [start_error()]) { return false }
+  for tag in ["image", "keygen"] {
+    name = if tag == "image" { "img" } else { tag }
+    codes = if tag == "image" { [end_error(), start_error()] } else { [end_error()] }
+    if !tables.checked("<p><b>x</p><${tag} />y</b>", "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <${name}>\n|       \"y\"\n", codes) { return false }
+  }
+  if !tables.checked("<p><b>x</p></br>y</b>", "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <br>\n|       \"y\"\n", [end_error(), end_error()]) { return false }
+  tables.checked("<table><image /></br></table>", "|     <img>\n|     <br>\n|     <table>\n", [html.comments.Code.UnexpectedTableContent(), start_error(), html.comments.Code.UnexpectedTableContent(), end_error()])
+}
+
+pure ignored_special(): Bool {
+  for name in ["area", "embed", "img", "input", "keygen", "param", "source", "track", "wbr", "base", "basefont", "bgsound", "link", "meta", "hr", "col", "template"] {
+    if !tables.checked("<p>a</${name}>b", "|     <p>\n|       \"ab\"\n", [end_error()]) { return false }
+  }
+  for name in ["head", "frame"] {
+    if !tables.checked("<p>a<${name} x=y />b", "|     <p>\n|       \"ab\"\n", [start_error(), html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus()]) { return false }
+  }
+  if !checked("<!doctype html><head><head><title>x</title>", root() + "|   <head>\n|     <title>\n|       \"x\"\n|   <body>\n", [start_error()]) { return false }
+  checked("<!doctype html><head></head><head><meta>", root() + "|   <head>\n|     <meta>\n|   <body>\n", [start_error(), html.comments.Code.UnexpectedHeadElementAfterHead()])
+}
+
+pure doctypes(): Bool {
+  for prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>", "<!doctype html><body>", "<!doctype html><body></body>", "<!doctype html><body></body></html>"] {
+    if !checked(prefix + "<!doctype html>", root() + "|   <head>\n|   <body>\n", [start_error()]) { return false }
+  }
+  // A late doctype must not turn an already quirks document into no-quirks.
+  parsed <- html.parse("x<!doctype html>y", structure.options()) or problem { return false }
+  parsed.mode == html.DocumentMode.Quirks() && parsed.diagnostic_count == 2 &&
+    structure.tree(parsed.nodes) == "| <html>\n|   <head>\n|   <body>\n|     \"xy\"\n"
+}
+
+pure order_and_positions(): Bool {
+  source = "<!doctype html><body>é\r\n</br a=x />"
+  if !checked(source, root() + "|   <head>\n|   <body>\n|     \"é\n\"\n|     <br>\n", [html.comments.Code.EndTagWithAttributes(), html.comments.Code.EndTagWithTrailingSolidus(), end_error()]) { return false }
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  if parsed.diagnostics[2].span.start.offset != 25 || parsed.diagnostics[2].span.start.line != 2 || parsed.diagnostics[2].span.start.column != 1 { return false }
+  br = parsed.nodes[6]
+  if br.name != "br" || br.attributes.len() != 0 || br.offset != 25 || br.implied || br.parent != Some(4) { return false }
+  for cap in [0, 1, 16] {
+    Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.EndTagWithAttributes() || problem.offset + 1 != source.encode_utf8().length() { return false } } or { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure limits(): Bool {
+  source = "<!doctype html></div>"
+  Error(problem) <- html.parse(source, { ..structure.options(), strict: true, nodes: 2 }) {
+    html.Problem.Syntax(issue) <- problem.kind { if issue.code != end_error() || problem.offset != 15 { return false } } or { return false }
+  } or { return false }
+  Error(problem) <- html.parse(source, { ..structure.options(), nodes: 2 }) {
+    if problem.kind != html.Problem.NodeLimit() || problem.offset != source.len() { return false }
+  } or { return false }
+  for input in ["<!doctype html></div><!--c--><base href=x><body></br>", "<!doctype html><head></head><meta><body><p><b>x</p><image />y</b>", "<!doctype html><body><table><image /></table>"] {
+    parsed <- html.parse(input, structure.options()) or problem { return false }
+    exact <- html.parse(input, { ..structure.options(), work: parsed.work, nodes: parsed.nodes.len() }) or problem { return false }
+    if exact != parsed { return false }
+    budget = parsed.work
+    if budget > 0 { Error(problem) <- html.parse(input, { ..structure.options(), work: budget - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+    count = parsed.nodes.len()
+    if count > 0 { Error(problem) <- html.parse(input, { ..structure.options(), nodes: count - 1 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false } }
+  }
+  true
+}
+
+pure retained_head(): Bool {
+  source = "<!doctype html><head></head><!--outer--><base href=x><link href=y><body><a href=z>Z</a>"
+  if !checked(source, root() + "|   <head>\n|     <base>\n|       href=\"x\"\n|     <link>\n|       href=\"y\"\n|   <!-- outer -->\n|   <body>\n|     <a>\n|       href=\"z\"\n|       \"Z\"\n", [html.comments.Code.UnexpectedHeadElementAfterHead(), html.comments.Code.UnexpectedHeadElementAfterHead()]) { return false }
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  parsed.nodes[5].name == "base" && parsed.nodes[5].parent == Some(3) && parsed.nodes[5].offset == 40 && !parsed.nodes[5].implied &&
+    parsed.nodes[6].name == "link" && parsed.nodes[6].parent == Some(3) && parsed.nodes[6].offset == 53 && !parsed.nodes[6].implied
+}
+
+pure template_ends(): Bool {
+  for prefix in ["<table>", "<table><tbody>", "<table><tbody><tr>"] {
+    suffix = if prefix == "<table>" { "<tbody><tr>" } else if prefix == "<table><tbody>" { "<tr>" } else { "" }
+    if !tables.checked(prefix + "</template>" + suffix + "<td>x</td></tr></tbody></table>", "|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"x\"\n", [end_error()]) { return false }
+  }
+  tables.checked("<table><colgroup></template><col></colgroup></table>", "|     <table>\n|       <colgroup>\n|         <col>\n", [end_error()])
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("head metadata placement and formatting isolation", metadata(), "metadata mismatch"),
+   testing.expect("early end tags retain insertion mode", ignored_ends(), "early end mismatch"),
+   testing.expect("exceptional early ends imply wrappers", exceptional_ends(), "wrapper mismatch"),
+   testing.expect("image br and keygen recovery", aliases(), "alias mismatch"),
+   testing.expect("stray special starts and void ends", ignored_special(), "special mismatch"),
+   testing.expect("misplaced canonical doctypes preserve mode", doctypes(), "doctype mismatch"),
+   testing.expect("tokenizer errors precede br recovery", order_and_positions(), "position mismatch"),
+   testing.expect("head recovery exact resource limits", limits(), "limit mismatch"),
+   testing.expect("late metadata retains head parent and provenance", retained_head(), "retained head mismatch"),
+   testing.expect("template ends preserve table insertion mode", template_ends(), "template end mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

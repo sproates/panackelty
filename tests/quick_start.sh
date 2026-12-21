@@ -76,11 +76,12 @@ awk '
   capture && !/^```/ { print }
 ' panackelty/docs/guides/INSTALLATION.md >"$workspace/documented.stdout"
 # Download instructions stay pinned until publication. Test the explicit candidate
-# archive version while keeping the rest of the documented transcript byte-exact.
+# archive version and its v10 format while keeping the rest of the documented
+# transcript byte-exact. Published-release tests verify the original banner.
 awk -v version="$release_version" '
   NR==1 {
-    if ($0 !~ /^panack [0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+ \(bytecode 9\)$/) exit 1
-    print "panack " version " (bytecode 9)"; next
+    if ($0 !~ /^panack [0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+ \(bytecode [1-9][0-9]*\)$/) exit 1
+    print "panack " version " (bytecode 10)"; next
   }
   { print }
 ' "$workspace/documented.stdout" >"$workspace/expected.stdout"
@@ -117,7 +118,7 @@ test ! -e "$HOME/.local/opt/panackelty.old" || \
 mv panackelty "$HOME/.local/opt/panackelty.new"
 mv "$HOME/.local/opt/panackelty" "$HOME/.local/opt/panackelty.old"
 mv "$HOME/.local/opt/panackelty.new" "$HOME/.local/opt/panackelty"
-expected_version="panack $release_version (bytecode 9)"
+expected_version="panack $release_version (bytecode 10)"
 test "$(panack --version)" = "$expected_version" || \
   { echo "quick start: upgraded command has the wrong version" >&2; exit 1; }
 rm -rf "$HOME/.local/opt/panackelty.old"

@@ -1,8 +1,145 @@
 # Using the toolchain
 
+## Manage installed versions
+
+The alpha.17 development implementation supports version management after
+establishing a managed installation with the supported installer:
+
+```sh
+panack toolchain install 0.1.0-alpha.17
+panack toolchain list
+panack toolchain use 0.1.0-alpha.17
+```
+
+These examples require a published release supporting the management protocols;
+they do not imply alpha.17 is already published. `install` obtains and retains the
+version without changing the default. `use` selects an already verified version
+for subsequent commands and never downloads anything. Installed applications keep
+their pinned runtimes. Repeating `use` does not change selection history.
+
+Use `install VERSION --offline` only when that exact runtime has already been
+verified from the official release source. A local archive installed with the
+installer can be selected, but needs an online official install before it qualifies
+for offline official acquisition. Missing or altered inputs fail without selection.
+
+`list` is local. It shows default, previous and explicit-install status, active
+applications declaring that version, and official or local provenance. Legacy
+copies without receipts appear as unrecorded and cannot be selected. `panack info
+NAME` provides the individual application's details. Versions use exact stable or
+alpha identifiers; aliases such as `latest` are not accepted.
+
+To discover releases or update to the newest release in a channel:
+
+```sh
+panack toolchain list --available
+panack toolchain list --available --channel stable
+panack toolchain update
+panack toolchain update --channel alpha
+```
+
+Without a channel, a stable selection follows stable releases; an alpha selection
+includes alpha releases and stable successors. Ordering uses version components,
+not publication dates. Drafts and other prerelease channels are excluded.
+`VERSION` and `--channel` cannot be combined. Offline update requires an exact
+version; cached discovery pages never establish which release is newest.
+
+Available listing checks that the platform archive and checksum are advertised
+at the official distribution paths. It reports missing assets and explicitly
+labels protocol eligibility as requiring acquisition: the release API does not
+advertise the archive's management protocol. Acquisition verifies the archive and
+protocol before selection. If the newest release cannot be used, update reports
+that failure instead of quietly falling back to an older release.
+
+Discovery contacts the public GitHub API only when explicitly requested. Network,
+rate-limit, invalid metadata and pagination-limit failures preserve selection;
+listing produces no partial catalogue. Discovery is bounded to 80 pages of 25
+releases and 1 MiB per page. Normal invocation, local list and use stay offline.
+
+To acquire and select a particular newer release, use:
+
+```sh
+panack toolchain update 0.1.0-alpha.17
+panack toolchain rollback
+```
+
+Update refuses a downgrade, including if another command selects a newer version
+while acquisition is in progress. `update VERSION --offline` requires that exact
+official runtime to be cached and verified. Repeating an equal update preserves
+history. Rollback selects the retained previous toolchain while preserving all
+currently installed applications; repeating it toggles the two selections.
+
+If a diagnostic says selection committed but the `current` projection failed,
+run the stated `panack toolchain use VERSION` to repair it. Do not repeat rollback
+as a recovery step, since it would change the selection again.
+
+Stop tools and their detached background work before reclaiming runtimes:
+
+```sh
+panack toolchain uninstall 0.1.0-alpha.17
+panack cleanup
+```
+
+Uninstall refuses a selected or previous runtime, an application runtime pin,
+active or uncertain use, unfinished preparation, or legacy/unrecorded state.
+A refusal preserves explicit-install intent. Cleanup retains explicit installs;
+uninstall can remove that intent only when no other root retains the version.
+Legacy protocol-2 releases remain listed as unprotected and non-reclaimable.
+An interrupted retirement can be retried when surviving files are unchanged.
+Changed files are preserved for inspection.
+
+Migration from protocol 2 requires the installer flag `--migrate-managed-state`,
+after stopping legacy tools, installers and background work. If the installer
+reports an interrupted migration, repeat the same verified archive and arguments
+with `--recover-managed-state` after stopping all relevant processes. Recovery
+checks the journal's exact committed state; never remove permanent legacy barriers
+or clear uncertain execution roots based on process IDs or age. See the
+[recovery contract](../internals/PROTECTED_ENTRY_COORDINATOR.md#migration-and-recovery).
+
+Use `panack toolchain --help` for the implemented forms and see the
+[exact-command contract](../internals/EXACT_TOOLCHAIN_COMMANDS.md) and
+[update/rollback contract](../internals/TOOLCHAIN_UPDATES_ROLLBACK.md) for limits.
+
+### Recover after an interrupted invocation
+
+If a launcher was killed and cleanup reports uncertain execution roots, first
+stop your tools and any background work they started. Then run:
+
+```sh
+panack toolchain recover
+panack cleanup
+```
+
+Recovery checks operating-system lifetime locks, so it refuses a record while a
+surviving child still holds it. It never decides that a process has stopped merely
+because its PID is missing or old. Once the final holder exits, recovery archives
+the complete record and leaves your selected toolchain, application registration
+and application files unchanged. Cleanup is a separate step to reclaim eligible
+files. Retrying recovery is safe, including after recovery itself was interrupted.
+
+This requires a recovery-capable protected installation. Previously installed
+development bootstraps remain immutable; selecting a newer runtime does not add
+this capability to them. Older unmarked records, incomplete or edited records,
+and interrupted installation/mutation locks are preserved with an error. There
+is no force option. Standalone source-checkout application leases retain their
+existing manual recovery boundary.
+
+Recovered records remain under the installation's `recovered-invocations`
+directory for inspection. They no longer prevent cleanup. Programs that deliberately
+close inherited descriptors cannot be tracked this way, which is why stopping
+detached background work remains necessary. See the
+[invocation recovery contract](../internals/INVOCATION_RECOVERY.md) for exact limits.
+
 ## Use the toolchain
 
 Panack source files use the `.panack` extension. Compiled programs use `.bc`.
+
+The alpha.17 candidate's `panack compile` produces only v10.
+The same writer handles source execution, checks and source maps.
+Remove any old `PANACKELTY_EXPERIMENTAL_TYPED=0` setting before using the
+development launcher. Its VM accepts only v10; recompile older saved bytecode
+from source using the matching compiler and standard library. The published
+alpha.16 toolchain still emits v9. Keep that older toolchain to run its saved
+artifacts; bytecode compatibility across releases is not promised.
 
 ```sh
 # Type-check without producing bytecode
@@ -63,14 +200,15 @@ panack locate hello-mapped.bc --source hello.panack --source-map hello.pmap --fu
 
 Use fresh output filenames. Lookup recompiles the exact source closure and
 accepts the pair only if both artifact and map match; stale or missing evidence
-returns `source-map: unavailable`. Execution and bytecode v9 are unchanged.
+returns `source-map: unavailable`. The map is separate from the executable.
 Sidecars contain complete source text, including imports and comments. Read the
 [trust, privacy and compatibility contract](SOURCE_MAPS.md) before sharing
 one. Automatic source-aware runtime errors remain future work.
 
 ## Locked local dependencies on next
 
-Projects with dependencies require `panack.lock.json`. Create it explicitly:
+Projects with dependencies require `panack.lock.json`. `panack run` creates it
+when missing, or you can prepare it explicitly before verification:
 
 ```sh
 panack deps lock --project panack.json
@@ -89,9 +227,12 @@ Run `panack deps --help` for the command reference.
 
 `panack deps restore --project panack.json --offline` verifies the locked local
 archives and rebuilds missing or corrupt materialization without rewriting the
-lock. Ordinary check, compile and run commands verify the existing lock and cache;
-they never extract archives or repair a cache implicitly. A project without
-dependencies needs no lock.
+lock. Check and compile only verify the existing lock and cache. Run can create
+a missing lock and restore genuinely missing files, without changing existing
+pins or replacing altered files. `--frozen` requires complete preparation;
+`--locked` requires an existing lock, and `--offline` forbids network acquisition.
+A project without dependencies needs no lock for check/compile; run creates one
+for a consistent project workflow. See [dependency addition and run modes](PROJECTS.md).
 
 ### Package diagnostics on next
 
@@ -101,8 +242,8 @@ operation, failed phase and available dependency context. Transitive failures
 show the declaring chain. Failures go to stderr with status 1; successful command
 output is unchanged.
 
-A missing or corrupt cache normally calls for `deps restore`, which preserves
-pins. An integrity mismatch is different: investigate the source or recover the
+A corrupt cache calls for explicit `deps restore`, which preserves
+pins. An integrity mismatch requires investigation: recover the
 original content before deliberately accepting an update. Git failures include
 exit status and the requested identity, but do not expose raw stderr or pretend
 an ambiguous failure proves a particular server problem. See the
@@ -118,8 +259,9 @@ local archive. URLs and redirect targets cannot contain credentials, queries or
 fragments. Up to five HTTPS redirects are allowed; the lock retains the original
 URL and compressed SHA-256.
 
-Initial `deps lock` downloads and verifies the package. Later `deps lock` and
-ordinary project commands only verify existing state. `deps restore` reuses a
+Initial `deps lock` or an unlocked first run downloads and verifies the package.
+Later `deps lock`, check and compile only verify existing state. Run restores
+missing entries at the existing pins. `deps restore` reuses a
 verified cache or downloads the pinned bytes when repair is needed. Changed
 remote bytes fail without changing the lock. Use `deps update [ALIAS...]` to
 accept a deliberate change; unselected remote dependencies retain their pins.

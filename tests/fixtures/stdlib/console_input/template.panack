@@ -1,0 +1,23 @@
+import stdlib/consoleSUFFIX as console
+import stdlib/bytes as byte_buffer
+pure expect(ok: Bool): Unit { n = [0][if ok { 0 } else { 1 }]; () }
+EFFECT main(): Unit {
+  for limit in [0,65537] {
+    match WAIT console.read(limit) { Error(problem) => expect(problem.native.code == "out_of_range"), Ok(_) => expect(false) }
+  }
+  mut data = byte_buffer.empty()
+  mut done = false
+  while !done {
+    match WAIT console.read(2) {
+      Error(_) => expect(false),
+      Ok(option) => match option {
+        None() => { done = true; () },
+        Some(chunk) => { expect(chunk.len() > 0 && chunk.len() <= 2); data = data.join(chunk); () }
+      }
+    }
+  }
+  expect(data == "ab".encode_utf8().push(0).push(255).join("cd".encode_utf8()))
+  expect(WAIT console.read(1) == Ok(None()))
+  output = WAIT console.write_line("bounded input passed")
+  expect(output == Ok(()))
+}

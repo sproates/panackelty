@@ -1,5 +1,102 @@
 # Tests
 
+`sh tests/developer_tools.sh` checks the complete developer-tools project from
+source and verified saved bytecode, pattern cases, package relocation, discovery
+bounds, subprocess streams/termination and repeat/changed/failing builds. It is
+registered through the async-stdlib example suite; ordinary CLI/package prerequisites are sufficient.
+
+
+`sh tests/html_crawl_docs.sh` extracts the complete HTML/crawl guide programs,
+creates projects with the actual packages, and checks source and verified saved
+bytecode against a local Panackelty HTTP server. It covers decoded text, missing
+matches, duplicate discovery, robots denial and invalid input. Build the ordinary
+CLI/package tool, `build/tools/http-server.bc` and `build/vm/http_client` first.
+This focused command is independent of the full compiler/runtime suite.
+
+`sh tests/managed_launch_profile.sh` measures managed launch operations and counts
+selected external utility invocations in a separate untimed run. It uses a
+disposable installed runtime; see [method and limits](../docs/internals/MANAGED_LAUNCH_PERFORMANCE.md).
+`tests/manager_permissions.sh`, included in `make manager-check`, verifies grouped
+path checks and failure refusal.
+
+`make install-run-acceptance` joins the packaged terminal installer, fresh-shell
+PATH discovery, author/recipient project publication, stateful HTTP service and
+application lifecycle in temporary homes. It reports bounded startup/storage
+observations without imposing performance thresholds. See the
+[acceptance evidence and remaining gates](../docs/internals/INSTALL_RUN_ACCEPTANCE.md).
+
+`make protected-entry-check` builds the native supervisor and runs deterministic
+protocol-3 coordinator fixtures: selection races, interruption, idle/blocked
+maintenance, malformed records and process behaviour. See the
+[evidence and activation limits](../docs/internals/PROTECTED_ENTRY_COORDINATOR.md).
+It also checks invocation lifetime locks, live orphan/descendant refusal and
+record archival. `tests/invocation_recovery.c` injects death after an atomic
+retirement and a competing recovery at normal cleanup's unlink boundary.
+Installed acceptance covers direct source, project run and named applications,
+plus the frozen pre-recovery bootstrap fixture's conservative fallback.
+
+The toolchain suite includes exact updates, rollback, postcommit recovery and
+concurrent selection ordering. `toolchain_versions_unit.panack` checks stable/alpha
+comparison, large components and invalid identifiers through the normal probe runner.
+
+`make toolchain-check` tests exact install/use/list with complete installed
+artifacts, controlled official-download fixtures, offline provenance and selection
+failures. It does not require network access or modify the user's installation.
+
+`make manager-check` tests installed shared-generation dispatch, legacy migration,
+application publication, core leases and interruption recovery in temporary homes.
+The [acceptance record](../docs/internals/SHARED_MANAGER_FOUNDATION.md) describes
+fault injection, the frozen v1 installer fixture and remaining platform limits.
+
+`make application-check` tests application archives and named dispatch, including
+local TLS acquisition and lifecycle update/cleanup, signals and interrupted
+retirement recovery. The TLS fixture also covers pinned offline HTTPS source
+reuse, cached remote dependencies, no-network assertions, recovery-copy fallback,
+corruption refusal and cleanup expiry, repeated through the relocated CLI.
+`sh tests/application_recovery.sh` covers exact offline
+repair, rollback, quarantine and recovery-copy retirement. Its cases also run
+through the relocated distribution. `sh tests/application_installed.sh` checks the actual
+installed inventory and relocated CLI using already-built VM/compiler/helper
+artifacts. The [acceptance record](../docs/internals/APPLICATION_INSTALLATION.md)
+describes its boundaries. Manifest validation also runs through
+`tests/runner/package_manifest_unit.panack`.
+
+The source policy permits only the named optional third-party comparison scripts
+under `tests/comparisons`; it still rejects other interpreter sources and caches.
+The isolated native environment includes `curl`, `ps` and `pgrep` for crawl
+acceptance. `crawl_harness_diagnostics.sh` checks failure evidence and exit status
+without compiling a fixture. Catalogue/lifetime failures print bounded captured
+output, and nested crawl suites have separate validation-profile labels.
+`project_stdin.sh` checks the actual launcher with a controlled VM under each
+available shell, including `dash`: file/pipe input, EOF, closed stdin, cache
+dispatch and child failure statuses. Both harness regressions own their temporary
+directories and work before a compiler build.
+The manual Validation profile workflow accepts `crawl_regression_trial=true`
+to run policy/preflight controls and source/saved lifetime acceptance on Ubuntu
+22.04, Ubuntu 24.04 and macOS 15. It retains fixture output, errors, server counts
+and memory observations without running unrelated profiling campaigns.
+
+`string_updates` and `string_updates_async` cover expression interpolation,
+multiline whitespace and local updates in source and saved bytecode. Checker
+cases cover effects, invalid targets, guards and malformed text. Lexer, source-map
+and checked-body cache contracts cover nested strings, original coordinates and
+fresh/restored bytecode parity.
+
+`named_arguments` and `named_arguments_async` exercise declaration labels/defaults,
+record destructuring and evaluation order through source and saved bytecode.
+`named_arguments.sh` checks cache reuse, changed labels/defaults and positional-only
+destructured parameters. Compiler suites cover invalid calls, guards, effects,
+pattern scope and full-versus-cached effect diagnostics.
+
+`ergonomic_values` and `ergonomic_values_async` cover Option defaults, contextual
+records and updates, and direct callable invocation through source and saved
+bytecode. Their diagnostic contracts are in the compiler checker and parser suites.
+`ergonomic_values.sh` verifies cold/warm artifact parity, caller rechecking against
+cached imports and invalidation after imported record layout and fallback changes.
+
+Optional [bounded bytecode fuzzing](fuzz/README.md) exercises native decoding and
+verification without executing input programs.
+
 ## Fixture inventory preflight
 
 `sh tests/fixture_inventory.sh` checks example bookkeeping without building or
@@ -145,6 +242,8 @@ bootstrap proof or CI behaviour.
 
 Nine heavy compiler suites keep their standalone `tests/runner/compiler_*_unit.panack`
 entry points, with unchanged assertions in `tests/runner/compiler_suites/`.
+The contracts suite runs standalone because its validation types would take the
+combined program over the v10 nominal declaration limit. For the other eight,
 Make prepares `compiler_shared_unit.panack` once, then uses the existing worker
 pool to run each selected suite in a separate VM process. Selection is explicit;
 an unknown or missing suite fails with status 2. Full and focused targets retain
@@ -240,7 +339,9 @@ The nightly workflow resolves the selected branch once, then checks out that
 immutable commit in every matrix lane. Each lane verifies its checkout against
 the resolver output before running tests. The aggregate fails if resolution or
 any lane fails, is skipped or is cancelled, and reports the pinned source SHA.
-Branch movement during a run cannot mix source revisions. The workflow runs all
+Branch movement during a run cannot mix source revisions. Shell-only source
+agreement regressions run in the isolated compiler suite; Ruby YAML wiring
+assertions run in the dedicated workflow validation suite. The workflow runs all
 five clean suite partitions on Linux and macOS plus all seven Linux validation
 lanes. It builds and uploads one distribution per platform in the
 `conformance-bytecode` partition; the bootstrap lane retains fixed-point and
@@ -317,6 +418,15 @@ functional and native process tests exercise the same optimised VM. Native tests
 use the production build graph rather than maintaining separate source lists.
 `make native-sanitize` additionally runs native module, loader, and execution
 coverage against an isolated instrumented build.
+
+`make worker-application-check` compiles the bounded application-completion
+fixture to saved v10 bytecode, removes its staged source and runs the native
+owner against that artifact. This case is also registered in
+`typed-execution-check` and the sanitizer VM shard. Running the native module
+binary without its `worker-application` artifact argument does not execute this
+case. The fixture uses controlled sink and host gates; it does not establish real
+storage durability or backend quiescence. Its scope and fixed capacities are
+recorded in the [application-completion design](../docs/roadmap/records/worker-application-completion-acceptance.md).
 
 Set `VALIDATION_TIMINGS_FILE` to append tab-separated phase, duration, budget,
 and exit-status records. CI publishes those records in the workflow summary and
@@ -457,8 +567,17 @@ Each test-only functional case has its own directory under
 `tests/functional/cases` containing `main.panack` and `expected.stdout`. Supporting
 modules live beside `main.panack`. A case may use `source.path` instead of `main.panack`
 to test a program elsewhere in the repository. The harness discovers these
-directories automatically, so adding a case does not require harness changes.
+directories automatically, then selects the cases listed in `runner/main.panack`.
+When adding a case, update that list and count, the `runner_smoke` transcript
+expectations, and the counts exercised by `fixture_inventory_test.sh`.
 The Panackelty functional runner currently executes cases sequentially.
+
+The control-flow fixtures cover checked Result handling, conditional extraction,
+loop exits, callback-local returns, explicit cleanup and imported async process
+exit. `tests/control_flow.sh` additionally verifies completion evidence after
+cached imports and caller edits, then rejects stale proof after a wrapper starts
+returning normally. It runs in the functional phase and accepts
+`PANACK_TEST_COMPILER` for focused candidate-compiler development checks.
 
 `runner/compiler_parser_unit.panack` imports the parser directly and checks
 192 fixed expectations for expressions, blocks, types, and programs.

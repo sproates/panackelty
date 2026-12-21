@@ -1,0 +1,3 @@
+import stdlib/host/async as host
+
+pub async stop(status: Nat): Unit { await host.exit(status) }

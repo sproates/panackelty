@@ -381,6 +381,8 @@ static void streaming_contracts(void)
     Value *failure = reports->as.sequence.items[0];
     assert(!strcmp(failure->as.named.name, "Error"));
     assert(failure->as.named.values[0]->as.bytes.length == strlen("TCP request limit exceeded"));
+    assert(!memcmp(failure->as.named.values[0]->as.bytes.data, "TCP request limit exceeded",
+                   strlen("TCP request limit exceeded")));
     struct pollfd ready = {.fd = fd, .events = POLLIN};
     assert(poll(&ready, 1, 1000) == 1);
     assert(recv(fd, (uint8_t[1]){0}, 1, 0) == 0);
@@ -393,7 +395,8 @@ static void streaming_contracts(void)
         server = start_stream(port, options, context);
         release(context);
         fd = connect_client(port);
-        pump(server);
+        /* A connected peer need not be ready at the first nonblocking poll. */
+        drain(server);
         assert(tcp_server_error(server));
         tcp_server_destroy(server);
         close(fd);

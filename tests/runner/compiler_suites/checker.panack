@@ -4,12 +4,10 @@ import project/tests/runner/compiler_backend_fixtures::{check_source_types}
 import project/src/compiler/loader::{LoadedProject, load_project}
 import stdlib/testing as std_testing
 import project/src/compiler/filesystem_support as filesystem_support
-import project/src/bytecode/codec::{serialize_bytecode}
-import project/src/compiler/lexer::{lex}
-import project/src/compiler/parser::{parse_program_complete,indexed_program}
+import project/src/bytecode/typed_codec::{compile_typed_source}
+import project/src/compiler/parser::{indexed_program}
 import project/src/compiler/checker::{check_loaded_source_types,check_program_types}
 import project/src/compiler/resolver::{LoadedSource,render_resolver_diagnostics}
-import project/src/compiler/emitter::{compile_program}
 import stdlib/host as std_host
 import stdlib/testing::{TestResult}
 // Shared source fixtures preserve independently recorded acceptance expectations.
@@ -84,16 +82,13 @@ checker_mutation_matrix(): [TestResult] {
         expected: Nat = expected_values[bound_index][value]
         fresh: Str = prefix +
           "actual: Nat = if n >= ${bound} { n - ${bound} } else { 0 }; " +
-          "if actual != ${expected} { process_exit(1) } } }"
+          "if actual != ${expected} { print([0][1]) } } }"
         status: Str = check_source_types(fresh)
         results = results.append(checker_unit_compare(label + "/fresh", status, "ok"))
         if status == "ok" {
-          match lex(fresh) {
-            Error(errors) => { results = results.append(std_testing.expect(label, false, "lex failed")) },
-            Ok(tokens) => { match parse_program_complete(tokens) {
-              Error(error) => { results = results.append(std_testing.expect(label, false, error.message)) },
-              Ok(program) => { std_host.run(serialize_bytecode(compile_program(program)), []) }
-            } }
+          match compile_typed_source(fresh) {
+            Error(error) => { results = results.append(std_testing.expect(label, false, error)) },
+            Ok(program) => { std_host.run(program, []) }
           }
         }
         shape = shape + 1
@@ -105,6 +100,178 @@ checker_mutation_matrix(): [TestResult] {
 
 pub run_suite(): Void {
   mut results: [TestResult] = []
+  control_cases: [[Str]] = [
+    ["return-value", "pure f(): Nat { return 3 } main(): Void {}", "ok"],
+    ["return-type", "pure f(): Nat { return false } main(): Void {}", "explicit return"],
+    ["break-outside-loop", "main(): Void { break }", "loop exit requires"],
+    ["continue-outside-loop", "main(): Void { continue }", "loop exit requires"],
+    ["checked-non-result", "main(): Void { value <- Some(1) }", "checked extraction requires Result"],
+    ["checked-wrong-error", "pure f(): Result[Nat,Str] { Error(\"bad\") } pure g(): Result[Nat,Bool] { value <- f(); Ok(value) } main(): Void {}", "explicit return"],
+    ["recovery-value", "pure f(): Result[Nat,Str] { Error(\"bad\") } pure g(): Nat { value <- f() or problem { 3 }; value } main(): Void {}", "ok"],
+    ["recovery-wrong-value", "pure f(): Result[Nat,Str] { Error(\"bad\") } pure g(): Nat { value <- f() or problem { false }; value } main(): Void {}", "Result recovery"],
+    ["conditional-scope", "main(): Void { Some(value) <- Some(1) {}; print(value) }", "value"],
+    ["conditional-error-binder", "main(): Void { Some(value) <- Some(1) {} or problem {} }", "error binding requires"],
+    ["loop-handler-outside", "main(): Void { while Some(value) <- Some(1) {} or { break } }", "loop exit requires"],
+    ["bare-return", "main(): Void { return }", "expected expression"],
+    ["ordinary-unit-not-terminal", "pure exit(): Unit { () } pure bad(): Result[Nat,Str] { Error(\"bad\") } pure f(): Nat { value <- bad() or problem { exit() }; value } main(): Void {}", "Result recovery"],
+    ["recursive-not-terminal", "pure repeat(): Unit { repeat() } pure bad(): Result[Nat,Str] { Error(\"bad\") } pure f(): Nat { value <- bad() or problem { repeat() }; value } main(): Void {}", "Result recovery"],
+    ["callback-loop-boundary", "main(): Void { for item in [1] { result = [1].map(pure (value: Nat): Nat => { break }); } }", "loop exit requires"],
+    ["callback-return", "main(): Void { result = [1].map(pure (value: Nat): Nat => { return value }); print(result) }", "ok"],
+    ["void-not-terminal", "stop(): Void {} pure bad(): Result[Nat,Str] { Error(\"bad\") } f(): Nat { value <- bad() or problem { stop() }; value } main(): Void {}", "Result recovery"],
+    ["conditional-loop-carried-facts", "main(): Void { mut n: Nat = 3; while Some(value) <- Some(1) { print(n - 1); n = 0 } }", "Nat subtraction may underflow"],
+    ["recovery-preserves-success-type", "pure bad(): Result[Nat,Str] { Error(\"bad\") } main(): Void { value <- bad() or problem { -1 }; print(value) }", "Result recovery"],
+    ["recovery-preserves-guard", "type Positive = Nat where n => n > 0; pure bad(): Result[Positive,Str] { Error(\"bad\") } main(): Void { value <- bad() or problem { 0 }; print(value) }", "Result recovery"],
+    ["recovery-proves-guard", "type Positive = Nat where n => n > 0; pure bad(): Result[Positive,Str] { Error(\"bad\") } main(): Void { value <- bad() or problem { 3 }; print(value) }", "ok"],
+    ["await-terminal-statement", "import stdlib/host/async as host; async main(): Unit { await host.exit(0); () }", "ok"],
+    ["terminal-constructor-tail", "import stdlib/host/async as host; async leave(): Result[Unit,Str] { await host.exit(7); Ok(()) } async main(): Unit { () }", "ok"]
+  ]
+  for item in control_cases {
+    results = results.append(checker_unit_compare("control/" + item[0], checker_sort_contract(item[1]), item[2]))
+  }
+  string_update_cases: [[Str]] = [
+    ["guarded Result returning recovery", "type Positive=Nat where n=>n>0; pure f(v:Nat): Result[Positive,Str] { n<-validate[Positive](v) or p { return Error(p.render()) }; Ok(n) } main(): Void {}", "ok"],
+    ["guarded Result Void exit", "type Positive=Nat where n=>n>0; f(v:Nat): Void { n<-validate[Positive](v) or p { return print(p.render()) }; print(n) } main(): Void {}", "ok"],
+    ["guarded recovery still checked", "type Positive=Nat where n=>n>0; pure f(v:Nat): Positive { n<-validate[Positive](v) or p { 0 }; n } main(): Void {}", "Positive"],
+    ["guarded Option exiting fallback", "type Positive=Nat where n=>n>0; pure f(v:Option[Positive]): Nat { v ?? if true { return 0 } else { return 1 } } main(): Void {}", "ok"],
+    ["compound numeric", "main(): Void { mut n:Nat=4; n+=2; n*=3; n%=5; print(n) }", "ok"],
+    ["compound string", "main(): Void { mut s:Str=\"x\"; s+=\"y\"; print(s) }", "ok"],
+    ["compound immutable", "main(): Void { n=1; n+=2 }", "immutable"],
+    ["compound missing", "main(): Void { n+=2 }", "unknown"],
+    ["compound division exact", "main(): Void { mut n:Nat=4; n/=2 }", "Rat"],
+    ["compound postfix Int", "main(): Void { mut n:Int=0; n++; n--; print(n) }", "ok"],
+    ["postfix Nat guarded", "main(): Void { mut n:Nat=1; if n>0 { n-- }; n++ }", "ok"],
+    ["postfix Nat underflow", "main(): Void { mut n:Nat=0; n-- }", "underflow"],
+    ["postfix decimal rejected", "main(): Void { mut n:Dec=1.5; n++ }", "Nat or Int"],
+    ["postfix string rejected", "main(): Void { mut n:Str=\"x\"; n++ }", "Nat or Int"],
+    ["prefix rejected", "main(): Void { mut n:Nat=1; ++n }", "expected"],
+    ["postfix value rejected", "main(): Void { mut n:Nat=1; print(n++) }", "expected"],
+    ["field update rejected", "record R { n:Nat } main(): Void { mut r:R=R(1); r.n+=1 }", "expected"],
+    ["index update rejected", "main(): Void { mut a:[Nat]=[1]; a[0]+=1 }", "expected"],
+    ["guard update rejected", "type Small=Nat where n=>n<4; main(): Void { mut n:Small=3; n+=2 }", "Small"],
+    ["interpolation fields and calls", "record R { n:Nat } pure f(n:Nat=2): Nat { n } main(): Void { r=R(1); print(\"$" + "{r.n}:$" + "{f(n:3)}:$" + "{[1,2][0]}\") }", "ok"],
+    ["interpolation whitespace", "main(): Void { n=1; print(\"$" + "{ n }\") }", "ok"],
+    ["interpolation nested quote", "main(): Void { print(\"$" + "{\"hello\".len()}\") }", "ok"],
+    ["interpolation conditional record", "record R { n:Nat } main(): Void { print(\"$" + "{if true { R(2).n } else { 0 }}\") }", "ok"],
+    ["interpolation nested interpolation", "main(): Void { n=2; print(\"$" + "{\"inner $" + "{n}\"}\") }", "ok"],
+    ["interpolation missing", "main(): Void { print(\"$" + "{1+2\") }", "unterminated string interpolation"],
+    ["interpolation empty", "main(): Void { print(\"$" + "{}\") }", "empty string interpolation"],
+    ["interpolation invalid", "main(): Void { print(\"$" + "{1+}\") }", "expected"],
+    ["interpolation statement", "main(): Void { print(\"$" + "{return 1}\") }", "interpolation expression"],
+    ["interpolation Option rejected", "main(): Void { print(\"$" + "{Some(1)}\") }", "scalar local"],
+    ["interpolation pure rejects IO", "ordinary(): Nat { print(1); 2 } pure f(): Str { \"$" + "{ordinary()}\" } main(): Void {}", "pure"],
+    ["interpolation async requires await", "async f(): Nat { 1 } async main(): Unit { text=\"$" + "{f()}\"; () }", "requires await"],
+    ["interpolation async explicit", "async f(): Nat { 1 } async main(): Unit { text=\"$" + "{await f()}\"; () }", "ok"],
+    ["multiline empty", "main(): Void { print(\"\"\"\n\"\"\") }", "ok"],
+    ["multiline CRLF", "main(): Void { print(\"\"\"\r\n  hello\r\n  \"\"\") }", "ok"],
+    ["multiline inline open rejected", "main(): Void { print(\"\"\"hello\n\"\"\") }", "opening delimiter"],
+    ["multiline inline close rejected", "main(): Void { print(\"\"\"\nhello\"\"\") }", "closing delimiter"],
+    ["multiline expression", "main(): Void { print(\"\"\"\n  total $" + "{1+2}\n  \"\"\") }", "ok"],
+    ["compound RHS mutation", "main(): Void { mut n:Nat=2; n+=if true { n=10; 3 } else { 0 }; print(n) }", "ok"]
+  ]
+  for item in string_update_cases {
+    results = results.append(checker_unit_compare(item[0], checker_sort_contract(item[1]), item[2]))
+  }
+  call_cases: [[Str]] = [
+    ["annotated named constructor context", "record R { a:Nat } record Box[T] { value:T } main(): Void { boxed:Box[R]=Box(value:{a:2}); print(boxed.value.a) }", "ok"],
+    ["annotated contextual destructuring", "record R { a:Nat } main(): Void { {a}:R={a:2}; print(a) }", "ok"],
+    ["default uses destructured earlier field", "record R { a:Nat } pure f({a}:R,b:Nat=a): Nat { b } main(): Void { print(f(R(2))) }", "ok"],
+    ["default destructured parameter", "record R { a:Nat } pure f({a}:R=R(2)): Nat { a } main(): Void { print(f()) }", "ok"],
+    ["generic destructured parameter", "record R[T] { a:T } pure f[T]({a}:R[T]): T { a } main(): Void { print(f(R(2))) }", "ok"],
+    ["named stale guard facts", "type Positive=Nat where n=>n>0; pure f(value:Positive,other:Nat): Nat { value } main(): Void { mut x:Nat=1; if x>0 { print(f(other:if true { x=0; 0 } else { 0 },value:x)) } }", "Positive"],
+    ["named saved guard facts", "type Positive=Nat where n=>n>0; pure f(value:Positive,other:Nat): Nat { value } main(): Void { mut x:Nat=1; if x>0 { print(f(value:x,other:if true { x=0; 0 } else { 0 })) } }", "ok"],
+    ["callable method label erased", "pure f(a: Nat=2): Nat { a } main(): Void { callback=@f; print(callback.call(a:1)) }", "statically resolved declaration"],
+    ["unused async named result", "async f(a: Nat=2): Nat { a } async main(): Unit { await f(a:1); () }", "non-Unit await result"],
+    ["unused async default result", "async f(a: Nat=2): Nat { a } async main(): Unit { await f(); () }", "non-Unit await result"],
+    ["named async still requires await", "async f(a: Nat=2): Nat { a } async main(): Unit { value=f(a:1); () }", "requires await"],
+    ["named default pure effects", "ordinary(): Nat { print(1); 2 } pure f(a: Nat=1): Nat { a } pure wrong(): Nat { f(a:ordinary()) } main(): Void {}", "pure"],
+    ["explicit generic default", "pure f[T](value: Option[T]=None()): Option[T] { value } main(): Void { result=f[Nat](); print(result) }", "ok"],
+    ["named order", "pure f(a: Nat,b: Nat): Nat { a+b } main(): Void { print(f(b:2,a:1)) }", "ok"],
+    ["named after positional", "pure f(a: Nat,b: Nat): Nat { a+b } main(): Void { print(f(1,b:2)) }", "ok"],
+    ["positional after named", "pure f(a: Nat,b: Nat): Nat { a+b } main(): Void { print(f(a:1,2)) }", "positional arguments cannot follow"],
+    ["duplicate named", "pure f(a: Nat,b: Nat): Nat { a+b } main(): Void { print(f(a:1,a:2)) }", "supplied more than once"],
+    ["duplicate positional", "pure f(a: Nat,b: Nat): Nat { a+b } main(): Void { print(f(1,a:2)) }", "supplied more than once"],
+    ["unknown named", "pure f(a: Nat): Nat { a } main(): Void { print(f(other:1)) }", "unknown named argument"],
+    ["missing named", "pure f(a: Nat,b: Nat): Nat { a+b } main(): Void { print(f(b:2)) }", "missing required argument"],
+    ["required after default", "pure f(a: Nat=1,b: Nat): Nat { a+b } main(): Void {}", "required parameters must precede"],
+    ["default earlier parameter", "pure f(a: Nat,b: Nat=a+2): Nat { a+b } main(): Void { print(f(1)) }", "ok"],
+    ["default later parameter", "pure f(a: Nat=b,b: Nat=2): Nat { a+b } main(): Void {}", "unknown"],
+    ["default wrong type unused", "pure f(a: Nat=\"bad\"): Nat { a } main(): Void {}", "expected Nat"],
+    ["impure default unused", "value(): Nat { print(1); 2 } pure f(a: Nat=value()): Nat { a } main(): Void {}", "pure"],
+    ["default guard invalid", "type Positive = Nat where n => n>0; pure f(a: Positive=0): Nat { a } main(): Void {}", "Positive"],
+    ["default guard valid", "type Positive = Nat where n => n>0; pure f(a: Positive=1): Nat { a } main(): Void { print(f()) }", "ok"],
+    ["callable label erased", "pure f(a: Nat=2): Nat { a } main(): Void { callback=@f; print(callback(a:1)) }", "statically resolved declaration"],
+    ["callable default erased", "pure f(a: Nat=2): Nat { a } main(): Void { callback=@f; print(callback()) }", "expects"],
+    ["generic named record", "record Box[T] { value:T } pure f[T](tag:T,item:Box[T]): T { item.value } main(): Void { print(f(item:{value:2},tag:1)) }", "ok"],
+    ["generic default", "pure f[T](a:T,b:T=a): T { b } main(): Void { print(f(1)) }", "ok"],
+    ["named contextual record", "record R { value:Nat } pure f(item:R): Nat { item.value } main(): Void { print(f(item:{value:2})) }", "ok"],
+    ["named guarded", "type Positive = Nat where n=>n>0; pure f(a:Positive): Nat { a } main(): Void { print(f(a:1)) }", "ok"],
+    ["named guard rejects", "type Positive = Nat where n=>n>0; pure f(a:Positive): Nat { a } main(): Void { print(f(a:0)) }", "Positive"],
+    ["destructure rename", "record R { a:Nat,b:Str } pure f(r:R): Nat { {a:value}=r; value } main(): Void {}", "ok"],
+    ["destructure unknown", "record R { a:Nat } pure f(r:R): Nat { {other}=r; 0 } main(): Void {}", "field"],
+    ["destructure duplicate field", "record R { a:Nat } pure f(r:R): Nat { {a,a:x}=r; 0 } main(): Void {}", "duplicate destructured"],
+    ["destructure duplicate binding", "record R { a:Nat,b:Nat } pure f(r:R): Nat { {a:x,b:x}=r; 0 } main(): Void {}", "duplicate destructured"],
+    ["destructure scalar", "main(): Void { {a}=1 }", "named record"],
+    ["empty destructure scalar", "main(): Void { {}=1 }", "named record"],
+    ["destructure nested rejected", "record R { a:Nat } main(): Void { {a:{x}}=R(1) }", "expected"],
+    ["destructure immutable", "record R { a:Nat } main(): Void { {a}=R(1); a=2 }", "immutable"],
+    ["destructure parameter", "record R { a:Nat } pure f({a}:R): Nat { a } main(): Void { print(f(R(2))) }", "ok"],
+    ["destructure positional only", "record R { a:Nat } pure f({a}:R): Nat { a } main(): Void { print(f(a:R(2))) }", "unknown named argument"],
+    ["destructure loop scope", "record R { a:Nat } main(): Void { for {a} in [R(1)] { print(a) }; print(a) }", "unknown"],
+    ["destructure guarded field", "type Positive=Nat where n=>n>0; record R { a:Positive } pure f(r:R): Positive { {a}=r; a } main(): Void {}", "ok"],
+    ["empty parameter scalar", "pure f({}:Nat): Nat { 1 } main(): Void {}", "named record"],
+    ["named record constructor", "record R { a:Nat,b:Str } main(): Void { print(R(b:\"x\",a:1).a) }", "ok"]
+  ]
+  for item in call_cases {
+    results = results.append(checker_unit_compare(item[0], checker_sort_contract(item[1]), item[2]))
+  }
+  value_cases: [[Str]] = [
+    ["option-wrong-type", "main(): Void { n: Option[Nat] = None(); print(n ?? false) }", "Option fallback"],
+    ["option-no-widening", "main(): Void { n: Option[Nat] = Some(1); print(n ?? -1) }", "Option fallback"],
+    ["option-preserves-guard", "type Positive = Nat where n => n > 0; pure f(n: Option[Positive]): Positive { n ?? 0 } main(): Void {}", "Option fallback"],
+    ["option-annotation-no-widening", "type Positive = Nat where n => n > 0; pure f(n: Option[Positive]): Nat { n ?? 0 } main(): Void {}", "Option fallback"],
+    ["option-proves-guard", "type Positive = Nat where n => n > 0; pure f(n: Option[Positive]): Positive { n ?? 3 } main(): Void {}", "ok"],
+    ["option-context", "main(): Void { n: Nat = None() ?? 3; print(n) }", "ok"],
+    ["option-record-fallback", "record Pair { x: Nat } pure f(p: Option[Pair]): Pair { p ?? { x: 1 } } main(): Void {}", "ok"],
+    ["option-record-context-none", "record Pair { x: Nat } main(): Void { p: Pair = None() ?? { x: 1 }; print(p.x) }", "ok"],
+    ["option-record-context-some", "record Pair { x: Nat } main(): Void { p: Pair = Some({ x: 1 }) ?? { x: 2 }; print(p.x) }", "ok"],
+    ["option-record-context-subject", "record Pair { x: Nat } main(): Void { p: Pair = Some({ x: 1 }) ?? Pair(2); print(p.x) }", "ok"],
+    ["option-async-needs-await", "async later(): Nat { 3 } async f(p: Option[Nat]): Nat { p ?? later() } async main(): Unit { () }", "await"],
+    ["option-checks-unused-fallback", "main(): Void { print(Some(1) ?? unknown()) }", "unknown"],
+    ["option-not-result", "main(): Void { r: Result[Nat,Str] = Ok(1); print(r ?? 2) }", "?? requires Option"],
+    ["option-nested", "pure f(n: Option[Option[Nat]]): Option[Nat] { n ?? Some(3) } main(): Void {}", "ok"],
+    ["option-nested-no-flatten", "pure f(n: Option[Option[Nat]]): Nat { n ?? 3 } main(): Void {}", "Option fallback"],
+    ["option-pure-fallback", "fallback(): Nat { print(1); 1 } pure f(n: Option[Nat]): Nat { n ?? fallback() } main(): Void {}", "pure"],
+    ["call-non-callable", "main(): Void { n = 3; n() }", "direct invocation requires"],
+    ["call-purity", "f(): Nat { 1 } pure g(): Nat { value = @f; value() } main(): Void {}", "pure"],
+    ["call-missing", "pure f(n: Nat): Nat { n } main(): Void { value = @f; print(value()) }", "expects"],
+    ["call-parameter", "pure invoke(value: PureFn[Nat,Nat]): Nat { value(3) } pure f(n: Nat): Nat { n } main(): Void { print(invoke(@f)) }", "ok"],
+    ["call-record-argument", "record Pair { x: Nat } pure f(p: Pair): Nat { p.x } main(): Void { value = @f; print(value({ x: 3 })) }", "ok"],
+    ["call-record-field-argument", "record Pair { x: Nat } record Receiver { run: PureFn[Pair,Nat] } pure f(p: Pair): Nat { p.x } main(): Void { value = Receiver(@f); print((value.run)({ x: 3 })) }", "ok"],
+    ["record-callable-field", "record Receiver { run: PureFn[Nat,Nat] } main(): Void { value: Receiver = { run: (n) => n + 1 }; print((value.run)(3)) }", "ok"],
+    ["record-missing", "record Pair { x: Nat, y: Nat } main(): Void { p: Pair = { x: 1 } }", "missing record field y"],
+    ["record-duplicate", "record Pair { x: Nat } main(): Void { p: Pair = { x: 1, x: 2 } }", "duplicate record field x"],
+    ["record-unknown", "record Pair { x: Nat } main(): Void { p: Pair = { x: 1, y: 2 } }", "unknown record field y"],
+    ["record-no-context", "main(): Void { p = { x: 1 } }", "expected named record type"],
+    ["record-shorthand", "record Pair { x: Nat } main(): Void { x = 1; p: Pair = { x }; print(p.x) }", "ok"],
+    ["record-field-type", "record Pair { x: Nat } main(): Void { p: Pair = { x: false } }", "record field x"],
+    ["record-generic", "record Box[T] { value: T } main(): Void { p: Box[Nat] = { value: 1 }; print(p.value) }", "ok"],
+    ["record-generic-call", "record Box[T] { value: T } pure get[T](box: Box[T]): T { box.value } main(): Void { print(get({ value: 1 })) }", "ok"],
+    ["record-generic-independent", "record Box[T] { value: T } pure get[T](box: Box[T], other: T): T { box.value } main(): Void { print(get({ value: 1 }, 2)) }", "ok"],
+    ["record-guard-field", "type Positive = Nat where n => n > 0; record Box { value: Positive } main(): Void { p: Box = { value: 0 } }", "record field value"],
+    ["record-guard-field-positive", "type Positive = Nat where n => n > 0; record Box { value: Positive } main(): Void { p: Box = { value: 3 }; print(p.value) }", "ok"],
+    ["record-guard-generic-field", "type Positive = Nat where n => n > 0; record Box[T] { value: T } main(): Void { p: Box[Positive] = { value: 3 }; print(p.value) }", "ok"],
+    ["record-guard-field-update", "type Positive = Nat where n => n > 0; record Box { value: Positive } main(): Void { p = Box(3); q = { ..p, value: 4 }; print(q.value) }", "ok"],
+    ["record-update-type", "record Pair { x: Nat } main(): Void { p = Pair(1); q = { ..p, x: false } }", "record field x"],
+    ["record-relationship-invalid", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; main(): Void { p = Ordered(Pair(1, 3)); q = { ..p, low: 5 } }", "record update"],
+    ["record-relationship-valid", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; main(): Void { p = Ordered(Pair(1, 3)); q = { ..p, low: 2, high: 4 } }", "ok"],
+    ["record-relationship-context", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; main(): Void { p: Ordered = { high: 3, low: 1 } }", "ok"],
+    ["record-relationship-copy", "record Pair { low: Nat, high: Nat } type Ordered = Pair where p => p.low <= p.high; pure copy(p: Ordered): Ordered { { ..p } } main(): Void {}", "ok"],
+    ["callable-field", "record Operation { apply: PureFn[Nat,Nat] } pure f(n: Nat): Nat { n } main(): Void { p = Operation(@f); print((p.apply)(3)) }", "ok"],
+    ["call-method-not-callable", "record Item { x: Nat } impl Item { pure call(): Nat { self.x } } main(): Void { item = Item(1); print(item()) }", "direct invocation requires"]
+  ]
+  for item in value_cases {
+    results = results.append(checker_unit_compare("values/" + item[0], checker_sort_contract(item[1]), item[2]))
+  }
   results = results.append(checker_unit_compare("core/wrong-text-receiver",
     checker_sort_contract("main(): Void { print(42.ends_with(\"x\")); }"), "owned method"))
   results = results.append(checker_unit_compare("core/wrong-array-receiver",
@@ -213,5 +380,29 @@ pub run_suite(): Void {
   results = results.append(checker_unit_source("fact_mutation_false_refresh", "ok"))
   results = results.append(checker_unit_source("fact_mutation_unrelated_mutable", "ok"))
   results = results.concat(checker_mutation_matrix())
+  formatting_cases = [
+    ["string", "main(): Void { print(f.decimal(\"bad\", places: 2)) }", "format.decimal requires"],
+    ["boolean", "main(): Void { print(f.decimal(true, places: 2)) }", "format.decimal requires"],
+    ["array", "main(): Void { print(f.decimal([1], places: 2)) }", "format.decimal requires"],
+    ["upper-bound", "main(): Void { print(f.decimal(1, places: 1001)) }", "expected format.panack:DecimalPlaces"],
+    ["dynamic-precision", "pure render(n: Nat): Str { f.decimal(1, places: n) } main(): Void {}", "guard is not proven"],
+    ["unconstrained-generic", "pure render[T](n: T): Str { f.decimal(n, places: 2) } main(): Void {}", "format.decimal requires"],
+    ["missing-precision", "main(): Void { print(f.decimal(1)) }", "missing"],
+    ["private-native", "main(): Void { print(format_decimal_numeric(1, 2, 0)) }", "removed global primitive"],
+    ["ordinary-shadow", "pure decimal(value: Str): Str { value } main(): Void { print(decimal(\"ok\")) }", "ok"],
+    ["generic-reference", "main(): Void { render = @f.decimal; print(render) }", "generic"],
+    ["option", "main(): Void { print(f.decimal(Some(1), places: 2)) }", "format.decimal requires"],
+    ["result", "main(): Void { r: Result[Nat, Str] = Ok(1); print(f.decimal(r, places: 2)) }", "format.decimal requires"],
+    ["record", "record Value { n: Nat } main(): Void { print(f.decimal(Value(1), places: 2)) }", "format.decimal requires"],
+    ["negative-precision", "main(): Void { print(f.decimal(1, places: -1)) }", "guard is not proven"],
+    ["unknown-argument", "main(): Void { print(f.decimal(1, digits: 2)) }", "unknown"],
+    ["duplicate-argument", "main(): Void { print(f.decimal(1, places: 2, places: 3)) }", "parameter supplied more than once"],
+    ["wrong-mode", "main(): Void { print(f.decimal(1, places: 2, rounding: 0)) }", "expected"],
+    ["explicit-numeric", "main(): Void { print(f.decimal[Nat](1, places: 2)) }", "ok"]
+  ]
+  for case in formatting_cases {
+    results = results.append(checker_unit_compare("decimal-format/" + case[0],
+      checker_sort_contract("import stdlib/format as f\n" + case[1]), case[2]))
+  }
   if std_testing.report(results) > 0 { std_host.exit(1) }
 }

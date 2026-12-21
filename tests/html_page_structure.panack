@@ -1,0 +1,111 @@
+pub import project/packages/html/src/document as html
+import project/tests/html_structure as structure
+pub import stdlib/testing as testing
+import stdlib/host as host
+
+pure prefix(): Str { "<!doctype html><body>" }
+pure tree_prefix(): Str { "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n" }
+
+pure snapshot(source: Str, expected: Str): Bool {
+  for strict in [false, true] {
+    parsed <- html.parse(source, { ..structure.options(), strict }) or problem { return false }
+    if structure.tree(parsed.nodes) != tree_prefix() + expected || parsed.diagnostic_count != 0 { return false }
+  }
+  true
+}
+
+pure containers(): Bool {
+  for name in ["address", "article", "aside", "blockquote", "center", "details", "dialog",
+    "fieldset", "figcaption", "figure", "footer", "header", "hgroup", "main", "nav", "search", "section", "summary"] {
+    source = prefix() + "<p>before<${name}><p>inside</${name}><p>after"
+    expected = "|     <p>\n|       \"before\"\n|     <${name}>\n|       <p>\n|         \"inside\"\n|     <p>\n|       \"after\"\n"
+    if !snapshot(source, expected) { return false }
+    if !snapshot(prefix() + "<${name}><div><a href='/x'>link</a></div></${name}>",
+      "|     <${name}>\n|       <div>\n|         <a>\n|           href=\"/x\"\n|           \"link\"\n") { return false }
+  }
+  true
+}
+
+pure voids(): Bool {
+  for name in ["area", "br", "embed", "img", "input", "param", "source", "track", "wbr"] {
+    for ending in [">", " />"] {
+      source = prefix() + "<p>A<${name} x='y'${ending}B</p>"
+      if !snapshot(source, "|     <p>\n|       \"A\"\n|       <${name}>\n|         x=\"y\"\n|       \"B\"\n") { return false }
+    }
+  }
+  true
+}
+
+pure preformatted(): Bool {
+  for name in ["pre", "listing"] {
+    for ignored in ["</>", "</></>"] {
+      for cap in [0, 1] {
+        source = prefix() + "<${name}>" + ignored + "\nX</${name}>"
+        parsed <- html.parse(source, { ..structure.options(), diagnostics: cap }) or problem { return false }
+        count = if ignored == "</>" { 1 } else { 2 }
+        if structure.tree(parsed.nodes) != tree_prefix() + "|     <${name}>\n|       \"X\"\n" ||
+          parsed.diagnostic_count != count || parsed.diagnostics.len() != cap || parsed.diagnostics_truncated != (count > cap) { return false }
+        if cap == 1 && parsed.diagnostics[0].code != html.comments.Code.MissingEndTagName() { return false }
+        Error(problem) <- html.parse(source, { ..structure.options(), strict: true, diagnostics: cap }) {
+          html.Problem.Syntax(issue) <- problem.kind {
+            if issue.code != html.comments.Code.MissingEndTagName() || problem.offset != prefix().len() + name.len() + 4 { return false }
+          } or { return false }
+        } or { return false }
+      }
+    }
+    for initial in ["\n", "\r", "\r\n", "&#10;", "&#xA;"] {
+      if !snapshot(prefix() + "<p>A<${name}>" + initial + "  X\n Y</${name}>",
+        "|     <p>\n|       \"A\"\n|     <${name}>\n|       \"  X\n Y\"\n") { return false }
+    }
+    if !snapshot(prefix() + "<${name}>\n\nX</${name}>", "|     <${name}>\n|       \"\nX\"\n") { return false }
+
+    carriage <- html.parse(prefix() + "<${name}>&#13;X</${name}>", structure.options()) or problem { return false }
+    if structure.tree(carriage.nodes) != tree_prefix() + "|     <${name}>\n|       \"\rX\"\n" || carriage.diagnostic_count != 1 ||
+      carriage.diagnostics[0].code != html.comments.Code.ControlCharacterReference() { return false }
+    if !snapshot(prefix() + "<${name}><!--c-->\nX</${name}>", "|     <${name}>\n|       <!-- c -->\n|       \"\nX\"\n") { return false }
+    if !snapshot(prefix() + "<${name}><span>x</span>\n&amp;</${name}>", "|     <${name}>\n|       <span>\n|         \"x\"\n|       \"\n&\"\n") { return false }
+  }
+  true
+}
+
+pure rejected(source: Str, limits: html.Options, kind: html.Problem): Bool {
+  Error(problem) <- html.parse(source, limits) { return problem.kind == kind }
+  false
+}
+
+pure limits(): Bool {
+  source = prefix() + "<pre>\nX</pre>"
+  limits = { ..structure.options(), nodes: 7, depth: 4, output_bytes: 20 }
+  parsed <- html.parse(source, limits) or problem { return false }
+  if !rejected(source, { ..limits, nodes: 6 }, html.Problem.NodeLimit()) ||
+    !rejected(source, { ..limits, depth: 3 }, html.Problem.DepthLimit()) ||
+    !rejected(source, { ..limits, output_bytes: 19 }, html.Problem.OutputLimit()) { return false }
+  if parsed.nodes[6].offset != prefix().len() + 6 || parsed.nodes[6].text != "X" { return false }
+  exact <- html.parse(source, { ..limits, work: parsed.work }) or problem { return false }
+  used = parsed.work
+  Error(problem) <- html.parse(source, { ..limits, work: if used > 0 { used - 1 } else { 0 } }) {
+    if problem.kind != html.Problem.WorkLimit() { return false }
+  } or { return false }
+  exact.nodes == parsed.nodes
+}
+
+pure boundaries(): Bool {
+  for source in ["<article><table><template for=target>",
+    "<section><table><template for=target></table></section>"] {
+    Error(problem) <- html.parse(prefix() + source, structure.options()) {
+      if problem.kind != html.Problem.Unsupported() { return false }
+    } or { return false }
+  }
+  structure.self_closed("main")
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("semantic containers and paragraph boundaries", containers(), "container tree mismatch"),
+   testing.expect("void nodes have no children", voids(), "void tree mismatch"),
+   testing.expect("horizontal rule closes paragraph", snapshot(prefix() + "<p>A<hr x=y><p>B", "|     <p>\n|       \"A\"\n|     <hr>\n|       x=\"y\"\n|     <p>\n|       \"B\"\n"), "hr tree mismatch"),
+   testing.expect("preformatted leading token and markup", preformatted(), "pre tree mismatch"),
+   testing.expect("preformatted independent limits and offsets", limits(), "pre limit mismatch"),
+   testing.expect("unsupported repair remains explicit", boundaries(), "unsupported boundary mismatch")]
+}
+
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

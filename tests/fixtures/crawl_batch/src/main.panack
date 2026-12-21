@@ -1,0 +1,371 @@
+import "routes.panack" as routed
+import crawl/run as crawl
+import "scopes.panack" as scoped
+import "captures.panack" as captured
+import stdlib/internal/crawl/async as native
+import crawl/report as reports
+import http/client/async as http
+import stdlib/state/async as state
+import stdlib/time/async as time
+import stdlib/host/async as host
+
+record Context { number: Nat, url: Str }
+record Seen { busy: Bool, count: Nat, total: Nat, finishes: Nat }
+
+async extract(context: Context, output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  if context.url != "" {
+    response <- await http.get_with_limits(context.url, http.ClientLimits(2000,4096,4096))
+      or problem { return Error(problem.render()) }
+    if response.status != 200 { return Error("requests did not overlap") }
+  }
+  await crawl.emit(output, context.number)
+}
+
+async fail(context: Context, output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  if context.number == 0 { return Error("page failed") }
+  await time.sleep(time.milliseconds(1000)) or problem { return Error("timer") }
+  await crawl.emit(output, context.number)
+}
+
+async emit_many(context: Context, output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  for i in 0..context.number { await crawl.emit(output, i) or return }
+  Ok(())
+}
+
+async finish_or_fail(context: Context, output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  if context.number == 0 { return Ok(()) }
+  await time.sleep(time.milliseconds(10)) or problem { return Error("timer") }
+  Error("late failure")
+}
+
+async discard(item: Nat): Result[Unit, Str] { Ok(()) }
+async uncertain(item: Nat): Result[Unit, Str] { Error("write uncertain") }
+async finish(): Result[Unit, Str] { Ok(()) }
+async bad_finish(): Result[Unit, Str] { Error("flush failed") }
+
+async checks(base: Str): Result[Unit, Str] {
+  await captured.checks(base) or problem { return Error("captures: ${problem}") }
+  await scoped.checks(base) or problem { return Error("scope: ${problem}") }
+  await routed.retry_checks(base) or problem { return Error("retry_checks: ${problem}") }
+  await routed.site_checks(base) or problem { return Error("site_checks: ${problem}") }
+  await routed.site_boundaries(base) or problem { return Error("site_boundaries: ${problem}") }
+  await routed.redirects(base) or problem { return Error("redirects: ${problem}") }
+  await routed.redirect_identity(base) or problem { return Error("redirect_identity: ${problem}") }
+  await routed.checks(base) or problem { return Error("checks: ${problem}") }
+  await routed.boundaries(base) or problem { return Error("boundaries: ${problem}") }
+  await routed.identity_and_foreign(base) or problem { return Error("identity_and_foreign: ${problem}") }
+  await rolling_checks(base) or return
+  await rolling_fairness() or return
+  seen = await state.create(Seen(false,0,0,0))
+  sink = async (item: Nat): Result[Unit, Str] => {
+    previous = await state.read(seen)
+    if previous.busy { return Error("overlapping sinks") }
+    started = await state.update(seen, pure (value: Seen): Seen => Seen(true,value.count,value.total,value.finishes))
+    await time.sleep(time.milliseconds(10)) or problem { return Error("sink timer") }
+    updated = await state.update(seen, pure (value: Seen): Seen => Seen(false,value.count+1,value.total+item,value.finishes))
+    Ok(())
+  }
+  finalise = async (): Result[Unit, Str] => {
+    snapshot = await state.read(seen)
+    if snapshot.busy || snapshot.count != 2 { return Error("premature finalisation") }
+    updated = await state.update(seen, pure (value: Seen): Seen => Seen(false,value.count,value.total,value.finishes+1))
+    Ok(())
+  }
+  limits = crawl.Limits(65536,65536,128,4096,3000)
+  contexts = [Context(1,base + "/together"), Context(2,base + "/together")]
+  results <- await crawl.batch(@extract, contexts, sink, finalise, limits)
+  observed = await state.read(seen)
+  if results.len() != 2 || observed.total != 3 || observed.count != 2 || observed.finishes != 1 {
+    return Error("batch accounting")
+  }
+  for result in results {
+    if !reports.complete(result) || reports.delivery(result).acknowledged != 1 { return Error("batch completion") }
+  }
+  ordered <- await crawl.batch(@emit_many, [Context(3,""),Context(0,""),Context(1,"")], @discard, @finish, limits)
+  if ordered.len() != 3 || reports.delivery(ordered[0]).acknowledged != 3 ||
+      reports.delivery(ordered[1]).acknowledged != 0 || reports.delivery(ordered[2]).acknowledged != 1 {
+    return Error("reports lost input order")
+  }
+  for width in [1,16] {
+    mut group: [Context] = []
+    for i in 0..width { group = group.append(Context(i,"")) }
+    boundary <- await crawl.batch(@extract, group, @discard, @finish, limits)
+    if boundary.len() != width { return Error("boundary report count") }
+    for result in boundary { if !reports.complete(result) { return Error("boundary completion") } }
+  }
+  completed <- await crawl.batch(@finish_or_fail, [Context(0,""),Context(1,"")], @discard, @finish, limits)
+  if !reports.complete(completed[0]) || reports.handler(completed[1]) != reports.HandlerOutcome.Failed("late failure") {
+    return Error("peer failure changed completed page")
+  }
+  effects = await state.create[Nat](0)
+  count_sink = async (item: Nat): Result[Unit, Str] => {
+    updated = await state.update(effects, pure (value: Nat): Nat => value + 1)
+    Ok(())
+  }
+  count_finish = async (): Result[Unit, Str] => {
+    updated = await state.update(effects, pure (value: Nat): Nat => value + 1)
+    Ok(())
+  }
+  small = crawl.Limits(1024,65536,128,4096,3000)
+  admitted <- await crawl.batch(@extract, [Context(1,"")], @discard, @finish, small)
+  if !reports.complete(admitted[0]) { return Error("first context does not fit") }
+  mut large = ""
+  for i in 0..2048 { large += "x" }
+  before <- await http.get(base+"/together-count") or problem { return Error(problem.render()) }
+  // The first handler would contact the rendezvous endpoint if rollback ran it.
+  match await crawl.batch(@extract, [Context(1,base+"/together"),Context(2,large)], count_sink, count_finish, small) {
+    Error(problem) => { if problem != "crawl context limit" { return Error(problem) } },
+    Ok(value) => { return Error("later oversized context accepted") }
+  }
+  after <- await http.get(base+"/together-count") or problem { return Error(problem.render()) }
+  if before.body != after.body || await state.read(effects) != 0 {
+    return Error("partial admission executed handlers or callbacks")
+  }
+
+  empty: [Context] = []
+  match await crawl.batch(@extract, empty, @discard, @finish, limits) {
+    Error(problem) => (), Ok(value) => { return Error("empty batch accepted") }
+  }
+  mut too_many: [Context] = []
+  for i in 0..17 { too_many = too_many.append(Context(i,"")) }
+  match await crawl.batch(@extract, too_many, @discard, @finish, limits) {
+    Error(problem) => (), Ok(value) => { return Error("oversized batch accepted") }
+  }
+  peers <- await crawl.batch(@fail, [Context(0,""),Context(2,"")], @discard, @finish, limits)
+  if reports.handler(peers[0]) != reports.HandlerOutcome.Failed("page failed") ||
+      reports.handler(peers[1]) != reports.HandlerOutcome.Cancelled() ||
+      reports.delivery(peers[1]).accepted != 0 { return Error("failure did not stop peer") }
+  outputs <- await crawl.batch(@extract, [Context(1,""),Context(2,"")], @uncertain, @finish, limits)
+  mut unknown: Nat = 0
+  for result in outputs { unknown += reports.delivery(result).unknown }
+  if unknown != 1 { return Error("uncertain sink was replayed or overlapping") }
+  flushed <- await crawl.batch(@extract, [Context(1,""),Context(2,"")], @discard, @bad_finish, limits)
+  for result in flushed {
+    if reports.sink(result) != reports.SinkOutcome.FinalisationFailed("flush failed") ||
+      reports.delivery(result).acknowledged != 1 { return Error("finalisation lost delivery") }
+  }
+  expired <- await crawl.batch(@fail, [Context(1,""),Context(2,"")], @discard, @finish,
+    crawl.Limits(65536,65536,128,4096,1))
+  for result in expired { if reports.complete(result) { return Error("deadline ignored") } }
+  Ok(())
+}
+
+// Native embedding probe cancels while both requests are in flight.
+async cancel_probe(base: Str): Result[[reports.Report], Str] {
+  await crawl.batch(@extract, [Context(1,base+"/slow"),Context(2,base+"/slow")], @discard, @finish,
+    crawl.Limits(65536,65536,128,4096,3000))
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  if arguments.len() > 1 {
+    await routed.retry_transport_checks(arguments[1]) or problem {
+      await host.stderr(problem) or failure { await host.exit(2) }
+      await host.exit(1)
+      return ()
+    }
+  }
+  await checks(arguments[0]) or problem {
+    await host.stderr(problem) or failure { await host.exit(2) }
+    await host.exit(1)
+  }
+  await host.stdout("concurrent batch contracts passed") or problem { await host.exit(2) }
+  ()
+}
+
+record Rolling { issued: Nat, discovered: Bool, received: Nat, busy: Bool, finishes: Nat }
+async empty_next(): Result[Option[Context], Str] { Ok(None()) }
+async forever_next(): Result[Option[Context], Str] { Ok(Some(Context(1,""))) }
+async broken_next(): Result[Option[Context], Str] { Error("provider failed") }
+async slow_next(): Result[Option[Context], Str] {
+  await time.sleep(time.milliseconds(100)) or problem { return Error("timer") }
+  Ok(None())
+}
+
+async delayed_discovery(context: Context, output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  if context.number == 1 { await time.sleep(time.milliseconds(20)) or problem { return Error("timer") } }
+  await extract(context,output)
+}
+async rolling_checks(base: Str): Result[Unit, Str] {
+  limits = crawl.ScheduleLimits(crawl.Limits(65536,65536,128,4096,3000),2,3,5000)
+  for width in [2,3] {
+  empty_reads = await state.create[Nat](0)
+  shared = await state.create(Rolling(0,false,0,false,0))
+  next = async (): Result[Option[Context], Str] => {
+    current = await state.read(shared)
+    if current.busy { return Error("provider overlapped sink") }
+    if current.issued >= 3 { return Ok(None()) }
+    if current.issued == 2 && !current.discovered {
+      counted = await state.update(empty_reads,pure (n: Nat): Nat => n+1)
+      return Ok(None())
+    }
+    updated = await state.update(shared, pure (v: Rolling): Rolling => Rolling(v.issued+1,v.discovered,v.received,v.busy,v.finishes))
+    // Request zero waits for request two, which only the first sink discovers.
+    Ok(Some(Context(current.issued, if current.issued == 1 { "" } else { base+"/together" })))
+  }
+  sink = async (item: Nat): Result[Unit, Str] => {
+    current = await state.read(shared)
+    if current.busy { return Error("overlapping rolling sink") }
+    started = await state.update(shared, pure (v: Rolling): Rolling => Rolling(v.issued,v.discovered,v.received,true,v.finishes))
+    await time.sleep(time.milliseconds(2)) or problem { return Error("timer") }
+    updated = await state.update(shared, pure (v: Rolling): Rolling => Rolling(v.issued,v.discovered || item == 1,v.received+1,false,v.finishes))
+    Ok(())
+  }
+  finalise = async (): Result[Unit, Str] => {
+    current = await state.read(shared)
+    if current.busy || current.received != 3 { return Error("premature rolling finalisation") }
+    updated = await state.update(shared, pure (v: Rolling): Rolling => Rolling(v.issued,v.discovered,v.received,v.busy,v.finishes+1))
+    Ok(())
+  }
+  result <- await crawl.schedule(@delayed_discovery,next,sink,finalise,crawl.ScheduleLimits(limits.page,width,3,5000))
+  current = await state.read(shared)
+  if !reports.schedule_complete(result) || reports.pages(result).len() != 3 || reports.offered(result) != 3 || current.finishes != 1 {
+    return Error("rolling discovery or finalisation failed")
+  }
+  if width == 3 && await state.read(empty_reads) == 0 { return Error("transient empty frontier was not exercised") }
+  }
+  empty <- await crawl.schedule(@extract,@empty_next,@discard,@finish,limits)
+  if !reports.schedule_complete(empty) || reports.pages(empty).len() != 0 { return Error("empty schedule failed") }
+  empty_bad <- await crawl.schedule(@extract,@empty_next,@discard,@bad_finish,limits)
+  if reports.schedule_complete(empty_bad) || reports.schedule_sink(empty_bad) != reports.SinkOutcome.FinalisationFailed("flush failed") {
+    return Error("empty finalisation failure lost")
+  }
+  broken <- await crawl.schedule(@extract,@broken_next,@discard,@finish,limits)
+  if reports.problem(broken) != Some("provider failed") || reports.drained(broken) || reports.offered(broken) != 0 { return Error("provider error lost") }
+  for width in [1,16] {
+    bounded <- await crawl.schedule(@extract,@forever_next,@discard,@finish,
+      crawl.ScheduleLimits(limits.page,width,32,5000))
+    if reports.pages(bounded).len() != 32 || reports.offered(bounded) != 33 || reports.problem(bounded) != Some("crawl request limit reached") || reports.drained(bounded) {
+      return Error("rolling request bound failed")
+    }
+  }
+  timed <- await crawl.schedule(@extract,@slow_next,@discard,@finish,crawl.ScheduleLimits(limits.page,2,3,5))
+  if reports.schedule_complete(timed) || reports.problem(timed) == None() { return Error("provider timeout lost") }
+  sink_calls = await state.create[Nat](0)
+  uncertain_sink = async (item: Nat): Result[Unit,Str] => {
+    counted = await state.update(sink_calls,pure (n: Nat): Nat => n+1)
+    Error("uncertain")
+  }
+  uncertain_result <- await crawl.schedule(@extract,@forever_next,uncertain_sink,@finish,limits)
+  if reports.schedule_complete(uncertain_result) || reports.pages(uncertain_result).len() == 0 { return Error("rolling sink failure lost") }
+  mut unknown: Nat = 0
+  for page in reports.pages(uncertain_result) { unknown += reports.delivery(page).unknown }
+  if unknown != 1 || await state.read(sink_calls) != 1 { return Error("uncertain write replayed or miscounted") }
+  final_calls = await state.create[Nat](0)
+  issued = await state.create[Nat](0)
+  once = async (): Result[Option[Context],Str] => {
+    n = await state.update(issued,pure (n: Nat): Nat => n+1)
+    Ok(if n == 1 { Some(Context(1,"")) } else { None() })
+  }
+  slow_finish = async (): Result[Unit,Str] => {
+    n = await state.update(final_calls,pure (n: Nat): Nat => n+1)
+    await time.sleep(time.milliseconds(100)) or problem { return Error("timer") }
+    Ok(())
+  }
+  final_timeout <- await crawl.schedule(@extract,once,@discard,slow_finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,128,4096,50),1,1,3000))
+  if reports.pages(final_timeout).len() != 1 || reports.delivery(reports.pages(final_timeout)[0]).acknowledged != 1 ||
+    reports.schedule_sink(final_timeout) != reports.SinkOutcome.FinalisationFailed("sink finalisation deadline expired") ||
+    await state.read(final_calls) != 1 { return Error("finalisation timeout lost page or repeated callback") }
+  for width in [0,17] {
+    match await crawl.schedule(@extract,@empty_next,@discard,@finish,crawl.ScheduleLimits(limits.page,width,3,5000)) {
+      Ok(report) => { return Error("invalid rolling width accepted") }, Error(problem) => {}
+    }
+  }
+  Ok(())
+}
+
+async sometimes_emit(context: Context, output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  if context.number == 0 { await crawl.emit(output, 0) or return }
+  Ok(())
+}
+async rolling_fairness(): Result[Unit, Str] {
+  issued = await state.create[Nat](0)
+  observed = await state.create[Nat](0)
+  next = async (): Result[Option[Context],Str] => {
+    count = await state.read(issued)
+    if count == 20 { return Ok(None()) }
+    updated = await state.update(issued,pure (n: Nat): Nat => n+1)
+    Ok(Some(Context(count,"")))
+  }
+  sink = async (item: Nat): Result[Unit,Str] => {
+    count = await state.read(issued)
+    saved = await state.update(observed,pure (n: Nat): Nat => count)
+    Ok(())
+  }
+  limits = crawl.ScheduleLimits(crawl.Limits(65536,65536,128,4096,1000),2,20,3000)
+  result <- await crawl.schedule(@sometimes_emit,next,sink,@finish,limits)
+  count = await state.read(observed)
+  if !reports.schedule_complete(result) || count == 0 || count > 3 { return Error("provider starved pending output") }
+  // A failed later admission must retain the completed first page.
+  for oversize in [false,true] {
+    step = await state.create[Nat](0)
+    later = async (): Result[Option[Context],Str] => {
+      n = await state.update(step,pure (n: Nat): Nat => n+1)
+      if n == 1 { return Ok(Some(Context(1,""))) }
+      if !oversize { return Error("later provider failure") }
+      mut text = "x"
+      for i in 0..17 { text += text }
+      Ok(Some(Context(2,text)))
+    }
+    failed <- await crawl.schedule(@extract,later,@discard,@finish,
+      crawl.ScheduleLimits(limits.page,1,20,3000))
+    if reports.pages(failed).len() != 1 || !reports.complete(reports.pages(failed)[0]) || reports.problem(failed) == None() || reports.drained(failed) {
+      return Error("later admission lost completed work")
+    }
+    expected = if oversize { 2 } else { 1 }
+    if reports.offered(failed) != expected { return Error("offered accounting failed") }
+  }
+  Ok(())
+}
+
+async schedule_cancel_probe(base: Str): Result[[reports.Report],Str] {
+  issued = await state.create[Nat](0)
+  next = async (): Result[Option[Context],Str] => {
+    n = await state.update(issued,pure (n: Nat): Nat => n+1)
+    Ok(if n <= 2 { Some(Context(n,base+"/slow")) } else { None() })
+  }
+  result <- await crawl.schedule(@extract,next,@discard,@finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,128,4096,3000),2,2,5000))
+  if !reports.schedule_complete(result) { return Error("rolling probe incomplete") }
+  Ok(reports.pages(result))
+}
+
+async provider_cancel_probe(base: Str): Result[[reports.Report],Str] {
+  next = async (): Result[Option[Context],Str] => {
+    response <- await http.get_with_limits(base+"/slow",http.ClientLimits(2000,4096,4096)) or problem { return Error(problem.render()) }
+    Ok(None())
+  }
+  result <- await crawl.schedule(@extract,next,@discard,@finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,128,4096,3000),1,1,5000))
+  if !reports.schedule_complete(result) { return Error("provider probe incomplete") }
+  Ok(reports.pages(result))
+}
+async sink_cancel_probe(base: Str): Result[[reports.Report],Str] {
+  issued = await state.create[Nat](0)
+  next = async (): Result[Option[Context],Str] => {
+    n = await state.update(issued,pure (n: Nat): Nat => n+1)
+    Ok(if n == 1 { Some(Context(n,"")) } else { None() })
+  }
+  sink = async (item: Nat): Result[Unit,Str] => {
+    response <- await http.get_with_limits(base+"/slow",http.ClientLimits(2000,4096,4096)) or problem { return Error(problem.render()) }
+    Ok(())
+  }
+  result <- await crawl.schedule(@extract,next,sink,@finish,
+    crawl.ScheduleLimits(crawl.Limits(65536,65536,128,4096,3000),1,1,5000))
+  if !reports.schedule_complete(result) { return Error("sink probe incomplete") }
+  Ok(reports.pages(result))
+}
+
+async routes_cancel_probe(base: Str): Result[[reports.Report],Str] { await routed.cancel_probe(base,false) }
+async routes_sink_cancel_probe(base: Str): Result[[reports.Report],Str] { await routed.cancel_probe(base,true) }
+
+// Closed type witnesses for native forged-phantom ownership checks.
+async registry_nat_shape(): Result[crawl.Registry[Nat],Str] { Error("type witness") }
+async registry_str_shape(): Result[crawl.Registry[Str],Str] { Error("type witness") }
+async registry_status_shape(): Result[crawl.RegistryStatus,Str] { Error("type witness") }
+pure registry_limits(): crawl.RegistryLimits { crawl.RegistryLimits(1,1,8192,1024,128,4096) }
+
+pure capture_snapshot_handler(value: Str): AsyncFn[Unit, WorkerEndpoint[Nat], Result[Unit, Str]] { captured.snapshot_handler(value) }
+async capture_route_shape(): Result[native.Route[Unit, Nat], Str] { await captured.route_shape() }
+async capture_admission_shape(): Result[native.Admission, Str] { await captured.admission_shape() }

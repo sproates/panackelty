@@ -1,0 +1,75 @@
+import stdlib/json as json
+import stdlib/encoding/utf8 as utf8
+
+pub record GreetingRequest { name: Str }
+pub record GreetingResponse { message: Str }
+pub record ContractProblem { category: Str, detail: Str }
+
+impl ContractProblem {
+  pub pure render(): Str { "${self.category}: ${self.detail}" }
+}
+
+pure object(value: json.Value): Result[[json.Member], ContractProblem] {
+  json.Value.Object(members) <- value { return Ok(members) }
+  or { return Error(ContractProblem("contract", "Expected an object.")) }
+}
+
+// A deliberately small versioned contract. Unknown fields are errors, not hints.
+pure decode(data: Bytes, field: Str, limit: Nat): Result[Str, ContractProblem] {
+  source <- utf8.decode(data) or problem { return Error({ category: "serialization", detail: problem.render() }) }
+  value <- json.parse(source, json.Options(4096, 4, 8, 1024, 8, 8)) or problem {
+    return Error({ category: "serialization", detail: problem.render() })
+  }
+  members <- object(value)
+  mut version = false
+  mut content: Option[Str] = None()
+  for member in members {
+    if member.name == "version" {
+      if member.value != json.Value.Number(1 / 1) {
+        return Error({ category: "contract", detail: "Expected version 1." })
+      }
+      version = true
+    } else if member.name == field {
+      json.Value.String(text) <- member.value { content = Some(text) }
+      or { return Error({ category: "contract", detail: "Expected a string for ${field}." }) }
+    } else { return Error({ category: "contract", detail: "Unknown field: ${member.name}." }) }
+  }
+  if !version { return Error({ category: "contract", detail: "Missing version." }) }
+  text <- match content {
+    Some(text) => Ok(text),
+    None() => Error(ContractProblem("contract", "Missing ${field}."))
+  }
+  if text.encode_utf8().len() == 0 || text.encode_utf8().len() > limit {
+    return Error({ category: "contract", detail: "${field} must contain 1 to ${limit} UTF-8 bytes." })
+  }
+  Ok(text)
+}
+
+pure encode(field: Str, text: Str, limit: Nat): Result[Bytes, ContractProblem] {
+  if text.encode_utf8().len() == 0 || text.encode_utf8().len() > limit {
+    return Error({ category: "contract", detail: "${field} must contain 1 to ${limit} UTF-8 bytes." })
+  }
+  wire <- json.encode(json.Value.Object([
+    json.Member("version", json.Value.Number(1 / 1)),
+    json.Member(field, json.Value.String(text))
+  ])) or problem { return Error({ category: "serialization", detail: problem.render() }) }
+  Ok(wire.encode_utf8())
+}
+
+pub pure decode_request(data: Bytes): Result[GreetingRequest, ContractProblem] {
+  name <- decode(data, "name", 80)
+  Ok({ name })
+}
+pub pure decode_response(data: Bytes): Result[GreetingResponse, ContractProblem] {
+  message <- decode(data, "message", 128)
+  Ok({ message })
+}
+pub pure encode_request(request: GreetingRequest): Result[Bytes, ContractProblem] {
+  encode("name", request.name, 80)
+}
+pub pure encode_response(response: GreetingResponse): Result[Bytes, ContractProblem] {
+  encode("message", response.message, 128)
+}
+pub pure greet(request: GreetingRequest): GreetingResponse {
+  { message: "Hello, ${request.name}!" }
+}

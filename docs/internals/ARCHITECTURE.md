@@ -1,5 +1,148 @@
 # Panackelty architecture
 
+[Application runtime acquisition](RUNTIME_ACQUISITION_DISCOVERY.md) inspects the
+manifest requirement before acquisition, then restores and compiles with that
+exact retained runtime. Protected invocation prevents retirement while the
+installer prepares a missing runtime outside the mutation lock. Reacquisition
+rechecks the registry and currently selected runtime's reserved commands before
+publication. It does not change the user's default selection.
+
+`src/packages/toolchain_versions.panack` owns bounded official-release JSON validation,
+channel discovery and exact stable/alpha ordering for
+updates. The adapter rechecks ordering under the mutation lock and uses the
+current application registry for rollback. [Protected entry](PROTECTED_ENTRY_COORDINATOR.md)
+pins generations before runtime access, with stable supervision, journalled
+migration and reference-aware retirement. Native OS admission locking and atomic
+lock publication support interrupted recovery; the compiler and VM are unchanged.
+
+[Exact-version management](EXACT_TOOLCHAIN_COMMANDS.md) reuses the installed
+installer for official acquisition without selection. The toolchain adapter
+validates Panack tree-digest receipts and capability metadata, records retention
+intent and publishes selection through the shared generation. No compiler or VM
+policy is added to the shell adapters.
+
+[Application lifecycle management](APPLICATION_LIFECYCLE.md) adds atomic updates,
+leased invocation through a native process adapter and explicit resumable cleanup.
+Panack's tree scanner supplies retirement entry identities; cleanup preserves
+active and previous revisions and refuses active or uncertain use.
+
+The [installer foundation](INSTALLER_FOUNDATION.md) keeps system package activation
+separate from per-user runtime preparation. The macOS package installs an owned
+bootstrap and immutable archive; first invocation verifies a private runtime copy
+through the same installer used by the terminal route. Warm invocation executes
+the user's pinned runtime. The [application installation layer](APPLICATION_INSTALLATION.md)
+adds a separate per-user command registry with retained VM/bytecode revisions.
+Panack owns manifests, acquisition and graph policy; a shell adapter publishes
+the registry and executes named commands. The
+[shared manager](SHARED_MANAGER_FOUNDATION.md) publishes runtime and registry
+selection in one generation. A stable bootstrap reader loads versioned manager
+logic; supervised leases cover core commands and application invocations.
+The [invocation recovery extension](INVOCATION_RECOVERY.md) tracks inherited OS
+lifetime locks and archives verified abandoned records under admission exclusion.
+Runtime capability checks enforce descriptor preservation; unknown older records
+and interrupted mutation locks remain protected.
+The [application recovery layer](APPLICATION_RECOVERY.md) retains independent
+verified revision copies for exact offline repair and immutable rollback history.
+Cleanup preserves active/previous copies and quarantined originals, with separate
+retirement inventories for interruption-safe removal of obsolete recovery copies.
+
+`crawl.batch` reuses one single-page owner per context and coordinates up to sixteen owners through the shared native bridge. Owners progress cooperatively, share one serial sink and finalise once. Context admission is atomic before execution; failure stops unfinished peers. See the [concurrent group contract](../roadmap/records/crawl-concurrent-groups.md).
+
+`http/url` provides pure HTTP reference resolution. The local `crawl/frontier` package owns immutable same-origin admission and fetch-key retention; `examples/html/crawl_site` composes that frontier with one existing owned `crawl/run` invocation per page. Parsing, admission and execution remain separate. See the [delivery record](../roadmap/records/crawl-frontier-links.md).
+
+The internal HTML tree retains processing instructions as a distinct node kind,
+with target and literal data in the existing name/text fields. Tokenisation owns
+validation, comment fallback and EOF recovery; insertion uses the supported
+document/table placement rules. Extraction ignores instruction data. The nodes
+are inert and have no handler or pseudo-attribute execution layer. See the
+[delivery record](../roadmap/records/html-processing-instructions.md).
+
+The internal owned-worker foundation is described in the
+[implementation record](../roadmap/records/owned-worker-implementation.md).
+`worker_group` wraps independent native task roots without changing ordinary
+parent/child failure propagation. `worker_queue` transports bounded copied byte
+messages with explicit commitment, receipt and release. `worker_wait` binds those
+transfers to experimental Void and `Result[Bytes,Str]` host waits, retaining prepared
+results under VM event-ring pressure and reporting leases after an operation ends.
+`worker_service` owns the queues and bridges and reconciles all groups before
+queue mutation. It supports separately supervised producers and sinks. The
+[typed byte service record](../roadmap/records/typed-worker-service-implementation.md)
+distinguishes this native byte transport from application-record dispatch,
+source invocation authority and sink acknowledgement. Native service
+[invocation guards](../roadmap/records/worker-invocation-authority.md) bind tokens to
+one worker and a monotonic service generation, with per-queue permissions and
+pre-commit revocation. [Context-bound worker admission](../roadmap/records/contextual-worker-dispatch.md)
+uses the existing captured async frame path to retain compiler-produced handlers
+and their contexts as worker roots. The [source endpoint adapter](../roadmap/records/source-worker-endpoints.md)
+adds native-minted opaque endpoint arguments, separate typed send/receive waits
+and preallocated rejection completions. Per-group cursors rotate delivery across transfers and rejections;
+destruction checks task-level pending requests, including those not yet polled.
+Its owner must poll and drain outcomes
+independently of worker completion. The
+[typed execution checkpoint](../roadmap/records/typed-artifact-execution-contract.md#current-development-execution-checkpoint)
+extends this original byte-transport foundation with composite queue payloads.
+The [application completion fixture](../roadmap/records/worker-application-completion-acceptance.md)
+checks sink acknowledgement separately from handler completion, including a selected
+synchronous file backend. No component exposes a
+source task API or a completed crawler. The [single-page invocation owner](../roadmap/records/crawl-terminal-observations.md)
+retains initial stop observations and bounded sink diagnostics for the source
+report contract. The [async source bridge](../roadmap/records/crawl-source-run.md)
+connects the local crawl package to this owner, with sequential async sink callbacks,
+explicit finalisation and cancellation that quiesces a sink before releasing its item.
+
+The development launcher and direct compiler emit only v10 for standalone
+sources and resolved applications. The launcher rejects a request for v9
+output before touching the destination. The VM accepts only v10 for checking,
+execution and disassembly, including nested programs. Recompile saved v9
+programs from source before using this toolchain.
+The launcher sets `PANACKELTY_VM_PATH` to the absolute VM path. Direct compiler
+calls need that setting to check or disassemble saved programs.
+Instruction coverage matches the v10 executable to its exact inventory and
+uses the verified listing to identify transfers between instruction positions.
+Library-only checks keep their existing semantic checks.
+
+Whole-artifact lookup checks the v10 header and digest. The typed writer uses its
+own module snapshot. It never reads v9 body, code or source-summary entries.
+Mapped builds regenerate source origins. Locate requires the same writer
+as the original build and checks exact artifact, source and map bytes.
+Typed inspection uses bounded native disassembly over standard input without
+executing the inspected program.
+
+Task owners maintain an exact count of READY roots, published only after successful
+admission and adjusted by the common status-transition helper. Descendants do not
+contribute. A worker group owns a private task session containing its registered
+roots, so this count replaces only its preliminary runnable scan. The round-robin
+cursor scan, completion/deadline/network preparation and instruction-level
+failure/stop checks remain unchanged.
+
+The internal poll_network dispatcher also handles State reservation waits.
+Polling a live wait can make a task READY even while its operation remains
+unfinished; the next dispatch may return it to WAITING. Same-time zero-budget
+polls therefore maintain readiness without promising completion. Task-owner
+sessions expose an explicit per-task native TCP/HTTP grant before their first
+pump; worker groups allow it only before start. Grants are not inherited by
+children and do not enable listeners or unrelated host services. The
+[HTTP-worker gate](../roadmap/records/crawl-http-worker-gate.md) exercises real
+requests and cancellation. The State-poll regression still exercises readiness
+without enabling task networking.
+
+Task owners count settled terminal tasks. Slots are append-only and terminal
+states are permanent, so this count cannot exceed the admitted capacity. Worker
+groups remember the count from their last complete outcome scan and skip that
+scan when it is unchanged. A changed count still triggers the full scan, including
+both collections around group stop. This adds one machine word to each private
+owner/group structure without changing Value layouts, dispatch order, deadline
+polling or the instruction-level sibling-failure boundary.
+
+Task settlement also records whether a task body has finished since its last
+complete reverse traversal. Only that transition can enable a join or introduce
+a failure to propagate. A clean settlement pass therefore returns immediately;
+a dirty pass retains the full traversal and clears the flag afterwards. Parents
+precede children, so the reverse traversal resolves eligible joins and failure
+propagation before clearing the flag, including cancellation of already-visited
+siblings. Completion delivery, deadlines and network readiness still run on every
+pump, including zero-budget pumps at an unchanged clock value.
+
 The [website repository](https://github.com/sproates/panackelty-website) owns website source, previews, release promotion
 and publication independently of native validation.
 
@@ -111,6 +254,114 @@ the restored typed bodies. No VM capability or bytecode-format change is involve
 
 ## Repository layout
 
+`src/stdlib/json.panack` is a standalone pure JSON parser. It returns ordered
+tagged values with exact rational numbers and structured errors, with explicit
+input, nesting, value, string and numeric bounds. It imports no project-model or
+HTML code. The compiler's existing manifest parser remains a frozen bootstrap
+dependency pending a separate migration. HTML build/test data generators consume
+the public JSON module, filesystem and SHA-256 APIs; the runtime HTML parser
+does not depend on those generator helpers.
+
+`packages/html/src/document.panack` adds a bounded development document subset with an
+indexed parent-linked tree and pure title/link extraction. A repository-only
+saved-page example exercises file decoding through extraction. Document insertion
+phases supply omitted wrappers and simple paragraph/list-item endings. A generated,
+pinned WHATWG entity table feeds a bounded reference decoder; comments and
+references share diagnostic types. Document mode and implied nodes are explicit.
+Body/title text runs decode references through bounded binary-carry assembly
+before node insertion. Other insertion phases retain token boundaries where tree
+decisions or diagnostic ordering depend on them.
+An active-formatting list retains current and original node identities for the
+fourteen admitted formatting names. Token-specific reconstruction clones pending
+entries and their attributes with new implied-node provenance. Formatting ends
+handle absent, no-longer-open and no-furthest-block cases, then activate ordered
+topology when adoption needs subtree moves. Stable IDs survive stack/list changes
+and pending text edits; final output remaps parents and depths in canonical
+preorder. Stored depth is only a positive stack-position hint: form removal can
+shift open descendants even without topology activation. A miss uses a charged
+stack search.
+Nested anchors and nobr use their distinct start rules. Applet/marquee/object
+push formatting markers and bound scope; matching ends clear the current marker
+suffix. Buttons recover through scope and reconstruction without creating markers.
+Strict parsing diagnoses a misnested marker close before copying its retained
+formatting prefix. Cells and captions also create markers. A counted open-table
+fast path routes table tokens using the nearest table/section/row/cell/caption
+context, with separate table-scope searches and reprocessing for omitted wrappers
+and endings. General scope blocks adoption across tables. Table whitespace and
+head-like script/style insertion bypass body formatting reconstruction. Foster
+insertion activates ordered topology and selects the live parent/reference
+sibling; text coalesces with the preceding text at that location. Reconstruction
+and adoption share that insertion rule. Buffered table characters retain lexical
+diagnostic order and emitted-token boundaries. Templates have separate content fragments;
+see the [foster-recovery record](../roadmap/records/html-foster-recovery.md).
+Form pointers track stable arena identities independently of stack membership.
+An in-body form end clears the pointer and removes only that in-scope form;
+remaining descendants retain their parents. Table forms insert without staying
+open. Hidden inputs bypass reconstruction and foster insertion, while other
+inputs take the body fallback. Strict misnested endings diagnose before copying
+the retained stack. See the [form/input record](../roadmap/records/html-form-input-recovery.md).
+Selects use the current body rules, not a historical select insertion mode.
+Select is a scope boundary without a formatting marker; option/optgroup are
+ordinary implied-end elements. Shared closure paths consume those endings, while
+option/group/hr starts use select-scope preparation. Nested selects and in-body
+inputs pop an in-scope select. Strict separator errors stop before further scope
+work; permissive mode can retain two errors at one separator. See the
+[select/option record](../roadmap/records/html-select-option-recovery.md).
+HTML body recovery shares implied-end handling with ruby annotations and admits
+media/fallback containers, menu/dir and supported body content inside lists and
+headings. Annotation starts have their own scope preparation and do not trigger
+formatting reconstruction; ordinary media/ruby starts do. This adds no network
+or rendering dependency. See the [body-element record](../roadmap/records/html-body-element-recovery.md).
+Unknown HTML names use ordinary insertion/end rules, with explicit exclusions for
+recognised specialised families. Dialog remains non-special for stack searches,
+but its block-start rule prevents premature formatting reconstruction.
+Title/textarea use RCDATA, while style/xmp/iframe/noembed/noframes use RAWTEXT. These modes share matching
+end-tag handling, bounded assembly and original-byte diagnostics. Text-element
+EOF recovery restores the enclosing insertion phase; textarea's initial-LF rule
+is applied before text-node allocation. Scripts have a separate bounded boundary
+scanner for data, escaped and double-escaped states, sharing text assembly and
+diagnostics. Scripts stay inert; parsing neither executes code nor fetches URLs.
+Plaintext has a persistent tokenizer flag independent of the current node, while
+body/table processing and formatting reconstruction remain active. Its EOF follows
+ordinary body rules. Late title/noframes restore the retained head. See the
+[generic-element record](../roadmap/records/html-generic-elements-text-modes.md).
+Early end-tag recovery preserves the insertion phase except for the specified
+wrapper-closing names. Late void metadata uses the retained head pointer without
+pushing head or reconstructing formatting. Image/br aliases share ordinary
+void insertion after their diagnostics; stray template ends preserve table
+context. Misplaced canonical doctypes leave document mode unchanged. See the
+[head/document record](../roadmap/records/html-head-special-tag-recovery.md).
+Repeated html/body starts merge missing attributes into stable wrapper identities.
+The merge changes arena payload only; ordered topology and pending text remain
+valid. Direct name comparisons and array copies consume work, while only retained
+additions consume document attributes/output. A pending self-closing flag is
+reported after tree processing and before reading the next token, unless void
+insertion acknowledges it. Ignored tokens do not acknowledge flags. See the
+[wrapper recovery record](../roadmap/records/html-wrapper-attribute-recovery.md).
+Data-mode tag-opening recovery preserves literal text or creates bounded comment
+nodes for malformed declarations/end openings. Ignored empty end tags do not
+change insertion state. Processing-instruction states retain distinct inert nodes and malformed-comment recovery; their general input-character boundaries remain explicit.
+Unsupported tree
+construction fails explicitly; this is not the installed HTML API.
+
+`packages/html/src/topology_slots.panack` stores ordered tree repair state. It retains
+stable logical IDs in persistent 32-entry pages and branches, charging path reads
+and copies before they occur. The parser activates it for adoption moves or
+foster insertion. `packages/html/src/topology.panack` supplies ordered
+attachment, subtree moves, detachment and moving all children, preserving stable
+IDs and immutable failure semantics. It activates creation-order parent links,
+checks all forest components and produces canonical preorder IDs with remapped
+parents and recomputed depths. The parser projects payloads after applying
+pending text edits. Arbitrary
+link values in the storage layer are not validated as a tree. See the
+[backend measurements](../roadmap/records/html-topology-backend.md).
+
+`packages/html/src/` contains internal pure HTML tokenizer work, starting with the bounded
+comment-state scanner. It uses ordinary Panackelty values and existing VM
+operations; it adds no native dispatch path or exported package. See its
+[component contract](../../packages/html/src/README.md) and
+[implementation record](../roadmap/records/html-tokenizer-foundation.md).
+
 ```text
 panackelty/
 ├── CONTRIBUTING.md          contributor conventions and validation
@@ -131,6 +382,7 @@ panackelty/
 │   ├── unit/
 │   │   ├── harness/        shell development contracts
 │   │   └── vm/             native C module and fault tests
+│   ├── fuzz/               opt-in bounded decoder/verifier sanitizer campaigns
 │   ├── runner/             Panackelty component and functional probes
 │   └── functional/         complete Panackelty program and CLI tests
 ├── .github/workflows/       continuous validation and releases
@@ -162,6 +414,11 @@ the compiler descriptor nor the bootstrap inputs.
 
 Project package resolution now has a separate Panackelty package tool under
 `src/packages/`, built as `build/tools/panack-packages.bc` from the saved seed.
+Dependency addition and automatic run preparation reuse that graph through
+candidate root metadata. Panackelty modules own pin preservation and a recoverable
+manifest/lock/cache-state transaction; the native process adapter supplies only
+exclusive OS locking during mutation. Check and compile remain verify-only.
+See [project preparation](PROJECT_PREPARATION.md) for publication and recovery.
 The tool and compiler share records, generic JSON/path validation and the strict
 resolved-project descriptor under `src/project_model/`. For a project command,
 `bin/panack` asks the package tool to prepare a temporary descriptor, then gives
@@ -257,11 +514,132 @@ typed IR and writes canonical version-9 artifacts using only portable byte
 buffer operations. Complete artifacts are compared byte-for-byte with the
 bootstrap serializer.
 
-The matching loader in `src/bytecode/decoder.panack` bounds every read before
-access, validates UTF-8 and canonical numeric forms without relying on host
-exceptions, rejects trailing data, then verifies entry points, signatures,
-control-flow targets, calls, arities, and purity edges. It also provides
-disassembly and byte-identical load/reserialize operations.
+Opaque records keep their field layout in checked compiler and VM schemas while
+restricting source construction and representation access to the defining module.
+Canonical module identity survives aliases, re-exports and versioned caches. The
+v10 `OPQ1` extension marks opaque declarations; rendering uses that metadata to
+redact fields, including retained snapshots. Snapshot eligibility still examines
+the hidden layout. See the [implementation record](../roadmap/records/opaque-record-implementation.md).
+
+The development-only `src/bytecode/typed_codec.panack` writer emits an opt-in v10
+record profile. Its native decoder owns schema metadata independently of Program
+lifetime, and typed records retain closed schema handles. The native VM also
+supports generic record construction and direct calls with hidden type arguments:
+opcode operands refer to caller-scoped schema expressions, which resolve into a
+separate callee environment rather than ordinary source values. Actual arguments,
+constructed fields and returned values are checked against those instantiated
+contracts. Schema owners weakly share closed compound expression roots while
+external references keep them alive. Generic-dependent expressions remain
+environment-specific; no graph-child cache or strongly retained member cycle is
+introduced. Weak slots and closure bits are charged to the owner, and final
+handle release clears a matching slot before iterative destruction. The writer
+delegates to `typed_body_codec.panack`, which consumes checked
+module signatures and bodies rather than the ordinary emitter's erased calls.
+After reachability and binder checks the writer pairs each function
+with its emitted name and [stably sorts those pairs](../roadmap/records/typed-function-ordering.md).
+The resulting order determines function indices for both mapped and
+unmapped output.
+
+During one advance of verified typed execution, the budget controller
+can retain up to 16 returned nongeneric call environments. Its active
+owner and slots add 17 pointers outside the 64 KiB workspace. The calls
+and their types remain charged. A matching weak lookup transfers the
+idle reference. Collisions release the previous occupant. Budget
+pressure, closure of the budget and every exit from the advance drain
+idle calls. See the [ownership and limits](../roadmap/records/scoped-call-reuse.md#ownership-and-limits).
+
+Binder-scoped type expressions preserve inferred and explicit generic arguments;
+structural local identities determine emitted names. `typed_constants.panack`
+checks literal encoding bounds. Generic and non-generic source share the same
+restricted lowering path.
+Typed conversion sites carry source and target expressions resolved in that same
+frame environment. The verifier rejects statically incompatible relations; runtime
+checks actual identity and remaining parameter-dependent compatibility. Same-record
+immutable widening materialises target records and nested member views, retains
+unchanged scalars and leaves source aliases intact. Depth, work and schema quotas
+bound the operation, with partial-value rollback. Array/Map/Set contracts validate
+logical contents, including checked nominal children, under the same work allowance.
+Same-kind collection widening copies the logical sequence and converts each child;
+source storage, key equality and numeric representation remain intact. Collection
+payload storage is ordinary value memory, separate from retained schema quotas and
+snapshot accounting when admitted. Array literals and indexing use the existing instructions
+and preserve child handles. A fixed allowlist admits 40 callback-free native
+operations for collections, text, bytes, numbers and time values through ordinary
+CALL, with normal arity/effect checks. They cannot construct nominal identity or
+invoke callbacks. Source methods resolve through the canonical owned registry;
+substituted receiver parameters (or the concatenation join) and signature slots
+drive operand conversion.
+Six scalar native helpers additionally use retained accepted call-argument
+contracts: byte slicing, Duration construction and Path inspection. The compiler and native
+allowlists are pinned against the owned and native contract registries in tests.
+General native calls remain excluded. The internal `typed_native.c` adapter adds
+six explicitly selected native Result/Option operations. Verification requires
+full canonical enum declarations and concrete applications, caches each helper's
+result expression in CALL's nonserialized target field, and recomputes it on
+verification. Execution constructs checked variants only from that helper's fresh
+result, retaining scalar payloads and releasing raw wrappers. Source values cannot
+request adoption. Allocation/closed-budget failures use ordinary schema rollback;
+V9 native results are unchanged.
+Declared enums now use checked variant construction and exact-identity matching.
+For a typed match, the subject keeps its type handle alive for that
+instruction. When the call owner's canonical handle for a non-generic
+declaration is identical to the subject's handle and can be retained,
+the VM can borrow it after checking the expression and open budget.
+Other cases use ordinary call resolution. The matcher checks the enum,
+arm index and value kind. Distinct handles require a bounded type
+comparison before the local variant indices can be compared. Each arm
+is independent. Checked construction, conversion and snapshot copying
+store the enum-local index in the slot that closures use for their call
+environment. The name remains available for display and snapshot checks.
+Ordinary v9 matching still compares names.
+
+Variant values retain the same schema ownership as records; widening recursively
+converts the selected payloads without changing source aliases or numeric kinds.
+Source match lowering carries absolute instruction positions through nested bodies
+and preserves extracted payload identities. Returning arms check the enclosing
+function result and exit directly; mixed and all-returning matches retain correct
+branch destinations. Conditional lowering uses existing conditional jumps,
+converts value branches and discards statement results. Terminal children stop
+operand lowering, leaving earlier stack values to frame cleanup. Empty statement
+blocks emit no code. Operators reuse native arithmetic, equality and range
+instructions; Boolean operators use short-circuit branches. The writer retains
+assignment evidence and converts local rebindings to their declared contracts.
+Ordinary loops reuse native iteration and jumps. Lowering carries the nearest
+loop target, operand stack baseline and pending break offsets; nested loops resolve
+their own breaks and preserve enclosing expression operands. Iterator locals
+retain their sources under normal frame ownership. Pattern-binding loops reuse
+checked matches: only the successful arm owns the loop scope, while the subject
+and mismatch handlers retain the enclosing scope. Break skips the handler; normal
+body completion repeats the subject. Statement-only matches discard arm values.
+Typed interpolation uses the existing scalar renderer and preserves parser-expanded
+expression order and exit cleanup. Text/count budgets apply before encoding; typed
+literal part tables reject NUL because their native representation is C strings.
+Length-bearing string values retain embedded NUL bytes.
+Canonical Option/Result use minimal declarations pinned to
+the core library and encoded under its toolchain identity, with the same per-artifact
+ownership and limits. Their unqualified constructors and supported propagation
+lowerings use typed variant instructions. The explicit-core writer entry accepts
+core source as a separate pure input, checks all its bodies and retains functions
+reached through checked direct calls. All project functions remain roots; recursive
+core calls are visited once. Executable core names use a separate prefix while
+nominal identities remain unchanged. This enables supported source core methods
+without admitting unused callback algorithms. The module-input writer accepts the
+existing loader's graph and complete source modules, checks every module, and
+retains entry roots plus reachable direct dependencies. Imported executable names
+use module-index prefixes; nominal metadata retains original package/version,
+module and declaration identity. The pure writer performs no filesystem loading.
+Unit, empty Bytes and lexical Path constructors are admitted. Path text/native
+results use canonical checked Result and PathError construction with only their
+documented errors. Unapproved native helpers, broader guarded forms and mutable
+payload conversions remain outside this profile. Supported callable and State
+paths are described below. The original enum-only entry retains its standalone behaviour.
+See the [development wire contract](../../src/bytecode/FORMAT.md#version-10-opt-in-checked-record-profile).
+
+The compiler uses `src/bytecode/decoder.panack` to invoke the native reader with
+bounded time and output. Incremental compilation checks rebuilt programs with
+reused functions using `check -`. Only listings and source maps need disassembly.
+The historical v9 loader lives in `tests/runner/legacy_bytecode_decoder.panack`
+for independent validation and byte-identical round trips.
 
 `src/compiler/loader.panack` forms the effectful project boundary: it resolves
 file-relative and logical imports, canonicalizes source paths, detects cycles
@@ -305,6 +683,13 @@ binder rather than source spelling. The loader first collects contracts across t
 function bodies, so recursion and declaration/import order cannot hide a callee.
 All project programs traverse these passes. Nominal declaration lookup and export reachability still
 scan the small loaded graph; this is not a scaling or indexing claim.
+
+`body_model.panack` owns the checked-body data shared by consumers and the
+intrinsic checker. `intrinsic_contracts.panack` owns common intrinsic call
+evidence and State call contracts; value compatibility is supplied as a pure
+callable. This keeps dependencies one-way from `module_bodies` through intrinsic
+contracts to the model, with no reverse import. Existing body-type exports remain
+available through `module_bodies.panack`.
 
 `module_bodies.panack` retains a structural body tree with original declaration
 call targets, tagged core operations, function-scoped lexical binder paths,
@@ -416,12 +801,430 @@ compilers and require byte-identical artifacts.
 
 ## VM model
 
+The internal `snapshot.c` boundary takes borrowed data and a closed schema, then
+plans and copies the logical graph synchronously. Its bounded iterative traversal
+rejects cycles and unsupported kinds, preserves shared nodes and computes exact
+requested allocation sizes. Root, member and copy checks share the schema work
+limit; copying lookup work is included in the physical traversal limit. Each copied
+Value retains a reservation independent of queue/service lifetime. Iterative value
+destruction releases that charge only after the last copied node dies. Snapshot
+containers never gain lookup caches; application-created containers retain normal
+behaviour. Source array backing stores and hidden suffixes are omitted.
+
+Nominal snapshot eligibility follows parameters that reach stored fields or any
+variant payload. A bounded least fixed point over the finite declaration graph
+handles regular and expanding recursion without expanding type handles. Phantom
+arguments retain their nominal identity but do not introduce stored resources.
+The analysis reuses the existing 64 KiB schema workspace, allocates nothing and
+rejects on work-limit exhaustion; stored resources remain ineligible.
+
+Configured workspace is separate from payload quota: at most 4096 nodes and
+1048576 traversal steps, plus the existing 65536 schema-work bound. The accounting
+owner retains its fixed workspace until all snapshots are gone. It exposes usage
+and workspace sizes separately; closing prevents new snapshots. This is a native
+primitive; queue admission is owned by `worker_queue.c`.
+
+The opt-in v10 writer now compiles both the existing byte worker adapter and the
+experimental `internal/worker/typed` adapter. `WorkerEndpoint[T]` carries the
+queue's exact payload type through generic `send` and `receive` wrappers. The
+native owner still creates the queue and its endpoints; there is no source
+constructor. Nullary `WorkerEndpoint` retains its legacy Bytes meaning and v9
+behaviour. Generic and non-generic async functions
+and direct awaited calls retain checked parameter and result contracts. A caller may handle
+an adapter Result and return another type. Direct native worker awaits now carry
+their own checked Result schema in opcode 30, independently of the enclosing
+function's return type. That schema resolves in the current generic environment
+and remains retained across suspension. Typed named function references now also
+support checked indirect calls and awaits. Captured anonymous functions retain
+their values and checked generic environments through the same call boundary.
+Generic named function references still require a non-generic source wrapper.
+Routed HTTP callback support is described below. The composite native
+operations and new typed opcodes reject in v9 bytecode.
+
+Saved-artifact tests compile the real internal worker adapter, remove the source,
+and exercise success, closed queues and denied send permission with a one-event
+completion ring. Local records, variants and collections preserve exact endpoint
+identity, including when unrelated generic fields widen. Endpoint payload types
+remain invariant; raw and foreign endpoints reject, and endpoint-bearing snapshots
+remain forbidden. Generic awaits carry bounded type arguments through nested calls
+and real worker suspension; cancellation releases their hidden environments before
+and after wake publication. Independent wire tests reject invalid type arity,
+binder scope and async effects, including unreachable calls. Allocation sweeps and
+destruction at every instruction yield cover generic async entry. Malformed endpoint
+descriptors still reject. Composite source fixtures carry records containing arrays
+and Option values through generic wrappers. Source checks reject endpoint widening,
+including nested record widening, mismatched sends, independently chosen receive
+types, incorrect endpoint arity and calls outside the designated native owner.
+Isolated owner-adapter fixtures handle all four native operations inside Bool-returning
+functions, including generic receives. Native tests cover invalid completions,
+registration failure, cancellation, callback reentry and retained-schema cleanup.
+
+Typed direct-call dispatch reuses a verifier-derived function index in the
+existing instruction target field. This field is not serialized for user-call
+opcodes. It remains a result-schema cache for the relevant builtin calls.
+Verification publishes the cache only after successful completion; dispatch
+checks bounds and exact pointer identity before reading the callee's signature
+or effects. Indexed frame admission retains owner, generic, argument and result
+checks. External entry keeps its membership scan, and unresolved calls keep
+their existing path. This changes neither instruction size nor bytecode version.
+
+Typed TCP awaits now carry explicit argument and result schemas for exchange,
+bounded servers, streaming workers, continuous services and worker chunk reads.
+Admission checks exact callback effects and payloads, invariant worker/context
+agreement, and canonical limits, readiness and summary records. Pending operations
+retain their resolved contracts; native completion stamps only the known freshly
+constructed wrappers. Public Duration/TcpError adapters use the same path.
+
+Routed HTTP state, connection and writer operations now use invariant retained
+host contracts and checked native signatures. Registration and listening preserve
+handler/context relationships; request handles retain execution ownership and
+expire with the request. Native completions preserve canonical result identity,
+and route handlers return through checked frames. Public package fixtures use
+the resolved-project/package loader and saved execution after source removal. Effect
+checking spans imported wrappers as in the ordinary loader.
+
+Outbound HTTP exchange and stream operations also carry explicit argument and
+result contracts. Legacy numeric stream handles preserve their existing API;
+public HttpStream values retain a nullary host contract alongside invocation
+ownership. Ordinary and async operations keep their existing effects and timeout
+types. Fresh native Result wrappers preserve the canonical identity and Str error
+payload; public adapters retain their existing domain errors. Pending exchange
+and read operations retain their result contracts through completion and
+cancellation. Stream-open failures release any newly registered resource before
+returning. Public client and stream fixtures use local peers and saved execution
+after source removal. Decimal guards now retain exact addition, subtraction,
+multiplication, negation and comparisons with lazy Boolean evaluation.
+
+Typed filesystem calls now carry explicit argument and result contracts for the
+15 stateless ordinary/async operation pairs. Canonical HostError, FileMetadata,
+FileKind and confined-read records are reconstructed from fresh native results;
+public wrappers retain their FilesystemError conversion. Pending calls retain
+result contracts through suspension and cancellation. Checked source emission
+also accepts existing record parameter destructuring, including generic fields,
+renamed bindings and closure captures. Neither change adds source syntax.
+
+Console input/output and ordinary/isolated process execution now use the same
+checked host bridge in ordinary and async forms. Console reads retain unaccepted
+input until checked result publication; process results retain the canonical
+legacy native record before public conversion to termination and error types.
+Existing capability, cancellation and blocking-operation restrictions remain.
+
+Modern SHA-256 contexts and gzip decoders now retain opaque type and invocation
+identity through ordinary and async calls. Failed result publication closes a new
+resource or invalidates a dispatched mutation whose acknowledgement was lost.
+Closed aliases retain their type identity without regaining access to the resource.
+The bounded one-shot SHA-256 hash uses the existing pure native path. Legacy
+numeric digest/gzip handles remain unsupported by the typed writer.
+
+Modern filesystem staging now carries DirectoryStage identity through all seven
+ordinary and async operations. Filesystem workers keep raw results; the VM thread
+constructs checked values and accepts a new stage only after stack publication.
+Cancellation or failed publication cleans up an unaccepted stage. Publishing
+retains its existing filesystem effects even if its acknowledgement is lost.
+Type metadata is released on the VM thread before deferred filesystem cleanup;
+escaped handles retain identity without reviving a consumed stage. Legacy numeric
+staging handles remain outside the typed bridge.
+
+The typed writer gives entry-module declarations that share a supported native
+name the same module-qualified names as imported functions. Calls and callable
+references use the declaration identity. Native calls retain their original name.
+Decimal formatting uses the existing checked scalar operation.
+
+Async exit takes a Nat status and has a Unit signature. A valid exit ends
+execution before the next instruction. Status values above 255 trap.
+UTF-8 decoding accepts Bytes and returns the canonical Result[Str,HostError].
+The public decoder still reports the position and kind of malformed input.
+
+The original eleven invocation, time and environment operations cover
+ordinary and async sleep and clock reads, environment presence/value lookup,
+command arguments and async host output. ClockError retains its canonical time
+module identity; missing and empty environment values remain distinct. Delayed
+sleep completion passes through checked publication, including cancellation and
+metadata exhaustion, and existing invocation grants remain in force.
+
+Checked Void completion now preserves the existing distinct runtime sentinel
+and one-slot return convention. Empty and statement-only bodies return Void;
+direct, indirect and inferred generic calls retain that result contract. Native
+generic async completion is also checked. Actual Void data is rejected at member
+and element boundaries, while callbacks, empty containers and empty variants
+with inferred Void type arguments remain valid. Existing source restrictions
+on explicit async Void declarations, explicit Void type arguments and bare
+return remain unchanged.
+
+The thirteen remaining native compiler helpers now have checked emission:
+five pure lexical-path operations and eight ordinary file, path, output and
+process-exit operations. File writes and printing complete with Void; process
+exit preserves the existing terminal outcome without manufacturing a return value.
+Nested bytecode invocation now carries checked Bytes and argument-array contracts.
+Each child is decoded and verified independently as v9 or v10, owns its resources
+and runtime until drained, and releases its result before its program is freed.
+Ordinary invocation returns Void; child process exit remains terminal for the
+whole CLI process. Resumable execution still rejects nested invocation.
+Production compiler transition, final bootstrap, composed concurrency and
+performance acceptance remain pending. The default writer remains v9.
+The binder limit is now 2,048, with explicit count diagnostics. Dependency discovery
+uses a bounded iterative worklist, and flat left-associated Boolean chains retain
+the existing lazy branch layout without recursive lowering of each link. Schema
+resolution validates call ownership and binders before resolving leaf types
+without graph scratch. Compound resolution clears visit states, initialises
+depths on entry and releases only its successfully resolved prefix. Retained
+guard indexes avoid rebuilding a declaration-wide base table; owner construction
+still validates the graph. Structural schema limits are unchanged.
+Decoded v10 artifacts have a 256 MiB retained
+schema/value allowance, allocated on demand. The original 8 MiB profile cannot
+hold even the typed value headers of a 2,000-function compiler input.
+Live zero-argument nominal and core handles share owner-local weak indexes charged
+with the owner. The core index has one slot per core type (13 pointers, 104 bytes
+on the measured 64-bit host). It holds no owning references: final release clears
+the slot, including release through a parent handle. Closed budgets still reject
+resolution before lookup; reuse retains the existing handle under its reference
+limit. Owners remain isolated. Generic handles and per-value charges remain
+independent; caller-selected budgets and worker snapshot limits are unchanged.
+The same budget can hold more repeated core references because their live handle
+allocation is shared, while constructing an owner pays for the fixed index.
+Arrays also retain a constructor-proven summary when all logical elements share
+the same checked nominal stamp and kind. Runtime admission of a non-generic
+nominal array checks its representative normally, then uses that proof. Append,
+concat and snapshot copies preserve the complete-prefix invariant. Guards,
+generic elements and unproven collections retain their bounded traversal. The
+saved v10 compiler now selfcompiles to the ordinary candidate's exact v9 bytes;
+default-writer transition and full bootstrap acceptance remain separate.
+
+Compiler-cache and package checksums use checked SHA-256 contexts with the same
+chunking and consuming finish semantics. Package diagnostics retain the native
+error code through the structured digest error. The generated intrinsic-cache
+decoder uses balanced tag dispatch; the persisted tag values and cache format
+remain unchanged.
+
+Named non-generic function references carry a retained callable schema and artifact
+identity. Calls check the target, effect, arguments and result through the typed
+frame boundary; ordinary text and unstamped or foreign closures cannot grant call
+authority. Callable values may be stored and passed through records, arrays and
+generic helpers. Pure-to-ordinary conversion preserves identical parameter and
+result slots. Callable-bearing schemas remain ineligible for queue snapshots, and
+callables remain forbidden as collection keys. V9 callable behaviour is unchanged.
+
+Captured anonymous functions use opcode 32. Their generated bodies receive captures
+before explicit parameters, with at most 64 parameters in total. Creation checks
+captured values against the generated body contracts and retains its resolved
+generic environment. Nested and returned closures retain that environment after
+the creating frame ends. Pure-to-ordinary conversion preserves captures and type
+arguments without changing the original alias. Existing capture restrictions apply;
+captured State cells retain their shared identity and fixed payload contract.
+
+Typed Array.map and Array.reduce now lower to iterator loops and checked indirect
+calls, matching the ordinary compiler architecture. Receiver, initial accumulator
+for reduce, and callback expressions are evaluated once in source order, including
+on empty arrays. Checked callback evidence drives element and accumulator
+conversions; reduce retains its checked seed type. Generic and captured pure
+callbacks use the existing frame and ownership rules. This adds no opcode or
+native callback entry point; v9 remains the default output. Empty receivers need
+a resolved element type; bare empty-literal receiver inference remains unsupported
+in this checked-body profile.
+
+Typed State uses schema tag 6 with one invariant payload type. Opcode 33 creates
+a checked cell for the canonical synchronous or asynchronous State API. Its payload
+schema must admit immutable snapshot data; empty containers cannot hide cell,
+callable or endpoint payload types. Reads
+and updates retain the existing reservation and callback-frame behaviour; updates
+require an exact pure callback contract and validate the replacement before commit.
+Failure or cancellation before commit preserves the prior payload and releases
+reservations. Cancellation after commit leaves the replacement published.
+The cell retains its schema owner independently of Program lifetime, and backend
+operations enforce its payload contract even when reached through native code.
+State-bearing schemas remain excluded from snapshots, including empty containers
+and unused variants. Immutable read results may widen; cells and aliases may not.
+The typed writer rejects hidden State widening through nominal fields and joins
+without changing ordinary v9 compatibility. TCP callback support is described above;
+Routed HTTP support is described above.
+
+The typed profile now admits bounded Nat/Int literal-comparison guards, string
+requirements, Array/Map/Set cardinality and direct record-field relationships.
+Schema tag 7 and the GRD1 extension retain predicates and resolved base contracts
+independently of Program lifetime. Guarded values keep their ordinary representation
+and records retain their base nominal identity. Boundaries check the base before
+the predicate, including State and snapshots. Conversions preserve underlying
+State, endpoint and callable invariance. Record relationships support exact Nat,
+Int, Dec and Rat comparisons without per-check allocation. Source conversions
+still require proof; validate retains structured errors and written-conjunct order.
+Guarded receivers, record construction and operations use explicit typed conversion
+boundaries. Nat/Int arithmetic predicates now retain exact integer and rational intermediate
+values, positive-literal division and remainder, and lazy Boolean evaluation.
+Evaluation uses bounded scratch storage and shared work accounting without
+allocating during admission. Decimal guards use exact coefficient/exponent
+arithmetic in the same bounded workspace, preserving the original stored
+representation, including scale and the negative-zero flag. Decimal constants
+retain a 256-digit bound. Mixed decimal/integer operations, decimal division/remainder validation and standalone Rat guard bases
+remain unsupported by the existing source contract; source proof and constructor
+limitations are unchanged. Existing generic-constructor inference and conversions such as
+Array[Small] to Array[Nat] remain limited by source identity checking. Default
+emission and ordinary identity checking stay on their v9 path.
+
+Native schema metadata now includes an endpoint descriptor (tag 4, target zero,
+one payload argument). A trusted owner can bind it only to a live invocation and
+a typed queue with the exact payload schema. The stamped endpoint retains budgeted
+metadata independently of the service; that metadata proves type identity, not
+live authority. Expired tokens cannot mint new endpoints. Endpoints remain forbidden
+in snapshots. Legacy untyped execution rejects stamped endpoints before
+registration. Native v10 execution now accepts typed worker send/receive awaits
+with checked canonical Result completions. Admission copies or rejects the input
+before suspension, and pending operations retain no original send input. The await
+uses its explicit Result[Unit,Str] or Result[T,Str] contract. Legacy v10 opcode 22
+retains its enclosing-function result rule; new worker awaits emit opcode 30.
+The generic endpoint spelling is an internal v10 implementation contract; no public
+generic channel or default artifact transition is introduced by this checkpoint.
+
+Native owners can now dispatch a live typed received lease into an unstarted
+worker group. Admission requires a single-parameter synchronous handler from that
+group’s verified v10 Program and exact equality with the declared queue schema.
+Generic handler entry takes explicit closed type arguments in the same artifact
+universe. The checked frame retains its own environment; arguments are neither
+inferred from data nor supplied as ordinary source values. Missing, extra, mismatched
+and foreign type arguments reject without consuming a worker slot. This
+rejects mismatched empty collections as well as foreign nominal types. The existing
+execution path checks actual arguments and returns; handlers can call generic
+helpers. Successful admission retains the payload without copying it again. Lease
+release and expected completion remain explicit owner actions, and neither implies
+sink acknowledgement. Broader typed compiler coverage remains pending; generic
+named function references retain the source requirement for a non-generic wrapper.
+
+The native worker service now accepts mixed byte and fixed-schema queues. Typed
+transfers use the same bounded wait records, cross-group cancellation barrier and
+task-bound invocation grants. Native Void completions report readiness; the owner
+reads values through received/discarded leases. Legacy byte read completions and untyped endpoint
+minting refuse typed queues before transfer. A drained service can be
+destroyed while escaped typed values retain their accounting owner. Typed language
+completions and internal source endpoints use the checked v10 path described above.
+
+Native fixed-schema queues now use these snapshots through the existing FIFO,
+cancellation, close, abort and received/discarded lease lifecycle. Rejected sends
+consume neither ticket sequence nor payload quota. Slot reclamation and payload
+charges are independent: an escaped received field can keep quota occupied after
+all message slots are free, and remains valid after queue destruction. Byte queues
+retain their existing behaviour alongside the opt-in typed adapter.
+
+The in-progress typed transport branch adds a native schema owner (`schema.c`)
+independent of Program lifetime. It copies bounded record declarations and type
+expressions, validates names, generic arities and binder scopes, and resolves
+internal closed handles under an explicitly supplied environment. Owner and handle
+allocations remain charged until their final references disappear; iterative release
+does not need the original Program. Comparisons distinguish foreign universes and
+phantom arguments and have a separate work bound. The v9 decoder does not populate
+this metadata, and the opt-in v10 path uses it for typed values and calls. It is
+the ownership foundation for the coordinated typed-artifact implementation, not
+delivered composite transport or a new bytecode format.
+
+Validation, resolution and comparison share one reusable heap workspace per schema
+budget, instead of large automatic arrays on execution stacks. On 64-bit hosts it
+occupies 64 KiB, plus the small controller header, as fixed host overhead outside
+the schema allocation quota. It remains resident while that controller is retained.
+These synchronous operations use the owning thread, are not reentrant and invoke
+no user callbacks. The browser-runtime source bundle includes the schema module.
+
+The native decoder also provides an internal `decode_schema` section reader. It
+checks byte/count/text bounds before producing an independently copied owner, with
+all transient arrays released on success or failure. Scratch allocation requests
+are bounded by 290 KiB on the current 64-bit layout, outside the retained-owner
+quota. The [development section layout](../roadmap/records/typed-artifact-execution-contract.md#development-schema-section-reader)
+describes one metadata section, not a complete executable artifact. V10 decoding
+uses the combined section reader below; v9 has no schema owner. Decoding alone
+grants neither typed execution nor worker authority.
+
+`vm_schema_owner_create_with_functions` validates and copies function contracts and
+their parameter-type indexes into the same allocation as the declaration/type tables.
+Contracts use unique binders, separate from record binders, and ordered executable
+function indexes. Result and parameter types must be closed or belong to the
+function's binder, including parameters nested in nominal applications.
+`verify_schema_functions` checks ordinary arity and effect against the executable
+table. That signature check alone establishes no typed-entry authority. The main
+v10 verifier also checks typed instructions, hidden environments and operand
+contracts before marking the program for checked execution. Serialized v9
+programs are rejected at the version boundary.
+
+`decode_schema_with_functions` combines the declaration/type section with a separate
+fixed-width function-contract section. It checks counts and exact contract-section
+length before allocating, then validates cross-section type and binder references
+before publishing one copied owner. Contract scratch adds at most 160 KiB to the
+schema reader's 290 KiB on the current 64-bit layout. All temporary arrays are freed
+on success and failure. `decode_schema_full` adds the variant section and is used
+by the v10 executable envelope. The compiler emits these connected sections.
+
+`VMSchemaCall` owns a hidden generic environment separately from ordinary values.
+Creation first checks whether the executable index names the contract at
+that position. An out-of-bounds index or a different ID at that position
+requires binary search of the ordered table. Creation then checks the
+exact generic arity and owner of every argument (including unused arguments), then
+resolves all parameter/result schemas atomically. The private construction
+path uses the validated signature indices and checked argument owners
+directly. Public resolution still validates caller-supplied expressions,
+binders and owners. Its allocation and resolved handles
+share the schema budget; failure rolls back partial resolution. Calls and extracted
+handles can independently outlive Program and host-budget teardown. Typed frames
+retain these environments and validate actual arguments, construction inputs and
+completion values against their resolved contracts. Synchronous, resumable and
+captured/async typed entries require verified program authority and checked
+admission; metadata preparation alone does not permit execution.
+
+After schema preflight, top-level sets of core scalars and maps from core
+scalars to nominal values can validate entries in order without creating
+child traversal frames. Maps require nominal checking mode and an even
+number of slots. Each visit still consumes work before checking the value.
+Map values still require the correct record or variant kind and full handle
+comparison. Nested collections retain the general traversal.
+
+A nominal handle borrows its enum group from the immutable schema owner
+it retains. A null group denotes a record, including an empty record.
+An enum with no variants still has a group. The pointer shares storage
+with the base handle owned by guards. Only guards traverse or release
+that base. Declaration-only queries still search the ordered table.
+
+Record and variant values keep their header, child-pointer array, field-name
+pointers and copied text in one checked allocation. The packed flag fits existing
+Value padding, preserving its 80-byte size and prior member offsets on macOS
+arm64. Names remain independent copies and children remain retained references;
+there is no borrowed schema/program storage or global pool. Destruction releases
+children before freeing the enclosing allocation once. Ordinary closure storage
+retains its existing cleanup path. Snapshot accounting still charges the same
+logical header, pointer and text bytes.
+
+For non-generic record and variant construction, an empty Array with a validated
+closed core or zero-argument nominal element can be checked without materialising
+temporary schema handles. The specialisation applies only to a missing root
+handle and preserves the ordinary resolver's budget and reference-count
+feasibility checks, owner closure and the three schema/value work visits. Other
+shapes, existing roots and unproved bounds use ordinary resolution. It adds no
+cache or per-Value storage; populated arrays retain full element validation.
+
+Schema type expressions also include Array/Map/Set applications and the primitive
+Range identity. Collection arguments use the same ordered DAG references, generic
+scopes, depth limits and charged closed handles as nominal applications. Map key
+and value positions remain distinct. Metadata does not validate collection contents
+or key eligibility. Enum groups classify nominal declarations separately from records,
+including empty enums. Their named variants carry positional payload expressions
+resolved through the enclosing nominal handle's generic arguments. All three
+metadata sections are copied into one budgeted owner. Checked constructors and
+runtime boundaries enforce nominal identities and supported collection contracts;
+snapshot and queue admission retain their separate eligibility and quota checks.
+
 Each function call creates a frame containing:
 
 - the function's instruction stream;
 - a program counter;
-- a map of local values;
+- indexed local slots or a map of named values;
 - an operand stack.
+
+Frames with indexed locals allocate the local slots followed by the first
+16 operand slots in [one block](../roadmap/records/frame-storage.md).
+The locals pointer owns the block. Growth updates both pointers after
+successful reallocation. Zero-local frames allocate their stack on first
+push. Named locals retain separate name and value storage.
+
+On return, the VM releases all values. Within one advance an execution
+can [reuse an initial block](../roadmap/records/live-call-frame-setup.md)
+for the same indexed local count. It keeps at most one block for each
+count from one to eight and clears the locals before binding parameters.
+The operand stack starts empty. The VM frees any spare blocks at the
+end of the advance, including on suspension and failure.
 
 Instructions push and consume tagged values. `CALL` invokes a statically named
 target; `CALL_VALUE` resolves a checked callable value and revalidates its
@@ -846,7 +1649,29 @@ The runner in `src/vm/main.c` delegates decoding to `decode.c`, semantic checkin
 to `verify.c`, and stack-machine execution to `execute.c`. `program.h` owns the
 decoded representation and fixed opcode numbers. `value.h` owns runtime value
 layout, while `vm.h` describes the invocation context. Reader and frame internals
-stay private. Headers are self-contained declarations, not included implementations.
+stay private. Headers are self-contained. The inline accessors in `value.h`
+check the layout flag before reading optional ownership information.
+
+The value tag and Boolean flags share alignment padding. Ordinary values use
+`Value`. Checked records and variants, closures, State cells, typed host and
+endpoint handles and every worker snapshot node use `ExtendedValue`. Its
+first member is a `Value` with the extended flag set. The schema handle and
+snapshot reservation follow the base. Both may be present on the same node.
+Constructors choose the allocation size before publishing a reference.
+Packed names and pointers start after the complete header in either layout.
+Borrow the original pointer to an extended value. Copying its base alone
+would leave the flag set without the corresponding storage.
+
+Schema and snapshot quotas charge and release `sizeof(ExtendedValue)` per
+applicable header. The [layout comparison](../roadmap/records/compact-base-values.md)
+records the sizes and worker limits on the measurement host. Native consumers
+rebuild together. Serialised values and bytecode are unchanged.
+
+Optional schema/snapshot ownership is released only when its pointer is present,
+without gating cleanup on the program version. Direct typed-call scratch owns
+only the successfully resolved generic prefix; failure releases that prefix and
+never reads unused slots. This avoids empty cleanup calls without changing
+non-null ownership or quota accounting.
 
 Value lifetime, exact arithmetic, rendering, UTF-8 traversal, and host services
 are separate translation units. Builtins are grouped into text, collections,
@@ -857,6 +1682,11 @@ repeated name comparisons. Capability checks, coverage gaps and external host
 callback names retain their existing behavior; the classification is not encoded
 in bytecode. Nested execution intentionally
 calls back into the VM after decoding and verifying its child program.
+
+With a zero count, `OP_MAKE_ARRAY` creates a fresh array value without a
+temporary operand buffer or backing slots. Separate literals keep their
+own identities for worker snapshot accounting. The first append allocates
+storage for the new array.
 
 Array append can share a backing store between a prefix and one extension,
 with separate visible lengths. Branches, possible ownership cycles and large
@@ -892,6 +1722,10 @@ and `make unit`, `make check-vm`, sanitizer and coverage gates include it.
 The VM corpus checks 61 fixed execution contracts, including 21
 per-artifact C return-kind assertions. Fixed independent arithmetic expectations
 and builtin signatures run in `make native-oracle-contracts`.
+The opt-in [fuzzer](../../tests/fuzz/README.md) reuses these independent seeds
+for decoding and verification only, with unconditional cleanup and no execution
+of input programs. Its smoke and manual campaign remain separate from normal
+compiler builds.
 
 Direct host, runtime and standard-library assertions run in
 `tests/runner/host_runtime_unit.panack` with reviewed source and malformed
@@ -1077,7 +1911,9 @@ WASI build, browser host adapter, JavaScript runtime, worker/controller, UI,
 examples, asset versioning and browser tests. Core supplies the explicit
 `browser-runtime-bundle`; the browser repository pins its core revision.
 Its native CLI/corpus comparisons also use test-only fixtures from that same
-revision. Updating core does not silently update the browser product.
+revision. The development bundle declares bytecode version 10 and includes
+compiler-v10.bc. The browser build must support that manifest and seed before
+moving its pin from a v9 bundle.
 
 The browser's single Check workflow verifies deterministic builds, native/WASI
 contracts and all browser scenarios before publishing a checksummed versioned
@@ -1337,6 +2173,12 @@ so reference counts are never shared concurrently with resumed bytecode. This
 does not roll back other filesystem writes or guarantee cleanup on process exit.
 
 ## Native HTTP client (P5 proof of concept)
+
+The alpha.17 diagnostic export shares request dispatch between GET and bounded
+POST. The package owns method/header construction and byte-counted Content-Length;
+the existing async stream still enforces a 64 KiB total request bound. POST
+preflights that bound before opening transport. Typed application codecs are
+illustrated by the gateway/greeting example, outside the HTTP implementation.
 
 The [P5 design](../design/NATIVE_HTTP_CLIENT_DESIGN.md) keeps URL/request/response
 semantics in `packages/http` and uses a private native transport intrinsic only
@@ -1904,6 +2746,11 @@ name. Failed transport or import causes fresh preparation. See the
 
 ## VM execution preparation
 
+Value cleanup drains dead values iteratively without allocating. Rendering uses
+an explicit ancestor stack, preserving output and propagating allocation failure.
+Neither traverses container depth on the native C stack. The VM ownership guide
+documents the bounded deep-value regressions and remaining limits.
+
 After successful bytecode verification, direct CALL and AWAIT_CALL instructions
 carry borrowed links to builtin registry entries or functions in their owning
 Program. Execution uses these links without repeated name lookup; call arity and
@@ -1954,7 +2801,9 @@ compact effect facts, under exact toolchain, graph, declaration and transitive
 source keys. Loading/parsing, signatures, guards and global effect permissions
 remain fresh. Only changed modules need checked-body lowering and instruction
 emission. Assembly recomputes core reachability over all cached/fresh records,
-sorts names and writes version-9 bytecode. Records are saved before core pruning;
+merge sorts the retained names and writes version-9 bytecode. The header
+and ordered records use [balanced joins](../roadmap/records/balanced-cached-assembly.md)
+shared with source maps. Records are saved before core pruning;
 newly reachable helpers therefore remain available after edits. The normal rich
 explanation/source-map path is preserved. The previous body cache remains a
 comparison/fallback during adoption. See the
@@ -2188,3 +3037,232 @@ The VM's `state.c` owns payload admission and reservation ownership. The executi
 scheduler invokes transforms on budgeted frames and commits at their return
 boundary, releasing reservations on every unwind. See the
 [State memory contract](../../src/vm/VALUE_MODEL.md#state-ownership-and-collection-keys).
+
+### Shared native-contract ownership
+
+The compiler's `native_contracts.panack` is a trusted leaf declaration module
+shared by source checking and `native_registry.panack`, a build-time C emitter.
+The nine HTTP-streaming, 21 directory-staging, 21 digest/gzip resource, six
+bounded filesystem, six confined filesystem, 18 general filesystem and 19 host
+rows, plus 27 pure-value/legacy-host rows in `src/vm/native_registry.inc`, are
+derived from it.
+The emitter recognises their
+existing nominal types and distinguishes HTTP, filesystem and CPU-resource
+dispatch, including dedicated confined-read and root-identity async handlers.
+The existing nominal root-identity and confined-read result types are resolved
+through their canonical stdlib declarations. Direct and fallible results support
+a closed set of array and optional types. Explicit owner pairs preserve multiple
+wrappers without granting the cross-product of module and function names.
+Purity is explicit and feeds both source-effect checking and generated C flags.
+The added pure hashing, decoding, slicing and path/time operations stay pure;
+legacy I/O and process exit remain impure. Compiler-owned generic methods and
+nested execution retain their specialised checking.
+The remaining 82 VM operations now use `NativeSpecialisation` metadata for
+compiler/runtime names, arity, effects, source visibility, callback and dispatch.
+All 209 VM rows are generated. The original row order is preserved
+because VM lookup is linear. Source and lowered names stay distinct; registry
+presence alone grants no source access. Legacy transport-await classification
+remains narrower than namespace async classification. Generic type inference,
+callback checking, owned-method lowering and resource rules remain explicit.
+A clean VM uses the checked-in include; regeneration then uses that VM and the
+checked-in seed. Freshness checks compare complete output before publication.
+This avoids a generator/VM bootstrap cycle and adds no installed data loader.
+
+The declaration's module/function permission does not replace the binding
+layer's canonical toolchain identity check. Its lifecycle/platform fields name
+existing runtime responsibilities. Native call verification still checks names,
+arity and effects; runtime value kinds, execution permissions, handle ownership,
+cancellation and teardown remain enforced independently. Public names and
+bytecode v9 are unchanged. The [HTTP proof record](../roadmap/records/native-contract-inventory.md)
+tracks the extension procedure and remaining broader migration.
+
+## Exact decimal presentation
+
+`stdlib/format.decimal` retains ordinary named/default argument binding. Its
+canonical toolchain declaration additionally requires a numeric input, including
+guarded numeric bases. The private `format_decimal_numeric` specialisation is
+granted only to that wrapper. Shared native metadata declares arity three and
+purity for both source checking and bytecode verification. The VM validates
+numeric operands, precision and mode again for untrusted bytecode. It rounds
+integer coefficients and rational remainders exactly, using digit positions for
+decimal scaling so extreme negative exponents do not allocate giant powers of ten.
+
+The internal HTML document parser tokenises complete doctype declarations using
+bounded state transitions and the existing text builder. Initial declaration
+metadata is retained separately from its tree node. Optional identifiers preserve
+missing/empty distinctions; mode selection distinguishes no-quirks, limited-quirks
+and quirks. Later declarations cannot change mode. Retained identifier bytes are
+charged once, alongside the node-name charge; strict initial-mode diagnosis
+precedes retained allocation. See the [doctype record](../roadmap/records/html-doctype-recovery.md).
+
+The internal HTML `Options.scripting` field selects noscript tokenisation and tree
+construction independently of strictness. Disabled parsing uses a dedicated
+head-noscript insertion phase and normal body markup; enabled parsing reuses
+RAWTEXT. Both preserve scope/adoption classification and table routing. Existing
+callers explicitly select disabled parsing. This is a tree-construction policy,
+not script execution. See the [noscript record](../roadmap/records/html-noscript-recovery.md).
+
+Embedded SVG/MathML parsing keeps namespace metadata on internal elements and
+attributes. Foreign dispatch precedes HTML insertion-mode routing; integration
+points re-enter HTML rules, and scope/adoption/table predicates distinguish
+namespace from local spelling. CDATA is available only with a foreign current
+node. Literal NUL follows the selected character rules. Foreign name/attribute
+adjustment and namespace-declaration diagnostics precede allocation. All content
+remains inert, and extraction recognises HTML titles/anchors rather than foreign
+namesakes. See the [foreign-content record](../roadmap/records/html-foreign-content.md).
+
+### HTML template content ownership
+
+The internal document arena includes `TemplateContent` fragments. Each fragment
+is allocated immediately after its HTML template owner; its parent edge records
+ownership rather than ordinary DOM child membership. The template stays on the
+open-element stack, while insertion redirects to its fragment. Ordered topology
+retains and bounds this edge during foster/adoption repair. Extraction skips
+fragment subtrees in both target discovery and descendant text collection.
+
+Template frames retain the enclosing document phase and table count, plus the
+template insertion mode. Nested frames isolate virtual table/column/section/row
+contexts. Closing a template or recovering EOF restores its enclosing frame,
+clears the formatting marker and preserves the outside form pointer. Templates
+bound scope searches. SVG/MathML elements with the same name have no content
+fragment unless HTML integration rules actually create an HTML template.
+
+Shadow-root creation and script execution are disabled. Template DOM patching
+with the `for` attribute is an explicit unsupported boundary. See the
+[template record](../roadmap/records/html-template-content.md).
+
+### HTML frameset replacement
+
+Frameset document phases share the tokenizer, bounded arena and diagnostics.
+Frameset eligibility distinguishes an explicit/populated body from an eligible
+implied body, including foreign literal NUL provenance. Replacing that body pops
+the open stack to html but preserves arena identities and pending formatting.
+After ordered topology projection, one charged pass removes the old body and
+its descendants and remaps surviving parent indices. Discarded allocations
+continue to consume the cumulative budgets. Ordinary documents do not run this
+pass. Frame URLs and noframes fallback remain inert; see the
+[frameset record](../roadmap/records/html-frameset-documents.md).
+
+### HTML fragment context
+
+Document and fragment entry points share the internal HTML tree builder. Fragment
+initialisation keeps context metadata separate from the synthetic open HTML root.
+The adjusted current node supplies foreign integration and tokenizer context;
+virtual table/template modes do not pretend the context is an open stack element.
+An external form pointer uses a sentinel outside the stack. Template table forms
+are retained without replacing that pointer. Foster insertion without an actual
+table falls back to the first open element.
+
+Final projection removes the synthetic HTML root, remaps parents/depths and emits
+`FragmentRoot`. Source offsets remain relative to the snippet. Context metadata,
+internal allocation and projection consume existing resource budgets. Extraction
+shares the document walker and skips owned template contents. See the
+[fragment record](../roadmap/records/html-context-fragments.md).
+
+### HTML input diagnostic cursor
+
+Each raw tokenizer read advances a bounded UTF-8 input cursor through its read
+region, including diagnostic lookahead. Pending-token reuse does not rescan.
+Input errors merge before equal-offset tokenizer errors; retention caps do not
+stop counting. Standard comment-scanner intervals keep their existing diagnostic
+ownership. Strict tokenizer failures arbitrate with preceding input errors;
+resource failures retain precedence. Input bytes are preserved, so references
+and source-coordinate normalisation remain separate concerns.
+
+HTML data-state NUL is a singleton token. It reaches insertion-mode processing
+before body/table rules discard it, retaining head/frameset/after-body transitions
+and initial-newline semantics. See the
+[input recovery record](../roadmap/records/html-input-character-recovery.md).
+
+### Opaque HTML values
+
+`packages/html/src/selector_names.panack` owns literal identifier serialization and CSS
+identifier decoding. Serialization copies only a bounded input prefix and uses
+binary-carry byte pieces; decoded selectors are scanned and charged before
+assembly. The live piece spine is logarithmic, avoiding repeated checks of a
+growing flat collection. Unicode ranges and strict escape errors are pinned in
+the [identifier contract](../roadmap/records/html-selector-identifier-helper.md).
+
+The `panackelty.html` package has one public export, `document`, consumed as
+`import html/document as html` through a manifest dependency named `html`.
+Native archives install its complete source tree, licence and API reference.
+Internal relative imports stay inside the package; no compiler or VM changes
+are required for packaging.
+
+`packages/html/src/html.panack` wraps the internal parser/query engine with opaque immutable
+documents, fragments, nodes and elements. Parse completion validates canonical
+order and builds paged parent/child/sibling links within the remaining work budget.
+Handles share the prepared tree; diagnostics remain outside element equality.
+Selectors and text reuse prepared order without repeated whole-tree validation.
+Balanced concatenation constructs result arrays with explicit copy-work and peak
+storage allowances. The [delivery record](../roadmap/records/html-public-handles.md)
+documents ownership tests. [Recovered-page preparation](../roadmap/records/html-recovered-preparation.md)
+uses paged adjacency and original-to-canonical indices with balanced output
+assembly above 1,024 nodes, retaining a bounded flat-map fast path for smaller
+trees. Nominal order values avoid repeated scalar-array argument validation.
+
+### Internal HTML query engine
+
+`packages/html/src/query.panack` consumes parsed node arrays without changing the parser.
+It validates internal tree indices and uses a charged order index only where
+creation order differs from preorder. Selector plans are compiled completely
+before matching, with bounded explicit ancestor alternatives for mixed child and
+descendant chains. Scope boundaries and separate template fragments apply to
+selectors, navigation and text. These development indices are not the proposed
+public handles; the package exports only the opaque facade as `html/document`.
+See the [query contract](../roadmap/records/html-navigation-selectors.md).
+
+### Crawl site policy and pacing
+
+The crawl package's prepared site policies contain bounded packed robots rules.
+A run-owned origin table coordinates request admission across its worker VMs;
+waiters use cancellable source timers and recheck the gate. The table is borrowed
+by page/callback VMs and released only after their destruction. The typed pacing
+bridge uses the existing v10 host-call instruction and validates its Nat/Str
+result before publication. See [robots and pacing](../roadmap/records/crawl-robots-pacing.md).
+
+GET retries are implemented entirely in `packages/crawl/src/run.panack` and
+`retry.panack`. Pure policy helpers classify failures and calculate bounded waits;
+the existing async timer suspends a page during backoff. Each transport attempt
+re-enters robots/pacing under the same deadline, preserving redirect history and
+one shared retry allowance. The scheduler, page handler and sink are not replayed.
+See [bounded retry handling](../roadmap/records/crawl-retry-handling.md).
+
+`packages/crawl/src/scope.panack` owns opaque, bounded origin allowlists. Canonical
+ordering and a cached SHA-256 identity separate policy comparison from the full
+snapshot payload. Routed submission checks scope before native admission; the GET
+loop checks each destination before selecting its prepared robots/pacing policy.
+`InScope` redirects retain the existing deadline and redirect/retry ledgers.
+These source policies do not change registry ownership or the bytecode bridge.
+See [origin scope](../roadmap/records/crawl-scope-policy.md).
+
+## Registered crawl captures
+
+Route registration snapshots immutable callable captures into the same bounded
+byte budget as pending request contexts. Each value retains its snapshot reservation;
+failed registration releases partial copies without consuming a route slot.
+The callable retains its resolved schema environment, allowing generic factory
+results without changing bytecode or native signatures. Registered page invocation
+uses the existing typed callable worker entry point. Worker frames retain captures
+and schema environments independently of registry closure; immutable capture data
+is shared across pages, while each page context still gets its own bounded copy.
+State, nested callables and resource handles are rejected recursively, including
+empty capability containers. See the [delivery record](../roadmap/records/crawl-route-captures.md).
+
+## HTML canonical parent remapping
+
+After forest validation and preorder traversal, topology materialisation finds
+each parent on the previous emitted node's ancestor chain. It verifies the original
+ID and depth and emits the parent's canonical output position. Backward output
+parent links bound lookup; inspected ancestors and output copying remain charged.
+This removes the growing ID map without changing recovery or detached-component
+validation. See the [foster budget record](../roadmap/records/html-foster-budget.md).
+
+## Application source publishing
+
+`src/packages/application_sources.panack` owns the selected inventory, bounded
+immutable snapshots, publisher lock verification and isolated Git acquisition.
+The application driver orchestrates commands, portable tar creation and registry
+publication using those policies. Archive, directory and Git sources share the
+existing runtime preparation, compilation and generation lifecycle. See the
+[contract and acceptance record](APPLICATION_PUBLISHING.md).

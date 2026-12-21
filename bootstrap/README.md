@@ -1,12 +1,11 @@
 # Bootstrap seed
 
-`compiler-v9.bc` is the stage-1 compiler seed for bytecode format 9.
-Its SHA-256 is recorded in [`compiler-v9.bc.sha256`](compiler-v9.bc.sha256).
-The historical v8 seed compiled the updated compiler in the old accepted source
-subset. A temporary native decoder bridge ran that compiler to emit v9; repeated
-v9 compiler builds converged. The bridge and v8 seed have been removed. This seed
-includes async declarations, awaited calls, AsyncFn effects and typed fake reads.
-No Python compiler or new development runtime was used for this migration.
+`compiler-v10.bc` is the stage-1 compiler. Its SHA-256 is recorded in
+[compiler-v10.bc.sha256](compiler-v10.bc.sha256). The previous v9 seed
+produced a v10 compiler that reproduced its own bytes across three builds
+and rebuilt the exact original v9 seed. The repository now carries one
+v10 seed. Bootstrap and seed refresh explicitly request v10. Refresh checks the format of
+every verified input and output before publication.
 
 The seed passes through the bounded native loader and verifier like every other
 bytecode artifact. Normal bootstrap uses it to produce stage 2, then stage 3.
@@ -19,7 +18,7 @@ refresh in a temporary directory with an allowlisted `PATH`.
 
 The bootstrap check also runs the checked-in seed directly against the current
 namespace-emission fixture, including explicit `project/` imports, source and
-saved-v9 execution after source removal. This guards the seed capability needed
+saved-v10 execution after source removal. This guards the seed capability needed
 to migrate the self-hosted compiler sources; it does not by itself complete the
 coordinated source/stdlib cutover or platform acceptance.
 
@@ -73,7 +72,7 @@ transition needs an explicit, reviewed bridge from the existing seed.
 
 ## Implicit core transition
 
-The current v9 seed loads the canonical Option/Result core and standard methods.
+The v9 seed used for this transition loaded the canonical Option/Result core and standard methods.
 The previous v9 seed compiled a temporary source copy with an explicit core
 import in compiler/types.panack; that bridge compiled the final import-free
 compiler. The final seed is verified through the ordinary compiler and stdlib

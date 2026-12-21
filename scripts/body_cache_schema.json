@@ -82,6 +82,10 @@
       [
         "intrinsic",
         "?OwnedIntrinsic"
+      ],
+      [
+        "is_opaque",
+        "Bool"
       ]
     ],
     "SignatureType": [
@@ -369,6 +373,14 @@
       [
         "type_name",
         "Str"
+      ],
+      [
+        "fallback",
+        "?Expr"
+      ],
+      [
+        "fields",
+        "[RecordField]"
       ]
     ],
     "Block": [
@@ -468,6 +480,10 @@
       [
         "method",
         "?OwnedMethodSyntax"
+      ],
+      [
+        "is_opaque",
+        "Bool"
       ]
     ],
     "OwnedImplementationSyntax": [
@@ -552,6 +568,90 @@
       [
         "span",
         "SourceSpan"
+      ]
+    ],
+    "TypedModule": [
+      [
+        "owner",
+        "ModuleIdentity"
+      ],
+      [
+        "key",
+        "Bytes"
+      ],
+      [
+        "checked",
+        "[DeclarationIdentity]"
+      ],
+      [
+        "state",
+        "[StateFunctionFacts]"
+      ]
+    ],
+    "TypedPart": [
+      [
+        "owner",
+        "DeclarationIdentity"
+      ],
+      [
+        "name",
+        "Str"
+      ],
+      [
+        "calls",
+        "[DeclarationIdentity]"
+      ],
+      [
+        "work",
+        "Nat"
+      ],
+      [
+        "locals",
+        "[Str]"
+      ],
+      [
+        "prefix",
+        "Nat"
+      ],
+      [
+        "end",
+        "Nat"
+      ],
+      [
+        "count",
+        "Nat"
+      ],
+      [
+        "data",
+        "Bytes"
+      ]
+    ],
+    "TypedCode": [
+      [
+        "modules",
+        "[TypedModule]"
+      ],
+      [
+        "types",
+        "[SignatureType]"
+      ],
+      [
+        "parts",
+        "[TypedPart]"
+      ]
+    ],
+    "StateFunctionFacts": [
+      [
+        "identity",
+        "DeclarationIdentity"
+      ],
+      [
+        "state_payloads",
+        "[SignatureType]"
+      ],
+      [
+        "state_calls",
+        "[StateCallFact]"
       ]
     ]
   },
@@ -999,13 +1099,17 @@
       "EffectCallFact",
       "EffectCheckFact",
       "FunctionEffectFacts",
-      "StateCallFact"
+      "StateCallFact",
+      "StateFunctionFacts"
     ],
     "bytecode/codec": [
       "EncodedFunction"
     ],
     "module_reuse": [
-      "CachedModuleCode"
+      "CachedModuleCode",
+      "TypedModule",
+      "TypedPart",
+      "TypedCode"
     ],
     "module_summaries": [
       "ModuleSummary"

@@ -2,8 +2,9 @@
 # Verify the checked-in stage-1 seed can execute the namespace path it will
 # need to bootstrap the coordinated compiler-source migration.
 set -eu
+export PANACKELTY_EXPERIMENTAL_TYPED=1
 
-seed=${SEED_COMPILER:-bootstrap/compiler-v9.bc}
+seed=${SEED_COMPILER:-bootstrap/compiler-v10.bc}
 stdlib=$(pwd)/src/stdlib
 PANACKELTY_NAMESPACE_FIXTURE_VALUE=namespace-ok
 export PANACKELTY_NAMESPACE_FIXTURE_VALUE
@@ -72,8 +73,9 @@ cmp -s "$workspace/expected.stdout" "$workspace/bytecode.stdout" || fail "saved 
 # This prevents the coordinated source migration from regressing into the flat
 # combined-loader path that previously masked missing exports and imports.
 compiler_workspace="$workspace/compiler-source"
+completion_source=src/compiler/completion.panack
 mkdir -p "$compiler_workspace/src/compiler"
-cp src/compiler/domain_guards.panack src/compiler/owned_intrinsics.panack src/compiler/types.panack src/compiler/lexer.panack src/compiler/parser.panack src/compiler/expression_contracts.panack src/compiler/resolver.panack src/compiler/checker.panack src/compiler/module_bindings.panack src/compiler/module_resolution.panack src/compiler/module_signatures.panack src/compiler/purity.panack src/compiler/module_bodies.panack src/compiler/module_effects.panack src/compiler/module_emission.panack src/compiler/emitter.panack "$compiler_workspace/src/compiler/"
+cp "$completion_source" src/compiler/native_contracts.panack src/compiler/domain_guards.panack src/compiler/owned_intrinsics.panack src/compiler/types.panack src/compiler/lexer.panack src/compiler/parser.panack src/compiler/expression_contracts.panack src/compiler/resolver.panack src/compiler/checker.panack src/compiler/module_bindings.panack src/compiler/module_resolution.panack src/compiler/module_signatures.panack src/compiler/purity.panack src/compiler/body_model.panack src/compiler/intrinsic_contracts.panack src/compiler/body_types.panack src/compiler/body_evidence.panack src/compiler/body_domains.panack src/compiler/body_calls.panack src/compiler/module_bodies.panack src/compiler/module_effects.panack src/compiler/module_emission.panack src/compiler/emitter.panack "$compiler_workspace/src/compiler/"
 cat > "$compiler_workspace/main.panack" <<'EOF'
 import stdlib/host as namespace_host
 import stdlib/tcp as transport_tcp
@@ -467,4 +469,4 @@ rm -rf "$compiler_workspace/src"
 cmp -s "$workspace/compiler.expected.stdout" "$workspace/compiler-bytecode.stdout" || fail "compiler namespace bytecode output mismatch"
 [ ! -s "$workspace/compiler-bytecode.stderr" ] || fail "compiler namespace bytecode execution wrote diagnostics"
 
-echo "namespace seed: source and saved-v9 acceptance passed"
+echo "namespace seed: source and saved-v10 acceptance passed"

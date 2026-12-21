@@ -1,15 +1,16 @@
 import project/src/compiler/path_support as path_support
 import stdlib/testing as std_testing
-import project/src/compiler/coverage::{CoverageCell, CoverageData, CoverageFunction, CoverageIncoming, decode_coverage, decode_coverage_at, coverage_attempted, coverage_attempted_indexed, coverage_completed_indexed, coverage_incoming, coverage_mapped_project, render_coverage}
+import project/src/compiler/coverage::{CoverageProgram, CoverageCell, CoverageData, CoverageFunction, CoverageIncoming, decode_coverage, decode_coverage_at, coverage_attempted, coverage_attempted_indexed, coverage_completed_indexed, coverage_incoming, render_coverage}
+import project/src/compiler/source_inventory::{coverage_emission, TypedMappedArtifact}
 import project/src/compiler/coverage_session::{coverage_sum, coverage_execution_id}
 import project/src/compiler/source_maps::{source_map_join, source_map_blob, source_map_matches, source_snapshots, source_snapshots_unchanged}
-import project/src/compiler/emitter::{BytecodeProgram, FunctionCode, EmissionProbe, SourceMappedProgram, compile_program_with_sources}
+import project/src/compiler/emitter::{BytecodeProgram, FunctionCode, EmissionProbe}
 import project/src/compiler/loader::{LoadedProject, load_project_for_inventory}
-import project/src/compiler/types::{Diagnostic, SourcePos, SourceSpan}
+import project/src/compiler/types::{SourcePos, SourceSpan}
 import project/src/compiler/emitter::{Instruction.ConstInstruction, Instruction.JumpFalseInstruction, Instruction.JumpInstruction, Instruction.LoadInstruction, Instruction.ReturnInstruction, ConstantValue.VoidConstant}
 import stdlib/environment as std_environment
 import stdlib/host as std_host
-import project/src/bytecode/codec::{encode_u32, serialize_bytecode, sort_functions}
+import project/src/bytecode/codec::{encode_u32}
 import stdlib/testing::{TestResult}
 pure coverage_test_u64(value: Nat): Bytes { encode_u32(0).join(encode_u32(value)) }
 pure coverage_test_cell(a: Nat, c: Nat, f: Nat, b: Nat): Bytes {
@@ -91,28 +92,30 @@ pub run_suite(): Void {
   results = results.append(std_testing.equal_nat("indexed outer block entered once", coverage_attempted_indexed(EmissionProbe("expression", span, 0, 5), 1, loop_index), 1))
   results = results.append(std_testing.equal_nat("indexed loop condition entered three times", coverage_attempted_indexed(EmissionProbe("expression", span, 0, 1), 1, loop_index), 3))
   results = results.append(std_testing.equal_nat("indexed block completed once", coverage_completed_indexed(EmissionProbe("expression", span, 0, 5), loop_index), 1))
-    entry: Str = path_support.resolve("tests/fixtures/compiler_contracts/source_inventory/main.panack")
+  entry: Str = path_support.resolve("tests/fixtures/compiler_contracts/source_inventory/main.panack")
   project: LoadedProject = load_project_for_inventory(entry)
-  mapped_result: Result[SourceMappedProgram, [Diagnostic]] = coverage_mapped_project(
+  mapped_result: Result[TypedMappedArtifact, Str] = coverage_emission(
     project,
     entry,
     path_support.parent(entry),
     path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
   )
-  mut mapped: SourceMappedProgram = SourceMappedProgram(BytecodeProgram([]), [], [])
   match mapped_result {
-    Error(diagnostics) => { results = results.append(std_testing.expect("identity coverage source compiles", false, "identity preparation failed")); },
-    Ok(value) => { mapped = value; results = results.append(std_testing.expect("identity coverage source compiles", true, "")); }
+    Error(problem) => { results = results.append(std_testing.expect("identity coverage source compiles", false, problem)) },
+    Ok(mapped) => {
+      // This unit deliberately omits every probe. Use the real emitted names
+      // with a minimal zero-count layout so the test needs no child process.
+      mut functions: [FunctionCode] = []
+      mut observations: [CoverageFunction] = []
+      for source in mapped.sources {
+        functions = functions.append(FunctionCode(source.name, [], false, false, [ReturnInstruction()]))
+        observations = observations.append(CoverageFunction(0, [CoverageCell(0, 0, 0, 0)]))
+      }
+      missing = render_coverage(project, CoverageProgram(mapped.bytes, BytecodeProgram(functions), [], mapped.names),
+        CoverageData(true, 2, observations), path_support.parent(entry), path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or("")))
+      results = results.append(std_testing.expect("missing source probes preserve unavailable line", coverage_text_contains(missing,
+        "project/main.panack\tline/3\tline\tanchor\tunavailable\t0\n"), "invented observed zero"))
+    }
   }
-  mut observations: [CoverageFunction] = []
-  for function in sort_functions(mapped.bytecode.functions) {
-    mut cells: [CoverageCell] = []
-    for instruction in function.instructions { cells = cells.append(CoverageCell(0, 0, 0, 0)); }
-    observations = observations.append(CoverageFunction(0, cells))
-  }
-  missing: Str = render_coverage(project, SourceMappedProgram(mapped.bytecode, mapped.sources, []),
-    CoverageData(true, 2, observations), path_support.parent(entry), path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or("")))
-  results = results.append(std_testing.expect("missing source probes preserve unavailable line", coverage_text_contains(missing,
-    "project/main.panack\tline/3\tline\tanchor\tunavailable\t0\n"), "invented observed zero"))
   if std_testing.report(results) > 0 { std_host.exit(1); }
 }

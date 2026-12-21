@@ -1,0 +1,1 @@
+pub enum Rounding { HalfEven, HalfAwayFromZero, TowardZero, Floor, Ceiling }

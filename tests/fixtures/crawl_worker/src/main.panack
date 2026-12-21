@@ -1,0 +1,215 @@
+import crawl/run as crawl
+import crawl/report as reports
+import stdlib/internal/worker/typed as worker
+import http/client/async as http
+import html/document as html
+import stdlib/encoding/utf8 as utf8
+import stdlib/host/async as host
+import stdlib/console/async as console
+
+record Listing { url: Str, label: Str }
+record Detail { url: Str, number: Nat }
+record Item { key: Str, text: Str }
+record Route[C] { handler: AsyncFn[C, Result[Item, Str]] }
+
+async title(url: Str): Result[Str, Str] {
+  response <- await http.get_with_limits(url, http.ClientLimits(2000, 4096, 16384)) or problem {
+    return Error(problem.render())
+  }
+  if response.status != 200 { return Error("unexpected HTTP status") }
+  source <- utf8.decode(response.body) or problem { return Error("invalid UTF-8") }
+  document <- html.parse(source) or problem { return Error(problem.detail) }
+  element <- document.select_first("title") or problem { return Error(problem.render()) }
+  Some(value) <- element {
+    text <- value.text() or problem { return Error(problem.render()) }
+    return Ok(text)
+  }
+  Error("missing title")
+}
+pure delivery_item(item: Item): Item { item }
+async listing(context: Listing): Result[Item, Str] {
+  text <- await title(context.url)
+  Ok(delivery_item({ key: context.label, text }))
+}
+async detail(context: Detail): Result[Item, Str] {
+  text <- await title(context.url)
+  Ok(delivery_item({ key: "detail:${context.number}", text }))
+}
+pure bind[C](route: Route[C], context: C): AsyncFn[Result[Item, Str]] {
+  async (): Result[Item, Str] => await route.handler.call(context)
+}
+pure jobs(url: Str): [AsyncFn[Result[Item, Str]]] {
+  first: Route[Listing] = { handler: @listing }
+  second: Route[Detail] = { handler: @detail }
+  [bind(first, Listing(url, "listing")), bind(second, Detail(url, 7))]
+}
+async main(): Unit {
+  report_checks = report_contract_cases()
+  if report_checks.len() != 22 { await host.exit(2) }
+  for passed in report_checks { if !passed { await host.exit(2) } }
+  arguments = await host.arguments()
+  if !await source_run_cases(arguments[0]) { await host.exit(3) }
+  for job in jobs(arguments[0]) {
+    item <- await job.call() or problem {
+      reported = await console.write_error_line(problem)
+      await host.exit(1)
+    }
+    await console.write_line("${item.key}:${item.text}") or problem { await host.exit(1) }
+  }
+  ()
+}
+
+// The native crawl owner completes this send only after sink acknowledgement.
+async emit_titles(url: Str, output: WorkerEndpoint[Item]): Result[Nat, Str] {
+  text <- await title(url)
+  await worker.send(output, Item("first", text)) or return
+  await worker.send(output, Item("second", text)) or return
+  Ok(2)
+}
+
+pure listing_context(url: Str): Listing { Listing(url, "owned listing") }
+pure detail_context(url: Str): Detail { Detail(url, 23) }
+async crawl_listing(context: Listing, output: WorkerEndpoint[Item]): Result[Unit, Str] {
+  item <- await listing(context)
+  await worker.send(output, item)
+}
+async crawl_detail(context: Detail, output: WorkerEndpoint[Item]): Result[Unit, Str] {
+  item <- await detail(context)
+  await worker.send(output, item)
+}
+
+async wrong_result_route(context: Listing, output: WorkerEndpoint[Item]): Result[Nat, Str] { Ok(1) }
+async wrong_output_route(context: Listing, output: Str): Result[Unit, Str] { Ok(()) }
+async generic_route[C](context: C, output: WorkerEndpoint[Item]): Result[Unit, Str] { Ok(()) }
+
+pure observe_report(handler_code: Nat, stop_code: Nat, accepted: Nat, acknowledged: Nat,
+  rejected: Nat, failed: Nat, unknown: Nat, sink_code: Nat, handler_detail: Str, sink_detail: Str): Str {
+  handler: reports.HandlerOutcome = if handler_code == 0 { reports.HandlerOutcome.Completed() }
+    else if handler_code == 1 { reports.HandlerOutcome.Failed(handler_detail) }
+    else if handler_code == 2 { reports.HandlerOutcome.Trapped(handler_detail) } else { reports.HandlerOutcome.Cancelled() }
+  reason: reports.StopReason = if stop_code == 0 { reports.StopReason.NoneRequested() }
+    else if stop_code == 1 { reports.StopReason.Requested() } else if stop_code == 2 { reports.StopReason.Deadline() }
+    else if stop_code == 3 { reports.StopReason.LimitReached() }
+    else if stop_code == 4 { reports.StopReason.HandlerFailure() } else { reports.StopReason.SinkFailure() }
+  sink: reports.SinkOutcome = if sink_code == 0 { reports.SinkOutcome.Finalised() }
+    else if sink_code == 1 { reports.SinkOutcome.FinalisationFailed(sink_detail) } else { reports.SinkOutcome.Unfinished() }
+  value <- reports.terminal(handler, reason,
+    reports.Delivery(accepted, acknowledged, rejected, failed, unknown), sink) or problem { return "invalid" }
+  delivery = reports.delivery(value)
+  handler_name = match reports.handler(value) {
+    reports.HandlerOutcome.Completed() => "completed", reports.HandlerOutcome.Failed(problem) => "failed",
+    reports.HandlerOutcome.Trapped(problem) => "trapped", reports.HandlerOutcome.Cancelled() => "cancelled"
+  }
+  handler_text = match reports.handler(value) {
+    reports.HandlerOutcome.Completed() => "", reports.HandlerOutcome.Failed(problem) => problem,
+    reports.HandlerOutcome.Trapped(problem) => problem, reports.HandlerOutcome.Cancelled() => ""
+  }
+  stop_name = match reports.stop_reason(value) {
+    reports.StopReason.NoneRequested() => "none", reports.StopReason.Requested() => "requested",
+    reports.StopReason.Deadline() => "deadline", reports.StopReason.LimitReached() => "limit",
+    reports.StopReason.HandlerFailure() => "handler", reports.StopReason.SinkFailure() => "sink"
+  }
+  sink_name = match reports.sink(value) {
+    reports.SinkOutcome.Finalised() => "finalised", reports.SinkOutcome.FinalisationFailed(problem) => "failed",
+    reports.SinkOutcome.Unfinished() => "unfinished"
+  }
+  sink_text = match reports.sink(value) {
+    reports.SinkOutcome.Finalised() => "", reports.SinkOutcome.FinalisationFailed(problem) => problem,
+    reports.SinkOutcome.Unfinished() => ""
+  }
+  "${reports.complete(value)}|${handler_name}|${handler_text}|${stop_name}|${sink_name}|${sink_text}|${delivery.accepted}:${delivery.acknowledged}:${delivery.rejected}:${delivery.failed}:${delivery.unknown}"
+}
+
+pure report_contract_cases(): [Bool] {
+  empty = reports.Delivery(0, 0, 0, 0, 0)
+  acknowledged = reports.Delivery(1, 1, 0, 0, 0)
+  good <- reports.terminal(reports.HandlerOutcome.Completed(), reports.StopReason.NoneRequested(), acknowledged, reports.SinkOutcome.Finalised()) or problem { return [false] }
+  no_items <- reports.terminal(reports.HandlerOutcome.Completed(), reports.StopReason.NoneRequested(), empty, reports.SinkOutcome.Finalised()) or problem { return [false] }
+  sink_failed <- reports.terminal(reports.HandlerOutcome.Completed(), reports.StopReason.Requested(), acknowledged,
+    reports.SinkOutcome.FinalisationFailed("flush failed")) or problem { return [false] }
+  kept_handler = match reports.handler(good) { reports.HandlerOutcome.Completed() => true, reports.HandlerOutcome.Failed(problem) => false, reports.HandlerOutcome.Trapped(problem) => false, reports.HandlerOutcome.Cancelled() => false }
+  kept_stop = match reports.stop_reason(sink_failed) { reports.StopReason.Requested() => true, reports.StopReason.NoneRequested() => false, reports.StopReason.Deadline() => false, reports.StopReason.LimitReached() => false, reports.StopReason.HandlerFailure() => false, reports.StopReason.SinkFailure() => false }
+  kept_sink = match reports.sink(sink_failed) { reports.SinkOutcome.FinalisationFailed(problem) => problem == "flush failed", reports.SinkOutcome.Finalised() => false, reports.SinkOutcome.Unfinished() => false }
+  fewer = match reports.terminal(reports.HandlerOutcome.Completed(), reports.StopReason.NoneRequested(), reports.Delivery(2, 1, 0, 0, 0), reports.SinkOutcome.Finalised()) {
+    Error(problem) => match problem { reports.ReportProblem.UnaccountedItems(accepted, accounted) => accepted == 2 && accounted == 1 },
+    Ok(value) => false
+  }
+  more = match reports.terminal(reports.HandlerOutcome.Completed(), reports.StopReason.NoneRequested(), reports.Delivery(1, 2, 0, 0, 0), reports.SinkOutcome.Finalised()) {
+    Error(problem) => match problem { reports.ReportProblem.UnaccountedItems(accepted, accounted) => accepted == 1 && accounted == 2 },
+    Ok(value) => false
+  }
+  mut checks = [reports.complete(good), reports.complete(no_items), !reports.complete(sink_failed),
+    reports.delivery(sink_failed).acknowledged == 1, kept_handler, kept_stop, kept_sink, fewer, more]
+  for reason in [reports.StopReason.Requested(), reports.StopReason.Deadline(), reports.StopReason.LimitReached(), reports.StopReason.HandlerFailure(), reports.StopReason.SinkFailure()] {
+    value <- reports.terminal(reports.HandlerOutcome.Completed(), reason, empty, reports.SinkOutcome.Finalised()) or problem { return [false] }
+    checks = checks.append(!reports.complete(value))
+  }
+  for handler in [reports.HandlerOutcome.Failed("handler"), reports.HandlerOutcome.Trapped("trap"), reports.HandlerOutcome.Cancelled()] {
+    value <- reports.terminal(handler, reports.StopReason.NoneRequested(), empty, reports.SinkOutcome.Finalised()) or problem { return [false] }
+    checks = checks.append(!reports.complete(value))
+  }
+  for sink in [reports.SinkOutcome.FinalisationFailed("flush"), reports.SinkOutcome.Unfinished()] {
+    value <- reports.terminal(reports.HandlerOutcome.Completed(), reports.StopReason.NoneRequested(), empty, sink) or problem { return [false] }
+    checks = checks.append(!reports.complete(value))
+  }
+  for delivery in [reports.Delivery(1, 0, 1, 0, 0), reports.Delivery(1, 0, 0, 1, 0), reports.Delivery(1, 0, 0, 0, 1)] {
+    value <- reports.terminal(reports.HandlerOutcome.Completed(), reports.StopReason.NoneRequested(), delivery, reports.SinkOutcome.Finalised()) or problem { return [false] }
+    checks = checks.append(!reports.complete(value))
+  }
+  checks
+}
+
+async sink_ok(item: Item): Result[Unit,Str] { Ok(()) }
+async sink_unknown(item: Item): Result[Unit,Str] { Error("write acknowledgement lost") }
+async sink_finish(): Result[Unit,Str] { Ok(()) }
+async sink_finish_fail(): Result[Unit,Str] { Error("flush failed") }
+async crawl_spin(context: Listing, output: WorkerEndpoint[Item]): Result[Unit,Str] {
+  mut n: Nat = 0
+  while n < 1000000000 { n += 1 }
+  Ok(())
+}
+async source_run_cases(url: Str): Bool {
+  limits = crawl.Limits(65536, 65536, 128, 4096, 2000)
+  expected = "source"
+  captured_sink = async (item: Item): Result[Unit,Str] => if item.key == expected { Ok(()) } else { Error("wrong captured sink") }
+  good <- await crawl.run(@crawl_listing, Listing(url, "source"), captured_sink, @sink_finish, limits) or problem { return false }
+  if !reports.complete(good) || reports.delivery(good).acknowledged != 1 { return false }
+  uncertain <- await crawl.run(@crawl_listing, Listing(url, "uncertain"), @sink_unknown, @sink_finish, limits) or problem { return false }
+  if reports.complete(uncertain) || reports.delivery(uncertain).unknown != 1 { return false }
+  sink_stopped = reports.stop_reason(uncertain) == reports.StopReason.SinkFailure()
+  if !sink_stopped { return false }
+  finalised <- await crawl.run(@crawl_listing, Listing(url, "flush"), @sink_ok, @sink_finish_fail, limits) or problem { return false }
+  if reports.complete(finalised) || reports.delivery(finalised).acknowledged != 1 { return false }
+  flush_failed = match reports.sink(finalised) { reports.SinkOutcome.FinalisationFailed(problem) => problem == "flush failed", reports.SinkOutcome.Finalised() => false, reports.SinkOutcome.Unfinished() => false }
+  if !flush_failed { return false }
+  expired <- await crawl.run(@crawl_spin, Listing(url, "deadline"), @sink_ok, @sink_finish,
+    crawl.Limits(65536,65536,128,4096,1)) or problem { return false }
+  deadline = reports.stop_reason(expired) == reports.StopReason.Deadline()
+  if !deadline || reports.complete(expired) { return false }
+  final_deadline <- await crawl.run(@crawl_empty, Listing(url, "final deadline"), @sink_ok, @sink_finish_spin,
+    crawl.Limits(65536,65536,128,4096,10)) or problem { return false }
+  if reports.complete(final_deadline) || reports.stop_reason(final_deadline) != reports.StopReason.SinkFailure() { return false }
+  if reports.sink(final_deadline) != reports.SinkOutcome.FinalisationFailed("sink finalisation deadline expired") { return false }
+  rejected = await crawl.run(@crawl_listing, Listing(url, "limit"), @sink_ok, @sink_finish,
+    crawl.Limits(1,65536,128,4096,2000))
+  match rejected { Error(problem) => true, Ok(report) => false }
+}
+
+async crawl_cancel_emit(context: Listing, output: WorkerEndpoint[Item]): Result[Unit,Str] {
+  await crawl.emit(output, Item("cancel", context.url))
+}
+async sink_fetch(item: Item): Result[Unit,Str] {
+  text <- await title(item.text)
+  Ok(())
+}
+async source_cancel(url: Str): Result[reports.Report,Str] {
+  await crawl.run(@crawl_cancel_emit, Listing(url, "cancel"), @sink_fetch, @sink_finish,
+    crawl.Limits(65536,65536,128,4096,2000))
+}
+
+async crawl_empty(context: Listing, output: WorkerEndpoint[Item]): Result[Unit,Str] { Ok(()) }
+async sink_finish_spin(): Result[Unit,Str] {
+  mut n: Nat = 0
+  while n < 1000000000 { n += 1 }
+  Ok(())
+}

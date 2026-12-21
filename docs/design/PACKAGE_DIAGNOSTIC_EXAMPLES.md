@@ -59,9 +59,11 @@ If you have an existing lockfile for this project, restore that file to the expe
 
 ## Locked content is missing
 
-Command: `panack run --project "<workspace>/Ian's app/panack.json"`.
+Command: `panack check --project "<workspace>/Ian's app/panack.json"`.
 
-The package cache entry was moved aside while the lock and cache state remained. The suggested restore command recreates it and preserves the lock.
+The package cache entry was moved aside while the lock and cache state remained.
+Check remains verify-only. In alpha.17, normal run restores missing content at the
+existing pins; the explicit restore command below also preserves the lock.
 
 ```text
 panack: error[PKG_CACHE_MISSING]: Cannot build this project because dependency 'lib' (package 'demo.library') is missing locally.

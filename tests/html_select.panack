@@ -1,0 +1,175 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_tables as tables
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure start_error(): html.comments.Code { html.comments.Code.UnexpectedStartTag() }
+pure end_error(): html.comments.Code { html.comments.Code.UnexpectedEndTag() }
+pure table_error(): html.comments.Code { html.comments.Code.UnexpectedTableContent() }
+
+pure choices(): Bool {
+  if !tables.checked("<select name=colour><option value=r>Red<option value=b>Blue</select>",
+    "|     <select>\n|       name=\"colour\"\n|       <option>\n|         value=\"r\"\n|         \"Red\"\n|       <option>\n|         value=\"b\"\n|         \"Blue\"\n", []) { return false }
+  if !tables.checked("<select><optgroup label=A><option>x<option>y<optgroup label=B><option>z</select>",
+    "|     <select>\n|       <optgroup>\n|         label=\"A\"\n|         <option>\n|           \"x\"\n|         <option>\n|           \"y\"\n|       <optgroup>\n|         label=\"B\"\n|         <option>\n|           \"z\"\n", []) { return false }
+  tables.checked("<select><optgroup><option>A</optgroup><option>B</select>",
+    "|     <select>\n|       <optgroup>\n|         <option>\n|           \"A\"\n|       <option>\n|         \"B\"\n", [])
+}
+
+pure ordinary_children(): Bool {
+  if !tables.checked("<select><button><span>Pick</span></button><option><b>A</b></option><div><option>B</option></div></select>",
+    "|     <select>\n|       <button>\n|         <span>\n|           \"Pick\"\n|       <option>\n|         <b>\n|           \"A\"\n|       <div>\n|         <option>\n|           \"B\"\n", []) { return false }
+  if !tables.checked("<select><option><span>A<option>B</span></select>",
+    "|     <select>\n|       <option>\n|         <span>\n|           \"A\"\n|           <option>\n|             \"B\"\n", [start_error()]) { return false }
+  tables.checked("<select><optgroup><span><optgroup>x</span></select>",
+    "|     <select>\n|       <optgroup>\n|         <span>\n|           <optgroup>\n|             \"x\"\n", [start_error()])
+}
+
+pure nested_and_input(): Bool {
+  if !tables.checked("<select><option>A<select>B</select>C",
+    "|     <select>\n|       <option>\n|         \"A\"\n|     \"BC\"\n", [start_error(), end_error()]) { return false }
+  if !tables.checked("<select><option>A<input name=q>B</select>",
+    "|     <select>\n|       <option>\n|         \"A\"\n|     <input>\n|       name=\"q\"\n|     \"B\"\n", [start_error(), end_error()]) { return false }
+  if !tables.checked("<select><textarea>A&amp;B</textarea><option>C</select>",
+    "|     <select>\n|       <textarea>\n|         \"A&B\"\n|       <option>\n|         \"C\"\n", []) { return false }
+  tables.checked("<select><object><select><option>x</select></object></select>",
+    "|     <select>\n|       <object>\n|         <select>\n|           <option>\n|             \"x\"\n", [])
+}
+
+pure separators(): Bool {
+  if !tables.checked("<select><option><span><p><b>x<hr></span></select>",
+    "|     <select>\n|       <option>\n|         <span>\n|           <p>\n|             <b>\n|               \"x\"\n|           <hr>\n", [start_error(), start_error()]) { return false }
+  if !tables.checked("<select><optgroup><option>A<hr><option>B</select>",
+    "|     <select>\n|       <optgroup>\n|         <option>\n|           \"A\"\n|       <hr>\n|       <option>\n|         \"B\"\n", []) { return false }
+  if !tables.checked("<select><option><span>A<hr>B</span></select>",
+    "|     <select>\n|       <option>\n|         <span>\n|           \"A\"\n|           <hr>\n|           \"B\"\n", [start_error()]) { return false }
+  tables.checked("<select><option><p>A<hr>B</select>",
+    "|     <select>\n|       <option>\n|         <p>\n|           \"A\"\n|       <hr>\n|       \"B\"\n", [])
+}
+
+pure outside_select(): Bool {
+  for container in ["form", "object"] {
+    if !tables.checked("<${container}><optgroup><option>x</${container}>y",
+      "|     <${container}>\n|       <optgroup>\n|         <option>\n|           \"x\"\n|     \"y\"\n", []) { return false }
+  }
+  if !tables.checked("<option>A<option>B<optgroup><option>C</optgroup>",
+    "|     <option>\n|       \"A\"\n|     <option>\n|       \"B\"\n|     <optgroup>\n|       <option>\n|         \"C\"\n", []) { return false }
+  if !tables.checked("<optgroup>A<optgroup>B", "|     <optgroup>\n|       \"A\"\n|       <optgroup>\n|         \"B\"\n", []) { return false }
+  if !tables.checked("<span><option>A</span>B", "|     <span>\n|       <option>\n|         \"A\"\n|     \"B\"\n", []) { return false }
+  if !tables.checked("<p><option>A<div>B</div>", "|     <p>\n|       <option>\n|         \"A\"\n|     <div>\n|       \"B\"\n", []) { return false }
+  tables.checked("<option>A<hr>B", "|     <option>\n|       \"A\"\n|       <hr>\n|       \"B\"\n", [])
+}
+
+pure scope_and_formatting(): Bool {
+  for ending in ["</select>", "<select>", "<input>"] {
+    outside = if ending == "<input>" { "|       <input>\n" } else { "" }
+    if !tables.checked("<select><option><b>A" + ending + "B</b>",
+      "|     <select>\n|       <option>\n|         <b>\n|           \"A\"\n|     <b>\n" + outside + "|       \"B\"\n",
+      [if ending == "</select>" { end_error() } else { start_error() }]) { return false }
+  }
+  if !tables.checked("<p>A<select><option>B</p>C</select>D</p>",
+    "|     <p>\n|       \"A\"\n|       <select>\n|         <option>\n|           \"B\"\n|           <p>\n|           \"C\"\n|       \"D\"\n", [end_error()]) { return false }
+  if !tables.checked("<b><select><option>A</b>B</select>C</b>",
+    "|     <b>\n|       <select>\n|         <option>\n|           \"AB\"\n|       \"C\"\n", [end_error()]) { return false }
+  if !tables.checked("<form><select><option></form><form>x</form></select></form>",
+    "|     <form>\n|       <select>\n|         <option>\n|           <form>\n|             \"x\"\n", [end_error(), end_error(), html.comments.Code.EofWithOpenElements()]) { return false }
+  if !tables.checked("<select><option><div>x</option>y</div></select>",
+    "|     <select>\n|       <option>\n|         <div>\n|           \"xy\"\n", [end_error()]) { return false }
+  tables.checked("<p><b>A</p><select><option>B</select>C</b>",
+    "|     <p>\n|       <b>\n|         \"A\"\n|     <b>\n|       <select>\n|         <option>\n|           \"B\"\n|       \"C\"\n", [end_error()])
+}
+
+pure table_contexts(): Bool {
+  if !tables.checked("<table><tr><td><optgroup><option>x</table>",
+    "|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             <optgroup>\n|               <option>\n|                 \"x\"\n", []) { return false }
+  if !tables.checked("<table><caption><optgroup><option>x</caption></table>",
+    "|     <table>\n|       <caption>\n|         <optgroup>\n|           <option>\n|             \"x\"\n", []) { return false }
+  if !tables.checked("<table><select><option>A</select><tr><td>B</table>",
+    "|     <select>\n|       <option>\n|         \"A\"\n|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"B\"\n", [table_error(), table_error(), table_error(), table_error()]) { return false }
+  if !tables.checked("<table><select><option>A<input type=hidden><input></table>",
+    "|     <select>\n|       <option>\n|         \"A\"\n|         <input>\n|           type=\"hidden\"\n|     <input>\n|     <table>\n", [table_error(), table_error(), table_error(), start_error(), table_error(), start_error()]) { return false }
+  if !tables.checked("<table><tr><td><select><option>A</select></table>",
+    "|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             <select>\n|               <option>\n|                 \"A\"\n", []) { return false }
+  tables.checked("<table><select><option>A<tr><td>B</table>",
+    "|     <select>\n|       <option>\n|         \"A\"\n|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"B\"\n", [table_error(), table_error(), table_error()])
+}
+
+pure limits_and_boundaries(): Bool {
+  mut before_hr = "<!doctype html><body><select><option>"
+  for level in 0..16 { before_hr += "<span>" }
+  before_hr += "<p><b>x"
+  mut strict_source = before_hr + "<hr>"
+  mut control_source = before_hr + "<dl>"
+  for level in 0..16 { strict_source += "</span>"; control_source += "</span>" }
+  strict_source += "</select>"
+  control_source += "</select>"
+  complete <- html.parse(strict_source, structure.options()) or problem { return false }
+  mut low = 1
+  mut high = complete.work
+  while low < high {
+    middle = (low + high).divide(2)
+    // dl has the same token/input length and paragraph closure as hr, but no
+    // option preparation. Derive the first-error budget independently of hr.
+    Error(problem) <- html.parse(control_source, { ..structure.options(), strict: true, work: middle }) {
+      if problem.kind == html.Problem.WorkLimit() { low = middle + 1 }
+      else {
+        html.Problem.Syntax(issue) <- problem.kind {
+          if issue.code != start_error() || problem.offset != before_hr.len() { return false }
+          high = middle
+        } or { return false }
+      }
+    } or { return false }
+  }
+  Error(problem) <- html.parse(strict_source, { ..structure.options(), strict: true, work: low }) {
+    html.Problem.Syntax(issue) <- problem.kind {
+      if issue.code != start_error() || problem.offset != before_hr.len() { return false }
+    } or { return false }
+  } or { return false }
+  if low > 0 {
+    Error(problem) <- html.parse(strict_source, { ..structure.options(), strict: true, work: low - 1 }) {
+      if problem.kind != html.Problem.WorkLimit() || problem.offset != before_hr.len() { return false }
+    } or { return false }
+  }
+  Error(problem) <- html.parse(strict_source, { ..structure.options(), work: low }) {
+    if problem.kind != html.Problem.WorkLimit() || problem.offset != before_hr.len() { return false }
+  } or { return false }
+  for body in ["<select><optgroup><option>A<hr><option>B</select>", "<table><select><option>x</select></table>"] {
+    source = "<!doctype html><body>" + body
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    exact <- html.parse(source, { ..structure.options(), work: parsed.work, nodes: parsed.nodes.len() }) or problem { return false }
+    if exact != parsed { return false }
+    work = parsed.work
+    if work > 0 { Error(problem) <- html.parse(source, { ..structure.options(), work: work - 1 }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+    } or { return false } }
+    count = parsed.nodes.len()
+    if count > 0 { Error(problem) <- html.parse(source, { ..structure.options(), nodes: count - 1 }) {
+      if problem.kind != html.Problem.NodeLimit() { return false }
+    } or { return false } }
+  }
+  for prefix in ["<!doctype html>", "<!doctype html><html>", "<!doctype html><head>", "<!doctype html><head></head>"] {
+    for tag in ["select", "option", "optgroup"] {
+      if !structure.early_end(prefix, tag, "") { return false }
+    }
+  }
+  if !tables.checked("<select><option>x", "|     <select>\n|       <option>\n|         \"x\"\n", [html.comments.Code.EofWithOpenElements()]) { return false }
+  for body in ["<select><template for=target>"] {
+    Error(problem) <- html.parse("<!doctype html><body>" + body, structure.options()) {
+      if problem.kind != html.Problem.Unsupported() { return false }
+    } or { return false }
+  }
+  true
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("select choices and omitted group endings", choices(), "choices mismatch"),
+   testing.expect("select retains ordinary child elements", ordinary_children(), "children mismatch"),
+   testing.expect("select nested starts and input recovery", nested_and_input(), "nested mismatch"),
+   testing.expect("select separators generate implied endings", separators(), "separator mismatch"),
+   testing.expect("options outside selects retain body rules", outside_select(), "outside mismatch"),
+   testing.expect("select scope and formatting recovery", scope_and_formatting(), "scope mismatch"),
+   testing.expect("select table fallback and cells", table_contexts(), "table mismatch"),
+   testing.expect("select limits and explicit boundaries", limits_and_boundaries(), "limits mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

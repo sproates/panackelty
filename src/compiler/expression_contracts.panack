@@ -54,7 +54,7 @@ pub pure interpolation_name_start(character: Str): Bool {
 }
 
 pub pure interpolation_name_part(character: Str): Bool {
-  interpolation_name_start(character) || character.is_digit()
+  interpolation_name_start(character) || character.is_digit() || character == "$"
 }
 
 pub pure split_interpolated_string(text: Str): InterpolatedString {
@@ -67,7 +67,7 @@ pub pure split_interpolated_string(text: Str): InterpolatedString {
   while cursor + 1 < text.len() {
     if text[cursor] == "$" && text[cursor + 1] == "{" {
       mut end: Nat = cursor + 2
-      valid_start = end < text.len() && interpolation_name_start(text[end])
+      valid_start = end < text.len() && (interpolation_name_start(text[end]) || text[end] == "$")
       while end < text.len() && interpolation_name_part(text[end]) {
         end = end + 1
       }

@@ -1,0 +1,85 @@
+pub import project/src/project_model/package_manifest::{ManifestJsonValue, PackageManifestError, PackageManifestExport}
+import project/src/project_model/package_manifest::{
+  ManifestJsonValue.ManifestJsonNull, ManifestJsonValue.ManifestJsonBool,
+  ManifestJsonValue.ManifestJsonNumber, ManifestJsonValue.ManifestJsonString,
+  ManifestJsonValue.ManifestJsonArray, ManifestJsonValue.ManifestJsonObject,
+  manifest_json_object_field, manifest_json_string_field, manifest_relative_path_error}
+
+pub pure application_reserved_commands(): [Str] {
+  ["check", "compile", "run", "deps", "explain", "disasm", "coverage-run", "coverage-session",
+   "coverage-report", "coverage-aggregate", "inventory", "inventory-check", "locate",
+   "install", "update", "repair", "rollback", "cleanup", "uninstall", "list", "info", "init", "pack",
+   "http-server", "toolchain"]
+}
+
+pub pure application_command_name(value: Str): Bool {
+  if value == "" || value.len() > 64 { return false }
+  if value[0] < "a" || value[0] > "z" { return false }
+  for index in 0..value.len() {
+    character = value[index]
+    if !((character >= "a" && character <= "z") || (character >= "0" && character <= "9") || character == "-") { return false }
+  }
+  for reserved in application_reserved_commands() { if value == reserved { return false } }
+  true
+}
+
+pub pure application_commands(root: ManifestJsonValue): Result[[PackageManifestExport], PackageManifestError] {
+  match manifest_json_object_field(root, "commands") {
+    None() => Ok([]),
+    Some(field) => {
+      problem = PackageManifestError("commands must be an object", field.offset)
+      match field.value {
+        ManifestJsonObject(members) => {
+          if members.len() == 0 || members.len() > 64 { return Error(PackageManifestError("commands must contain between 1 and 64 names", 0)) }
+          mut commands: [PackageManifestExport] = []
+          for member in members {
+            if !application_command_name(member.key) { return Error(PackageManifestError("invalid or reserved application command: " + member.key, member.offset)) }
+            entry <- manifest_json_string_field(field.value, member.key)
+            match manifest_relative_path_error(entry, false, true, member.offset) {
+              Some(error) => { return Error(error) }, None() => {}
+            }
+            commands = commands.append(PackageManifestExport(member.key, entry))
+          }
+          Ok(commands)
+        },
+        ManifestJsonNull() => Error(problem), ManifestJsonBool(flag) => Error(problem),
+        ManifestJsonNumber(number) => Error(problem), ManifestJsonString(text) => Error(problem),
+        ManifestJsonArray(values) => Error(problem)
+      }
+    }
+  }
+}
+
+pub pure application_description(root: ManifestJsonValue): Result[Str, PackageManifestError] {
+  if manifest_json_object_field(root, "description") == None() { return Ok("") }
+  text <- manifest_json_string_field(root, "description")
+  data = text.encode_utf8()
+  if data.length() > 1024 { return Error(PackageManifestError("description exceeds 1024 bytes", 0)) }
+  for index in 0..data.length() {
+    if data.at(index) == 0 { return Error(PackageManifestError("description contains NUL", 0)) }
+  }
+  Ok(text)
+}
+
+pub pure application_files(root: ManifestJsonValue): Result[[Str], PackageManifestError] {
+  field = match manifest_json_object_field(root, "files") {
+    None() => { return Ok([]) },
+    Some(value) => value
+  }
+  ManifestJsonArray(values) <- field.value {
+    if values.len() > 256 { return Error(PackageManifestError("files exceeds 256 paths", field.offset)) }
+    mut files: [Str] = []
+    for value in values {
+      ManifestJsonString(text) <- value {
+        match manifest_relative_path_error(text, false, false, field.offset) {
+          Some(problem) => { return Error(problem) },
+          None() => {}
+        }
+        if text == "." || text == "" { return Error(PackageManifestError("files must name explicit files or directories", field.offset)) }
+        files = files.append(text)
+      } or { return Error(PackageManifestError("files must contain path strings", field.offset)) }
+    }
+    return Ok(files)
+  }
+  Error(PackageManifestError("files must be an array", field.offset))
+}

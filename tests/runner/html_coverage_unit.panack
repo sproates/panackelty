@@ -1,0 +1,38 @@
+import project/packages/html/src/comment_test as comments
+import project/packages/html/src/document_test as documents
+import project/tests/html_structure as structure
+import project/tests/html_attributes as attributes
+import project/tests/html_page_structure as pages
+import project/tests/html_end_tags as endings
+import project/tests/html_topology_slots as topology
+import project/tests/html_topology_tree as tree
+import project/tests/html_formatting as formatting
+import project/tests/html_adoption as adoption
+import project/tests/html_markers as markers
+import project/tests/html_tables as tables
+import project/tests/html_foster as foster
+import project/tests/html_forms as forms
+import project/tests/html_select as selections
+import project/tests/html_body as body
+import project/tests/html_generic as generic
+import project/tests/html_head_recovery as head_recovery
+import project/tests/html_wrappers as wrappers
+import project/tests/html_doctypes as doctypes
+import project/tests/html_noscript as noscript
+import project/tests/html_instructions as instructions
+import project/tests/html_foreign as foreign
+import project/tests/html_templates as templates
+import project/tests/html_framesets as framesets
+import project/tests/html_fragments as fragments
+import project/tests/html_input as input
+import project/tests/html_queries as queries
+import project/tests/html_handles as handles
+import project/tests/html_identifiers as identifiers
+import project/tests/html_recovered_preparation as recovered
+import stdlib/testing as testing
+import stdlib/host as host
+
+main(): Unit {
+  if testing.report(comments.cases().concat(documents.cases()).concat(structure.cases()).concat(attributes.cases()).concat(pages.cases()).concat(endings.cases()).concat(topology.cases()).concat(tree.cases()).concat(formatting.cases()).concat(adoption.cases()).concat(markers.cases()).concat(tables.cases()).concat(foster.cases()).concat(forms.cases()).concat(selections.cases()).concat(body.cases()).concat(generic.cases()).concat(head_recovery.cases()).concat(wrappers.cases()).concat(doctypes.cases()).concat(noscript.cases()).concat(instructions.cases()).concat(foreign.cases()).concat(templates.cases()).concat(framesets.cases()).concat(fragments.cases()).concat(input.cases()).concat(queries.cases()).concat(handles.cases()).concat(identifiers.cases()).concat(recovered.cases())) > 0 { host.exit(1) }
+  ()
+}

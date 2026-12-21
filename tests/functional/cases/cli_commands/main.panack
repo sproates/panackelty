@@ -657,6 +657,12 @@ main(): Void {
         ProcessOutput(0, 0, "42\n42\n0\n".encode_utf8(), byte_buffer.empty())))
       std_filesystem.remove_file(child(relocated_root, "panack.lock.json"))
       std_filesystem.remove_file(child(second_app_root, "panack.lock.json"))
+      std_filesystem.remove_file(child(library_root, "panack.lock.json"))
+      // Project commands have finished. Remove their persistent coordination
+      // files here, while keeping the final empty-workspace assertion strict.
+      std_filesystem.remove_file(child(relocated_root, ".panack-project.lock"))
+      std_filesystem.remove_file(child(second_app_root, ".panack-project.lock"))
+      std_filesystem.remove_file(child(library_root, ".panack-project.lock"))
       std_filesystem.remove_file(relocated_entry)
       std_filesystem.remove_file(relocated_value)
       std_filesystem.remove_file(relocated_manifest)
@@ -727,7 +733,7 @@ main(): Void {
           if size > 0 {
             release = value.slice(0, size - 1)
             results = results.append(std_testing_commands.run_command("version", command(["--version"]),
-              ProcessOutput(0, 0, "panack ${release} (bytecode 9)\n".encode_utf8(), byte_buffer.empty())))
+              ProcessOutput(0, 0, "panack ${release} (bytecode 10)\n".encode_utf8(), byte_buffer.empty())))
           } else {
             results = results.append(std_testing.expect("version", false, "empty version"))
           }

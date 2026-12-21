@@ -1,0 +1,56 @@
+import stdlib/internal/worker/async as worker
+import stdlib/encoding/utf8 as utf8
+
+record CatalogueContext { name: Str }
+record ProductContext { catalogue: Str, reference: Str }
+record Route[C] {
+  handler: AsyncFn[C, WorkerEndpoint, WorkerEndpoint, Result[Unit, Str]]
+}
+
+async catalogue(context: CatalogueContext, input: WorkerEndpoint,
+  output: WorkerEndpoint): Result[Unit, Str] {
+  bytes <- await worker.receive(input)
+  text <- utf8.decode(bytes) or problem { return Error("invalid UTF-8") }
+  await worker.send(output, (context.name + ":" + text).encode_utf8())
+}
+
+async product(context: ProductContext, input: WorkerEndpoint,
+  output: WorkerEndpoint): Result[Unit, Str] {
+  bytes <- await worker.receive(input)
+  text <- utf8.decode(bytes) or problem { return Error("invalid UTF-8") }
+  await worker.send(output, (context.catalogue + ":" + context.reference + ":" + text).encode_utf8())
+}
+
+pure bind[C](route: Route[C], context: C): AsyncFn[WorkerEndpoint, WorkerEndpoint, Result[Unit, Str]] {
+  async (input: WorkerEndpoint, output: WorkerEndpoint): Result[Unit, Str] =>
+    await route.handler.call(context, input, output)
+}
+
+pure jobs(): [AsyncFn[WorkerEndpoint, WorkerEndpoint, Result[Unit, Str]]] {
+  listing: Route[CatalogueContext] = Route(@catalogue)
+  detail: Route[ProductContext] = Route(@product)
+  [bind(listing, CatalogueContext("food")), bind(detail, ProductContext("drinks", "tea"))]
+}
+
+async supply(output: WorkerEndpoint): Result[Unit, Str] {
+  await worker.send(output, "page".encode_utf8()) or return
+  await worker.send(output, "page".encode_utf8())
+}
+
+async consume(input: WorkerEndpoint): Result[[Str], Str] {
+  first <- await worker.receive(input)
+  second <- await worker.receive(input)
+  first_text <- utf8.decode(first) or problem { return Error("invalid UTF-8") }
+  second_text <- utf8.decode(second) or problem { return Error("invalid UTF-8") }
+  Ok([first_text, second_text])
+}
+
+pure main(): Unit { () }
+
+async recover(discovery: WorkerEndpoint, output: WorkerEndpoint): Result[Unit, Str] {
+  match await worker.send(discovery, "link".encode_utf8()) {
+    Ok(done) => (),
+    Error(problem) => ()
+  }
+  await worker.send(output, "item".encode_utf8())
+}

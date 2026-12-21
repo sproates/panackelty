@@ -3,6 +3,8 @@
 #include "digest.h"
 #include "gzip_stream.h"
 #include "value.h"
+#include "schema.h"
+#include "snapshot.h"
 
 #include "numeric.h"
 #include "http_state.h"
@@ -22,15 +24,27 @@ struct ArrayStorage {
     Value **items;
 };
 
-Value *value_new(ValueKind kind)
+static Value *allocate_value(ValueKind kind, bool extended)
 {
-    Value *v = calloc(1, sizeof(*v));
+    Value *v = calloc(1, extended ? sizeof(ExtendedValue) : sizeof(Value));
     if (v) {
+        v->extended = extended;
         v->refs = 1;
         v->kind = kind;
-        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE;
+        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT;
+        v->worker_endpoint_contained = kind == V_WORKER_ENDPOINT;
     }
     return v;
+}
+
+Value *value_new(ValueKind kind)
+{
+    return allocate_value(kind, false);
+}
+
+Value *value_new_extended(ValueKind kind)
+{
+    return allocate_value(kind, true);
 }
 
 Value *retain(Value *v)
@@ -41,11 +55,40 @@ Value *retain(Value *v)
     return v;
 }
 
+/* Dead values provide their own worklist storage: cleanup must work even when
+ * allocation has failed. Host-owner cleanup can call release again; it joins
+ * this thread's drain rather than nesting another C traversal. No live value
+ * uses release_next, and independent VM threads do not share a drain. */
+static _Thread_local Value *release_pending;
+static _Thread_local bool release_draining;
+
+static void release_contents(Value *v);
+
 void release(Value *v)
 {
     if (!v || v->refs == SIZE_MAX || --v->refs) {
         return;
     }
+    v->release_next = release_pending;
+    release_pending = v;
+    if (release_draining) return;
+    release_draining = true;
+    while (release_pending) {
+        Value *dead = release_pending;
+        release_pending = dead->release_next;
+        release_contents(dead);
+        ExtendedValue *full = value_extended(dead);
+        if (full) {
+            if (full->schema_type) vm_schema_value_release(full->schema_type);
+            if (full->snapshot) vm_snapshot_value_release(full->snapshot);
+        }
+        free(dead);
+    }
+    release_draining = false;
+}
+
+static void release_contents(Value *v)
+{
     switch (v->kind) {
     case V_STATE:
         release(v->as.state.payload);
@@ -120,13 +163,18 @@ void release(Value *v)
     case V_RECORD:
     case V_VARIANT:
     case V_CLOSURE:
+        if (v->kind == V_CLOSURE && v->as.named.schema_call) {
+            vm_schema_call_release(v->as.named.schema_call);
+        }
         for (size_t i = 0; i < v->as.named.count; i++) {
-            free(v->as.named.names ? v->as.named.names[i] : NULL);
+            if (!v->named_packed) free(v->as.named.names ? v->as.named.names[i] : NULL);
             release(v->as.named.values ? v->as.named.values[i] : NULL);
         }
-        free(v->as.named.name);
-        free(v->as.named.names);
-        free(v->as.named.values);
+        if (!v->named_packed) {
+            free(v->as.named.name);
+            free(v->as.named.names);
+            free(v->as.named.values);
+        }
         break;
     case V_ITER:
         release(v->as.iterator.iterable);
@@ -135,7 +183,6 @@ void release(Value *v)
     default:
         break;
     }
-    free(v);
 }
 
 /* Immortal immutable values: retain/release never write their reference counts. */
@@ -249,6 +296,17 @@ Value *value_string_concat(const Value *left, const Value *right)
     return v;
 }
 
+static bool checked_nominal(const Value *value)
+{
+    return value && (value->kind == V_RECORD || value->kind == V_VARIANT) && value_schema(value);
+}
+
+static bool same_nominal(const Value *left, const Value *right)
+{
+    return checked_nominal(left) && checked_nominal(right) &&
+        left->kind == right->kind && value_schema(left) == value_schema(right);
+}
+
 Value *value_array_concat(const Value *left, const Value *right)
 {
     size_t n = left->as.sequence.count, m = right->as.sequence.count;
@@ -265,7 +323,13 @@ Value *value_array_concat(const Value *left, const Value *right)
         return NULL;
     }
     v->key_forbidden = left->key_forbidden || right->key_forbidden;
+    v->worker_endpoint_contained =
+        left->worker_endpoint_contained || right->worker_endpoint_contained;
     v->as.sequence.count = n + m;
+    v->as.sequence.uniform_nominal = !n ? right->as.sequence.uniform_nominal :
+        !m ? left->as.sequence.uniform_nominal :
+        left->as.sequence.uniform_nominal && right->as.sequence.uniform_nominal &&
+        same_nominal(left->as.sequence.items[0], right->as.sequence.items[0]);
     for (size_t i = 0; i < n; i++) {
         v->as.sequence.items[i] = retain(left->as.sequence.items[i]);
     }
@@ -287,9 +351,13 @@ Value *value_sequence(ValueKind kind, Value **items, size_t count)
         return NULL;
     }
     v->as.sequence.count = count;
+    v->as.sequence.uniform_nominal = kind == V_ARRAY && count && checked_nominal(items[0]);
     for (size_t i = 0; i < count; i++) {
+        v->as.sequence.uniform_nominal = v->as.sequence.uniform_nominal && same_nominal(items[0], items[i]);
         v->as.sequence.items[i] = retain(items[i]);
         v->key_forbidden = v->key_forbidden || !items[i] || items[i]->key_forbidden;
+        v->worker_endpoint_contained =
+            v->worker_endpoint_contained || !items[i] || items[i]->worker_endpoint_contained;
     }
     return v;
 }
@@ -387,7 +455,11 @@ Value *value_array_append(Value *array, Value *item)
         storage->items[count] = retain(item);
     }
     result->key_forbidden = array->key_forbidden || item->key_forbidden;
+    result->worker_endpoint_contained =
+        array->worker_endpoint_contained || item->worker_endpoint_contained;
     result->as.sequence.count = count + 1;
+    result->as.sequence.uniform_nominal = !count ? checked_nominal(item) :
+        array->as.sequence.uniform_nominal && same_nominal(array->as.sequence.items[0], item);
     result->as.sequence.items = storage->items;
     result->as.sequence.storage = storage;
     return result;
@@ -459,7 +531,7 @@ static CollectionIndex *collection_index_build(const Value *collection, size_t s
         size_t bucket = (size_t)hash & (capacity - 1);
         while (index->positions[bucket]) {
             size_t prior = index->positions[bucket] - 1;
-            if (value_equal(collection->as.sequence.items[prior], key)) break;
+            if (value_equal(collection->as.sequence.items[prior], key) == VALUE_EQUAL) break;
             bucket = (bucket + 1) & (capacity - 1);
         }
         /* Preserve last map binding and first set occurrence, even in native fixtures. */
@@ -473,7 +545,7 @@ size_t value_collection_find(Value *collection, const Value *key)
     Sequence *sequence = &collection->as.sequence;
     size_t stride = collection->kind == V_MAP ? 2 : 1;
     /* Trial thresholds: avoid allocating for small or briefly queried values. */
-    if (!sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
+    if (!value_snapshot(collection) && !sequence->index && sequence->count / stride >= 32 && sequence->lookup_count != SIZE_MAX) {
         if (++sequence->lookup_count >= 8) {
             sequence->index = collection_index_build(collection, stride);
             if (!sequence->index) sequence->lookup_count = SIZE_MAX;
@@ -485,79 +557,105 @@ size_t value_collection_find(Value *collection, const Value *key)
         size_t bucket = (size_t)hash & (index->capacity - 1);
         while (index->positions[bucket]) {
             size_t position = index->positions[bucket] - 1;
-            if (value_equal(sequence->items[position], key)) return position;
+            if (value_equal(sequence->items[position], key) == VALUE_EQUAL) return position;
             bucket = (bucket + 1) & (index->capacity - 1);
         }
         return SIZE_MAX;
     }
     if (stride == 2) {
         for (size_t i = sequence->count; i >= 2; i -= 2) {
-            if (value_equal(sequence->items[i - 2], key)) return i - 2;
+            ValueEquality equal = value_equal(sequence->items[i - 2], key);
+            if (equal == VALUE_EQUALITY_ERROR) return VALUE_COLLECTION_ERROR;
+            if (equal == VALUE_EQUAL) return i - 2;
         }
     } else {
         for (size_t i = 0; i < sequence->count; i++) {
-            if (value_equal(sequence->items[i], key)) return i;
+            ValueEquality equal = value_equal(sequence->items[i], key);
+            if (equal == VALUE_EQUALITY_ERROR) return VALUE_COLLECTION_ERROR;
+            if (equal == VALUE_EQUAL) return i;
         }
     }
     return SIZE_MAX;
 }
 
-bool value_equal(const Value *a, const Value *b)
+typedef struct {
+    Value *const *left;
+    Value *const *right;
+    size_t count, next;
+} EqualityFrame;
+
+/* Values are borrowed throughout. State/resources retain identity semantics;
+ * no traversal mutates a value or recursively consumes the native stack. */
+ValueEquality value_equal(const Value *a, const Value *b)
 {
-    if (a->kind != b->kind) {
-        return false;
+    if ((a && a->worker_endpoint_contained) || (b && b->worker_endpoint_contained)) {
+        return VALUE_EQUALITY_ERROR;
     }
-    switch (a->kind) {
-    case V_STATE:
-        return a == b; /* Identity never reads or waits on the payload. */
-    case V_NAT:
-    case V_INT:
-    case V_DURATION:
-    case V_INSTANT:
-        return pn_big_compare(&a->as.integer, &b->as.integer) == 0;
-    case V_RAT:
-        return pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
-               pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
-    case V_DEC:
-        return decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
-    case V_STR:
-    case V_BYTES:
-    case V_PATH:
-        return a->as.bytes.length == b->as.bytes.length &&
-               !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
-    case V_BOOL:
-        return a->as.boolean == b->as.boolean;
-    case V_UNIT:
-    case V_VOID:
-        return true;
-    case V_ARRAY:
-    case V_SET:
-    case V_MAP:
-        if (a->as.sequence.count != b->as.sequence.count) {
-            return false;
+    EqualityFrame inline_frames[32], *frames = inline_frames;
+    size_t used = 0, capacity = 32;
+    ValueEquality result = VALUE_EQUAL;
+    for (;;) {
+        Value *const *left = NULL, *const *right = NULL;
+        size_t count = 0;
+        if (a == b) goto advance;
+        if (a->kind != b->kind) { result = VALUE_UNEQUAL; break; }
+        switch (a->kind) {
+        case V_NAT: case V_INT: case V_DURATION: case V_INSTANT:
+            result = pn_big_compare(&a->as.integer, &b->as.integer) == 0;
+            break;
+        case V_RAT:
+            result = pn_big_compare(&a->as.rational.numerator, &b->as.rational.numerator) == 0 &&
+                     pn_big_compare(&a->as.rational.denominator, &b->as.rational.denominator) == 0;
+            break;
+        case V_DEC:
+            result = decimal_compare(&a->as.decimal, &b->as.decimal) == 0;
+            break;
+        case V_STR: case V_BYTES: case V_PATH:
+            result = a->as.bytes.length == b->as.bytes.length &&
+                     !memcmp(a->as.bytes.data, b->as.bytes.data, a->as.bytes.length);
+            break;
+        case V_BOOL:
+            result = a->as.boolean == b->as.boolean;
+            break;
+        case V_UNIT: case V_VOID:
+            break;
+        case V_ARRAY: case V_SET: case V_MAP:
+            result = a->as.sequence.count == b->as.sequence.count;
+            count = a->as.sequence.count;
+            left = a->as.sequence.items; right = b->as.sequence.items;
+            break;
+        case V_RECORD: case V_VARIANT: case V_CLOSURE:
+            result = !strcmp(a->as.named.name, b->as.named.name) && a->as.named.count == b->as.named.count;
+            count = a->as.named.count;
+            left = a->as.named.values; right = b->as.named.values;
+            break;
+        default:
+            result = VALUE_UNEQUAL; /* Distinct identity-bearing values. */
+            break;
         }
-        for (size_t i = 0; i < a->as.sequence.count; i++) {
-            if (!value_equal(a->as.sequence.items[i], b->as.sequence.items[i])) {
-                return false;
+        if (result == VALUE_UNEQUAL) break;
+        if (count) {
+            if (used == capacity) {
+                if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { result = VALUE_EQUALITY_ERROR; break; }
+                size_t next_capacity = capacity * 2;
+                EqualityFrame *next = malloc(next_capacity * sizeof(*next));
+                if (!next) { result = VALUE_EQUALITY_ERROR; break; }
+                memcpy(next, frames, used * sizeof(*next));
+                if (frames != inline_frames) free(frames);
+                frames = next; capacity = next_capacity;
             }
+            frames[used++] = (EqualityFrame){left, right, count, 1};
+            a = left[0]; b = right[0];
+            continue;
         }
-        return true;
-    case V_RECORD:
-    case V_VARIANT:
-    case V_CLOSURE:
-        if (strcmp(a->as.named.name, b->as.named.name) || a->as.named.count != b->as.named.count) {
-            return false;
-        }
-        for (size_t i = 0; i < a->as.named.count; i++) {
-            if (a->kind == V_CLOSURE && a->as.named.values[i] == b->as.named.values[i]) continue;
-            if (!value_equal(a->as.named.values[i], b->as.named.values[i])) {
-                return false;
-            }
-        }
-        return true;
-    default:
-        return a == b;
+advance:
+        while (used && frames[used - 1].next == frames[used - 1].count) used--;
+        if (!used) break;
+        EqualityFrame *frame = &frames[used - 1];
+        a = frame->left[frame->next]; b = frame->right[frame->next++];
     }
+    if (frames != inline_frames) free(frames);
+    return result;
 }
 
 char *copy_text(const char *text_value)
@@ -575,33 +673,75 @@ bool value_index(const Value *v, size_t *index)
     return v->kind == V_NAT && pn_big_fits_size(&v->as.integer, index);
 }
 
-Value *named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count)
+/* The value, pointer arrays and copied names share one owned allocation.
+ * Publish children only after the checked layout and allocation succeed. */
+static Value *allocate_named(ValueKind kind, const char *name, char **names, Value **values, size_t count,
+                             bool extended)
 {
-    Value *v = value_new(kind);
-    if (!v) {
-        return NULL;
+    if (!name || (count && (!values || (kind == V_RECORD && !names))) ||
+        count > SIZE_MAX / sizeof(Value *)) return NULL;
+    size_t value_bytes = count * sizeof(Value *), names_offset = value_bytes;
+    size_t names_bytes = 0;
+    if (kind == V_RECORD) {
+        size_t padding = (_Alignof(char *) - names_offset % _Alignof(char *)) % _Alignof(char *);
+        if (padding > SIZE_MAX - names_offset || count > SIZE_MAX / sizeof(char *)) return NULL;
+        names_offset += padding;
+        names_bytes = count * sizeof(char *);
     }
-    v->as.named.name = copy_text(name);
-    v->as.named.count = count;
-    v->as.named.names = kind == V_RECORD ? calloc(count, sizeof(char *)) : NULL;
-    v->as.named.values = calloc(count, sizeof(Value *));
-    if (!v->as.named.name || (count && !v->as.named.values) ||
-        (kind == V_RECORD && count && !v->as.named.names)) {
-        release(v);
-        return NULL;
+    if (names_bytes > SIZE_MAX - names_offset) return NULL;
+    size_t text_offset = names_offset + names_bytes, bytes = text_offset;
+    size_t name_length = strlen(name);
+    if (name_length == SIZE_MAX || name_length + 1 > SIZE_MAX - bytes) return NULL;
+    bytes += name_length + 1;
+    if (kind == V_RECORD) for (size_t i = 0; i < count; i++) {
+        if (!names[i]) return NULL;
+        size_t length = strlen(names[i]);
+        if (length == SIZE_MAX || length + 1 > SIZE_MAX - bytes) return NULL;
+        bytes += length + 1;
     }
+    size_t header = extended ? sizeof(ExtendedValue) : sizeof(Value);
+    if (bytes > SIZE_MAX - header) return NULL;
+    Value *v = malloc(header + bytes);
+    if (!v) return NULL;
+    *v = (Value){.refs = 1, .kind = kind, .named_packed = true, .extended = extended,
+                 .key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT,
+                 .worker_endpoint_contained = kind == V_WORKER_ENDPOINT, .as.named = {0}};
+    if (extended) {
+        ExtendedValue *full = value_extended(v);
+        full->schema_type = NULL;
+        full->snapshot = NULL;
+    }
+    unsigned char *storage = (unsigned char *)v + header;
+    v->as.named.values = (Value **)storage;
+    v->as.named.names = kind == V_RECORD ? (char **)(storage + names_offset) : NULL;
+    char *text = (char *)storage + text_offset;
+    v->as.named.name = text;
+    memcpy(text, name, name_length + 1);
+    text += name_length + 1;
     for (size_t i = 0; i < count; i++) {
         if (kind == V_RECORD) {
-            v->as.named.names[i] = copy_text(names[i]);
-            if (!v->as.named.names[i]) {
-                release(v);
-                return NULL;
-            }
+            size_t length = strlen(names[i]) + 1;
+            v->as.named.names[i] = text;
+            memcpy(text, names[i], length);
+            text += length;
         }
         v->as.named.values[i] = retain(values[i]);
+        v->as.named.count++;
         v->key_forbidden = v->key_forbidden || !values[i] || values[i]->key_forbidden;
+        v->worker_endpoint_contained =
+            v->worker_endpoint_contained || !values[i] || values[i]->worker_endpoint_contained;
     }
     return v;
+}
+
+Value *named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count)
+{
+    return allocate_named(kind, name, names, values, count, false);
+}
+
+Value *extended_named_value(ValueKind kind, const char *name, char **names, Value **values, size_t count)
+{
+    return allocate_named(kind, name, names, values, count, true);
 }
 
 /* A worklist and pointer set visit shared value graphs once, without recursive
@@ -726,7 +866,7 @@ Value *value_closure(const char *target, Value *const *captures, size_t count,
     *status = target && *target ? value_capture_check(captures, count) : CAPTURE_REJECTED;
     if (*status != CAPTURE_ALLOWED) return NULL;
     if (count > SIZE_MAX / sizeof(Value *)) { *status = CAPTURE_OUT_OF_MEMORY; return NULL; }
-    Value *value = value_new(V_CLOSURE);
+    Value *value = value_new_extended(V_CLOSURE);
     if (!value) { *status = CAPTURE_OUT_OF_MEMORY; return NULL; }
     value->as.named.name = copy_text(target);
     value->as.named.values = count ? calloc(count, sizeof(Value *)) : NULL;

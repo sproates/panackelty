@@ -1,0 +1,168 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import project/tests/html_tables as tables
+import stdlib/host as host
+
+pure checked(input: Str, tree: Str, codes: [html.comments.Code] = []): Bool {
+  tables.checked(input, tree, codes)
+}
+pure basic(): Bool {
+  checked("<svg><g><circle/></g></svg><p>after</p>", "|     <svg svg>\n|       <svg g>\n|         <svg circle>\n|     <p>\n|       \"after\"\n") &&
+  checked("<math><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></math>", "|     <math math>\n|       <math mrow>\n|         <math mi>\n|           \"x\"\n|         <math mo>\n|           \"+\"\n|         <math mn>\n|           \"1\"\n")
+}
+pure integration(): Bool {
+  for name in ["foreignObject", "desc", "title"] {
+    if !checked("<svg><${name}><a href=x>link</a></${name}></svg>", "|     <svg svg>\n|       <svg ${name}>\n|         <a>\n|           href=\"x\"\n|           \"link\"\n") { return false }
+  }
+  for name in ["mi", "mo", "mn", "ms", "mtext"] {
+    if !checked("<math><${name}><b>x</b><mglyph/><malignmark/></${name}></math>", "|     <math math>\n|       <math ${name}>\n|         <b>\n|           \"x\"\n|         <math mglyph>\n|         <math malignmark>\n") { return false }
+  }
+  true
+}
+pure annotation(): Bool {
+  for encoding in ["text/html", "TEXT/HTML", "application/xhtml+xml", "Application/XHTML+XML"] {
+    if !checked("<math><annotation-xml encoding='${encoding}'><a>x</a></annotation-xml></math>", "|     <math math>\n|       <math annotation-xml>\n|         encoding=\"${encoding}\"\n|         <a>\n|           \"x\"\n") { return false }
+  }
+  checked("<math><annotation-xml encoding='other'><svg><circle/></svg></annotation-xml></math>", "|     <math math>\n|       <math annotation-xml>\n|         encoding=\"other\"\n|         <svg svg>\n|           <svg circle>\n") &&
+  checked("<math><annotation-xml><a/></annotation-xml></math>", "|     <math math>\n|       <math annotation-xml>\n|         <math a>\n")
+}
+pure attributes(): Bool {
+  source = "<!doctype html><body><svg viewbox='0 0 1 1' xlink:href='#a' href='#b' xml:lang=en xmlns='urn:x' xmlns:xlink='urn:y'><lineargradient gradientunits='userSpaceOnUse'/></svg><math definitionurl=x />"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  svg = parsed.nodes[5]
+  expected = [html.Attribute(html.Namespace.NoNamespace(), "", "viewBox", "0 0 1 1"),
+    html.Attribute(html.Namespace.XLink(), "xlink", "href", "#a"),
+    html.Attribute(html.Namespace.NoNamespace(), "", "href", "#b"),
+    html.Attribute(html.Namespace.Xml(), "xml", "lang", "en"),
+    html.Attribute(html.Namespace.Xmlns(), "", "xmlns", "urn:x"),
+    html.Attribute(html.Namespace.Xmlns(), "xmlns", "xlink", "urn:y")]
+  svg.namespace == html.Namespace.Svg() && svg.attributes == expected && html.attribute(svg, "href") == Some("#b") &&
+    parsed.nodes[6].name == "linearGradient" && parsed.nodes[6].attributes[0].name == "gradientUnits" &&
+    parsed.nodes[7].attributes[0].name == "definitionURL"
+}
+pure names_and_slashes(): Bool {
+  checked("<svg><foreignobject/><lineargradient/><textpath/><g><input/><form/><select/></g></svg>", "|     <svg svg>\n|       <svg foreignObject>\n|       <svg linearGradient>\n|       <svg textPath>\n|       <svg g>\n|         <svg input>\n|         <svg form>\n|         <svg select>\n") &&
+  checked("<svg><foreignObject></FOREIGNOBJECT></SVG>", "|     <svg svg>\n|       <svg foreignObject>\n") &&
+  checked("<svg><input>x</input></svg>", "|     <svg svg>\n|       <svg input>\n|         \"x\"\n")
+}
+pure breakout(): Bool {
+  for name in ["p", "div", "b", "span", "h1", "ruby", "font color=red"] {
+    parsed <- html.parse("<!doctype html><body><svg><g><${name}>x", structure.options()) or problem { return false }
+    if parsed.nodes[7].namespace != html.Namespace.Html() || parsed.nodes[7].parent != Some(4) || parsed.diagnostics[0].code != html.comments.Code.UnexpectedStartTag() { return false }
+  }
+  checked("<svg><font/><g></p>x", "|     <svg svg>\n|       <svg font>\n|       <svg g>\n|     <p>\n|     \"x\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()]) &&
+  checked("<svg><g></br>x", "|     <svg svg>\n|       <svg g>\n|     <br>\n|     \"x\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()])
+}
+pure endings(): Bool {
+  checked("<svg><g></svg>", "|     <svg svg>\n|       <svg g>\n", [html.comments.Code.UnexpectedEndTag()]) &&
+  checked("<div><svg><g></div>x", "|     <div>\n|       <svg svg>\n|         <svg g>\n|     \"x\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()]) &&
+  checked("<svg><g></unmatched></g></svg>", "|     <svg svg>\n|       <svg g>\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()])
+}
+pure cdata(): Bool {
+  for root in ["svg", "math"] {
+    if !checked("<${root}>a<![CDATA[<&amp;\r\né😀]]>b</${root}>", "|     <${root} ${root}>\n|       \"a<&amp;\né😀b\"\n") { return false }
+    if !checked("<${root}><![CDATA[]]><![CDATA[x]]></${root}>", "|     <${root} ${root}>\n|       \"x\"\n") { return false }
+    for suffix in ["", "]", "]]"] {
+      if !checked("<${root}><![CDATA[x${suffix}", "|     <${root} ${root}>\n|       \"x${suffix}\"\n", [html.comments.Code.EofInCdata(), html.comments.Code.EofWithOpenElements()]) { return false }
+    }
+  }
+  checked("<svg><title><![CDATA[<x>]]></title></svg>", "|     <svg svg>\n|       <svg title>\n|         \"<x>\"\n")
+}
+pure nulls(): Bool {
+  zero = bytes().push(0).decode_utf8()
+  for name in ["title", "desc", "foreignObject"] {
+    for text in ["a" + zero + "b", "<![CDATA[a" + zero + "b]]>"] {
+      if !checked("<svg><${name}>" + text + "</${name}></svg>", "|     <svg svg>\n|       <svg ${name}>\n|         \"ab\"\n", [html.comments.Code.UnexpectedNullCharacter()]) { return false }
+    }
+  }
+  for name in ["mi", "mo", "mn", "ms", "mtext"] {
+    if !checked("<math><${name}>a${zero}b</${name}></math>", "|     <math math>\n|       <math ${name}>\n|         \"ab\"\n", [html.comments.Code.UnexpectedNullCharacter()]) { return false }
+  }
+  checked("<svg>a${zero}b</svg>", "|     <svg svg>\n|       \"a�b\"\n", [html.comments.Code.UnexpectedNullCharacter()]) &&
+  checked("<math><![CDATA[a${zero}b]]></math>", "|     <math math>\n|       \"a�b\"\n", [html.comments.Code.UnexpectedNullCharacter()])
+}
+pure inert(): Bool {
+  checked("<svg><script><g/></script><!--x--><?foo data?><!doctype html></svg>", "|     <svg svg>\n|       <svg script>\n|         <svg g>\n|       <!-- x -->\n|       <?foo data?>\n", [html.comments.Code.UnexpectedStartTag()])
+}
+pure extraction(): Bool {
+  source = "<!doctype html><body><svg><title>diagram</title><a href=svg>ignored</a><foreignObject><a href=html>kept</a></foreignObject></svg><math><mtext><a href=math>also</a></mtext></math>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  value <- html.extract(parsed, 1048576) or problem { return false }
+  value == html.Extracted(None(), [html.Link("html", "kept"), html.Link("math", "also")])
+}
+pure contexts(): Bool {
+  for before in ["<video>", "<select>", "<p><b>", "<table>"] {
+    parsed <- html.parse("<!doctype html><body>" + before + "<svg><circle/></svg>", structure.options()) or problem { return false }
+    mut found = false
+    for node in parsed.nodes { if node.namespace == html.Namespace.Svg() && node.name == "circle" { found = true } }
+    if !found { return false }
+  }
+  true
+}
+pure limits(): Bool {
+  for body in ["<svg><foreignObject><p>x</p></foreignObject></svg>", "<math><mtext><b>x</b></mtext></math>", "<svg><![CDATA[é😀<&amp;]]></svg>", "<svg><g></svg>", "<svg><g><p>x", "<svg xlink:href=x />"] {
+    source = "<!doctype html><body>" + body
+    parsed <- html.parse(source, structure.options()) or problem { return false }
+    exact <- html.parse(source, { ..structure.options(), work: parsed.work, nodes: parsed.nodes.len() }) or problem { return false }
+    if parsed != exact { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), work: (parsed.work / 1 - 1).nat() }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), nodes: (parsed.nodes.len() / 1 - 1).nat() }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false }
+  }
+  true
+}
+pure namespace_diagnostics(): Bool {
+  code = html.comments.Code.InvalidNamespaceDeclaration()
+  for root in ["svg", "math"] {
+    uri = if root == "svg" { "http://www.w3.org/2000/svg" } else { "http://www.w3.org/1998/Math/MathML" }
+    if !checked("<${root} xmlns='${uri}' xmlns:xlink='http://www.w3.org/1999/xlink'/>", "|     <${root} ${root}>\n|       xmlns xmlns=\"${uri}\"\n|       xmlns xlink=\"http://www.w3.org/1999/xlink\"\n") { return false }
+    for source in ["xmlns='bad'", "xmlns:xlink='bad'", "xmlns='bad' xmlns:xlink='bad'"] {
+      prefix = "<!doctype html><body>"
+      input = prefix + "<${root} ${source}/>"
+      count = if source == "xmlns='bad' xmlns:xlink='bad'" { 2 } else { 1 }
+      for cap in [0, 1, 16] {
+        parsed <- html.parse(input, { ..structure.options(), diagnostics: cap }) or problem { return false }
+        if parsed.diagnostic_count != count || parsed.diagnostics_truncated != (count > cap) || parsed.nodes[5].name != root { return false }
+        exact <- html.parse(input, { ..structure.options(), diagnostics: cap, work: parsed.work }) or problem { return false }
+        if exact != parsed { return false }
+        Error(problem) <- html.parse(input, { ..structure.options(), diagnostics: cap, work: (parsed.work / 1 - 1).nat() }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false }
+        for issue in parsed.diagnostics { if issue.code != code || issue.span.start.offset != prefix.len() { return false } }
+        Error(problem) <- html.parse(input, { ..structure.options(), strict: true, diagnostics: cap, nodes: 5 }) {
+          html.Problem.Syntax(issue) <- problem.kind { if issue.code != code || problem.offset != prefix.len() { return false } } or { return false }
+        } or { return false }
+      }
+    }
+  }
+  checked("<svg xmlns='bad' xmlns='also-bad'/>", "|     <svg svg>\n|       xmlns xmlns=\"bad\"\n", [html.comments.Code.DuplicateAttribute(), code])
+}
+pure retained_limits(): Bool {
+  source = "<!doctype html><body><svg><g xlink:href='x' xml:lang='en'/></svg>"
+  // html + doctype + head + body = 16, svg + g = 4, prefixes/local
+  // names/values = (5+4+1) + (3+4+2) = 19: 39 retained bytes.
+  parsed <- html.parse(source, { ..structure.options(), output_bytes: 39, attributes: 2, depth: 4 }) or problem { return false }
+  for item in [0, 1, 2] {
+    limits = if item == 0 { { ..structure.options(), output_bytes: 38 } } else if item == 1 { { ..structure.options(), attributes: 1 } } else { { ..structure.options(), depth: 3 } }
+    kind = if item == 0 { html.Problem.OutputLimit() } else if item == 1 { html.Problem.AttributeLimit() } else { html.Problem.DepthLimit() }
+    Error(problem) <- html.parse(source, limits) { if problem.kind != kind { return false } } or { return false }
+  }
+  parsed.nodes.len() == 7
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("foreign namespace trees", basic(), "tree"),
+   testing.expect("foreign HTML integration", integration(), "integration"),
+   testing.expect("MathML annotation encoding", annotation(), "annotation"),
+   testing.expect("foreign namespaced attributes", attributes(), "attributes"),
+   testing.expect("foreign names and self-closing", names_and_slashes(), "names"),
+   testing.expect("foreign HTML breakouts", breakout(), "breakout"),
+   testing.expect("foreign end recovery", endings(), "endings"),
+   testing.expect("foreign CDATA", cdata(), "CDATA"),
+   testing.expect("foreign null recovery", nulls(), "null"),
+   testing.expect("foreign inert content", inert(), "inert"),
+   testing.expect("foreign HTML extraction", extraction(), "extraction"),
+   testing.expect("foreign existing context acceptance", contexts(), "contexts"),
+   testing.expect("foreign exact resource limits", limits(), "limits"),
+   testing.expect("foreign namespace diagnostics", namespace_diagnostics(), "namespace diagnostics"),
+   testing.expect("foreign retained bounds", retained_limits(), "retained bounds")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

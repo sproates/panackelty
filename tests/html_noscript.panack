@@ -1,0 +1,155 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure base(): Str { "<!doctype html>" }
+pure root(): Str { "| <!DOCTYPE html>\n| <html>\n" }
+pure body(): Str { root() + "|   <head>\n|   <body>\n" }
+pure checked(source: Str, expected: Str, codes: [html.comments.Code], scripting: Bool = false): Bool {
+  for cap in [0, 1, 16] {
+    result <- html.parse(source, { ..structure.options(), scripting, diagnostics: cap }) or problem { return false }
+    if structure.tree(result.nodes) != expected || result.diagnostic_count != codes.len() || result.diagnostics_truncated != (codes.len() > cap) || result.diagnostics.len() != (if codes.len() < cap { codes.len() } else { cap }) { return false }
+    for index in 0..result.diagnostics.len() { if result.diagnostics[index].code != codes[index] { return false } }
+    strict = html.parse(source, { ..structure.options(), scripting, strict: true, diagnostics: cap })
+    if codes.len() == 0 { Ok(value) <- strict { if value.nodes != result.nodes { return false } } or { return false } }
+    else {
+      Error(problem) <- strict { html.Problem.Syntax(issue) <- problem.kind { if issue.code != codes[0] { return false } } or { return false } } or { return false }
+    }
+  }
+  true
+}
+pure head_disabled(): Bool {
+  for tag in ["basefont", "bgsound", "link", "meta"] {
+    if !checked(base() + "<head><noscript><${tag} a=x></noscript></head>", root() + "|   <head>\n|     <noscript>\n|       <${tag}>\n|         a=\"x\"\n|   <body>\n", []) { return false }
+  }
+  for tag in ["style", "noframes"] {
+    if !checked(base() + "<noscript> \r\n<!--x--><${tag}>a&b<c></${tag}></noscript><title>T</title>", root() + "|   <head>\n|     <noscript>\n|       \" \n\"\n|       <!-- x -->\n|       <${tag}>\n|         \"a&b<c>\"\n|     <title>\n|       \"T\"\n|   <body>\n", []) { return false }
+  }
+  true
+}
+pure head_recovery(): Bool {
+  unexpected = html.comments.Code.UnexpectedContentInHeadNoscript()
+  if !checked(base() + "<noscript><head><noscript></head></body></x></noscript><title>T</title>", root() + "|   <head>\n|     <noscript>\n|     <title>\n|       \"T\"\n|   <body>\n", [html.comments.Code.UnexpectedStartTag(), html.comments.Code.UnexpectedStartTag(), html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag(), html.comments.Code.UnexpectedEndTag()]) { return false }
+  if !checked(base() + "<noscript>x</noscript><p>y", root() + "|   <head>\n|     <noscript>\n|   <body>\n|     \"x\"\n|     <p>\n|       \"y\"\n", [unexpected, html.comments.Code.UnexpectedEndTag()]) { return false }
+  if !checked(base() + "<noscript><title>T</title>", root() + "|   <head>\n|     <noscript>\n|     <title>\n|       \"T\"\n|   <body>\n", [unexpected]) { return false }
+  checked(base() + "<noscript><br>", root() + "|   <head>\n|     <noscript>\n|   <body>\n|     <br>\n", [unexpected])
+}
+pure body_disabled(): Bool {
+  for prefix in ["<body>", "<head></head>"] {
+    if !checked(base() + prefix + "<noscript><a href=/fallback>A&amp;B</a></noscript>", body() + "|     <noscript>\n|       <a>\n|         href=\"/fallback\"\n|         \"A&B\"\n", []) { return false }
+  }
+  for parent in ["menu", "pre", "div", "select"] {
+    if !checked(base() + "<body><${parent}><noscript><span>x</span></noscript></${parent}>", body() + "|     <${parent}>\n|       <noscript>\n|         <span>\n|           \"x\"\n", []) { return false }
+  }
+  checked(base() + "<body><noscript><noscript>x</noscript>y</noscript>", body() + "|     <noscript>\n|       <noscript>\n|         \"x\"\n|       \"y\"\n", [])
+}
+pure enabled_text(): Bool {
+  for prefix in ["<head>", "<body>"] {
+    in_head = prefix == "<head>"
+    expected = if in_head { root() + "|   <head>\n|     <noscript>\n|       \"<a href=/x>&amp;<!--x-->\"\n|   <body>\n" } else { body() + "|     <noscript>\n|       \"<a href=/x>&amp;<!--x-->\"\n" }
+    if !checked(base() + prefix + "<noscript><a href=/x>&amp;<!--x--></NoScRiPt>", expected, [], true) { return false }
+  }
+  checked(base() + "<noscript>a</noscriptx>b\r\nc</noscript><title>T</title>", root() + "|   <head>\n|     <noscript>\n|       \"a</noscriptx>b\nc\"\n|     <title>\n|       \"T\"\n|   <body>\n", [], true)
+}
+pure eof(): Bool {
+  if !checked(base() + "<noscript>", root() + "|   <head>\n|     <noscript>\n|   <body>\n", [html.comments.Code.UnexpectedContentInHeadNoscript()]) { return false }
+  if !checked(base() + "<noscript>x", root() + "|   <head>\n|     <noscript>\n|       \"x\"\n|   <body>\n", [html.comments.Code.EofInTextElement()], true) { return false }
+  checked(base() + "<body><noscript>", body() + "|     <noscript>\n", [html.comments.Code.EofWithOpenElements()])
+}
+pure extraction(): Bool {
+  source = base() + "<body><noscript><a href=/fallback>Fallback</a></noscript><a href=/main>Main</a>"
+  for scripting in [false, true] {
+    parsed <- html.parse(source, { ..structure.options(), scripting }) or problem { return false }
+    extracted <- html.extract(parsed, 16777216) or problem { return false }
+    if extracted.links != (if scripting { [html.Link("/main", "Main")] } else { [html.Link("/fallback", "Fallback"), html.Link("/main", "Main")] }) { return false }
+  }
+  true
+}
+pure interactions(): Bool {
+  if !checked(base() + "<body><p><b>x</p><noscript>y</noscript>", body() + "|     <p>\n|       <b>\n|         \"x\"\n|     <b>\n|       <noscript>\n|         \"y\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.EofWithOpenElements()]) { return false }
+  if !checked(base() + "<body><p><noscript><div>x</div>", body() + "|     <p>\n|       <noscript>\n|     <div>\n|       \"x\"\n", [html.comments.Code.UnexpectedStartTag()]) { return false }
+  checked(base() + "<body><span><noscript></span>x</noscript>", body() + "|     <span>\n|       <noscript>\n|         \"x\"\n", [html.comments.Code.UnexpectedEndTag(), html.comments.Code.EofWithOpenElements()])
+}
+pure limits(): Bool {
+  for scripting in [false, true] {
+    source = base() + "<body><noscript>x</noscript>"
+    parsed <- html.parse(source, { ..structure.options(), scripting }) or problem { return false }
+    exact <- html.parse(source, { ..structure.options(), scripting, work: parsed.work, nodes: 7, depth: 4, output_bytes: 25, attributes: 0 }) or problem { return false }
+    if parsed != exact { return false }
+    used = parsed.work
+    Error(problem) <- html.parse(source, { ..structure.options(), scripting, work: if used > 0 { used - 1 } else { 0 } }) {
+      if problem.kind != html.Problem.WorkLimit() { return false }
+    } or { return false }
+    Error(problem) <- html.parse(source, { ..structure.options(), scripting, output_bytes: 24 }) {
+      if problem.kind != html.Problem.OutputLimit() { return false }
+    } or { return false }
+  }
+  true
+}
+pure table_modes(): Bool {
+  for scripting in [false, true] {
+    text = if scripting { "&amp;<b>x</b>" } else { "x" }
+    source = base() + "<body><table><noscript>" + text + "</noscript></table>"
+    expected = body() + "|     <noscript>\n|       \"" + text + "\"\n|     <table>\n"
+    codes = if scripting { [html.comments.Code.UnexpectedTableContent()] } else { [html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent(), html.comments.Code.UnexpectedTableContent()] }
+    if !checked(source, expected, codes, scripting) { return false }
+    continued = base() + "<body><table>pre<noscript>" + text + "</noscript><tr><td>cell</td></tr></table>"
+    continued_tree = body() + "|     \"pre\"\n|     <noscript>\n|       \"" + text + "\"\n|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"cell\"\n"
+    if !checked(continued, continued_tree, [html.comments.Code.UnexpectedTableContent()].concat(codes), scripting) { return false }
+  }
+  checked(base() + "<body><table><tr><td><noscript><a href=x>X</a></noscript></td></tr></table>", body() + "|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             <noscript>\n|               <a>\n|                 href=\"x\"\n|                 \"X\"\n", [])
+}
+pure diagnostics(): Bool {
+  source = base() + "<head><noscript>é\r\n<a>x</a>"
+  result <- html.parse(source, structure.options()) or problem { return false }
+  issue = result.diagnostics[0]
+  if issue.code != html.comments.Code.UnexpectedContentInHeadNoscript() || issue.span.start != html.comments.Position(31, 1, 32) || issue.span.end != html.comments.Position(33, 1, 33) { return false }
+  for cap in [0, 1, 16] {
+    Error(problem) <- html.parse(base() + "<noscript><div>", { ..structure.options(), strict: true, diagnostics: cap, nodes: 5 }) {
+      html.Problem.Syntax(error) <- problem.kind {
+        if error.code != html.comments.Code.UnexpectedContentInHeadNoscript() || problem.offset != 25 { return false }
+      } or { return false }
+    } or { return false }
+  }
+  true
+}
+pure solidus_and_null(): Bool {
+  for scripting in [false, true] {
+    if !checked(base() + "<body><noscript/>x</noscript>", body() + "|     <noscript>\n|       \"x\"\n", [html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus()], scripting) { return false }
+    prefix = base() + "<body><noscript>é\r\n"
+    ending = "</noscript a=y />"
+    source = prefix + ending
+    if !checked(source, body() + "|     <noscript>\n|       \"é\n\"\n", [html.comments.Code.EndTagWithAttributes(), html.comments.Code.EndTagWithTrailingSolidus()], scripting) { return false }
+    result <- html.parse(source, { ..structure.options(), scripting }) or problem { return false }
+    for issue in result.diagnostics {
+      if issue.span.start != html.comments.Position((source.encode_utf8().length() / 1 - 1).nat(), 2, ending.len()) { return false }
+    }
+    Error(problem) <- html.parse(base() + "<body><noscript/>", { ..structure.options(), scripting, strict: true, diagnostics: 0 }) {
+      html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus() || problem.offset != 21 { return false } } or { return false }
+    } or { return false }
+  }
+  zero = bytes().push(0).decode_utf8()
+  recovered <- html.parse(base() + "<body><noscript>${zero}</noscript>", structure.options()) or problem { return false }
+  if recovered.diagnostic_count != 2 || recovered.diagnostics[0].code != html.comments.Code.UnexpectedNullCharacter() || recovered.diagnostics[0].span.start.offset != 31 { return false }
+  Error(problem) <- html.parse(base() + "<body><noscript>${zero}</noscript>", { ..structure.options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind { if issue.code != html.comments.Code.UnexpectedNullCharacter() || problem.offset != 31 { return false } } or { return false }
+  } or { return false }
+  null_result <- html.parse(base() + "<body><noscript>é\r\n${zero}</noscript>", { ..structure.options(), scripting: true }) or problem { return false }
+  if null_result.diagnostics[0].span.start != html.comments.Position(35, 2, 1) { return false }
+  checked(base() + "<noscript>${zero}</noscript>", root() + "|   <head>\n|     <noscript>\n|       \"�\"\n|   <body>\n", [html.comments.Code.UnexpectedNullCharacter()], true)
+}
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("noscript disabled head content", head_disabled(), "head mismatch"),
+   testing.expect("noscript head recovery", head_recovery(), "recovery mismatch"),
+   testing.expect("noscript disabled body markup", body_disabled(), "body mismatch"),
+   testing.expect("noscript enabled raw text", enabled_text(), "text mismatch"),
+   testing.expect("noscript EOF modes", eof(), "EOF mismatch"),
+   testing.expect("noscript extraction policy", extraction(), "extraction mismatch"),
+   testing.expect("noscript formatting and scope", interactions(), "scope mismatch"),
+   testing.expect("noscript independent limits", limits(), "limit mismatch"),
+   testing.expect("noscript table policies", table_modes(), "table mismatch"),
+   testing.expect("noscript positions and strict precedence", diagnostics(), "diagnostic mismatch"),
+   testing.expect("noscript solidus and null recovery", solidus_and_null(), "recovery mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

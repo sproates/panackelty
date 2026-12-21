@@ -1,0 +1,652 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import stdlib/host as host
+import project/packages/html/src/text_edits as text_edits
+
+pub pure options(): html.Options {
+  html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
+}
+
+// html5lib prints both identifiers when either is nonempty. Metadata lives on
+// Document, not the doctype node; node-only callers retain their existing form.
+pure doctype_label(name: Str, declaration: Option[html.Declaration]): Str {
+  Some(value) <- declaration {
+    if value.name != name { return "INVALID DOCTYPE NAME" }
+    public_id = value.public_id ?? ""
+    system_id = value.system_id ?? ""
+    if public_id != "" || system_id != "" { return "<!DOCTYPE " + name + " \"" + public_id + "\" \"" + system_id + "\">" }
+  }
+  "<!DOCTYPE " + name + ">"
+}
+
+// Traverse parent links: arena creation order is not necessarily tree order.
+pure lexical_before(first: Str, second: Str): Bool {
+  a = first.encode_utf8(); b = second.encode_utf8()
+  length = if a.length() < b.length() { a.length() } else { b.length() }
+  for index in 0..length { if a.at(index) != b.at(index) { return a.at(index) < b.at(index) } }
+  a.length() < b.length()
+}
+pure children(nodes: [html.Node], parent: Nat, indent: Str, sorted: Bool, declaration: Option[html.Declaration]): Str {
+  mut result = ""
+  for index in 1..nodes.len() {
+    node = nodes[index]
+    if node.parent == Some(parent) {
+      label = match node.kind {
+        html.Kind.Element() => "<" + (if node.namespace == html.Namespace.Svg() { "svg " } else if node.namespace == html.Namespace.MathMl() { "math " } else { "" }) + node.name + ">",
+        html.Kind.Text() => "\"" + node.text + "\"",
+        html.Kind.CommentNode() => "<!-- " + node.text + " -->",
+        html.Kind.ProcessingInstruction() => "<?" + node.name + " " + node.text + "?>",
+        html.Kind.Doctype() => doctype_label(node.name, declaration),
+        html.Kind.TemplateContent() => "content",
+        html.Kind.DocumentRoot() => "INVALID ROOT",
+        html.Kind.FragmentRoot() => "INVALID FRAGMENT ROOT"
+      }
+      result += "| " + indent + label + "\n"
+      mut attributes: [Str] = []
+      for attribute in node.attributes {
+        attribute_label = (if attribute.namespace == html.Namespace.NoNamespace() { "" } else if attribute.namespace == html.Namespace.XLink() { "xlink " } else if attribute.namespace == html.Namespace.Xml() { "xml " } else { "xmlns " }) + attribute.name + "=\"" + attribute.value + "\"\n"
+        if sorted {
+          mut inserted = false
+          mut ordered: [Str] = []
+          for prior in attributes {
+            if !inserted && lexical_before(attribute_label, prior) { ordered = ordered.append(attribute_label); inserted = true }
+            ordered = ordered.append(prior)
+          }
+          attributes = if inserted { ordered } else { ordered.append(attribute_label) }
+        } else { attributes = attributes.append(attribute_label) }
+      }
+      for attribute in attributes { result += "| " + indent + "  " + attribute }
+      result += children(nodes, index, indent + "  ", sorted, declaration)
+    }
+  }
+  result
+}
+
+pub pure tree(nodes: [html.Node], sorted: Bool = false, declaration: Option[html.Declaration] = None()): Str {
+  if nodes.len() == 0 || (nodes[0].kind != html.Kind.DocumentRoot() && nodes[0].kind != html.Kind.FragmentRoot()) { return "INVALID ROOT" }
+  for index in 1..nodes.len() {
+    Some(parent) <- nodes[index].parent {
+      if parent >= index || nodes[index].depth != nodes[parent].depth + 1 { return "INVALID PARENT" }
+    } or { return "MISSING PARENT" }
+  }
+  children(nodes, 0, "", sorted, declaration)
+}
+
+// An ignored early end must leave the insertion mode unchanged. In particular,
+// following comments and head content must retain their original parents.
+pub pure early_end(before: Str, name: Str, tail: Str = "<style>x</style>"): Bool {
+  control <- html.parse(before + tail, options()) or problem { return false }
+  source = before + "</${name}>" + tail
+  for cap in [0, 1, 16] {
+    parsed <- html.parse(source, { ..options(), diagnostics: cap }) or problem { return false }
+    if tree(parsed.nodes) != tree(control.nodes) || parsed.mode != control.mode ||
+      parsed.diagnostic_count != control.diagnostic_count + 1 ||
+      parsed.diagnostics_truncated != (parsed.diagnostic_count > cap) { return false }
+    if cap > 0 && (parsed.diagnostics[0].code != html.comments.Code.UnexpectedEndTag() ||
+      parsed.diagnostics[0].span.start.offset != before.encode_utf8().length()) { return false }
+    Error(problem) <- html.parse(source, { ..options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind {
+        if issue.code != html.comments.Code.UnexpectedEndTag() || problem.offset != before.encode_utf8().length() { return false }
+      } or { return false }
+    } or { return false }
+  }
+  true
+}
+
+pub pure self_closed(name: Str): Bool {
+  prefix = "<!doctype html><body>"
+  control <- html.parse(prefix + "<${name}>x</${name}>", options()) or problem { return false }
+  source = prefix + "<${name}/>x</${name}>"
+  for cap in [0, 1, 16] {
+    parsed <- html.parse(source, { ..options(), diagnostics: cap }) or problem { return false }
+    if tree(parsed.nodes) != tree(control.nodes) || parsed.diagnostic_count != control.diagnostic_count + 1 ||
+      parsed.diagnostics_truncated != (parsed.diagnostic_count > cap) { return false }
+    if cap > 0 && parsed.diagnostics[0].code != html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus() { return false }
+    Error(problem) <- html.parse(source, { ..options(), strict: true, diagnostics: cap }) {
+      html.Problem.Syntax(issue) <- problem.kind {
+        if issue.code != html.comments.Code.NonVoidHtmlElementStartTagWithTrailingSolidus() || problem.offset != prefix.len() { return false }
+      } or { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure node(kind: html.Kind, name: Str, text: Str, parent: Option[Nat], depth: Nat,
+  offset: Nat, implied: Bool): html.Node {
+  html.Node(if kind == html.Kind.Element() { html.Namespace.Html() } else { html.Namespace.NoNamespace() }, kind, name, text, [], parent, depth, offset, implied)
+}
+
+pure expected(): [html.Node] {
+  [node(html.Kind.DocumentRoot(), "", "", None(), 0, 0, false),
+   node(html.Kind.Element(), "html", "", Some(0), 1, 0, true),
+   node(html.Kind.Element(), "head", "", Some(1), 2, 0, true),
+   node(html.Kind.Element(), "body", "", Some(1), 2, 0, true),
+   node(html.Kind.Element(), "p", "", Some(3), 3, 0, false),
+   node(html.Kind.Text(), "", "One", Some(4), 4, 3, false),
+   node(html.Kind.Element(), "p", "", Some(3), 3, 6, false),
+   node(html.Kind.Text(), "", "Two", Some(6), 4, 9, false)]
+}
+
+pure full_snapshot(): Bool {
+  parsed <- html.parse("<p>One<p>Two", options()) or problem { return false }
+  parsed.nodes == expected() && parsed.mode == html.DocumentMode.Quirks() &&
+    parsed.diagnostic_count == 1 && !parsed.diagnostics_truncated
+}
+
+pure mutation_controls(): Bool {
+  original = expected()
+  mut changed: [html.Node] = []
+  for index in 0..original.len() {
+    current = original[index]
+    changed = changed.append(if index == 7 { { ..current, parent: Some(4) } } else { current })
+  }
+  if tree(original) == tree(changed) { return false }
+  // A flattened-text comparison would miss the preceding wrong-parent mutation.
+  mut swapped: [html.Node] = []
+  for index in 0..original.len() {
+    swapped = swapped.append(if index == 5 { { ..original[index], text: "Two" } }
+      else if index == 7 { { ..original[index], text: "One" } } else { original[index] })
+  }
+  if tree(original) == tree(swapped) { return false }
+  mut displaced: [html.Node] = []
+  for index in 0..original.len() {
+    displaced = displaced.append(if index == 0 { { ..original[index], offset: 1 } } else { original[index] })
+  }
+  original != displaced && doctype_controls()
+}
+
+pure rejected(source: Str, limits: html.Options, kind: html.Problem): Bool {
+  match html.parse(source, limits) {
+    Ok(value) => false,
+    Error(problem) => problem.kind == kind
+  }
+}
+
+pure independent_limits(): Bool {
+  // Six retained nodes; deepest text at depth 4; names html/head/body/p = 13
+  // bytes plus UTF-8 é = 2, hence 15 retained bytes. No observed work is reused.
+  source = "<p>é"
+  exact = { ..options(), input_bytes: 5, nodes: 6, depth: 4, output_bytes: 15 }
+  parsed <- html.parse(source, exact) or problem { return false }
+  parsed.nodes.len() == 6 &&
+    rejected(source, { ..exact, input_bytes: 4 }, html.Problem.InputLimit()) &&
+    rejected(source, { ..exact, nodes: 5 }, html.Problem.NodeLimit()) &&
+    rejected(source, { ..exact, depth: 3 }, html.Problem.DepthLimit()) &&
+    rejected(source, { ..exact, output_bytes: 14 }, html.Problem.OutputLimit())
+}
+
+pure generated_siblings(): Bool {
+  for count in 1..33 {
+    mut source = ""
+    mut wanted = "| <html>\n|   <head>\n|   <body>\n"
+    for index in 0..count {
+      source += "<p>é😀"
+      wanted += "|     <p>\n|       \"é😀\"\n"
+    }
+    parsed <- html.parse(source, options()) or problem { return false }
+    if tree(parsed.nodes) != wanted || parsed.nodes.len() != 4 + count * 2 { return false }
+    // Independent retained-size and node formulas, not limits copied from a parse.
+    exact = { ..options(), nodes: 4 + count * 2, output_bytes: 12 + count * 7 }
+    bounded <- html.parse(source, exact) or problem { return false }
+    if bounded.nodes != parsed.nodes || !rejected(source, { ..exact, output_bytes: 11 + count * 7 }, html.Problem.OutputLimit()) { return false }
+  }
+  true
+}
+
+pure extraction_tree_order(): Bool {
+  for suffix in ["</body><!--outside-->", "</html><!--outside-->"] {
+    source = "<!doctype html><title>T</title><body><a href=/x>A" + suffix +
+      "<span>B<mark>C</mark></span>D</a><a href=/y>E</a>"
+    parsed <- html.parse(source, options()) or problem { return false }
+    result <- html.extract(parsed, 1000000) or problem { return false }
+    if result != html.Extracted(Some("T"), [html.Link("/x", "ABCD"), html.Link("/y", "E")]) { return false }
+    expected_tree = "| <!DOCTYPE html>\n| <html>\n|   <head>\n|     <title>\n|       \"T\"\n|   <body>\n|     <a>\n|       href=\"/x\"\n|       \"A\"\n|       <span>\n|         \"B\"\n|         <mark>\n|           \"C\"\n|       \"D\"\n|     <a>\n|       href=\"/y\"\n|       \"E\"\n" +
+      if suffix == "</body><!--outside-->" { "|   <!-- outside -->\n" } else { "| <!-- outside -->\n" }
+    if tree(parsed.nodes) != expected_tree || parsed.diagnostic_count != 2 { return false }
+  }
+  true
+}
+
+pure extraction_budget(): Bool {
+  for source in ["<!doctype html><a href=x>AB</a>",
+    "<!doctype html><a href=x>A</body><!--outer--><span>B</span></a>"] {
+    parsed <- html.parse(source, options()) or problem { return false }
+    mut first: Option[Nat] = None()
+    for limit in 1..1024 {
+      match html.extract(parsed, limit) {
+        Ok(result) => {
+          if result.links != [html.Link("x", "AB")] { return false }
+          first = Some(limit)
+          break
+        },
+        Error(problem) => { if problem.kind != html.Problem.WorkLimit() { return false } }
+      }
+    }
+    None() <- first { return false }
+  }
+  mut wide = "<!doctype html><body><a href=x>A</body><!--outer--><span>B</span></a>"
+  for index in 0..32 { wide += "<a href=y>C</a>" }
+  parsed <- html.parse(wide, options()) or problem { return false }
+  // A merely linear allowance must not hide persistent index-copy work.
+  Error(limited) <- html.extract(parsed, parsed.nodes.len() * 20) {
+    if limited.kind != html.Problem.WorkLimit() { return false }
+  } or { return false }
+  extracted <- html.extract(parsed, 1000000) or problem { return false }
+  if extracted.links.len() != 33 || extracted.links[0] != html.Link("x", "AB") { return false }
+  for index in 1..33 { if extracted.links[index] != html.Link("y", "C") { return false } }
+  true
+}
+
+pure extraction_invalid_tree(): Bool {
+  parsed <- html.parse("<!doctype html><a href=x>x</a>", options()) or problem { return false }
+  for bad in [html.Node(html.Namespace.Html(), html.Kind.Element(), "a", "", [], Some(999), 1, 7, false),
+    html.Node(html.Namespace.Html(), html.Kind.Element(), "a", "", [], Some(0), 9, 7, false),
+    html.Node(html.Namespace.Html(), html.Kind.Element(), "a", "", [], None(), 1, 7, false)] {
+    Error(problem) <- html.extract({ ..parsed, nodes: parsed.nodes.append(bad) }, 1000000) {
+      if problem.kind != html.Problem.Unsupported() || problem.offset != 7 { return false }
+    } or { return false }
+  }
+  empty <- html.extract({ ..parsed, nodes: [] }, 1) or problem { return false }
+  if empty != html.Extracted(None(), []) { return false }
+  Error(problem) <- html.extract({ ..parsed, nodes: [node(html.Kind.Text(), "", "x", None(), 0, 9, false)] }, 1000) {
+    return problem.kind == html.Problem.Unsupported() && problem.offset == 9
+  }
+  false
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("independent text edits have linear work growth", ordered_edit_scaling(), "ordered scaling mismatch"),
+   testing.expect("ordered edit work counts UTF-8 bytes independently", ordered_edit_work(), "ordered UTF-8 work mismatch"),
+   testing.expect("ordered edits handle arbitrary revisits and exact budgets", ordered_edit_matrix(), "ordered edit mismatch"),
+   testing.expect("deferred text preserves output byte limits", deferred_output_limits(), "deferred output mismatch"),
+   testing.expect("strict EOF errors precede deferred finalisation", deferred_strict_eof(), "deferred EOF mismatch"),
+   testing.expect("many deferred text nodes retain independent values", deferred_many_nodes(), "many deferred nodes mismatch"),
+   testing.expect("deferred text edits retain distinct nodes and barriers", deferred_text_updates(), "deferred text mismatch"),
+   testing.expect("deferred text finalisation respects work and node limits", deferred_text_limits(), "deferred limit mismatch"),
+   testing.expect("complete nodes including provenance", full_snapshot(), "complete node mismatch"),
+   testing.expect("tree oracle detects mutations", mutation_controls(), "mutation escaped comparison"),
+   testing.expect("independent UTF-8 resource boundaries", independent_limits(), "boundary mismatch"),
+   testing.expect("generated sibling trees and bounds", generated_siblings(), "generated tree mismatch"),
+   testing.expect("text ending truncation matrix", truncated_endings(), "truncation mismatch"),
+   testing.expect("legacy named reference context matrix", named_boundaries(), "named boundary mismatch"),
+   testing.expect("numeric reference Unicode boundaries", numeric_boundaries(), "numeric boundary mismatch"),
+   testing.expect("input character recovery retains exact location", recovered_characters(), "input recovery mismatch"),
+   testing.expect("list attributes and late-head tree interactions", tree_interactions(), "tree interaction mismatch"),
+   testing.expect("NUL recovery diagnostics and caps", null_matrix(), "NUL recovery mismatch"),
+   testing.expect("generated depth boundaries", generated_depth(), "depth boundary mismatch"),
+   testing.expect("independent numeric work bounds", numeric_work(), "numeric work mismatch"),
+   testing.expect("text sibling scan respects parent boundary", text_parent_bounds(), "text parent mismatch"),
+   testing.expect("first-child text work scales linearly", text_work_scaling(), "text work scaling mismatch"),
+   testing.expect("extraction follows non-contiguous parent-link trees", extraction_tree_order(), "extraction order mismatch"),
+   testing.expect("extraction exact and lower work limits", extraction_budget(), "extraction budget mismatch"),
+   testing.expect("extraction rejects invalid parent and depth metadata", extraction_invalid_tree(), "extraction topology mismatch")]
+}
+
+pure numeric_work(): Bool {
+  table = html.references.entities.entries()
+  mut digits = ""
+  for count in 1..65 {
+    digits += "9"
+    input = ("&#" + digits + ";").encode_utf8()
+    // One entry charge, one per digit and four for scalar output, independent
+    // of a previous parse's reported work and of integer saturation.
+    scanned <- html.references.scan(input, 0, false, table, 0, count + 5) or problem { return false }
+    if scanned.work != count + 5 || scanned.end != count + 3 { return false }
+    Error(problem) <- html.references.scan(input, 0, false, table, 0, count + 4) {
+      if problem.offset != count + 2 { return false }
+    } or { return false }
+  }
+  true
+}
+
+pure generated_depth(): Bool {
+  for count in 1..17 {
+    mut source = ""
+    for index in 0..count { source += "<div>" }
+    source += "x"
+    for index in 0..count { source += "</div>" }
+    exact = { ..options(), nodes: 5 + count, depth: 3 + count, output_bytes: 13 + count * 3 }
+    parsed <- html.parse(source, exact) or problem { return false }
+    if parsed.nodes.len() != 5 + count || !rejected(source, { ..exact, depth: 2 + count }, html.Problem.DepthLimit()) ||
+      !rejected(source, { ..exact, nodes: 4 + count }, html.Problem.NodeLimit()) { return false }
+    for index in 4..parsed.nodes.len() {
+      previous = if index > 0 { index - 1 } else { 0 }
+      if parsed.nodes[index].parent != Some(previous) || parsed.nodes[index].depth != previous { return false }
+    }
+  }
+  true
+}
+
+pure null_matrix(): Bool {
+  for name in ["title", "textarea", "style", "xmp", "script"] {
+    prefix = "<!doctype html><" + name + ">é😀\r\n"
+    source = prefix + bytes().push(0).decode_utf8() + "</" + name + ">"
+    offset = prefix.encode_utf8().length()
+    wanted = html.comments.Diagnostic(html.comments.Code.UnexpectedNullCharacter(),
+      html.comments.Span(html.comments.Position(offset, 2, 1), html.comments.Position(offset + 1, 2, 2)))
+    for cap in 0..2 {
+      parsed <- html.parse(source, { ..options(), diagnostics: cap }) or problem { return false }
+      if parsed.diagnostic_count != 1 || parsed.diagnostics_truncated != (cap == 0) ||
+        parsed.diagnostics != if cap == 0 { [] } else { [wanted] } { return false }
+      mut found: Nat = 0
+      for entry in parsed.nodes {
+        if entry.kind == html.Kind.Text() {
+          if entry.text != "é😀\n�" { return false }
+          found += 1
+        }
+      }
+      if found != 1 { return false }
+      Error(problem) <- html.parse(source, { ..options(), strict: true, diagnostics: cap }) {
+        if problem.kind != html.Problem.Syntax(wanted) || problem.offset != offset { return false }
+      } or { return false }
+      // Diagnostic equality must reject a wrong code and a byte/column shift.
+      if wanted == { ..wanted, code: html.comments.Code.EofInTextElement() } ||
+        wanted == { ..wanted, span: html.comments.Span(html.comments.Position(offset + 1, 2, 2), wanted.span.end) } { return false }
+    }
+  }
+  true
+}
+
+pure tree_interactions(): Bool {
+  list <- html.parse("<ul><li><p a='&amp;' b='é'>one<li>two</ul>", options()) or problem { return false }
+  if tree(list.nodes) != "| <html>\n|   <head>\n|   <body>\n|     <ul>\n|       <li>\n|         <p>\n|           a=\"&\"\n|           b=\"é\"\n|           \"one\"\n|       <li>\n|         \"two\"\n" { return false }
+  late <- html.parse("<head></head><style>x</style><body>y</body></html><!--z--> ", options()) or problem { return false }
+  tree(late.nodes) == "| <html>\n|   <head>\n|     <style>\n|       \"x\"\n|   <body>\n|     \"y \"\n| <!-- z -->\n"
+}
+
+pure named_boundaries(): Bool {
+  table = html.references.entities.entries()
+  for tail in ["", "a", "Z", "0", "=", "!", " ", "é", "😀"] {
+    for attribute in [false, true] {
+      blocked = attribute && (tail == "a" || tail == "Z" || tail == "0" || tail == "=")
+      scanned <- html.references.scan(("&amp" + tail).encode_utf8(), 0, attribute, table, 0, 100000) or problem { return false }
+      wanted: [html.references.Issue] = if blocked { [] } else {
+        [html.references.Issue(html.comments.Code.MissingSemicolonAfterCharacterReference(), 4)]
+      }
+      if scanned.text != "&" || scanned.end != if blocked { 1 } else { 4 } || scanned.issues != wanted { return false }
+      terminated <- html.references.scan(("&amp;" + tail).encode_utf8(), 0, attribute, table, 0, 100000) or problem { return false }
+      if terminated.text != "&" || terminated.end != 5 || terminated.issues.len() != 0 { return false }
+    }
+  }
+  true
+}
+
+record NumericCase { input: Str, output: Str, code: Option[html.comments.Code] }
+
+pure numeric_boundaries(): Bool {
+  table = html.references.entities.entries()
+  cases = [NumericCase("&#0;", "�", Some(html.comments.Code.NullCharacterReference())),
+    NumericCase("&#xD7FF;", "퟿", None()),
+    NumericCase("&#xD800;", "�", Some(html.comments.Code.SurrogateCharacterReference())),
+    NumericCase("&#xDFFF;", "�", Some(html.comments.Code.SurrogateCharacterReference())),
+    NumericCase("&#xE000;", "", None()),
+    NumericCase("&#x10FFFD;", "􏿽", None()),
+    NumericCase("&#x10FFFF;", "􏿿", Some(html.comments.Code.NoncharacterCharacterReference())),
+    NumericCase("&#x110000;", "�", Some(html.comments.Code.CharacterReferenceOutsideUnicodeRange())),
+    NumericCase("&#128;", "€", Some(html.comments.Code.ControlCharacterReference()))]
+  for item in cases {
+    end = item.input.len()
+    if end == 0 { return false }
+    error_offset = if end > 0 { end - 1 } else { 0 }
+    for attribute in [false, true] {
+      scanned <- html.references.scan(item.input.encode_utf8(), 0, attribute, table, 0, 100000) or problem { return false }
+      wanted: [html.references.Issue] = match item.code {
+        Some(code) => [html.references.Issue(code, error_offset)],
+        None() => []
+      }
+      if scanned.text != item.output || scanned.end != item.input.len() || scanned.issues != wanted { return false }
+    }
+  }
+  true
+}
+
+pure recovered_characters(): Bool {
+  for value in [bytes().push(1).decode_utf8(), bytes().push(127).decode_utf8(), "﷐", "􏿿"] {
+    for name in ["title", "textarea", "style", "xmp", "script"] {
+      prefix = "<!doctype html><" + name + ">é😀\r\n"
+      for strict in [false, true] {
+        for cap in 0..2 {
+          result = html.parse(prefix + value + "</" + name + ">", { ..options(), strict: strict, diagnostics: cap })
+          if strict {
+            Error(problem) <- result {
+              html.Problem.Syntax(issue) <- problem.kind { if problem.offset != prefix.encode_utf8().length() { return false } } or { return false }
+            } or { return false }
+          } else {
+            Ok(parsed) <- result { if parsed.diagnostic_count != 1 || parsed.diagnostics.len() != cap { return false } } or { return false }
+          }
+        }
+      }
+    }
+  }
+  true
+}
+
+pure truncated_endings(): Bool {
+  for name in ["title", "textarea", "style", "xmp", "script"] {
+    closing = "</" + name + ">"
+    for length in 0..closing.len() + 1 {
+      prefix = "<!doctype html><" + name + ">"
+      source = prefix + "Aé😀\r\nB" + closing.slice(0, length)
+      full = length == closing.len()
+      expected_text = "Aé😀\nB" + if full { "" } else { closing.slice(0, length) }
+      for cap in 0..2 {
+        parsed <- html.parse(source, { ..options(), diagnostics: cap }) or problem { return false }
+        mut found: Nat = 0
+        for entry in parsed.nodes {
+          if entry.kind == html.Kind.Text() {
+            Some(parent) <- entry.parent {
+              if parsed.nodes[parent].name != name || entry.text != expected_text || entry.offset != prefix.encode_utf8().length() { return false }
+            } or { return false }
+            found += 1
+          }
+        }
+        count: Nat = if full { 0 } else { 1 }
+        if found != 1 || parsed.diagnostic_count != count || parsed.diagnostics.len() != if cap == 0 { 0 } else { count } || parsed.diagnostics_truncated != (!full && cap == 0) { return false }
+        if !full && cap == 1 {
+          issue = parsed.diagnostics[0]
+          if issue.code != html.comments.Code.EofInTextElement() || issue.span.start.offset != source.encode_utf8().length() { return false }
+        }
+      }
+      strict = html.parse(source, { ..options(), strict: true, diagnostics: 0 })
+      if full { Ok(value) <- strict { } or { return false } }
+      else {
+        Error(problem) <- strict {
+          html.Problem.Syntax(issue) <- problem.kind {
+            if issue.code != html.comments.Code.EofInTextElement() || problem.offset != source.encode_utf8().length() { return false }
+          } or { return false }
+        } or { return false }
+      }
+    }
+  }
+  true
+}
+
+main(): Unit {
+  if testing.report(cases()) > 0 { host.exit(1) }
+  ()
+}
+
+pure text_parent_bounds(): Bool {
+  source = "<!doctype html><body><div>one<span>two</span>three</div><div>four</div>tail</body></html><!--outer--> "
+  parsed <- html.parse(source, options()) or problem { return false }
+  tree(parsed.nodes) == "| <!DOCTYPE html>\n| <html>\n|   <head>\n|   <body>\n|     <div>\n|       \"one\"\n|       <span>\n|         \"two\"\n|       \"three\"\n|     <div>\n|       \"four\"\n|     \"tail \"\n| <!-- outer -->\n" && parsed.diagnostic_count == 0
+}
+
+pure text_work_scaling(): Bool {
+  mut observed: [Nat] = []
+  for count in [16, 32, 64] {
+    mut source = "<!doctype html><body>"
+    for index in 0..count { source += "<div><p>x</p></div>" }
+    parsed <- html.parse(source, options()) or problem { return false }
+    if parsed.nodes.len() != 5 + count * 3 || parsed.diagnostic_count != 0 { return false }
+    for index in 0..count {
+      at = 5 + index * 3
+      if parsed.nodes[at].name != "div" || parsed.nodes[at].parent != Some(4) ||
+        parsed.nodes[at + 1].name != "p" || parsed.nodes[at + 1].parent != Some(at) ||
+        parsed.nodes[at + 2].text != "x" || parsed.nodes[at + 2].parent != Some(at + 1) { return false }
+    }
+    observed = observed.append(parsed.work)
+  }
+  a = observed[0]
+  b = observed[1]
+  c = observed[2]
+  // For sizes 16/32/64, equal per-section work gives c - b = 2 * (b - a).
+  b > a && c > b && c + 2 * a == 3 * b
+}
+
+pure deferred_text_updates(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;<li>x</li>&#32;&#32;</ul><ol>&#32;&#32;</ol>tail</body></html><!--outer--> &#32;"
+  parsed <- html.parse(source, options()) or problem { return false }
+  if parsed.nodes.len() != 14 || parsed.diagnostic_count != 0 { return false }
+  for index in [6, 9, 11] {
+    item = parsed.nodes[index]
+    expected_parent = if index == 11 { 10 } else { 5 }
+    if item.kind != html.Kind.Text() || item.text != "  " || item.parent != Some(expected_parent) { return false }
+  }
+  parsed.nodes[7].name == "li" && parsed.nodes[8].text == "x" && parsed.nodes[8].parent == Some(7) &&
+    parsed.nodes[12].text == "tail  " && parsed.nodes[12].parent == Some(4) &&
+    parsed.nodes[13].text == "outer" && parsed.nodes[13].parent == Some(0)
+}
+
+pure deferred_text_limits(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;</ul><ol>&#32;&#32;</ol>"
+  parsed <- html.parse(source, { ..options(), nodes: 9 }) or problem { return false }
+  if parsed.nodes.len() != 9 || parsed.nodes[6].text != "  " || parsed.nodes[8].text != "  " { return false }
+  total = parsed.work
+  below = if total > 0 { total - 1 } else { 0 }
+  exact <- html.parse(source, { ..options(), nodes: 9, work: total }) or problem { return false }
+  if exact != parsed { return false }
+  limited = html.parse(source, { ..options(), work: below })
+  if limited != Error(html.ParseError(html.Problem.WorkLimit(), source.encode_utf8().length(), "parser work limit")) { return false }
+  Error(problem) <- html.parse(source, { ..options(), nodes: 8 }) { return problem.kind == html.Problem.NodeLimit() }
+  false
+}
+
+pure deferred_many_nodes(): Bool {
+  for count in [1, 2, 40] {
+    mut source = "<!doctype html><body>"
+    for index in 0..count { source += "<ul>&#32;&#9;</ul>" }
+    parsed <- html.parse(source, options()) or problem { return false }
+    if parsed.nodes.len() != 5 + 2 * count || parsed.diagnostic_count != 0 { return false }
+    for index in 0..count {
+      at = 5 + 2 * index
+      if parsed.nodes[at].name != "ul" || parsed.nodes[at].parent != Some(4) ||
+        parsed.nodes[at + 1].text != " \t" || parsed.nodes[at + 1].parent != Some(at) { return false }
+    }
+  }
+  true
+}
+
+pure deferred_output_limits(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;</ul><ol>&#32;&#32;</ol>"
+  // Four "html/head/body" names including the doctype (16 bytes), ul/ol (4),
+  // and four retained spaces. Pending text storage is not additional output.
+  parsed <- html.parse(source, { ..options(), output_bytes: 24 }) or problem { return false }
+  if parsed.nodes[6].text != "  " || parsed.nodes[8].text != "  " { return false }
+  Error(problem) <- html.parse(source, { ..options(), output_bytes: 23 }) { return problem.kind == html.Problem.OutputLimit() }
+  false
+}
+
+pure deferred_strict_eof(): Bool {
+  source = "<!doctype html><body><ul>&#32;&#32;</ul><ol>&#32;&#32;</ol><div"
+  Error(problem) <- html.parse(source, { ..options(), strict: true }) {
+    html.Problem.Syntax(issue) <- problem.kind {
+      return issue.code == html.comments.Code.EofInTag() && problem.offset == source.encode_utf8().length() && issue.span.start.offset == problem.offset
+    }
+  }
+  false
+}
+
+pure ordered_edit_matrix(): Bool {
+  for indices in [[0, 9, 7], [7, 2, 9, 7, 0, 5, 2, 9], [0, 1, 2, 3, 4, 5], [9, 8, 7, 6, 5, 4], [3, 3, 3]] {
+    mut edits = text_edits.Edits.Empty()
+    mut wanted: Map[Nat, Str] = map()
+    mut count: Nat = 0
+    mut work: Nat = 0
+    for index in indices {
+      before = edits
+      changed <- text_edits.merge(before, index, "x", "y", work, 65536) or problem { return false }
+      exact <- text_edits.merge(before, index, "x", "y", work, changed.work) or problem { return false }
+      if exact != changed { return false }
+      total = changed.work
+      below = if total > 0 { total - 1 } else { 0 }
+      if text_edits.merge(before, index, "x", "y", work, below) != Error(()) { return false }
+      if wanted.has(index) { wanted = wanted.put(index, wanted.get(index) + "y") }
+      else { wanted = wanted.put(index, "xy"); count += 1 }
+      edits = changed.edits
+      work = changed.work
+      text_edits.Edits.Pending(prior, current) <- edits {
+        entries = prior.append(current)
+        if entries.len() != count { return false }
+        mut previous: Option[Nat] = None()
+        for entry in entries {
+          Some(last) <- previous { if entry.index <= last { return false } }
+          if !wanted.has(entry.index) || wanted.get(entry.index) != entry.text { return false }
+          previous = Some(entry.index)
+        }
+      } or { return false }
+    }
+  }
+  true
+}
+
+pure ordered_edit_work(): Bool {
+  // Independent charges: first edit 1+2+4; repeat 1+6+2; new maximum
+  // 2+1+2; middle insertion 1+(1+2+4+2); prior update 2+(2+2+8+2).
+  first <- text_edits.merge(text_edits.Edits.Empty(), 5, "é", "🙂", 0, 7) or problem { return false }
+  if first.work != 7 { return false }
+  second <- text_edits.merge(first.edits, 5, "ignored", "é", 7, 16) or problem { return false }
+  if second.work != 16 { return false }
+  third <- text_edits.merge(second.edits, 9, "x", "é", 16, 21) or problem { return false }
+  if third.work != 21 { return false }
+  fourth <- text_edits.merge(third.edits, 7, "🙂", "é", 21, 31) or problem { return false }
+  if fourth.work != 31 { return false }
+  fifth <- text_edits.merge(fourth.edits, 5, "ignored", "é", 31, 47) or problem { return false }
+  if fifth.work != 47 { return false }
+  if text_edits.merge(fourth.edits, 5, "ignored", "é", 31, 46) != Error(()) { return false }
+  text_edits.Edits.Pending(prior, current) <- fifth.edits {
+    return prior == [text_edits.Entry(5, "é🙂éé"), text_edits.Entry(7, "🙂é")] && current == text_edits.Entry(9, "xé")
+  }
+  false
+}
+
+pure ordered_edit_scaling(): Bool {
+  mut observed: [Nat] = []
+  for count in [8, 16, 32] {
+    mut source = "<!doctype html><body>"
+    for index in 0..count { source += "<ul>&#32;&#9;</ul>" }
+    parsed <- html.parse(source, options()) or problem { return false }
+    if parsed.nodes.len() != 5 + 2 * count || parsed.diagnostic_count != 0 { return false }
+    for index in 0..count {
+      at = 5 + 2 * index
+      if parsed.nodes[at].name != "ul" || parsed.nodes[at].parent != Some(4) ||
+        parsed.nodes[at + 1].text != " \t" || parsed.nodes[at + 1].parent != Some(at) { return false }
+    }
+    observed = observed.append(parsed.work)
+  }
+  a = observed[0]
+  b = observed[1]
+  c = observed[2]
+  b > a && c > b && c + 2 * a == 3 * b
+}
+
+pure doctype_controls(): Bool {
+  nodes = [node(html.Kind.DocumentRoot(), "", "", None(), 0, 0, false),
+    node(html.Kind.Doctype(), "html", "", Some(0), 1, 0, false)]
+  blank = html.Declaration("html", None(), None(), false)
+  plain = "| <!DOCTYPE html>\n"
+  if tree(nodes) != plain || tree(nodes, declaration: Some(blank)) != plain ||
+    tree(nodes, declaration: Some({ ..blank, public_id: Some(""), system_id: Some("") })) != plain { return false }
+  public_only = { ..blank, public_id: Some("public") }
+  system_only = { ..blank, system_id: Some("system") }
+  both = { ..public_only, system_id: Some("system") }
+  wanted = "| <!DOCTYPE html \"public\" \"system\">\n"
+  if tree(nodes, declaration: Some(public_only)) != "| <!DOCTYPE html \"public\" \"\">\n" ||
+    tree(nodes, declaration: Some(system_only)) != "| <!DOCTYPE html \"\" \"system\">\n" ||
+    tree(nodes, declaration: Some(both)) != wanted { return false }
+  for changed in [blank, public_only, system_only, { ..both, public_id: Some("wrong") },
+    { ..both, system_id: Some("wrong") }, { ..both, name: "wrong" }] {
+    if tree(nodes, declaration: Some(changed)) == wanted { return false }
+  }
+  true
+}

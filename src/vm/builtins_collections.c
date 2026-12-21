@@ -28,6 +28,7 @@ Value *builtins_collections_call(VM *vm, const char *name, Value **a)
         REQUIRE(a[0]->kind == V_MAP, "VM trap: map operation requires Map");
         REQUIRE(!a[1]->key_forbidden, "VM trap: Map keys and Set elements cannot contain State cells or callables");
         size_t position = value_collection_find(a[0], a[1]);
+        if (position == VALUE_COLLECTION_ERROR) return NULL;
         if (position != SIZE_MAX) {
             return !strcmp(name, "map_has") || !strcmp(name, "$method_has")
                        ? value_bool(true) : retain(a[0]->as.sequence.items[position + 1]);
@@ -49,7 +50,9 @@ Value *builtins_collections_call(VM *vm, const char *name, Value **a)
             return NULL;
         }
         for (size_t i = 0; i < old; i += 2) {
-            if (!value_equal(a[0]->as.sequence.items[i], a[1])) {
+            ValueEquality equal = value_equal(a[0]->as.sequence.items[i], a[1]);
+            if (equal == VALUE_EQUALITY_ERROR) { free(items); return NULL; }
+            if (equal == VALUE_UNEQUAL) {
                 items[count++] = a[0]->as.sequence.items[i];
                 items[count++] = a[0]->as.sequence.items[i + 1];
             }
@@ -64,7 +67,9 @@ Value *builtins_collections_call(VM *vm, const char *name, Value **a)
     if (!strcmp(name, "set_has") || !strcmp(name, "$method_has")) {
         REQUIRE(a[0]->kind == V_SET, "VM trap: set_has requires Set");
         REQUIRE(!a[1]->key_forbidden, "VM trap: Map keys and Set elements cannot contain State cells or callables");
-        return value_bool(value_collection_find(a[0], a[1]) != SIZE_MAX);
+        size_t position = value_collection_find(a[0], a[1]);
+        if (position == VALUE_COLLECTION_ERROR) return NULL;
+        return value_bool(position != SIZE_MAX);
     }
 
     if (!strcmp(name, "set_add") || !strcmp(name, "$method_add")) {
@@ -72,7 +77,9 @@ Value *builtins_collections_call(VM *vm, const char *name, Value **a)
         REQUIRE(!a[1]->key_forbidden, "VM trap: Map keys and Set elements cannot contain State cells or callables");
         size_t n = a[0]->as.sequence.count;
         for (size_t i = 0; i < n; i++) {
-            if (value_equal(a[0]->as.sequence.items[i], a[1])) {
+            ValueEquality equal = value_equal(a[0]->as.sequence.items[i], a[1]);
+            if (equal == VALUE_EQUALITY_ERROR) return NULL;
+            if (equal == VALUE_EQUAL) {
                 return retain(a[0]);
             }
         }

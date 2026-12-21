@@ -14,29 +14,51 @@ directory=$(CDPATH= cd -- "$(dirname -- "$launcher")" && pwd)
 
 source_root=$(CDPATH= cd -- "$directory/.." && pwd)
 
-if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v9.bc" ]; then
+if [ -x "$source_root/panack-vm" ] && [ -f "$source_root/bootstrap/compiler-v10.bc" ]; then
   vm="$source_root/panack-vm"
-  compiler="$source_root/bootstrap/compiler-v9.bc"
+  compiler="$source_root/bootstrap/compiler-v10.bc"
   stdlib="$source_root/src/stdlib"
   package_tool="$source_root/build/tools/panack-packages.bc"
   version_file="$source_root/VERSION"
+  applications="$source_root/scripts/applications.sh"
+  toolchains="$source_root/scripts/toolchains.sh"
+  PANACKELTY_APPLICATION_RUNNER="$source_root/build/tools/application-runner"
+  # Managed operations must enter before using any installed payload. Source
+  # compilation remains independent of the user's selected distribution.
+  if [ -d "${HOME:-}/.local/opt/panackelty-installer/bootstrap-v3" ]; then
+    case "${1:-}" in
+      init|pack|check|compile|run|explain|deps|disasm|coverage-run|coverage-session|coverage-report|coverage-aggregate|inventory|inventory-check|locate|--*|*/*|*.panack|*.bc|'') ;;
+      *) exec "$HOME/.local/opt/panackelty-installer/bootstrap-v3/dispatcher" "$@" ;;
+    esac
+  fi
 else
   prefix=$(CDPATH= cd -- "$directory/.." && pwd)
   vm="$prefix/libexec/panackelty/panack-vm"
-  compiler="$prefix/share/panackelty/compiler-v9.bc"
+  compiler="$prefix/share/panackelty/compiler-v10.bc"
   stdlib="$prefix/share/panackelty/stdlib"
   package_tool="$prefix/share/panackelty/panack-packages-v1.bc"
   version_file="$prefix/share/panackelty/VERSION"
+  applications="$prefix/libexec/panackelty/applications.sh"
+  toolchains="$prefix/libexec/panackelty/toolchains.sh"
+  PANACKELTY_APPLICATION_RUNNER="$prefix/libexec/panackelty/application-runner"
 fi
+export PANACKELTY_APPLICATION_RUNNER
 
 if [ ! -x "$vm" ] || [ ! -f "$compiler" ] || [ ! -d "$stdlib" ] || [ ! -f "$version_file" ]; then
   echo "panack: native toolchain not found; run 'make' in a source checkout or reinstall Panackelty" >&2
   exit 127
 fi
 
+# Reject stale rollback requests before compiling or publishing files.
+case "${PANACKELTY_EXPERIMENTAL_TYPED:-1}" in
+  1) ;;
+  0) echo "panack: v9 output has been retired" >&2; exit 2 ;;
+  *) echo "panack: PANACKELTY_EXPERIMENTAL_TYPED must be 1 or unset" >&2; exit 2 ;;
+esac
+
 if [ "${1-}" = "--version" ]; then
   IFS= read -r release_version < "$version_file"
-  printf 'panack %s (bytecode 9)\n' "$release_version"
+  printf 'panack %s (bytecode 10)\n' "$release_version"
   exit 0
 fi
 
@@ -48,6 +70,28 @@ export PANACKELTY_STDLIB_PATH
 PANACKELTY_COMPILER_PATH=$compiler
 PANACKELTY_VM_PATH=$vm
 export PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH
+PANACKELTY_BUNDLED_HTTP=$source_root/packages/http
+export PANACKELTY_BUNDLED_HTTP
+
+# Typed listings use the native verifier and never execute the input.
+if [ "${1-}" = disasm ]; then
+  if [ "$#" -ne 2 ]; then
+    echo 'usage: panack disasm SOURCE.panack|ARTIFACT.bc' >&2
+    exit 2
+  fi
+  case "$2" in
+    *.bc) exec "$vm" disasm "$2" ;;
+    *.panack)
+      listing_work=$(mktemp -d "${TMPDIR:-/tmp}/panack-disasm.XXXXXX") || exit 1
+      trap 'rm -rf "$listing_work"' 0
+      trap 'exit 1' HUP INT TERM
+      PANACKELTY_STDLIB_PATH=$stdlib "$vm" run "$compiler" compile "$2" -o "$listing_work/program.bc" > "$listing_work/compile.out" || exit $?
+      "$vm" disasm "$listing_work/program.bc"
+      exit $?
+      ;;
+    *) echo 'error: expected a .panack source or .bc bytecode file' >&2; exit 1 ;;
+  esac
+fi
 
 # Incremental builds remain one-shot commands. The private cache is disposable;
 # inability to create it must not prevent an ordinary compilation.
@@ -76,7 +120,7 @@ require_package_tool() {
     printf '%s\n\n  Missing file: %s\n\n' \
       'panack: package tool not found. Panack cannot run package or project commands.' \
       "$package_tool" >&2
-    if [ "$compiler" = "$source_root/bootstrap/compiler-v9.bc" ]; then
+    if [ "$compiler" = "$source_root/bootstrap/compiler-v10.bc" ]; then
       printf "Run 'make package-tool' in this source checkout:\n\n  %s\n" "$source_root" >&2
     else
       printf '%s\n' 'Reinstall the complete Panackelty toolchain from the same release.' >&2
@@ -110,21 +154,106 @@ if [ "${1-}" = explain ]; then
   fi
 fi
 
+# Bundled commands belong to the selected distribution. Managed entry already
+# pins that runtime before this body is loaded; no application registry mutation.
+case "${1-}:${2-}" in
+  info:http-server)
+    [ "$#" = 2 ] || { echo 'usage: panack info http-server' >&2; exit 2; }
+    printf '%s\n' 'http-server: serve a local directory over HTTP' "Toolchain: $release_version" 'Owner: Panackelty distribution' 'Run: panack http-server --root .' 'Updates follow panack toolchain update; user applications cannot replace this command.'
+    exit 0 ;;
+  update:http-server|uninstall:http-server|rollback:http-server|repair:http-server)
+    echo 'panack: http-server belongs to the Panackelty distribution; use toolchain management to update or restore its runtime.' >&2
+    exit 1 ;;
+esac
+case "${1-}" in
+  http-server|--bundled-http)
+    shift
+    if [ -f "$source_root/bootstrap/compiler-v10.bc" ]; then bundled_http=$source_root/build/tools/http-server.bc
+    else bundled_http=$source_root/share/panackelty/http-server-v1.bc; fi
+    [ -f "$bundled_http" ] || { echo 'panack: bundled HTTP tool is missing; build the HTTP tool or reinstall this runtime.' >&2; exit 1; }
+    exec "$vm" run "$bundled_http" "$@" ;;
+  init)
+    require_package_tool
+    exec "$vm" run "$package_tool" "$@" ;;
+  list)
+    [ "$#" = 1 ] || { echo 'panack: list takes no arguments' >&2; exit 2; }
+    printf '%s\n' 'http-server  Serve a local directory (bundled with Panackelty)'
+    ;;
+esac
+
+# Only the current directory is implicit. Explicit source/bytecode invocation
+# and --project remain unchanged, and application arguments follow --.
+run_mode=default; run_offline=online
+if [ "${1-}" = run ]; then
+  case "${2-}" in
+    ''|--project|--locked|--offline|--frozen|--)
+      shift
+      run_project=./panack.json; project_given=false
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --project) [ "$#" -ge 2 ] && ! "$project_given" || { echo 'panack: --project requires one manifest path' >&2; exit 2; }
+            run_project=$2; project_given=true; shift 2 ;;
+          --locked) [ "$run_mode" = default ] || { echo 'panack: choose --locked or --frozen once' >&2; exit 2; }; run_mode=locked; shift ;;
+          --frozen) [ "$run_mode" = default ] || { echo 'panack: choose --locked or --frozen once' >&2; exit 2; }; run_mode=frozen; shift ;;
+          --offline) [ "$run_offline" = online ] || { echo 'panack: repeated --offline' >&2; exit 2; }; run_offline=offline; shift ;;
+          --) shift; break ;;
+          *) break ;;
+        esac
+      done
+      [ "$run_mode" != frozen ] || run_offline=offline
+      set -- run --project "$run_project" "$@"
+      ;;
+  esac
+fi
+
+# The native process adapter holds an OS lock only while preparing the graph.
+# No project lock is retained while the compiler or application executes.
+project_tool() {
+  selected_manifest=$1; shift
+  project_root=$(CDPATH= cd -- "$(dirname -- "$selected_manifest")" && pwd -P) || return 1
+  [ -x "$PANACKELTY_APPLICATION_RUNNER" ] || { echo 'panack: project coordinator is missing; build application-runner or reinstall' >&2; return 1; }
+  exec "$PANACKELTY_APPLICATION_RUNNER" --project-exec "$project_root" "$vm" run "$package_tool" "$@"
+}
+
 case "${1-}" in
   --help|"")
     "$vm" run "$compiler" "$@" || exit $?
+    printf '\n%s\n' 'Create and run:' '       panack init DIRECTORY [--name PACKAGE] [--http]' '       panack run [--locked | --frozen] [--offline] [-- ARGUMENTS...]' '       panack http-server --root DIRECTORY'
     printf '\n%s\n' 'Package dependencies:' \
+      '       panack deps add ALIAS --path DIRECTORY [--project PATH]' \
+      '       panack deps add http [--project PATH]' \
       '       panack deps lock --project PATH' \
       '       panack deps update --project PATH [ALIAS...]' \
       '       panack deps restore --project PATH [--offline]' \
       '       panack deps --help' \
-      'Project check, compile and run never fetch or restore dependencies.'
+      'Check and compile never fetch. Run prepares missing dependencies without changing existing pins.'
+    printf '\n%s\n' 'Applications:' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack repair NAME [--offline]' '       panack rollback NAME' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
+    printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
+    printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION' '       panack toolchain recover'
+    if [ -f "$applications" ]; then
+      sh "$applications" "$vm" "$package_tool" "$compiler" help || printf '%s\n' 'Installed application listing is unavailable; core help is shown above.' >&2
+    fi
     exit 0
     ;;
   deps)
     require_package_tool
     shift
-    exec "$vm" run "$package_tool" deps "$@"
+    if { [ "$#" = 1 ] && [ "$1" = --help ]; } || { [ "$#" = 2 ] && [ "$2" = --help ]; }; then exec "$vm" run "$package_tool" deps "$@"; fi
+    selected_manifest=./panack.json; previous=
+    for argument do
+      if [ "$previous" = --project ]; then selected_manifest=$argument; fi
+      previous=$argument
+    done
+    project_tool "$selected_manifest" deps "$@"
+    exit $?
+    ;;
+  toolchain)
+    shift
+    exec sh "$toolchains" "$vm" "$package_tool" "$@"
+    ;;
+  pack|install|update|repair|rollback|cleanup|list|info|uninstall)
+    require_package_tool
+    exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"
     ;;
   check|compile|run)
     command=$1
@@ -136,6 +265,7 @@ case "${1-}" in
       fi
       require_package_tool
       shift 3
+      project_root=$(CDPATH= cd -- "$(dirname -- "$project")" && pwd -P) || exit 1
       descriptor=$(mktemp "${TMPDIR:-/tmp}/panack-resolved.XXXXXX") || {
         echo "panack: cannot create a temporary resolved-project descriptor" >&2
         exit 1
@@ -157,20 +287,29 @@ case "${1-}" in
       trap 'project_signal INT' INT
       trap 'project_signal TERM' TERM
       status=0
-      "$vm" run "$package_tool" prepare --project "$project" <&0 > "$descriptor" &
+      # dash replaces stdin for background commands before applying <&0.
+      # Save it separately, then close the saved descriptor in each child.
+      project_input=-
+      if (: 7<&0) 2>/dev/null; then exec 7<&0; project_input=7; fi
+      if [ "$command" = run ]; then
+        "$PANACKELTY_APPLICATION_RUNNER" --project-exec "$project_root" "$vm" run "$package_tool" prepare-run --project "$project" "$run_mode" "$run_offline" <&"$project_input" 7<&- > "$descriptor" &
+      else
+        "$vm" run "$package_tool" prepare --project "$project" <&"$project_input" 7<&- > "$descriptor" &
+      fi
       child=$!
       wait "$child" || status=$?
       child=
       if [ "$status" -eq 0 ]; then
         if [ -n "${PANACKELTY_COMPILE_CACHE_DIR:-}" ]; then
-          "$vm" run "$compiler" --local-compile-cache "$command" --resolved-project "$descriptor" "$@" <&0 &
+          "$vm" run "$compiler" --local-compile-cache "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 7<&- &
         else
-          "$vm" run "$compiler" "$command" --resolved-project "$descriptor" "$@" <&0 &
+          "$vm" run "$compiler" "$command" --resolved-project "$descriptor" "$@" <&"$project_input" 7<&- &
         fi
         child=$!
         wait "$child" || status=$?
         child=
       fi
+      if [ "$project_input" = 7 ]; then exec 7<&-; fi
       rm -f "$descriptor"
       trap - 0 HUP INT TERM
       exit "$status"
@@ -193,6 +332,13 @@ case "${1-}" in
     shift
     exec "$vm" run "$artifact" "$@"
     ;;
+esac
+
+# A bare name is an installed command, never a search of the current directory
+# or PATH. Explicit source/bytecode invocation and core commands keep their paths.
+case "${1-}" in
+  check|compile|run|explain|disasm|coverage-run|coverage-session|coverage-report|coverage-aggregate|inventory|inventory-check|locate|--*|*/*|*.panack|*.bc) ;;
+  *) require_package_tool; exec sh "$applications" "$vm" "$package_tool" "$compiler" invoke "$@" ;;
 esac
 
 if [ -n "${PANACKELTY_COMPILE_CACHE_DIR:-}" ]; then

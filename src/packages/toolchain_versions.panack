@@ -1,0 +1,212 @@
+pub import stdlib/json as json
+import stdlib/filesystem as filesystem
+import stdlib/path as path
+import stdlib/encoding/utf8 as utf8
+
+// Canonical stable/alpha identifiers. Decimal components remain strings so
+// ordering does not depend on host integer width or floating-point precision.
+pure version_number(value: Str): Bool {
+  if value == "" || (value.len() > 1 && value.slice(0, 1) == "0") { return false }
+  for index in 0..value.len() {
+    digit = value.slice(index, index + 1)
+    if digit < "0" || digit > "9" { return false }
+  }
+  true
+}
+
+pure version_parts(value: Str): Result[[Str], Str] {
+  if value.len() > 128 { return Error("Version identifier is too long.") }
+  mut end = value.len()
+  mut alpha = ""
+  for index in 0..value.len() {
+    if value.slice(index, index + 1) == "-" {
+      if !value.starts_with_at("-alpha.", index) { return Error("Unsupported release identifier.") }
+      end = index
+      alpha = value.slice(index + 7, value.len())
+      if !version_number(alpha) { return Error("Invalid alpha release number.") }
+      break
+    }
+  }
+  mut parts: [Str] = []
+  mut start: Nat = 0
+  for index in 0..end {
+    if value.slice(index, index + 1) == "." {
+      parts = parts.append(value.slice(start, index))
+      start = index + 1
+    }
+  }
+  parts = parts.append(value.slice(start, end))
+  if parts.len() != 3 { return Error("Version must have major.minor.patch components.") }
+  for part in parts { if !version_number(part) { return Error("Invalid version number.") } }
+  Ok(parts.append(alpha))
+}
+
+pure number_order(left: Str, right: Str): Str {
+  if left.len() < right.len() { "older" }
+  else if left.len() > right.len() { "newer" }
+  else if left < right { "older" }
+  else if left > right { "newer" }
+  else { "equal" }
+}
+
+pub pure compare_toolchain_versions(left: Str, right: Str): Result[Str, Str] {
+  a <- version_parts(left)
+  b <- version_parts(right)
+  for index in 0..3 {
+    order = number_order(a[index], b[index])
+    if order != "equal" { return Ok(order) }
+  }
+  if a[3] == b[3] { Ok("equal") }
+  else if a[3] == "" { Ok("newer") }
+  else if b[3] == "" { Ok("older") }
+  else { Ok(number_order(a[3], b[3])) }
+}
+
+// Discovery consumes bounded official release pages. Asset URLs are compared
+// with the fixed distribution path; they never choose a download host.
+
+pub record ToolchainRelease { version: Str, eligibility: Str }
+
+pure release_field(value: json.Value, name: Str): Result[json.Value, Str] {
+  json.Value.Object(members) <- value {
+    for member in members {
+      if member.name == name { return Ok(member.value) }
+    }
+    return Error("Missing release metadata field: " + name)
+  }
+  Error("Release metadata must contain objects.")
+}
+
+pure release_text(value: json.Value, name: Str): Result[Str, Str] {
+  field <- release_field(value, name)
+  json.Value.String(text) <- field { return Ok(text) }
+  Error("Expected release text field: " + name)
+}
+
+pure release_flag(value: json.Value, name: Str): Result[Bool, Str] {
+  field <- release_field(value, name)
+  json.Value.Boolean(flag) <- field { return Ok(flag) }
+  Error("Expected release boolean field: " + name)
+}
+
+pure release_array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(entries) <- value { return Ok(entries) }
+  Error("Expected an array in release metadata.")
+}
+
+pub pure release_page(text: Str): Result[[json.Value], Str] {
+  value <- json.parse(text) or problem { return Error(problem.render()) }
+  entries <- release_array(value)
+  if entries.len() > 25 { return Error("Release page exceeds 25 entries.") }
+  Ok(entries)
+}
+
+pub pure releases_in_page(entries: [json.Value], platform: Str,
+  channel: Str): Result[[ToolchainRelease], Str] {
+  if channel != "stable" && channel != "alpha" { return Error("Invalid release channel.") }
+  if platform != "linux-x86_64" && platform != "macos-arm64" {
+    return Error("Unsupported release platform.")
+  }
+  mut releases: [ToolchainRelease] = []
+  for entry in entries {
+    draft <- release_flag(entry, "draft")
+    if draft { continue }
+    tag <- release_text(entry, "tag_name")
+    if !tag.starts_with_at("v", 0) { continue }
+    version = tag.slice(1, tag.len())
+    parts = match version_parts(version) {
+      Ok(value) => value,
+      Error(problem) => { continue }
+    }
+    prerelease <- release_flag(entry, "prerelease")
+    if prerelease != (parts[3] != "") {
+      return Error("Release tag and prerelease status disagree: " + version)
+    }
+    if channel == "stable" && prerelease { continue }
+    assets_value <- release_field(entry, "assets")
+    assets <- release_array(assets_value)
+    archive = "panackelty-" + version + "-" + platform + ".tar.gz"
+    base = "https://github.com/sproates/panackelty/releases/download/" + tag + "/"
+    mut archive_found = false
+    mut checksum_found = false
+    for asset in assets {
+      name <- release_text(asset, "name")
+      if name != archive && name != archive + ".sha256" { continue }
+      url <- release_text(asset, "browser_download_url")
+      state <- release_text(asset, "state")
+      if url != base + name || state != "uploaded" {
+        return Error("Invalid official release asset metadata: " + version)
+      }
+      if name == archive {
+        if archive_found { return Error("Duplicate release archive: " + version) }
+        archive_found = true
+      } else {
+        if checksum_found { return Error("Duplicate release checksum: " + version) }
+        checksum_found = true
+      }
+    }
+    eligibility = if !archive_found { "missing platform archive" }
+      else if !checksum_found { "missing platform checksum" }
+      else { "archive available; protocol checked on acquisition" }
+    releases = releases.append(ToolchainRelease(version, eligibility))
+  }
+  Ok(releases)
+}
+
+pub pure merge_releases(existing: [ToolchainRelease], incoming: [ToolchainRelease]):
+  Result[[ToolchainRelease], Str] {
+  mut result = existing
+  for release in incoming {
+    mut ordered: [ToolchainRelease] = []
+    mut inserted = false
+    for previous in result {
+      order <- compare_toolchain_versions(release.version, previous.version)
+      if order == "equal" {
+        return Error("Repeated release identity; retry discovery: " + release.version)
+      }
+      if !inserted && order == "newer" {
+        ordered = ordered.append(release)
+        inserted = true
+      }
+      ordered = ordered.append(previous)
+    }
+    if !inserted { ordered = ordered.append(release) }
+    result = ordered
+  }
+  Ok(result)
+}
+
+read_release_page(file: Str): Result[[json.Value], Str] {
+  location <- path.from_text(file) or problem { return Error("Invalid release page path.") }
+  data <- filesystem.read(location, 1048576) or problem {
+    return Error("Cannot read bounded release metadata: " + problem.render())
+  }
+  text <- utf8.decode(data) or problem { return Error("Release metadata is not UTF-8.") }
+  release_page(text)
+}
+
+pub toolchain_discovery_command(arguments: [Str]): Result[Unit, Str] {
+  if arguments.len() == 2 && arguments[0] == "toolchain-page-count" {
+    entries <- read_release_page(arguments[1])
+    print(entries.len())
+    return Ok(())
+  }
+  if arguments.len() != 4 || arguments[0] != "toolchain-catalog" {
+    return Error("Invalid release discovery operation.")
+  }
+  mut releases: [ToolchainRelease] = []
+  mut complete = false
+  for page in 1..81 {
+    entries <- read_release_page(arguments[1] + "/${page}.json")
+    selected <- releases_in_page(entries, arguments[2], arguments[3])
+    merged <- merge_releases(releases, selected)
+    releases = merged
+    if entries.len() < 25 {
+      complete = true
+      break
+    }
+  }
+  if !complete { return Error("Release discovery exceeded 80 pages; no partial result used.") }
+  for release in releases { print(release.version + "\t" + release.eligibility) }
+  Ok(())
+}

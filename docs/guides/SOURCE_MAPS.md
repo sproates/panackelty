@@ -23,7 +23,8 @@ panack locate program.bc --source program.panack --source-map program.pmap --sou
 ```
 
 Both compile destinations must be distinct, nonexistent files in directories the
-caller controls. Normal compilation, execution and bytecode v9 are unchanged.
+caller controls. The development compiler uses v10 for compilation and lookup.
+Rebuild older artifacts and maps together from source before using `locate`.
 Mapping is opt-in; running a program never discovers or opens a neighbouring map.
 `locate` compiles and checks sources but does not execute the user's program.
 Function names and zero-based instruction indices come from `panack disasm`.
@@ -60,6 +61,22 @@ are rejected; the second destination is checked again after the first write to
 catch directory and case aliases. This is not protection against an adversary
 replacing paths concurrently in the caller's output directories.
 
+## Development typed profile
+
+The development compiler uses v10 for both commands. The same commands and declaration
+selectors apply. Mapped and ordinary typed compilation emit identical artifact
+bytes. Origins use actual typed instruction indices and nearest source constructs;
+generated completion is labelled `typed function epilogue`. Other instructions
+conservatively report `typed lowering`, including conversions and control flow.
+This does not claim one source operation per instruction.
+
+The compiler asks the native VM to verify and describe the freshly emitted
+artifact through `disasm -`, without executing it. The launcher supplies the
+absolute `PANACKELTY_VM_PATH`; direct compiler-bytecode invocations must provide
+it themselves. Inspection has a 30-second deadline and 16 MiB output limit.
+Inspection failure prevents publication or lookup. The source and map bounds
+below also apply. This support is unreleased.
+
 ## Trust and identity
 
 The installed compiler loads the explicitly supplied entry source, including
@@ -94,7 +111,7 @@ Use a stable source checkout for reproducible investigations.
 
 ## Format and bounds
 
-The canonical format starts with `PANACKMAP1\nlocal-replay-v9\n`, followed by:
+The historical v9 format starts with `PANACKMAP1\nlocal-replay-v9\n`, followed by:
 
 1. Entry identifier, then the complete executable artifact.
 2. Snapshot count, then snapshots sorted by portable identifier; each has its
@@ -106,6 +123,8 @@ The canonical format starts with `PANACKMAP1\nlocal-replay-v9\n`, followed by:
 
 Counts and coordinates use big-endian unsigned 32-bit integers; text and byte
 blobs have a 32-bit UTF-8/byte length prefix. The lowered flag is one byte.
+The development typed profile uses `PANACKMAP1\nlocal-replay-v10\n` and appends
+a length-prefixed UTF-8 lowering reason after each entry's lowered flag.
 Snapshot indices are zero-based. The decoder is intentionally absent from the
 production consumer: it reads foreign files only up to the expected locally
 computed sizes and compares exact bytes. Foreign lengths, paths and indices

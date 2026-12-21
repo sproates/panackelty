@@ -9,10 +9,20 @@ mkdir -p "$work/bin" "$work/tree/tests"
 cp tests/without_interpreter.sh tests/profile_command.sh "$work/tree/tests/"
 cat > "$work/bin/make" <<'STUB'
 #!/bin/sh
+for utility in curl ps pgrep; do
+    command -v "$utility" >/dev/null || { printf 'missing isolated utility: %s\n' "$utility" >&2; exit 99; }
+done
 printf '%s\n' "$*" >> "$CI_TEST_CALLS"
 if [ "$*" = "${CI_TEST_FAIL:-}" ]; then exit 7; fi
 STUB
 chmod +x "$work/bin/make"
+CI_TEST_REAL_LN=$(command -v ln); export CI_TEST_REAL_LN
+cat > "$work/bin/ln" <<'STUB'
+#!/bin/sh
+if [ -n "${CI_TEST_HIDE_TOOL:-}" ] && [ "${3##*/}" = "$CI_TEST_HIDE_TOOL" ]; then exit 0; fi
+exec "$CI_TEST_REAL_LN" "$@"
+STUB
+chmod +x "$work/bin/ln"
 export CI_TEST_CALLS="$work/calls"
 unset VALIDATION_PROFILE_FILE VALIDATION_TIMINGS_FILE
 fail() { echo "CI partition: $*" >&2; exit 1; }
@@ -31,6 +41,13 @@ for suite in compiler runtime bootstrap conformance-source conformance-bytecode;
     [ "$result" = 7 ] || fail "lost failure: $suite"
     unset CI_TEST_FAIL
 done
+for utility in curl ps pgrep; do
+    CI_TEST_HIDE_TOOL=$utility; export CI_TEST_HIDE_TOOL
+    run runtime
+    [ "$result" = 1 ] && [ ! -s "$CI_TEST_CALLS" ] || fail 'missing fixture tool performed build work'
+    grep -F "isolated runtime requires $utility" "$work/output" >/dev/null || fail 'missing fixture-tool diagnostic'
+done
+unset CI_TEST_HIDE_TOOL
 run
 [ "$result" = 0 ] || fail 'default dispatch failed'
 printf 'clean\ncheck\npackage\n' > "$work/expected"
@@ -135,12 +152,12 @@ unset UNIT_CONTROL UNIT_CALLS UNIT_WORKERS UNIT_FAIL
 # The canonical unit path and CI must call the same suite implementations.
 for contract in \
     '$(MAKE) --no-print-directory unit-runtime' \
-    'ci-compiler: policy native' \
+    'ci-compiler: policy native native-registry-check native-contract-proof package-tool' \
     'sh tests/run_suites.sh $(MAKE) unit-harness unit-compiler' \
     'sh tests/run_suites.sh $(MAKE) unit-runtime-native unit-runtime-probes' \
     'tests/check.sh $(MAKE) --no-print-directory ci-runtime-phases' \
     'ci-runtime-phases: unit-runtime functional' \
-    'ci-next-smoke: native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture' \
+    'ci-next-smoke: native-registry-check native-contract-proof native $(STAGE2_COMPILER) package-tool $(BUILD_DIR)/vm/http_fixture' \
     'sh tests/ci_next_smoke.sh "$(abspath $(STAGE2_COMPILER))"' \
     'CI_PACKAGE_SMOKE_TARGETS := quick-start' \
     'ci-bootstrap: bootstrap-check $(CI_PACKAGE_SMOKE_TARGETS)' \

@@ -1,0 +1,7 @@
+pure private_suffix(): Str { "private" }
+pub record Service { name: Str, port: Nat }
+pub pure describe(service: Service, suffix: Str = private_suffix()): Str { service.name + suffix }
+pub pure copy[T](value: T, other: T = value): T { other }
+impl Service {
+  pub pure label(suffix: Str = self.name): Str { self.name + suffix }
+}

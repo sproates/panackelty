@@ -1,0 +1,58 @@
+import stdlib/filesystem/async as fs
+import stdlib/filesystem as ordinary
+import stdlib/filesystem::{FileKind.RegularFile}
+import stdlib/host/async as host
+import stdlib/path as path
+
+pure expect(value: Bool): Unit {
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+pure require[T,E](result: Result[T,E]): T {
+  match result {
+    Ok(value) => value,
+    Error(problem) => { failed: [T] = []; failed[0] }
+  }
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  parent = path.from_text(arguments[0]).value_or(path.current())
+  directory = require(await fs.create_temp_directory(parent))
+  unrelated = require(await fs.create_temp_directory(parent))
+  expect(!require(await fs.directories_overlap(directory,unrelated)))
+  expect(require(await fs.directories_overlap(directory,parent)))
+  removed_unrelated = require(await fs.remove_directory(unrelated))
+  file = require(await fs.create_temp_file(directory))
+  payload = "async filesystem".encode_utf8()
+  atomic = require(await fs.write_atomic(file, "abcdef".encode_utf8()))
+  expect(require(await fs.read_chunk(file, 2, 3)) == "cde".encode_utf8())
+  expect(require(await fs.read_chunk(file, 100000, 3)).length() == 0)
+  match await fs.read_chunk(file, 0, 65537) {
+    Ok(_) => expect(false),
+    Error(problem) => expect(problem.native.code == "out_of_range")
+  }
+  wrote = require(await fs.write(file, payload))
+  expect(require(await fs.read(file, 1024)) == payload)
+  info: ordinary.FileMetadata = require(await fs.metadata(file))
+  expect(info.size == payload.length())
+  expect(info.kind == RegularFile())
+  expect(require(await fs.list_directory(directory)).len() == 1)
+  expect(require(await fs.directories_overlap(directory, directory)))
+  child = directory.join(path.from_text("child").value_or(path.current())).value_or(directory)
+  created = require(await fs.create_directory(child))
+  expect(require(await fs.list_directory(directory)).len() == 2)
+  expect(require(await fs.directories_overlap(directory, child)))
+  match await fs.read(file, 134217729) {
+    Ok(value) => expect(false),
+    Error(problem) => expect(problem.native.code == "out_of_range")
+  }
+  removed_child = require(await fs.remove_directory(child))
+  removed_file = require(await fs.remove_file(file))
+  match await fs.read(file, 1024) {
+    Ok(value) => expect(false),
+    Error(problem) => expect(problem.native.code == "not_found")
+  }
+  removed_directory = require(await fs.remove_directory(directory))
+  reported = require(await host.stdout("async filesystem general: ok"))
+  ()
+}

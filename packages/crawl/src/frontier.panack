@@ -1,0 +1,82 @@
+// Pure, same-origin FIFO admission for one fixed route and context.
+pub import http/url as urls
+
+pub record Limits { requests: Nat, bytes: Nat, depth: Nat }
+
+pub record Request { url: urls.Url, original: Str, depth: Nat }
+
+pub enum Outcome {
+  Admitted(Request), Duplicate(urls.Url), OutOfScope(urls.Url),
+  DepthLimit(urls.Url), Invalid(Str), CapacityLimit, Closed
+}
+
+pub opaque record Frontier {
+  scope: Str, limits: Limits, queue: [Request], head: Nat,
+  seen: Set[Str], retained: Nat, closed: Bool
+}
+
+pub record Admission { frontier: Frontier, outcome: Outcome }
+
+pub record Dispatch { frontier: Frontier, request: Request }
+
+pub pure pending(frontier: Frontier): Nat {
+  length = frontier.queue.len()
+  head = frontier.head
+  if length >= head { (length / 1 - head).nat() } else { 0 }
+}
+
+pub pure admitted(frontier: Frontier): Nat { frontier.queue.len() }
+
+pub pure retained_bytes(frontier: Frontier): Nat { frontier.retained }
+
+pub pure closed(frontier: Frontier): Bool { frontier.closed }
+
+pub pure close(frontier: Frontier): Frontier {
+  Frontier(frontier.scope, frontier.limits, frontier.queue, frontier.head,
+    frontier.seen, frontier.retained, true)
+}
+
+// Charge all retained text, including the fetch-key ledger and original discovery.
+pure append(frontier: Frontier, url: urls.Url, original: Str, depth: Nat): Admission {
+  key = urls.fetch_address(url)
+  if frontier.seen.has(key) { return Admission(frontier, Duplicate(url)) }
+  charge = urls.render(url).len() + original.len() + key.len()
+  if frontier.queue.len() >= frontier.limits.requests ||
+      frontier.retained + charge > frontier.limits.bytes {
+    return Admission(close(frontier), CapacityLimit())
+  }
+  request = Request(url, original, depth)
+  next = Frontier(frontier.scope, frontier.limits, frontier.queue.append(request),
+    frontier.head, frontier.seen.add(key), frontier.retained + charge, false)
+  Admission(next, Admitted(request))
+}
+
+pub pure create(seed: Str, limits: Limits): Result[Frontier, Str] {
+  if limits.requests == 0 || limits.requests > 4096 || limits.bytes == 0 ||
+      limits.bytes > 16777216 || limits.depth > 1024 {
+    return Error("frontier limits require 1..4096 requests, 1..16777216 bytes and 0..1024 depth")
+  }
+  url <- urls.parse(seed)
+  scope = urls.origin(url)
+  initial = Frontier(scope, limits, [], 0, set(), scope.len(), false)
+  admission = append(initial, url, seed, 0)
+  if closed(admission.frontier) { return Error("frontier byte limit cannot hold the seed") }
+  Ok(admission.frontier)
+}
+
+pub pure admit(frontier: Frontier, base: urls.Url, reference: Str, depth: Nat): Admission {
+  if frontier.closed { return Admission(frontier, Closed()) }
+  url <- urls.resolve(base, reference) or problem {
+    return Admission(frontier, Invalid(problem))
+  }
+  if urls.origin(url) != frontier.scope { return Admission(frontier, OutOfScope(url)) }
+  if depth > frontier.limits.depth { return Admission(frontier, DepthLimit(url)) }
+  append(frontier, url, reference, depth)
+}
+
+pub pure take(frontier: Frontier): Option[Dispatch] {
+  if frontier.closed || frontier.head == frontier.queue.len() { return None() }
+  next = Frontier(frontier.scope, frontier.limits, frontier.queue, frontier.head + 1,
+    frontier.seen, frontier.retained, false)
+  Some(Dispatch(next, frontier.queue[frontier.head]))
+}

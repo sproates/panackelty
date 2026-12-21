@@ -1,0 +1,11 @@
+BYTECODE|10
+TYPE|t0|kind=0|target=12|binder=4294967295|arguments=[]
+BINDER|0|arity=0
+CONTRACT|0|binder=0|parameters=[]|result=t0|effect=0
+FUNCTION|"main"|impure|[]
+0|CONST|Int:-123456789
+1|POP
+2|CONST|DecParts:-0e+2
+3|POP
+4|CONST|Void
+5|RETURN

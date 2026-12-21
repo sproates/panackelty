@@ -1,0 +1,21 @@
+import stdlib/console/async as console
+
+async later(): Nat {
+  await console.write_line("awaited") or problem { return 0 }
+  7
+}
+async absent(): Option[Nat] { None() }
+async unused(): Nat {
+  await console.write_line("unexpected") or problem { return 0 }
+  0
+}
+async main(): Unit {
+  first = await absent() ?? await later()
+  await console.write_line("${first}") or problem { return () }
+  second = Some(8) ?? await unused()
+  await console.write_line("${second}") or problem { return () }
+  pending = @later
+  third = await pending()
+  await console.write_line("${third}") or problem { return () }
+  ()
+}

@@ -1,0 +1,831 @@
+// Trusted toolchain declarations, shared by compiler queries and the C emitter.
+// Fixed host signatures and closed wrapper grants. This grants no user FFI.
+pub record NativeOwner { module_path: Str, function_name: Str }
+
+pub enum NativeResult {
+  NativeValue(Str),
+  NativeFallible(Str, Str)
+}
+
+pub record NativeContract {
+  name: Str,
+  inputs: [Str],
+  result: NativeResult,
+  is_async: Bool,
+  is_pure: Bool,
+  owners: [NativeOwner],
+  callback: Str,
+  dispatch: Str,
+  lifecycle: Str,
+  platform: Str
+}
+
+pub pure native_contracts(): [NativeContract] {
+  [
+    NativeContract("worker_send_async", ["WorkerEndpoint", "Bytes"], NativeFallible("Unit", "Str"), true, false,
+      [NativeOwner("internal/worker/async.panack", "send")],
+      "async_service_only", "BUILTIN_WORKER_SEND", "send", "owned_worker"),
+    NativeContract("worker_receive_async", ["WorkerEndpoint"], NativeFallible("Bytes", "Str"), true, false,
+      [NativeOwner("internal/worker/async.panack", "receive")],
+      "async_service_only", "BUILTIN_WORKER_RECEIVE", "receive", "owned_worker"),
+    NativeContract("http_stream_open_typed", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], NativeFallible("HttpStream", "Str"), false, false,
+      [NativeOwner("network/http_stream.panack", "open")],
+      "http_stream_typed_call", "BUILTIN_ORDINARY", "create", "http_transport"),
+    NativeContract("http_stream_read_typed", ["HttpStream"], NativeFallible("Bytes", "Str"), false, false,
+      [NativeOwner("network/http_stream.panack", "read")],
+      "http_stream_typed_call", "BUILTIN_ORDINARY", "read", "http_transport"),
+    NativeContract("http_stream_close_typed", ["HttpStream"], NativeFallible("Unit", "Str"), false, false,
+      [NativeOwner("network/http_stream.panack", "close")],
+      "http_stream_typed_call", "BUILTIN_ORDINARY", "close", "http_transport"),
+    NativeContract("http_stream_open_async", ["Str", "Nat", "Bool", "Bytes", "Nat", "Duration"], NativeFallible("HttpStream", "Str"), true, false,
+      [NativeOwner("network/http_stream/async.panack", "open")],
+      "async_service_only", "BUILTIN_HTTP_STREAM_OPEN", "create", "http_transport"),
+    NativeContract("http_stream_read_async", ["HttpStream"], NativeFallible("Bytes", "Str"), true, false,
+      [NativeOwner("network/http_stream/async.panack", "read")],
+      "async_service_only", "BUILTIN_HTTP_STREAM_READ", "read", "http_transport"),
+    NativeContract("http_stream_close_async", ["HttpStream"], NativeFallible("Unit", "Str"), true, false,
+      [NativeOwner("network/http_stream/async.panack", "close")],
+      "async_service_only", "BUILTIN_HTTP_STREAM_CLOSE", "close", "http_transport"),
+    NativeContract("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"], NativeFallible("Nat", "Str"), false, false,
+      [NativeOwner("http_stream.panack", "open")],
+      "http_stream_call", "BUILTIN_ORDINARY", "create", "http_transport"),
+    NativeContract("http_stream_read", ["Nat"], NativeFallible("Bytes", "Str"), false, false,
+      [NativeOwner("http_stream.panack", "read")],
+      "http_stream_call", "BUILTIN_ORDINARY", "read", "http_transport"),
+    NativeContract("http_stream_close", ["Nat"], NativeFallible("Unit", "Str"), false, false,
+      [NativeOwner("http_stream.panack", "close")],
+      "http_stream_call", "BUILTIN_ORDINARY", "close", "http_transport"),
+    NativeContract("stage_create_async", ["Path"], NativeFallible("DirectoryStage", "HostError"), true, false,
+      [NativeOwner("filesystem/staging/async.panack", "create")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "create", "filesystem_staging"),
+    NativeContract("stage_path_async", ["DirectoryStage"], NativeFallible("Path", "HostError"), true, false,
+      [NativeOwner("filesystem/staging/async.panack", "path")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "filesystem_staging"),
+    NativeContract("stage_directory_async", ["DirectoryStage", "Path"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/staging/async.panack", "create_directory")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem_staging"),
+    NativeContract("stage_write_async", ["DirectoryStage", "Path", "Bytes", "Nat"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/staging/async.panack", "write_chunk")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem_staging"),
+    NativeContract("stage_symlink_async", ["DirectoryStage", "Path", "Path"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/staging/async.panack", "create_symlink")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem_staging"),
+    NativeContract("stage_publish_async", ["DirectoryStage", "Path", "Bool"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/staging/async.panack", "publish")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "publish", "filesystem_staging"),
+    NativeContract("stage_discard_async", ["DirectoryStage"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/staging/async.panack", "discard")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "close", "filesystem_staging"),
+    NativeContract("stage_create", ["Path"], NativeFallible("DirectoryStage", "HostError"), false, false,
+      [NativeOwner("filesystem/staging.panack", "create")],
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "create", "filesystem_staging"),
+    NativeContract("stage_path", ["DirectoryStage"], NativeFallible("Path", "HostError"), false, false,
+      [NativeOwner("filesystem/staging.panack", "path")],
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "read", "filesystem_staging"),
+    NativeContract("stage_directory", ["DirectoryStage", "Path"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem/staging.panack", "create_directory")],
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("stage_write", ["DirectoryStage", "Path", "Bytes", "Nat"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem/staging.panack", "write_chunk")],
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("stage_symlink", ["DirectoryStage", "Path", "Path"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem/staging.panack", "create_symlink")],
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("stage_publish", ["DirectoryStage", "Path", "Bool"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem/staging.panack", "publish")],
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "publish", "filesystem_staging"),
+    NativeContract("stage_discard", ["DirectoryStage"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem/staging.panack", "discard")],
+      "filesystem_stage_resource_call", "BUILTIN_ORDINARY", "close", "filesystem_staging"),
+    NativeContract("fs_stage_begin", ["Path"], NativeFallible("Nat", "HostError"), false, false,
+      [NativeOwner("filesystem_stage.panack", "begin")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "create", "filesystem_staging"),
+    NativeContract("fs_stage_path", ["Nat"], NativeFallible("Path", "HostError"), false, false,
+      [NativeOwner("filesystem_stage.panack", "path")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "read", "filesystem_staging"),
+    NativeContract("fs_stage_directory", ["Nat", "Path"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem_stage.panack", "directory")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("fs_stage_write", ["Nat", "Path", "Bytes", "Nat"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem_stage.panack", "write")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("fs_stage_symlink", ["Nat", "Path", "Path"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem_stage.panack", "symlink")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "filesystem_staging"),
+    NativeContract("fs_stage_publish", ["Nat", "Path", "Bool"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem_stage.panack", "publish")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "publish", "filesystem_staging"),
+    NativeContract("fs_stage_close", ["Nat"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem_stage.panack", "close")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "close", "filesystem_staging"),
+    NativeContract("sha256_create", [], NativeFallible("Sha256Context", "HostError"), false, false,
+      [NativeOwner("digest/sha256.panack", "create")],
+      "digest_resource_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("sha256_update", ["Sha256Context", "Bytes"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("digest/sha256.panack", "update")],
+      "digest_resource_call", "BUILTIN_ORDINARY", "update", "cpu_resource"),
+    NativeContract("sha256_finish", ["Sha256Context"], NativeFallible("Bytes", "HostError"), false, false,
+      [NativeOwner("digest/sha256.panack", "finish")],
+      "digest_resource_call", "BUILTIN_ORDINARY", "finish", "cpu_resource"),
+    NativeContract("sha256_close", ["Sha256Context"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("digest/sha256.panack", "close")],
+      "digest_resource_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("sha256_create_async", [], NativeFallible("Sha256Context", "HostError"), true, false,
+      [NativeOwner("digest/sha256/async.panack", "create")],
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "create", "cpu_resource"),
+    NativeContract("sha256_update_async", ["Sha256Context", "Bytes"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("digest/sha256/async.panack", "update")],
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "update", "cpu_resource"),
+    NativeContract("sha256_finish_async", ["Sha256Context"], NativeFallible("Bytes", "HostError"), true, false,
+      [NativeOwner("digest/sha256/async.panack", "finish")],
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "finish", "cpu_resource"),
+    NativeContract("sha256_close_async", ["Sha256Context"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("digest/sha256/async.panack", "close")],
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "close", "cpu_resource"),
+    NativeContract("digest_sha256_open", [], NativeFallible("Nat", "HostError"), false, false,
+      [NativeOwner("digest.panack", "sha256_open")],
+      "digest_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("digest_update", ["Nat", "Bytes"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("digest.panack", "update")],
+      "digest_call", "BUILTIN_ORDINARY", "update", "cpu_resource"),
+    NativeContract("digest_finish", ["Nat"], NativeFallible("Bytes", "HostError"), false, false,
+      [NativeOwner("digest.panack", "finish")],
+      "digest_call", "BUILTIN_ORDINARY", "finish", "cpu_resource"),
+    NativeContract("digest_close", ["Nat"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("digest.panack", "close")],
+      "digest_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("gzip_decoder_create", ["Nat"], NativeFallible("GzipDecoder", "HostError"), false, false,
+      [NativeOwner("compression/gzip.panack", "create_decoder")],
+      "gzip_resource_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("gzip_decoder_decode", ["GzipDecoder", "Bytes", "Bool"], NativeFallible("GzipChunk", "HostError"), false, false,
+      [NativeOwner("compression/gzip.panack", "decode_chunk")],
+      "gzip_resource_call", "BUILTIN_ORDINARY", "decode", "cpu_resource"),
+    NativeContract("gzip_decoder_close", ["GzipDecoder"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("compression/gzip.panack", "close")],
+      "gzip_resource_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("gzip_decoder_create_async", ["Nat"], NativeFallible("GzipDecoder", "HostError"), true, false,
+      [NativeOwner("compression/gzip/async.panack", "create_decoder")],
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "create", "cpu_resource"),
+    NativeContract("gzip_decoder_decode_async", ["GzipDecoder", "Bytes", "Bool"], NativeFallible("GzipChunk", "HostError"), true, false,
+      [NativeOwner("compression/gzip/async.panack", "decode_chunk")],
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "decode", "cpu_resource"),
+    NativeContract("gzip_decoder_close_async", ["GzipDecoder"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("compression/gzip/async.panack", "close")],
+      "async_service_only", "BUILTIN_CPU_RESOURCE_ASYNC", "close", "cpu_resource"),
+    NativeContract("gzip_open", ["Nat"], NativeFallible("Nat", "HostError"), false, false,
+      [NativeOwner("gzip.panack", "open")],
+      "gzip_stream_call", "BUILTIN_ORDINARY", "create", "cpu_resource"),
+    NativeContract("gzip_step", ["Nat", "Bytes", "Bool"], NativeFallible("GzipChunk", "HostError"), false, false,
+      [NativeOwner("gzip.panack", "step")],
+      "gzip_stream_call", "BUILTIN_ORDINARY", "decode", "cpu_resource"),
+    NativeContract("gzip_close", ["Nat"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("gzip.panack", "close")],
+      "gzip_stream_call", "BUILTIN_ORDINARY", "close", "cpu_resource"),
+    NativeContract("fs_read_chunk", ["Path", "Nat", "Nat"], NativeFallible("Bytes", "HostError"), false, false,
+      [NativeOwner("bounded_filesystem.panack", "read_chunk")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "read", "bounded_filesystem"),
+    NativeContract("fs_read_chunk_async", ["Path", "Nat", "Nat"], NativeFallible("Bytes", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "read_chunk")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "bounded_filesystem"),
+    NativeContract("fs_atomic_write", ["Path", "Bytes"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("bounded_filesystem.panack", "atomic_write")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "write", "bounded_filesystem"),
+    NativeContract("fs_atomic_write_async", ["Path", "Bytes"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "write_atomic")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "bounded_filesystem"),
+    NativeContract("fs_read_link", ["Path", "Path"], NativeFallible("Bytes", "HostError"), false, false,
+      [NativeOwner("bounded_filesystem.panack", "read_link")],
+      "filesystem_stage_call", "BUILTIN_ORDINARY", "read", "bounded_filesystem"),
+    NativeContract("fs_read_link_async", ["Path", "Path"], NativeFallible("Bytes", "HostError"), true, false,
+      [NativeOwner("filesystem/confined/async.panack", "read_link")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "bounded_filesystem"),
+    NativeContract("fs_root_identity", ["Path"], NativeFallible("FilesystemRootIdentity", "HostError"), false, false,
+      [NativeOwner("filesystem/confined.panack", "root_identity")],
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "confined_filesystem"),
+    NativeContract("fs_root_identity_async", ["Path"], NativeFallible("FilesystemRootIdentity", "HostError"), true, false,
+      [NativeOwner("async_filesystem.panack", "root_identity")],
+      "async_service_only", "BUILTIN_FS_ROOT_IDENTITY_ASYNC", "read", "confined_filesystem"),
+    NativeContract("fs_read_beneath", ["Path", "Path", "Nat"], NativeFallible("FilesystemRootRead", "HostError"), false, false,
+      [NativeOwner("package_filesystem.panack", "read_beneath")],
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "confined_filesystem"),
+    NativeContract("fs_read_beneath_async", ["Path", "Path", "Nat"], NativeFallible("FilesystemRootRead", "HostError"), true, false,
+      [NativeOwner("async_filesystem.panack", "read_beneath")],
+      "async_service_only", "BUILTIN_FS_READ_BENEATH_ASYNC", "read", "confined_filesystem"),
+    NativeContract("fs_directories_overlap", ["Path", "Path"], NativeFallible("Bool", "HostError"), false, false,
+      [NativeOwner("package_filesystem.panack", "directories_overlap")],
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "confined_filesystem"),
+    NativeContract("fs_directories_overlap_async", ["Path", "Path"], NativeFallible("Bool", "HostError"), true, false,
+      [NativeOwner("package_filesystem/async.panack", "directories_overlap")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "confined_filesystem"),
+    NativeContract("fs_metadata", ["Path"], NativeFallible("FileMetadata", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "metadata"), NativeOwner("testing_files.panack", "discover_fixtures")],
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "filesystem"),
+    NativeContract("fs_metadata_async", ["Path"], NativeFallible("FileMetadata", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "metadata")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "filesystem"),
+    NativeContract("fs_read", ["Path", "Nat"], NativeFallible("Bytes", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "read")],
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "filesystem"),
+    NativeContract("fs_read_async", ["Path", "Nat"], NativeFallible("Bytes", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "read")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "filesystem"),
+    NativeContract("fs_write", ["Path", "Bytes"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "write")],
+      "host_capability_call", "BUILTIN_ORDINARY", "write", "filesystem"),
+    NativeContract("fs_write_async", ["Path", "Bytes"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "write")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem"),
+    NativeContract("fs_list", ["Path"], NativeFallible("[Path]", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "list_directory"), NativeOwner("testing_files.panack", "discover_fixtures")],
+      "host_capability_call", "BUILTIN_ORDINARY", "read", "filesystem"),
+    NativeContract("fs_list_async", ["Path"], NativeFallible("[Path]", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "list_directory")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "read", "filesystem"),
+    NativeContract("fs_remove_file", ["Path"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "remove_file")],
+      "host_capability_call", "BUILTIN_ORDINARY", "write", "filesystem"),
+    NativeContract("fs_remove_file_async", ["Path"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "remove_file")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem"),
+    NativeContract("fs_remove_directory", ["Path"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "remove_directory"), NativeOwner("testing_files.panack", "$owned$TestWorkspace$remove_empty")],
+      "host_capability_call", "BUILTIN_ORDINARY", "write", "filesystem"),
+    NativeContract("fs_remove_directory_async", ["Path"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "remove_directory")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem"),
+    NativeContract("fs_create_directory", ["Path"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "create_directory")],
+      "host_capability_call", "BUILTIN_ORDINARY", "write", "filesystem"),
+    NativeContract("fs_create_directory_async", ["Path"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "create_directory")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem"),
+    NativeContract("fs_temp_directory", ["Path"], NativeFallible("Path", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "temp_directory"), NativeOwner("testing_files.panack", "workspace_create")],
+      "host_capability_call", "BUILTIN_ORDINARY", "write", "filesystem"),
+    NativeContract("fs_temp_directory_async", ["Path"], NativeFallible("Path", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "temp_directory")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem"),
+    NativeContract("fs_temp_file", ["Path"], NativeFallible("Path", "HostError"), false, false,
+      [NativeOwner("filesystem.panack", "temp_file")],
+      "host_capability_call", "BUILTIN_ORDINARY", "write", "filesystem"),
+    NativeContract("fs_temp_file_async", ["Path"], NativeFallible("Path", "HostError"), true, false,
+      [NativeOwner("filesystem/async.panack", "temp_file")],
+      "async_service_only", "BUILTIN_FILESYSTEM_ASYNC", "write", "filesystem"),
+    NativeContract("console_input", ["Nat"], NativeFallible("Option[Bytes]", "HostError"), false, false,
+      [NativeOwner("console.panack", "read")],
+      "console_input_call", "BUILTIN_ORDINARY", "read", "console"),
+    NativeContract("console_output", ["Str", "Bool", "Bool"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("console.panack", "write"), NativeOwner("console.panack", "write_line"), NativeOwner("console.panack", "write_error"), NativeOwner("console.panack", "write_error_line")],
+      "console_output_call", "BUILTIN_ORDINARY", "write", "console"),
+    NativeContract("console_input_async", ["Nat"], NativeFallible("Option[Bytes]", "HostError"), true, false,
+      [NativeOwner("console/async.panack", "read")],
+      "async_service_only", "BUILTIN_CONSOLE_INPUT_ASYNC", "read", "console"),
+    NativeContract("console_output_async", ["Str", "Bool", "Bool"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("console/async.panack", "write"), NativeOwner("console/async.panack", "write_line"), NativeOwner("console/async.panack", "write_error"), NativeOwner("console/async.panack", "write_error_line")],
+      "async_service_only", "BUILTIN_CONSOLE_OUTPUT_ASYNC", "write", "console"),
+    NativeContract("process_run", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], NativeFallible("ProcessOutput", "HostError"), false, false,
+      [NativeOwner("process/legacy.panack", "run")],
+      "host_capability_call", "BUILTIN_PROCESS_RUN", "execute", "process"),
+    NativeContract("process_run_isolated", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], NativeFallible("ProcessOutput", "HostError"), false, false,
+      [NativeOwner("process/legacy.panack", "run_isolated")],
+      "host_capability_call", "BUILTIN_ORDINARY", "execute", "process"),
+    NativeContract("process_run_async", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], NativeFallible("ProcessOutput", "HostError"), true, false,
+      [NativeOwner("process/async.panack", "run")],
+      "async_service_only", "BUILTIN_PROCESS_RUN_ASYNC", "execute", "process"),
+    NativeContract("process_run_isolated_async", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], NativeFallible("ProcessOutput", "HostError"), true, false,
+      [NativeOwner("process/async.panack", "run")],
+      "async_service_only", "BUILTIN_PROCESS_RUN_ASYNC", "execute", "process"),
+    NativeContract("host_sleep", ["Duration"], NativeFallible("Unit", "HostError"), false, false,
+      [NativeOwner("time.panack", "sleep"), NativeOwner("host.panack", "sleep")],
+      "host_capability_call", "BUILTIN_ORDINARY", "wait", "time"),
+    NativeContract("instant_now", [], NativeFallible("Instant", "ClockError"), false, false,
+      [NativeOwner("time.panack", "now")],
+      "host_type_call", "BUILTIN_ORDINARY", "read", "time"),
+    NativeContract("host_sleep_async", ["Duration"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("time/async.panack", "sleep")],
+      "async_service_only", "BUILTIN_HOST_SLEEP_ASYNC", "wait", "time"),
+    NativeContract("crawl_pace_async", ["Str", "Nat"], NativeFallible("Nat", "Str"), true, false,
+      [NativeOwner("internal/crawl/async.panack", "pace")],
+      "async_service_only", "BUILTIN_CRAWL_PACING_ASYNC", "wait", "time"),
+    NativeContract("instant_now_async", [], NativeFallible("Instant", "ClockError"), true, false,
+      [NativeOwner("time/async.panack", "now")],
+      "async_service_only", "BUILTIN_INSTANT_NOW_ASYNC", "read", "time"),
+    NativeContract("environment_get", ["Str"], NativeValue("Str"), false, false,
+      [NativeOwner("environment.panack", "get")],
+      "host_call", "BUILTIN_ORDINARY", "read", "environment"),
+    NativeContract("environment_has", ["Str"], NativeValue("Bool"), false, false,
+      [NativeOwner("environment.panack", "get")],
+      "host_call", "BUILTIN_ORDINARY", "read", "environment"),
+    NativeContract("environment_lookup_async", ["Str"], NativeValue("Option[Str]"), true, false,
+      [NativeOwner("environment/async.panack", "get")],
+      "async_service_only", "BUILTIN_ENVIRONMENT_LOOKUP_ASYNC", "read", "environment"),
+    NativeContract("host_arguments_async", [], NativeValue("[Str]"), true, false,
+      [NativeOwner("async_host.panack", "arguments")],
+      "async_service_only", "BUILTIN_HOST_ARGUMENTS_ASYNC", "read", "host"),
+    NativeContract("host_stdout_async", ["Str"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("async_host.panack", "stdout")],
+      "async_service_only", "BUILTIN_HOST_STDOUT_ASYNC", "write", "host"),
+    NativeContract("host_stderr_async", ["Str"], NativeFallible("Unit", "HostError"), true, false,
+      [NativeOwner("async_host.panack", "stderr")],
+      "async_service_only", "BUILTIN_HOST_STDERR_ASYNC", "write", "host"),
+    NativeContract("host_exit_async", ["Nat"], NativeValue("Unit"), true, false,
+      [NativeOwner("async_host.panack", "exit")],
+      "async_service_only", "BUILTIN_HOST_EXIT_ASYNC", "exit", "host"),
+    NativeContract("sha256_hash", ["Bytes"], NativeValue("Bytes"), false, true,
+      [NativeOwner("digest/sha256.panack", "hash")],
+      "digest_hash_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("host_decode_utf8", ["Bytes"], NativeFallible("Str", "HostError"), false, true,
+      [NativeOwner("encoding/utf8.panack", "decode"), NativeOwner("host.panack", "decode_utf8")],
+      "host_capability_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_from_text", ["Str"], NativeFallible("Path", "PathError"), false, true,
+      [NativeOwner("path.panack", "from_text")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_from_native", ["Bytes"], NativeFallible("Path", "PathError"), false, true,
+      [NativeOwner("path.panack", "from_native")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_to_text", ["Path"], NativeFallible("Str", "PathError"), false, true,
+      [NativeOwner("core.panack", "$owned$Path$to_text")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_native_bytes", ["Path"], NativeValue("Bytes"), false, true,
+      [NativeOwner("core.panack", "$owned$Path$native_bytes")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_display", ["Path"], NativeValue("Str"), false, true,
+      [NativeOwner("core.panack", "$owned$Path$display")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_absolute", ["Path"], NativeValue("Bool"), false, true,
+      [NativeOwner("core.panack", "$owned$Path$is_absolute")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_append", ["Path","Path"], NativeFallible("Path", "PathError"), false, true,
+      [NativeOwner("core.panack", "$owned$Path$join")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_directory", ["Path"], NativeValue("Path"), false, true,
+      [NativeOwner("core.panack", "$owned$Path$directory")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_filename", ["Path"], NativeValue("Option[Path]"), false, true,
+      [NativeOwner("core.panack", "$owned$Path$filename")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_current", [], NativeValue("Path"), false, true,
+      [NativeOwner("path.panack", "current")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("duration_nanoseconds", ["Int"], NativeValue("Duration"), false, true,
+      [NativeOwner("time.panack", "from_nanoseconds"), NativeOwner("time.panack", "seconds"), NativeOwner("time.panack", "milliseconds"), NativeOwner("core.panack", "$owned$Duration$add"), NativeOwner("core.panack", "$owned$Duration$subtract"), NativeOwner("core.panack", "$owned$Duration$scale"), NativeOwner("core.panack", "$owned$Duration$divide"), NativeOwner("core.panack", "$owned$Duration$ratio")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("duration_from_seconds", ["Rat"], NativeFallible("Duration", "DurationError"), false, true,
+      [NativeOwner("time.panack", "from_seconds"), NativeOwner("core.panack", "$owned$Duration$divide")],
+      "host_type_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_join", ["Str","Str"], NativeValue("Str"), false, true,
+      [NativeOwner("compiler_paths.panack", "join")],
+      "host_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_suffix", ["Str"], NativeValue("Str"), false, true,
+      [NativeOwner("compiler_paths.panack", "suffix")],
+      "host_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_parent", ["Str"], NativeValue("Str"), false, true,
+      [NativeOwner("compiler_paths.panack", "parent")],
+      "host_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_is_absolute", ["Str"], NativeValue("Bool"), false, true,
+      [NativeOwner("compiler_paths.panack", "is_absolute")],
+      "host_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_with_suffix", ["Str","Str"], NativeValue("Str"), false, true,
+      [NativeOwner("compiler_paths.panack", "with_suffix")],
+      "host_call", "BUILTIN_ORDINARY", "value", "host_value"),
+    NativeContract("path_resolve", ["Str"], NativeValue("Str"), false, false,
+      [NativeOwner("compiler_paths.panack", "resolve")],
+      "host_call", "BUILTIN_ORDINARY", "read", "legacy_host"),
+    NativeContract("command_args", [], NativeValue("[Str]"), false, false,
+      [NativeOwner("host.panack", "arguments")],
+      "host_call", "BUILTIN_ORDINARY", "read", "legacy_host"),
+    NativeContract("process_exit", ["Nat"], NativeValue("Void"), false, false,
+      [NativeOwner("host.panack", "exit")],
+      "host_call", "BUILTIN_PROCESS_EXIT", "exit", "legacy_host"),
+    NativeContract("read_file", ["Str"], NativeValue("Str"), false, false,
+      [NativeOwner("compiler_files.panack", "read_text")],
+      "host_call", "BUILTIN_ORDINARY", "read", "legacy_host"),
+    NativeContract("read_bytes", ["Str"], NativeValue("Bytes"), false, false,
+      [NativeOwner("compiler_files.panack", "read_file_bytes")],
+      "host_call", "BUILTIN_ORDINARY", "read", "legacy_host"),
+    NativeContract("write_bytes", ["Str","Bytes"], NativeValue("Void"), false, false,
+      [NativeOwner("compiler_files.panack", "write_file_bytes")],
+      "host_call", "BUILTIN_ORDINARY", "write", "legacy_host"),
+    NativeContract("file_exists", ["Str"], NativeValue("Bool"), false, false,
+      [NativeOwner("compiler_files.panack", "exists")],
+      "host_call", "BUILTIN_ORDINARY", "read", "legacy_host"),
+    NativeContract("http_bytes_slice", ["Bytes","Nat","Nat"], NativeValue("Bytes"), false, true,
+      [NativeOwner("bytes.panack", "slice"), NativeOwner("http_runtime.panack", "bytes_slice"), NativeOwner("core.panack", "$owned$Bytes$slice")],
+      "builtins_http_connection_call", "BUILTIN_ORDINARY", "value", "host_value")
+  ]
+}
+
+pub pure native_contract(name: Str): Option[NativeContract] {
+  mut found: Option[NativeContract] = None()
+  // Avoid constructing the family table for unrelated compiler queries. The
+  // emitter validates this namespace; a matching prefix alone grants nothing.
+  if name == "crawl_pace_async" || name.starts_with("http_stream_") || name.starts_with("stage_") ||
+    name.starts_with("fs_") || name.starts_with("sha256_") ||
+    name.starts_with("digest_") || name.starts_with("gzip_") ||
+    name.starts_with("console_") || name.starts_with("process_run") ||
+    name.starts_with("host_") || name.starts_with("instant_now") ||
+    name.starts_with("environment_") || name.starts_with("path_") ||
+    name.starts_with("duration_") || name.starts_with("worker_") || name == "http_bytes_slice" ||
+    name == "command_args" || name == "process_exit" ||
+    name == "read_file" || name == "read_bytes" || name == "write_bytes" ||
+    name == "file_exists" {
+    for contract in native_contracts() {
+      if contract.name == name { found = Some(contract) }
+    }
+  }
+  found
+}
+
+pub pure native_known(name: Str): Bool {
+  match native_contract(name) {
+    Some(contract) => true,
+    None() => false
+  }
+}
+
+pub pure native_async(name: Str): Bool {
+  match native_contract(name) {
+    Some(contract) => contract.is_async,
+    None() => false
+  }
+}
+
+pure native_owners(name: Str): [NativeOwner] {
+  match native_contract(name) {
+    Some(contract) => contract.owners,
+    None() => match native_specialisation(name) {
+      Some(contract) => contract.owners,
+      None() => []
+    }
+  }
+}
+
+pub pure native_owner(name: Str, module_path: Str, function_name: Str): Bool {
+  mut allowed = false
+  for owner in native_owners(name) {
+    if owner.module_path == module_path && owner.function_name == function_name {
+      allowed = true
+    }
+  }
+  allowed
+}
+
+pub pure native_owner_module(name: Str, module_path: Str): Bool {
+  mut allowed = false
+  for owner in native_owners(name) {
+    if owner.module_path == module_path { allowed = true }
+  }
+  allowed
+}
+
+pub pure native_result(contract: NativeContract): Str {
+  match contract.result {
+    NativeValue(value) => value,
+    NativeFallible(value, error) => "Result[" + value + "," + error + "]"
+  }
+}
+
+pub pure native_impure(name: Str): Bool {
+  match native_contract(name) {
+    Some(contract) => !contract.is_pure,
+    None() => false
+  }
+}
+
+// Registry metadata for operations whose type rules remain compiler-owned.
+// Empty or generic type signatures would lose constraints, so these operations
+// never enter native_contract() or the fixed-signature body checker.
+pub record NativeSpecialisation {
+  name: Str,
+  runtime_name: Str,
+  arity: Nat,
+  is_pure: Bool,
+  is_async: Bool,
+  source_visible: Bool,
+  source_known: Bool,
+  owners: [NativeOwner],
+  callback: Str,
+  dispatch: Str
+}
+
+pure state_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("state_create", "state_create", 1, false, false, false, true,
+      [NativeOwner("state.panack", "create")], "state_execution_only", "BUILTIN_STATE_CREATE"),
+    NativeSpecialisation("state_read", "state_read", 1, false, false, false, true,
+      [NativeOwner("state.panack", "read")], "state_execution_only", "BUILTIN_STATE_READ"),
+    NativeSpecialisation("state_update", "state_update", 2, false, false, false, true,
+      [NativeOwner("state.panack", "update")], "state_execution_only", "BUILTIN_STATE_UPDATE"),
+    NativeSpecialisation("state_create_async", "state_create_async", 1, false, true, false, true,
+      [NativeOwner("state/async.panack", "create")], "async_service_only", "BUILTIN_STATE_CREATE"),
+    NativeSpecialisation("state_read_async", "state_read_async", 1, false, true, false, true,
+      [NativeOwner("state/async.panack", "read")], "async_service_only", "BUILTIN_STATE_READ"),
+    NativeSpecialisation("state_update_async", "state_update_async", 2, false, true, false, true,
+      [NativeOwner("state/async.panack", "update")], "async_service_only", "BUILTIN_STATE_UPDATE")
+  ]
+}
+
+pure closure_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("$intrinsic_function", "$intrinsic_function", 1, true, false, false, true,
+      [], "function_reference", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$intrinsic_closure", "$intrinsic_closure", 3, true, false, false, true,
+      [], "closure_create", "BUILTIN_ORDINARY")
+  ]
+}
+
+pure http_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("http_body", "http_body", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "body")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_body_size", "http_body_size", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "body_size")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_body_append", "http_body_append", 4, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "body_append")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_continue", "http_connection_continue", 1, false, true, false, true,
+      [NativeOwner("http_runtime.panack", "connection_continue")], "async_service_only", "BUILTIN_HTTP_CONNECTION_CONTINUE"),
+    NativeSpecialisation("http_listen_ordinary", "http_listen_ordinary", 2, false, true, false, true,
+      [NativeOwner("http_runtime.panack", "listen_ordinary")], "async_service_only", "BUILTIN_HTTP_LISTEN_ORDINARY"),
+    NativeSpecialisation("http_listen_contextual", "http_listen_contextual", 2, false, true, false, true,
+      [NativeOwner("http_runtime.panack", "listen_contextual")], "async_service_only", "BUILTIN_HTTP_LISTEN_CONTEXTUAL"),
+    NativeSpecialisation("http_close", "http_close", 1, false, true, false, true,
+      [NativeOwner("http_runtime.panack", "close")], "async_service_only", "BUILTIN_HTTP_CLOSE"),
+    NativeSpecialisation("http_destroy", "http_destroy", 1, false, true, false, true,
+      [NativeOwner("http_runtime.panack", "destroy")], "async_service_only", "BUILTIN_HTTP_DESTROY"),
+    NativeSpecialisation("http_connection_invoke", "http_connection_invoke", 4, false, true, false, true,
+      [NativeOwner("http_runtime.panack", "connection_invoke")], "async_service_only", "BUILTIN_HTTP_CONNECTION_INVOKE"),
+    NativeSpecialisation("http_connection_writer", "http_connection_writer", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "connection_writer")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_routes", "http_connection_routes", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "connection_routes")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_fallback", "http_connection_fallback", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "connection_fallback")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_connection_admit", "http_connection_admit", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "connection_admit")], "builtins_http_connection_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_get_status", "http_writer_get_status", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "writer_get_status")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_get_headers", "http_writer_get_headers", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "writer_get_headers")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_reject", "http_writer_reject", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "writer_reject")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_status", "http_writer_status", 2, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "writer_status")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_headers", "http_writer_headers", 2, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "writer_headers")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_writer_commit", "http_writer_commit", 2, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "writer_commit")], "builtins_http_writer_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_create", "http_state_create", 3, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "create")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_context", "http_state_context", 1, true, false, false, true,
+      [NativeOwner("http_runtime.panack", "context")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_setup_error", "http_state_setup_error", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "setup_error")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_fail_setup", "http_state_fail_setup", 1, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "invalid_route")], "builtins_http_state_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("http_state_register", "http_state_register", 4, false, false, false, true,
+      [NativeOwner("http_runtime.panack", "register")], "builtins_http_state_call", "BUILTIN_ORDINARY")
+  ]
+}
+
+pure transport_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("tcp_service", "tcp_service", 6, false, true, false, true,
+      [NativeOwner("tcp_service.panack", "serve")], "async_service_only", "BUILTIN_TCP_SERVICE"),
+    NativeSpecialisation("async_fake_read", "async_fake_read", 1, false, true, false, true,
+      [NativeOwner("testing_async.panack", "read")], "async_service_only", "BUILTIN_ASYNC_FAKE_READ"),
+    NativeSpecialisation("tcp_exchange", "$tcp_exchange", 5, false, true, false, true,
+      [NativeOwner("tcp.panack", "exchange")], "async_service_only", "BUILTIN_TCP_EXCHANGE"),
+    NativeSpecialisation("http_transport_exchange", "$http_transport_exchange", 6, false, true, false, true,
+      [NativeOwner("http_transport.panack", "exchange")], "async_service_only", "BUILTIN_HTTP_TRANSPORT_EXCHANGE"),
+    NativeSpecialisation("tcp_serve", "$tcp_serve", 4, false, true, false, true,
+      [NativeOwner("tcp.panack", "serve")], "async_service_only", "BUILTIN_TCP_SERVE"),
+    NativeSpecialisation("tcp_serve_stream", "$tcp_serve_stream", 5, false, true, false, true,
+      [NativeOwner("tcp.panack", "serve_stream")], "async_service_only", "BUILTIN_TCP_SERVE_STREAM"),
+    NativeSpecialisation("tcp_server_read_chunk", "$tcp_server_read_chunk", 1, false, true, false, true,
+      [NativeOwner("tcp.panack", "read_chunk")], "async_service_only", "BUILTIN_TCP_SERVER_READ_CHUNK")
+  ]
+}
+
+pure value_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("duration_ticks", "duration_ticks", 1, true, false, false, true,
+      [], "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("instant_add", "instant_add", 2, true, false, false, true,
+      [], "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("instant_difference", "instant_difference", 2, true, false, false, true,
+      [], "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("instant_before", "instant_before", 2, true, false, false, true,
+      [], "host_type_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$unit", "$unit", 0, true, false, true, true,
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("nat", "nat", 1, true, false, false, true,
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("dec", "dec", 1, true, false, false, true,
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("format_decimal_numeric", "format_decimal_numeric", 3, true, false, false, true,
+      [NativeOwner("format.panack", "decimal")], "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("quotient", "quotient", 2, true, false, false, true,
+      [], "builtins_numeric_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("print", "print", 1, false, false, true, true,
+      [], "host_call", "BUILTIN_PRINT"),
+    NativeSpecialisation("read_line", "read_line", 0, false, false, true, true,
+      [], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("write_file", "write_file", 2, false, false, true, true,
+      [], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("len", "len", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("append", "append", 2, true, false, false, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("concat", "concat", 2, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("slice", "slice", 3, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("starts_with", "starts_with", 2, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("starts_with_at", "starts_with_at", 3, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("reverse", "reverse", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("is_digit", "is_digit", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("is_letter", "is_letter", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("is_whitespace", "is_whitespace", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map", "map", 0, true, false, true, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map_put", "map_put", 3, true, false, false, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map_has", "map_has", 2, true, false, false, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map_get", "map_get", 2, true, false, false, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_put", "$method_put", 3, true, false, false, false,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_has", "$method_has", 2, true, false, false, false,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_get", "$method_get", 2, true, false, false, false,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("set", "set", 0, true, false, true, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("set_add", "set_add", 2, true, false, false, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("set_has", "set_has", 2, true, false, false, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("$method_add", "$method_add", 2, true, false, false, false,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("bytes", "bytes", 0, true, false, true, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("byte_append", "byte_append", 2, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("bytes_concat", "bytes_concat", 2, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("byte_len", "byte_len", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("byte_get", "byte_get", 2, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("utf8_encode", "utf8_encode", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("utf8_decode", "utf8_decode", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("nat_from_str", "nat_from_str", 1, true, false, false, true,
+      [], "builtins_text_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("eprint", "eprint", 1, false, false, false, true,
+      [NativeOwner("host.panack", "stderr")], "host_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("run_bytecode", "run_bytecode", 1, false, false, false, true,
+      [], "builtins_vm_call", "BUILTIN_RUN_BYTECODE"),
+    NativeSpecialisation("run_bytecode_args", "run_bytecode_args", 2, false, false, false, true,
+      [NativeOwner("host.panack", "run")], "builtins_vm_call", "BUILTIN_RUN_BYTECODE_ARGS")
+  ]
+}
+
+pure worker_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("worker_crawl_registry_status_async", "worker_crawl_registry_status_async", 1, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "registry_status")], "async_service_only", "BUILTIN_CRAWL_REGISTRY_STATUS"),
+    NativeSpecialisation("worker_crawl_registry_async", "worker_crawl_registry_async", 1, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "registry")], "async_service_only", "BUILTIN_CRAWL_REGISTRY"),
+    NativeSpecialisation("worker_crawl_route_async", "worker_crawl_route_async", 2, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "route")], "async_service_only", "BUILTIN_CRAWL_ROUTE"),
+    NativeSpecialisation("worker_crawl_submit_async", "worker_crawl_submit_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "submit")], "async_service_only", "BUILTIN_CRAWL_SUBMIT"),
+    NativeSpecialisation("worker_crawl_routes_async", "worker_crawl_routes_async", 4, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "routes")], "async_service_only", "BUILTIN_CRAWL_ROUTES"),
+    NativeSpecialisation("worker_crawl_schedule_async", "worker_crawl_schedule_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "schedule")], "async_service_only", "BUILTIN_CRAWL_SCHEDULE"),
+    NativeSpecialisation("worker_crawl_batch_async", "worker_crawl_batch_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "batch")], "async_service_only", "BUILTIN_CRAWL_BATCH"),
+    NativeSpecialisation("worker_crawl_run_async", "worker_crawl_run_async", 5, false, true, false, true,
+      [NativeOwner("internal/crawl/async.panack", "run")], "async_service_only", "BUILTIN_CRAWL_RUN"),
+    NativeSpecialisation("worker_send_value_async", "worker_send_value_async", 2, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "send")], "async_service_only", "BUILTIN_WORKER_SEND"),
+    NativeSpecialisation("worker_receive_value_async", "worker_receive_value_async", 1, false, true, false, true,
+      [NativeOwner("internal/worker/typed.panack", "receive")], "async_service_only", "BUILTIN_WORKER_RECEIVE")
+  ]
+}
+
+// Preserve the VM's existing linear lookup order around the fixed contracts.
+pub pure native_specialisations_prefix(): [NativeSpecialisation] {
+  state_native_specialisations().concat(closure_native_specialisations())
+    .concat(http_native_specialisations()).concat(transport_native_specialisations())
+    .concat(worker_native_specialisations())
+}
+
+pub pure native_specialisations_suffix(): [NativeSpecialisation] {
+  value_native_specialisations()
+}
+
+pub pure native_specialisations(): [NativeSpecialisation] {
+  native_specialisations_prefix().concat(native_specialisations_suffix())
+}
+
+// Most lookups are ordinary program names. Avoid building the value family
+// for misses. The registry tests round-trip every declaration through lookup.
+pure value_native_candidate(name: Str): Bool {
+  name == "duration_ticks" || name == "instant_add" || name == "instant_difference" ||
+  name == "instant_before" || name == "$unit" || name == "nat" || name == "dec" ||
+  name == "format_decimal_numeric" || name == "quotient" || name == "print" ||
+  name == "read_line" || name == "write_file" || name == "len" || name == "append" ||
+  name == "concat" || name == "slice" || name == "starts_with" || name == "starts_with_at" ||
+  name == "reverse" || name == "is_digit" || name == "is_letter" || name == "is_whitespace" ||
+  name == "map" || name == "map_put" || name == "map_has" || name == "map_get" ||
+  name == "$method_put" || name == "$method_has" || name == "$method_get" || name == "set" ||
+  name == "set_add" || name == "set_has" || name == "$method_add" || name == "bytes" ||
+  name == "byte_append" || name == "bytes_concat" || name == "byte_len" || name == "byte_get" ||
+  name == "utf8_encode" || name == "utf8_decode" || name == "nat_from_str" ||
+  name == "eprint" || name == "run_bytecode" || name == "run_bytecode_args"
+}
+
+pub pure native_specialisation(name: Str): Option[NativeSpecialisation] {
+  // Namespace routing avoids constructing unrelated records on every query.
+  // A prefix only selects candidates; exact declaration names grant access.
+  candidates = if name.starts_with("state_") { state_native_specialisations() }
+    else if name.starts_with("worker_") { worker_native_specialisations() }
+    else if name.starts_with("$intrinsic_") { closure_native_specialisations() }
+    else if name.starts_with("tcp_") || name.starts_with("async_") ||
+      name.starts_with("http_transport_") { transport_native_specialisations() }
+    else if name.starts_with("http_") { http_native_specialisations() }
+    else if value_native_candidate(name) { value_native_specialisations() }
+    else { [] }
+  mut found: Option[NativeSpecialisation] = None()
+  for contract in candidates {
+    if contract.name == name { found = Some(contract) }
+  }
+  found
+}
+
+pub pure specialised_native_known(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.source_known,
+    None() => false
+  }
+}
+
+pub pure specialised_native_visible(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.source_visible,
+    None() => false
+  }
+}
+
+pub pure specialised_native_async(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.is_async,
+    None() => false
+  }
+}
+
+pub pure specialised_native_impure(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => !contract.is_pure,
+    None() => false
+  }
+}
+
+pub pure specialised_native_arity(name: Str): Option[Nat] {
+  mut selected = native_specialisation(name)
+  if selected == None() && name.starts_with("$") {
+    selected = native_specialisation(name.slice(1, name.len()))
+  }
+  match selected {
+    Some(contract) => {
+      // Lowered collection methods retain the decoder's dedicated handling.
+      if contract.source_known && (contract.name == name || contract.runtime_name == name) {
+        Some(contract.arity)
+      } else { None() }
+    },
+    None() => None()
+  }
+}
+
+// The legacy expression checker recognises the transport await family here.
+// Namespace binding owns the other specialised async operations.
+pub pure specialised_native_legacy_async(name: Str): Bool {
+  match native_specialisation(name) {
+    Some(contract) => contract.is_async &&
+      (contract.dispatch.starts_with("BUILTIN_TCP_") ||
+       contract.dispatch == "BUILTIN_HTTP_TRANSPORT_EXCHANGE" ||
+       contract.dispatch == "BUILTIN_ASYNC_FAKE_READ"),
+    None() => false
+  }
+}

@@ -1,0 +1,13 @@
+import stdlib/console/async as console
+async value(label: Str, number: Nat): Nat {
+  await console.write_line(label) or problem { return 0 }
+  number
+}
+async total(first: Nat, second: Nat = first + 1): Nat { first + second }
+async main(): Unit {
+  result = await total(second: await value("second", 2), first: await value("first", 1))
+  await console.write_line("${result}") or problem { return () }
+  fallback = await total(4)
+  await console.write_line("${fallback}") or problem { return () }
+  ()
+}

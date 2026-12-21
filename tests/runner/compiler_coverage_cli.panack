@@ -37,10 +37,12 @@ main(): Void {
       inventory: Str = root + "/inventory"
       raw: Str = root + "/raw"
       broken: Str = root + "/broken"
-      coverage_test_write(source, "pure unused(): Nat { 99 }\npure choose(x: Bool): Nat { if x { 7 } else { 9 } }\nmain(): Void {\n print(choose(true))\n print(choose(false))\n print(false && true)\n print(true || false)\n for x in [1, 2] { print(x); }\n mut n: Nat = 0\n while n < 2 { n = n + 1; }\n match Some(3) { Some(x) => { print(x); }, None() => {} }\n print(0)\n print(true && false);\n print(false || true);\n}\n".encode_utf8())
+      coverage_test_write(source, "pure unused(): Nat { 99 }\npure choose(x: Bool): Nat { if x { 7 } else { 9 } }\nmain(): Void {\n print(choose(true))\n print(choose(false))\n print(false && true)\n print(true || false)\n for x in [1, 2] { print(x); }\n mut n: Nat = 0\n while n < 2 { n = n + 1; }\n match Some(3) { Some(x) => { print(x); }, None() => {} }\n print(0)\n print(true && false);\n print(false || true);\n print(true && false && true);\n}\n".encode_utf8())
       mut results: [TestResult] = []
       compiled: ProcessOutput = coverage_test_command(["compile", source, "-o", artifact])
       inventoried: ProcessOutput = coverage_test_command(["inventory", source, "-o", inventory])
+      program = coverage_test_read(artifact)
+      results = results.append(std_testing.expect("coverage uses v10", program.length() > 10 && program.at(10) == 10, "wrong bytecode version"))
       ordinary: ProcessOutput = coverage_test_command(["run", artifact])
       collected: ProcessOutput = coverage_test_command(["coverage-run", artifact, inventory, raw])
       results = results.append(std_testing.expect("coverage setup", compiled.exit_code == 0 && inventoried.exit_code == 0, "setup failed"))
@@ -65,6 +67,10 @@ main(): Void {
         "declaration/2/statement/7/value/arm/1\toutcome\tNone\tobserved\t0\t0\n",
         "declaration/2/statement/9/value/args/0/decision/evaluate-right\toutcome\tevaluate-right\tobserved\t1\t1\n",
         "declaration/2/statement/10/value/args/0/decision/evaluate-right\toutcome\tevaluate-right\tobserved\t1\t1\n",
+        "declaration/1/tail\texpression\tattempt\tobserved\t2\t2\n",
+        "declaration/2/statement/11/value/args/0/left\texpression\tattempt\tobserved\t1\t1\n",
+        "declaration/2/statement/11/value/args/0/decision/skip-right\toutcome\tskip-right\tobserved\t1\t1\n",
+        "declaration/2/statement/11/value/args/0/left/decision/evaluate-right\toutcome\tevaluate-right\tobserved\t1\t1\n",
         "project/main.panack\tline/4\tline\tanchor\tobserved\t1\n"
       ] {
         results = results.append(std_testing.expect("literal source count: " + expected, coverage_contains(text, expected), "missing expected observation"))

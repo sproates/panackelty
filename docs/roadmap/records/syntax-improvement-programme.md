@@ -1,5 +1,12 @@
 # Syntax improvements programme
 
+Historical design/publication record from 3 December 2026, retained when main and
+next were reconciled for alpha.17. The dated status and remaining-work statements
+below describe that checkpoint. ER01–ER14 and decimal formatting are subsequently
+implemented and allocated to alpha.17. Use the [release readiness record](../../releases/ALPHA17_RELEASE_READINESS.md)
+for current status and the [ergonomics guide](../../guides/LANGUAGE_ERGONOMICS.md)
+for supported syntax. This history does not reopen completed work.
+
 <a id="rm-181"></a>
 
 **RM#181: Syntax improvements. Selected syntax implemented on next, updated 3 December 2026.**

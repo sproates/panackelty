@@ -1,0 +1,30 @@
+# Process launch diagnosis
+
+Build with `make native build/experiments/process-launch`. Run
+`build/experiments/process-launch /usr/bin/true 10000`, or pass
+`./bin/panack 2500` to exercise the development launcher. The probe calls the
+actual host implementation. Its wrappers observe syscall errors without
+retrying calls or changing their order. Each failed launch makes the probe fail.
+
+The optional fourth argument injects an `EIO` failure at `setpgid`, `chdir`,
+`stdin`, `stdout`, `stderr` or `execve`. It is for the diagnostic contract tests,
+not stress measurements. `check.sh` covers all stages and verifies that trace
+failures do not change the public launch error or captured stderr.
+
+The manual **Validation profile** workflow's `process_launch_trial` input runs
+10,000 native launches and two concurrent batches of 2,500 launcher executions
+on each supported hosted runner family. It uploads logs even after failure.
+This is an explicit diagnostic job, not a scheduled stress workload.
+
+Set `PANACK_PROCESS_LAUNCH_TRACE` to an absolute file path to collect failure-only
+diagnostics from the production VM. Each line contains parent/child PIDs, the
+failed setup stage and native errno. Paths, arguments and environment contents
+are omitted. Logging is best effort, accepts regular files only and never
+changes the structured error. Successful launches perform no trace-file I/O.
+
+The isolated validation wrapper enables a temporary trace and prints it when
+validation fails, before removing its temporary directory. Expected negative
+tests can also appear. A successful run does not print those records.
+
+See the [nightly investigation](../../../docs/roadmap/records/nightly-launch-resilience.md)
+for the evidence and remaining uncertainty.

@@ -70,8 +70,32 @@ class ActionPinsTest
     assert_includes recovery, "pages.cname !== 'panackelty.com'"
     assert_match(/actions\/deploy-pages@[0-9a-f]{40}/, recovery)
     release = File.read('.github/workflows/release.yml')
-    assert_includes release, 'needs: [validate, package]'
+    assert_includes release, 'needs: [validate, package, macos_installer]'
     assert_includes release, 'sh scripts/release_request.sh'
+  end
+  def test_artifact_reads_have_one_retry_and_fail_on_exhaustion
+    steps = Psych.safe_load(File.read('.github/workflows/action-pins.yml')).fetch('jobs').fetch('smoke').fetch('steps')
+    %w[v6 v7].each do |version|
+      first = steps.find { |step| step['id'] == "download_#{version}" }
+      retry_step = steps.find { |step| step['id'] == "retry_download_#{version}" }
+      assert_equal true, first.fetch('continue-on-error')
+      assert_equal false, !!retry_step['continue-on-error']
+      assert_equal "steps.download_#{version}.outcome == 'failure'", retry_step.fetch('if')
+      assert_equal first.fetch('uses'), retry_step.fetch('uses')
+      assert_equal first.fetch('with'), retry_step.fetch('with')
+      reads = steps.select { |step| step.fetch('uses', '').start_with?('actions/download-artifact@') && step.fetch('with').fetch('name') == "pins-#{version}" }
+      assert_equal 2, reads.length
+      wait = steps[steps.index(retry_step) - 1]
+      assert_equal retry_step.fetch('if'), wait.fetch('if')
+      assert_equal 'sleep 3', wait.fetch('run')
+      raise 'retry precedes initial read' unless steps.index(first) < steps.index(wait)
+    end
+    verify = steps.find { |step| step['name'] == 'Verify exact restored bytes' }
+    assert_equal false, !!verify['continue-on-error']
+    assert_equal nil, verify['if']
+    assert_includes verify.fetch('run'), 'cmp pin-payload/expected.txt downloaded-v6/expected.txt'
+    assert_includes verify.fetch('run'), 'cmp pin-payload/expected.txt downloaded-v7/expected.txt'
+    raise 'verification precedes retry' unless steps.index(verify) > steps.index(steps.find { |step| step['id'] == 'retry_download_v7' })
   end
 end
 

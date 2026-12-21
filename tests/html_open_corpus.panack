@@ -1,0 +1,120 @@
+import project/packages/html/src/document as html
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/digest/sha256 as sha256
+import stdlib/host as host
+
+pure field(value: json.Value, name: Str): Result[json.Value, Str] {
+  json.Value.Object(members) <- value {
+    for member in members { if member.name == name { return Ok(member.value) } }
+  }
+  Error("Missing corpus field: " + name)
+}
+
+pure string(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value { return Ok(text) }
+  Error("Expected corpus string")
+}
+
+pure array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(items) <- value { return Ok(items) }
+  Error("Expected corpus array")
+}
+
+pure hex(data: Bytes): Str {
+  alphabet = "0123456789abcdef"
+  mut output = ""
+  for index in 0..data.length() {
+    value = data.at(index)
+    output += alphabet[value.divide(16)] + alphabet[value % 16]
+  }
+  output
+}
+
+pure number(value: json.Value): Result[Nat, Str] {
+  json.Value.Number(numeric) <- value { return Ok(numeric.nat()) }
+  Error("Expected pinned integral coordinate")
+}
+
+pure code(value: Str): Result[html.comments.Code, Str] {
+  if value == "incorrectly-opened-comment" { return Ok(html.comments.Code.IncorrectlyOpenedComment()) }
+  if value == "missing-end-tag-name" { return Ok(html.comments.Code.MissingEndTagName()) }
+  if value == "invalid-first-character-of-tag-name" { return Ok(html.comments.Code.InvalidFirstCharacterOfTagName()) }
+  Error("Unexpected opening diagnostic")
+}
+
+run(wrong: Bool): Result[Nat, Str] {
+  path <- paths.from_text("tests/fixtures/html_open/test1.test") or problem { return Error("Invalid corpus path") }
+  data <- files.read(path, 65536) or problem { return Error(problem.render()) }
+  if hex(sha256.hash(data)) != "524fcfa4d561a14f0c4e72e0573549abe6341fd4dfb8e16bc2dcf59a608a7219" { return Error("Opening corpus hash mismatch") }
+  source <- utf8.decode(data) or problem { return Error(problem.render()) }
+  root <- json.parse(source) or problem { return Error(problem.render()) }
+  entries <- field(root, "tests")
+  cases <- array(entries)
+  if cases.len() != 69 { return Error("Opening corpus case count changed") }
+  mut accepted: Nat = 0
+  mut excluded: Nat = 0
+  mut failures: Nat = 0
+  for index in 0..cases.len() {
+    if index != 4 && index != 7 && index != 8 && index != 23 { excluded += 1; continue }
+    item = cases[index]
+    input_value <- field(item, "input")
+    input <- string(input_value)
+    prefix = "<!doctype html><body>"
+    options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
+    parsed <- html.parse(prefix + input, options) or problem { return Error(problem.detail) }
+    expected <- field(item, "output")
+    oracle = if wrong && index == 4 {
+      json.Value.Array([json.Value.Array([json.Value.String("Comment"), json.Value.String("WRONG")])])
+    } else { expected }
+    mut actual: [json.Value] = []
+    for node in parsed.nodes {
+      if node.kind == html.Kind.Text() || node.kind == html.Kind.CommentNode() {
+        kind = if node.kind == html.Kind.Text() { "Character" } else { "Comment" }
+        actual = actual.append(json.Value.Array([json.Value.String(kind), json.Value.String(node.text)]))
+      }
+    }
+    errors_value <- field(item, "errors")
+    errors <- array(errors_value)
+    if errors.len() != 1 { return Error("Unexpected opening error count") }
+    code_value <- field(errors[0], "code")
+    code_name <- string(code_value)
+    wanted <- code(code_name)
+    column_value <- field(errors[0], "col")
+    column <- number(column_value)
+    if column == 0 { return Error("Expected one-based corpus coordinate") }
+    offset = if column > 0 { column - 1 } else { 0 }
+    line_value <- field(errors[0], "line")
+    line <- number(line_value)
+    if line != 1 { return Error("Unexpected opening oracle line") }
+    mut valid = json.Value.Array(actual) == oracle &&
+      parsed.diagnostic_count == 1 && parsed.diagnostics.len() == 1
+    if valid {
+      diagnostic = parsed.diagnostics[0]
+      valid = diagnostic.code == wanted && diagnostic.span.start == html.comments.Position(prefix.len() + offset, 1, prefix.len() + column)
+    }
+    match html.parse(prefix + input, { ..options, strict: true, diagnostics: 0 }) {
+      Ok(document) => { valid = false },
+      Error(problem) => {
+        html.Problem.Syntax(diagnostic) <- problem.kind {
+          valid = valid && diagnostic.code == wanted && diagnostic.span.start.column == prefix.len() + column
+        } or { valid = false }
+      }
+    }
+    accepted += 1
+    if !valid { failures += 1; print("FAIL opening corpus case ${index}") }
+  }
+  if accepted != 4 || excluded != 65 { return Error("Opening corpus classification changed") }
+  print("HTML opening corpus: ${accepted} accepted, ${excluded} outside selected states, failures: ${failures}")
+  Ok(failures)
+}
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() > 1 || (arguments.len() == 1 && arguments[0] != "--wrong") { host.exit(2) }
+  failures <- run(arguments.len() == 1) or problem { host.stderr(problem); host.exit(1) }
+  if failures > 0 { host.exit(1) }
+  ()
+}

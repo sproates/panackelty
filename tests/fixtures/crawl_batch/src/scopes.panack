@@ -1,0 +1,201 @@
+import crawl/run as crawl
+import crawl/report as reports
+import stdlib/encoding/utf8 as utf8
+import stdlib/state/async as state
+
+async counter(base: Str, path: Str): Result[Nat, Str] {
+  response <- await crawl.client.get(base + path) or problem { return Error(problem.render()) }
+  text <- utf8.decode(response.body) or problem { return Error("counter encoding") }
+  Ok(text.parse_nat())
+}
+
+async reset(base: Str): Result[Unit, Str] {
+  response <- await crawl.client.get(base + "/scope-reset") or problem { return Error(problem.render()) }
+  Ok(())
+}
+
+async page(request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  outcome <- await crawl.fetch_outcome(request)
+  match outcome {
+    crawl.FetchOutcome.OutOfScope(url) => await crawl.emit(output, 0),
+    crawl.FetchOutcome.Skipped(url) => await crawl.emit(output, 1),
+    crawl.FetchOutcome.Fetched(response) => {
+      text <- utf8.decode(response.body) or problem { return Error("body encoding") }
+      if response.status != 200 || text != "ScopeBot" || response.redirects.len() != 1 {
+        return Error("cross-origin response, identification or trace failed")
+      }
+      await crawl.emit(output, 2)
+    }
+  }
+}
+
+async discard(item: Nat): Result[Unit, Str] { Ok(()) }
+async finish(): Result[Unit, Str] { Ok(()) }
+async idle(request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] { Ok(()) }
+
+pure policy(scope: crawl.scopes.Scope): crawl.FetchPolicy {
+  crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.InScope(4), Some(scope), crawl.RetryPolicy.Transient(1, 10, 20))
+}
+
+pure pure_checks(): Result[Unit, Str] {
+  root <- crawl.urls.parse("https://example.com/page")
+  equivalent <- crawl.urls.parse("HTTPS://EXAMPLE.COM:443/else?x#f")
+  other <- crawl.urls.parse("http://example.com/")
+  ordered <- crawl.scopes.unmanaged([root, other])
+  reversed <- crawl.scopes.unmanaged([other, equivalent])
+  if crawl.scopes.identity(ordered) != crawl.scopes.identity(reversed) || !crawl.scopes.contains(ordered, equivalent) {
+    return Error("scope canonical identity failed")
+  }
+  for address in ["https://example.com:444/", "https://sub.example.com/", "https://example.com.evil/", "https://other.example/"] {
+    url <- crawl.urls.parse(address)
+    if crawl.scopes.contains(ordered, url) { return Error("scope expanded origin") }
+  }
+  for origins in [[], [root, equivalent]] {
+    match crawl.scopes.unmanaged(origins) {
+      Ok(value) => { return Error("empty or duplicate scope accepted") }, Error(problem) => {}
+    }
+  }
+  mut many: [crawl.urls.Url] = []
+  for index in 0..64 {
+    url <- crawl.urls.parse("http://site${index}.example/")
+    many = many.append(url)
+  }
+  maximum <- crawl.scopes.unmanaged(many)
+  if !crawl.scopes.contains(maximum, many[63]) { return Error("64th origin missing") }
+  match crawl.scopes.unmanaged(many.append(root)) {
+    Ok(value) => { return Error("scope origin cap ignored") }, Error(problem) => {}
+  }
+  Ok(())
+}
+
+pub async checks(base: Str): Result[Unit, Str] {
+  pure_checks() or return
+  await large_scope_admission() or return
+  root <- crawl.urls.parse(base)
+  port = base.slice("http://127.0.0.1:".len(), base.len())
+  other <- crawl.urls.parse("http://localhost:${port}")
+  initial <- crawl.urls.resolve(root, "/scope-start")
+  target <- crawl.urls.resolve(other, "/scope-target")
+  first <- await crawl.sites.load(root, crawl.sites.Policy("Panackelty", 0, 3000))
+  second <- await crawl.sites.load(other, crawl.sites.Policy("ScopeBot", 80, 3000))
+  scope <- crawl.scopes.managed([first, second])
+  reversed <- crawl.scopes.managed([second, first])
+  single <- crawl.scopes.managed([first])
+  if crawl.scopes.identity(scope) != crawl.scopes.identity(reversed) ||
+    crawl.scopes.identity(single) != crawl.scopes.identity(crawl.scopes.single(first)) {
+    return Error("managed scope identity order")
+  }
+  for policies in [[], [first, first]] {
+    match crawl.scopes.managed(policies) {
+      Ok(value) => { return Error("empty or duplicate managed scope accepted") }, Error(problem) => {}
+    }
+  }
+  await reset(base) or return
+  observations = await state.create[Nat](0)
+  sink = async (item: Nat): Result[Unit, Str] => {
+    total = await state.update(observations, pure (n: Nat): Nat => n * 10 + item)
+    Ok(())
+  }
+  limits = crawl.Limits(131072, 65536, 4096, 65536, 5000)
+  fetched <- await crawl.run(@page, crawl.Request(initial, "", (), policy(scope)), sink, @finish, limits)
+  if !reports.complete(fetched) || await state.read(observations) != 2 { return Error("managed cross-origin fetch failed") }
+  count <- await counter(base, "/scope-count")
+  if count != 1 { return Error("cross-origin destination count") }
+  denied <- crawl.urls.resolve(root, "/scope-start?denied")
+  blocked <- await crawl.run(@page, crawl.Request(denied, "", (), policy(scope)), sink, @finish, limits)
+  if !reports.complete(blocked) || await state.read(observations) != 21 { return Error("destination robots not applied") }
+  blocked_count <- await counter(base, "/scope-count")
+  if blocked_count != 1 { return Error("robots-denied destination contacted") }
+  restricted <- await crawl.run(@page, crawl.Request(initial, "", (), policy(single)), sink, @finish, limits)
+  direct <- await crawl.run(@page, crawl.Request(target, "", (), policy(single)), sink, @finish, limits)
+  if !reports.complete(restricted) || !reports.complete(direct) || await state.read(observations) != 2100 {
+    return Error("initial/redirect out-of-scope outcomes lost")
+  }
+  untouched <- await counter(base, "/scope-count")
+  if untouched != 1 { return Error("out-of-scope destination contacted") }
+  await reset(base) or return
+  retry_url <- crawl.urls.resolve(root, "/scope-start?retry")
+  retried <- await crawl.run(@page, crawl.Request(retry_url, "", (), policy(scope)), @discard, @finish, limits)
+  retry_count <- await counter(base, "/scope-count")
+  gap <- await counter(base, "/scope-gap")
+  if !reports.complete(retried) || retry_count != 2 || gap < 60000000 { return Error("destination retry/pacing policy lost") }
+  cycle <- crawl.urls.resolve(root, "/scope-start?cycle")
+  unmanaged <- crawl.scopes.unmanaged([root, other])
+  match await crawl.fetch(crawl.Request(cycle, "", (), policy(unmanaged))) {
+    Ok(value) => { return Error("cross-origin cycle accepted") },
+    Error(problem) => { if problem != "crawl redirect cycle" { return Error(problem) } }
+  }
+  plain <- await crawl.fetch(crawl.Request(target, "", (), policy(unmanaged)))
+  plain_text <- utf8.decode(plain.body) or problem { return Error("unmanaged body encoding") }
+  if plain.status != 200 || plain_text != "unmanaged" { return Error("unmanaged scope changed identification") }
+  same = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.SameOrigin(4), Some(scope), crawl.RetryPolicy.Never())
+  // SameOrigin remains stricter even when the allowlist contains both origins.
+  same_report <- await crawl.run(@same_origin_refusal, crawl.Request(initial, "", (), same), @discard, @finish, limits)
+  if !reports.complete(same_report) { return Error("same-origin restriction weakened") }
+  await registry_checks(root, other, scope, reversed, single) or return
+  Ok(())
+}
+
+async same_origin_refusal(request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Result[Unit, Str] {
+  match await crawl.fetch(request) {
+    Ok(value) => Error("same-origin policy followed another origin"),
+    Error(problem) => {
+      if problem != "off-origin crawl redirect refused" { return Error(problem) }
+      Ok(())
+    }
+  }
+}
+
+async registry_checks(root: crawl.urls.Url, other: crawl.urls.Url, scope: crawl.scopes.Scope,
+  reversed: crawl.scopes.Scope, single: crawl.scopes.Scope): Result[Unit, Str] {
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(1, 8, 1048576, 1048576, 4096, 65536))
+  route <- await crawl.route(registry, @idle)
+  match await crawl.submit(route, other, "/scope-target", (), "outside", policy(single)) {
+    Ok(value) => { return Error("out-of-scope submission admitted") }, Error(problem) => {}
+  }
+  untouched <- await crawl.registry_status(registry)
+  if untouched.admitted != 0 { return Error("scope rejection consumed admission") }
+  for limit in [0, 17] {
+    invalid = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.InScope(limit), Some(scope), crawl.RetryPolicy.Never())
+    match await crawl.submit(route, root, "", (), "invalid", invalid) {
+      Ok(value) => { return Error("invalid scoped hop limit accepted") }, Error(problem) => {}
+    }
+  }
+  missing = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.InScope(4), None(), crawl.RetryPolicy.Never())
+  match await crawl.fetch(crawl.Request(root, "", (), missing)) {
+    Ok(value) => { return Error("in-scope redirects without a scope accepted") }, Error(problem) => {}
+  }
+  first <- await crawl.submit(route, root, "/page", (), "same", policy(scope))
+  duplicate <- await crawl.submit(route, root, "/page", (), "same", policy(reversed))
+  narrower <- await crawl.submit(route, root, "/page", (), "same", policy(single))
+  same = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.SameOrigin(4), Some(scope), crawl.RetryPolicy.Transient(1, 10, 20))
+  stricter <- await crawl.submit(route, root, "/page", (), "same", same)
+  if !first.accepted || duplicate.accepted || !narrower.accepted || !stricter.accepted {
+    return Error("scope/redirect identity conflation")
+  }
+  result <- await crawl.run_routes(registry, @discard, @finish, crawl.ScheduleLimits(
+    crawl.Limits(131072, 65536, 4096, 65536, 5000), 3, 8, 5000))
+  if !reports.schedule_complete(result.schedule) || result.registry.admitted != 3 { return Error("scope registry accounting") }
+  Ok(())
+}
+
+// This canonical allowlist exceeded the old 8 KiB native policy-key limit.
+// It must fit with an ordinary key budget while the payload is still bounded.
+async large_scope_admission(): Result[Unit, Str] {
+  label = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk"
+  mut origins: [crawl.urls.Url] = []
+  for index in 0..64 {
+    url <- crawl.urls.parse("http://site${index}.${label}.${label}.example/")
+    origins = origins.append(url)
+  }
+  scope <- crawl.scopes.unmanaged(origins)
+  if crawl.scopes.identity(scope).len() != 73 { return Error("unbounded scope identity") }
+  registry <- await crawl.registry[Nat](crawl.RegistryLimits(1, 1, 1048576, 8192, 4096, 65536))
+  route <- await crawl.route(registry, @idle)
+  admitted <- await crawl.submit(route, origins[0], "", (), "large", policy(scope))
+  if !admitted.accepted { return Error("large scope not admitted") }
+  result <- await crawl.run_routes(registry, @discard, @finish, crawl.ScheduleLimits(
+    crawl.Limits(1048576, 65536, 4096, 65536, 3000), 1, 1, 3000))
+  if !reports.schedule_complete(result.schedule) { return Error("large scope snapshot failed") }
+  Ok(())
+}

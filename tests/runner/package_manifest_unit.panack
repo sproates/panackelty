@@ -45,6 +45,17 @@ pure manifest_error_message(source: Str): Str {
 
 main(): Void {
   mut results: [TestResult] = []
+  application = replace_first(manifest_fixture(), "{", "{\"commands\":{\"demo-tool\":\"main.panack\"},\"description\":\"A useful tool\",")
+  results = results.append(std_testing.expect("application metadata accepted", manifest_accepts(application), "commands rejected"))
+  results = results.append(std_testing.expect("application files accepted", manifest_accepts(replace_first(application, "{", "{\"files\":[\"assets\",\"vendor/lib\"],")), "files rejected"))
+  results = results.append(std_testing.expect("non-array files rejected", manifest_rejects(replace_first(application, "{", "{\"files\":\"assets\",")), "files string accepted"))
+  results = results.append(std_testing.expect("non-string file rejected", manifest_rejects(replace_first(application, "{", "{\"files\":[7],")), "numeric file accepted"))
+  results = results.append(std_testing.expect("external file rejected", manifest_rejects(replace_first(application, "{", "{\"files\":[\"../outside\"],")), "external file accepted"))
+  for invalid in ["run", "install", "coverage-report", "coverage-aggregate", "inventory", "inventory-check", "locate", "http-server", "toolchain", "Upper", "-option", "with space"] {
+    results = results.append(std_testing.expect("reserved or invalid command rejected", manifest_rejects(replace_first(application, "demo-tool", invalid)), "invalid command accepted"))
+  }
+  results = results.append(std_testing.expect("non-string description rejected", manifest_rejects(replace_first(application, "\"A useful tool\"", "7")), "numeric description accepted"))
+  results = results.append(std_testing.expect("description NUL rejected", manifest_rejects(replace_first(application, "A useful tool", "bad\\u0000description")), "NUL description accepted"))
   valid: Result[PackageManifest, PackageManifestError] =
     parse_package_manifest(manifest_fixture().encode_utf8(), "0.1.0-alpha.12")
   match valid {

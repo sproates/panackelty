@@ -51,6 +51,9 @@ contains .github/workflows/check.yml 'name: Package (${{ matrix.target }})'
 test "$(grep -Fc "if: matrix.suite == 'compiler' && github.event_name == 'pull_request'" .github/workflows/check.yml)" = 5 || fail 'platform compiler experiments must run only on pull requests'
 contains .github/workflows/check.yml 'name: Next Linux smoke'
 contains .github/workflows/check.yml 'timeout-minutes: 5'
+contains .github/workflows/check.yml 'runner: [ubuntu-22.04, ubuntu-24.04]'
+contains .github/workflows/check.yml 'run: bash tests/ci_apt.sh'
+contains .github/workflows/nightly-packages.yml 'sudo bash .nightly-ci/scripts/ci_apt.sh'
 contains .github/workflows/check.yml 'run: make check-no-interpreter CI_SUITE=next-smoke'
 contains .github/workflows/check.yml "needs.changes.outputs.next_integration != 'true' && !cancelled()"
 absent .github/workflows/check.yml 'platform_smoke'
@@ -95,10 +98,10 @@ contains .github/workflows/release.yml 'target: linux-x86_64
             runner: ubuntu-22.04'
 contains .github/workflows/release.yml 'target: macos-arm64
             runner: macos-15'
-contains .github/workflows/release.yml 'needs: [validate, package]'
+contains .github/workflows/release.yml 'needs: [validate, package, macos_installer]'
 contains .github/workflows/release.yml 'uses: actions/download-artifact@'
-contains .github/workflows/release.yml 'sha256sum -c "${archive}.sha256"'
-contains .github/workflows/release.yml 'grep -Fx "source_commit=$GITHUB_SHA"'
+contains .github/workflows/release.yml 'sh scripts/release_assets.sh release-assets'
+contains scripts/release_assets.sh 'expect_field "$1.provenance" source_commit "$source_commit"'
 contains .github/workflows/release.yml 'gh release create "$expected_tag"'
 contains .github/workflows/release.yml 'GH_TOKEN: ${{ github.token }}'
 contains .github/workflows/release.yml --verify-tag
@@ -132,6 +135,7 @@ contains Makefile 'package: native-check
 contains tests/quick_start.sh 'for utility in awk cmp dirname gzip ln mkdir mktemp mv readlink rm tar; do'
 pass
 case_name=layout-version-and-implementation
+LC_ALL=C sort -c tests/unit/harness/installed-files.txt || fail 'installed inventory must be sorted'
 sh tests/no_python.sh
 awk 'NR!=1 || !/^[0-9]+\.[0-9]+\.[0-9]+-[a-z]+\.[0-9]+$/ { bad=1 } END { exit bad || NR!=1 }' VERSION || fail 'invalid version'
 version=$(cat VERSION)
@@ -181,15 +185,15 @@ contains "$work/test-job" 'runs-on: ubuntu-24.04'
 for tool in clang-18 llvm-cov-18 llvm-profdata-18; do
     contains "$work/test-job" "/usr/bin/$tool --version"
 done
-contains "$work/test-job" 'sudo apt-get install --yes libcurl4-openssl-dev'
-contains "$work/source-job" 'sudo apt-get install --yes libcurl4-openssl-dev'
+contains "$work/test-job" 'sudo bash scripts/ci_apt.sh libcurl4-openssl-dev'
+contains "$work/source-job" 'sudo bash scripts/ci_apt.sh libcurl4-openssl-dev'
 for workflow in .github/workflows/nightly-packages.yml .github/workflows/release.yml; do
-    contains "$workflow" 'sudo apt-get install --yes libcurl4-openssl-dev'
+    contains "$workflow" 'ci_apt.sh libcurl4-openssl-dev'
 done
 for text in build/coverage/summary.txt build/coverage/html/ 'VALIDATION_TIMINGS_FILE: ${{ github.workspace }}/validation-timings.tsv' \
     'suite: [compiler, runtime, bootstrap, sanitize-vm, sanitize-oracle, sanitize-runner, coverage]' \
     "if: startsWith(matrix.suite, 'sanitize-')" "if: matrix.suite == 'coverage'"; do contains "$work/test-job" "$text"; done
-test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 3 || fail 'release checkout credential policy'
+test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 4 || fail 'release checkout credential policy'
 test "$(grep -c 'contents: write' .github/workflows/release.yml)" = 1 || fail 'release permission policy'
 pass
 case_name=required-bug-report-fields

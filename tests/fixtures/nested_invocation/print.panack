@@ -1,0 +1,2 @@
+import stdlib/host as host
+main(): Void { print(host.arguments()) }

@@ -1,0 +1,222 @@
+pub import project/packages/html/src/document as html
+pub import project/packages/html/src/query as query
+pub import stdlib/testing as testing
+import project/tests/html_structure as structure
+import project/tests/html_fragments as fragments
+import stdlib/host as host
+
+pure one_less(value: Nat): Nat { if value > 0 { value - 1 } else { 0 } }
+
+pure tree(source: Str): Result[html.Fragment, html.ParseError] { html.parse_fragment(source, fragments.context("div"), structure.options()) }
+pure names(nodes: [html.Node], indices: [Nat]): [Str] {
+  mut result: [Str] = []
+  for index in indices { result = result.append(html.attribute(nodes[index], "id") ?? nodes[index].name) }
+  result
+}
+pure selected(source: Str, selector: Str, expected: [Str]): Bool {
+  fragment <- tree(source) or problem { return false }
+  result <- query.select(fragment.nodes, 0, selector, query.defaults()) or problem { return false }
+  names(fragment.nodes, result.indices) == expected
+}
+pure basic(): Bool {
+  source = "<article id=main><p class='notice loud' id=one>one</p><p class=notices id=two></p><a href='' rel=help id=three>link</a></article>"
+  selected(source, "p", ["one", "two"]) && selected(source, "#main", ["main"]) && selected(source, ".notice", ["one"]) && selected(source, "a[href][rel='help']", ["three"]) && selected(source, "a[href='']", ["three"]) && selected(source, "[missing]", []) && selected(source, "*", ["main", "one", "two", "three"])
+}
+pure groups(): Bool {
+  selected("<p id=a></p><div id=b></div><p id=c></p>", "div, p, #a, *", ["a", "b", "c"]) &&
+  selected("<article><nav><a id=a></a><span><a id=b></a></span></nav></article>", "article a", ["a", "b"]) &&
+  selected("<article><nav><a id=a></a><span><a id=b></a></span></nav></article>", "nav > a", ["a"])
+}
+pure backtracking(): Bool {
+  selected("<div class=a><div class=b><div><div class=b><span id=yes></span></div></div></div></div>", ".a > .b span", ["yes"]) &&
+  selected("<div class=a><div><div class=b><span id=no></span></div></div></div>", ".a > .b span", [])
+}
+pure scopes(): Bool {
+  fragment <- tree("<main><section id=root><p id=one></p><div><p id=two></p></div></section><p id=outside></p></main>") or problem { return false }
+  root <- query.select_first(fragment.nodes, 0, "#root", query.defaults()) or problem { return false }
+  if root.indices.len() != 1 { return false }
+  scope = root.indices[0]
+  for selector in ["p", "section p", "section > p, div p"] {
+    result <- query.select(fragment.nodes, scope, selector, query.defaults()) or problem { return false }
+    if names(fragment.nodes, result.indices) != ["one", "two"] { return false }
+  }
+  excluded <- query.select(fragment.nodes, scope, "section, main p", query.defaults()) or problem { return false }
+  excluded.indices == []
+}
+pure templates(): Bool {
+  fragment <- tree("<div>outer<template id=t><p id=hidden>inside</p><template><p>nested</p></template></template><p id=visible>after</p></div>") or problem { return false }
+  visible <- query.select(fragment.nodes, 0, "p", query.defaults()) or problem { return false }
+  if names(fragment.nodes, visible.indices) != ["visible"] { return false }
+  holder <- query.select_first(fragment.nodes, 0, "#t", query.defaults()) or problem { return false }
+  content <- query.template_content(fragment.nodes, holder.indices[0], query.defaults()) or problem { return false }
+  if content.indices.len() != 1 { return false }
+  inside <- query.select(fragment.nodes, content.indices[0], "p", query.defaults()) or problem { return false }
+  outside_text <- query.text(fragment.nodes, 0, query.defaults()) or problem { return false }
+  inside_text <- query.text(fragment.nodes, content.indices[0], query.defaults()) or problem { return false }
+  holder_children <- query.children(fragment.nodes, holder.indices[0], query.defaults()) or problem { return false }
+  owner <- query.relative(fragment.nodes, content.indices[0], query.Direction.Parent(), query.defaults()) or problem { return false }
+  names(fragment.nodes, inside.indices) == ["hidden"] && outside_text.value == "outerafter" && inside_text.value == "inside" && holder_children.indices == [] && owner.indices == []
+}
+pure text(): Bool {
+  fragment <- tree("<div> a <b>b</b><!--skip--><?go skip?><script>code</script><style>style</style>é😀</div>") or problem { return false }
+  result <- query.text(fragment.nodes, 0, query.defaults()) or problem { return false }
+  result.value == " a bcodestyleé😀"
+}
+pure navigation(): Bool {
+  fragment <- tree("<p id=a>one<b>x</b>two<!--c--></p><p id=b>y</p>") or problem { return false }
+  children <- query.children(fragment.nodes, 1, query.defaults()) or problem { return false }
+  if children.indices != [2, 3, 5, 6] { return false }
+  parent <- query.relative(fragment.nodes, 3, query.Direction.Parent(), query.defaults()) or problem { return false }
+  previous <- query.relative(fragment.nodes, 3, query.Direction.PreviousSibling(), query.defaults()) or problem { return false }
+  next <- query.relative(fragment.nodes, 3, query.Direction.NextSibling(), query.defaults()) or problem { return false }
+  first <- query.relative(fragment.nodes, 1, query.Direction.PreviousSibling(), query.defaults()) or problem { return false }
+  sibling <- query.relative(fragment.nodes, 1, query.Direction.NextSibling(), query.defaults()) or problem { return false }
+  parent.indices == [1] && previous.indices == [2] && next.indices == [5] && first.indices == [] && sibling.indices == [7]
+}
+pure case_rules(): Bool {
+  source = "<p ID=A CLASS='Notice notice\tother' DATA-X='É'></p><svg><linearGradient id=B viewBox='x'/></svg>"
+  selected(source, "P[DATA-X='É']", ["A"]) && selected(source, ".Notice.other", ["A"]) && selected(source, "#a", []) &&
+  selected(source, "linearGradient[viewBox='x']", ["B"]) && selected(source, "lineargradient", []) && selected(source, "[viewbox]", [])
+}
+pure invalid(): Bool {
+  fragment <- tree("<p>x</p>") or problem { return false }
+  for selector in ["", " ", ",p", "p,", "p,,a", "p >", "> p", "p + a", "p:hover", "p[", "[x=y]", "[x='y'", "#", ".", "p\\", "a|p", "p[x='a\\b']", "p[x='a\nb']", "p, a:hover"] {
+    Error(problem) <- query.select_first(fragment.nodes, 0, selector, query.defaults()) {
+      if problem.code != query.Code.Syntax() { return false }
+    } or { return false }
+  }
+  Error(position) <- query.select_first(fragment.nodes, 0, "p, a:hover", query.defaults()) { return position.offset == 4 }
+  false
+}
+pure bounds(): Bool {
+  fragment <- tree("<p>x</p><p>y</p>") or problem { return false }
+  result <- query.select(fragment.nodes, 0, "p", query.defaults()) or problem { return false }
+  exact = { ..query.defaults(), selector_bytes: 1, complexity: 1, compile_work: result.compile_work, work: result.work, results: 2 }
+  again <- query.select(fragment.nodes, 0, "p", exact) or problem { return false }
+  if again != result { return false }
+  limits = [{ ..exact, selector_bytes: 0 }, { ..exact, complexity: 0 }, { ..exact, compile_work: one_less(result.compile_work) }, { ..exact, work: one_less(result.work) }, { ..exact, results: 1 }, { ..exact, storage: 0 }]
+  expected = [query.Code.SelectorLimit(), query.Code.ComplexityLimit(), query.Code.CompileLimit(), query.Code.WorkLimit(), query.Code.ResultLimit(), query.Code.StorageLimit()]
+  for index in 0..limits.len() {
+    Error(problem) <- query.select(fragment.nodes, 0, "p", limits[index]) { if problem.code != expected[index] { return false } } or { return false }
+  }
+  retry <- query.select(fragment.nodes, 0, "p", exact) or problem { return false }
+  retry == result
+}
+pure text_bounds(): Bool {
+  fragment <- tree("<p>é</p><b>😀</b>") or problem { return false }
+  result <- query.text(fragment.nodes, 0, query.defaults()) or problem { return false }
+  again <- query.text(fragment.nodes, 0, { ..query.defaults(), work: result.work, output_bytes: 6 }) or problem { return false }
+  Error(output) <- query.text(fragment.nodes, 0, { ..query.defaults(), output_bytes: 5 }) { if output.code != query.Code.OutputLimit() { return false } } or { return false }
+  Error(work) <- query.text(fragment.nodes, 0, { ..query.defaults(), work: one_less(result.work) }) { if work.code != query.Code.WorkLimit() { return false } } or { return false }
+  again == result && result.value == "é😀"
+}
+pure invalid_trees(): Bool {
+  fragment <- tree("<p>x</p><b>y</b>") or problem { return false }
+  root = fragment.nodes[0]
+  p = fragment.nodes[1]
+  text = fragment.nodes[2]
+  b = fragment.nodes[3]
+  for nodes in [[], [{ ..root, depth: 1 }], [root, { ..p, parent: Some(1) }], [root, { ..p, depth: 2 }], [root, { ..p, kind: html.Kind.Text() }, text], [root, { ..p, parent: None() }], [root, { ..p, kind: html.Kind.TemplateContent() }]] {
+    Error(problem) <- query.select(nodes, 0, "*", query.defaults()) { if problem.code != query.Code.InvalidTree() { return false } } or { return false }
+  }
+  Error(scope) <- query.select(fragment.nodes, 99, "*", query.defaults()) { return scope.code == query.Code.InvalidScope() }
+  false
+}
+pure first_and_empty(): Bool {
+  fragment <- tree("<p id=a></p><p id=b></p>") or problem { return false }
+  result <- query.select_first(fragment.nodes, 0, "p", { ..query.defaults(), results: 1 }) or problem { return false }
+  empty <- tree("") or problem { return false }
+  none <- query.select(empty.nodes, 0, "p", query.defaults()) or problem { return false }
+  Error(work) <- query.select(empty.nodes, 0, "p", { ..query.defaults(), work: 0 }) { if work.code != query.Code.WorkLimit() { return false } } or { return false }
+  names(fragment.nodes, result.indices) == ["a"] && none.indices == []
+}
+pure parser_recovery(): Bool {
+  selected("<table>before<a id=foster>x</a><tr><td><a id=cell>y</a></td></tr></table><a id=after>z</a>", "a", ["foster", "cell", "after"]) &&
+  selected("<b><p id=p>one</b>two</p>", "p b", ["b"])
+}
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("queries match tags ids classes and attributes", basic(), "basic queries"),
+   testing.expect("selector groups deduplicate in document order", groups(), "groups"),
+   testing.expect("descendant matching backtracks across child constraints", backtracking(), "backtracking"),
+   testing.expect("query scope excludes receiver and outside ancestors", scopes(), "scope"),
+   testing.expect("templates require explicit fragment access", templates(), "template boundary"),
+   testing.expect("text preserves whitespace and script data", text(), "text"),
+   testing.expect("navigation retains text and comment siblings", navigation(), "navigation"),
+   testing.expect("HTML names fold ASCII and foreign names remain exact", case_rules(), "case rules"),
+   testing.expect("first query validates every selector group", invalid(), "syntax"),
+   testing.expect("query budgets have exact independent boundaries", bounds(), "budgets"),
+   testing.expect("text budgets count UTF8 output and copying", text_bounds(), "text bounds"),
+   testing.expect("malformed internal tree records return errors", invalid_trees(), "tree validation"),
+   testing.expect("first and empty searches obey budgets", first_and_empty(), "first and empty"),
+   testing.expect("queries follow recovered tree order", parser_recovery(), "tree recovery"),
+   testing.expect("literal tag lookup does not require selector escaping", literal_tags(), "literal tags"),
+   testing.expect("plan complexity and ancestor storage are independently bounded", storage_and_complexity(), "search storage"),
+   testing.expect("attribute namespaces Unicode and class separators stay distinct", namespace_and_values(), "namespaces"),
+   testing.expect("navigation has exact work and result limits", navigation_bounds(), "navigation bounds"),
+   testing.expect("nonpreorder parser arenas retain tree order and original indices", arena_order(), "arena order")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }
+
+pure literal_tags(): Bool {
+  fragment <- tree("<x:thing id=a></x:thing><x:thing id=b></x:thing>") or problem { return false }
+  first <- query.find(fragment.nodes, 0, "x:thing", query.defaults()) or problem { return false }
+  all <- query.find_all(fragment.nodes, 0, "x:thing", query.defaults()) or problem { return false }
+  if names(fragment.nodes, first.indices) != ["a"] || names(fragment.nodes, all.indices) != ["a", "b"] { return false }
+  Error(problem) <- query.select(fragment.nodes, 0, "x:thing", query.defaults()) { return problem.code == query.Code.Syntax() }
+  false
+}
+pure storage_and_complexity(): Bool {
+  fragment <- tree("<div><div><div><div><div><div><div><div><p></p></div></div></div></div></div></div></div></div>") or problem { return false }
+  for selector in ["p,p,p", "div div p", "p.x.y.z", "[a][b][c]"] {
+    Error(problem) <- query.select(fragment.nodes, 0, selector, { ..query.defaults(), complexity: 2 }) { if problem.code != query.Code.ComplexityLimit() { return false } } or { return false }
+  }
+  // Two parts and four decoded bytes fit six units; ancestor alternatives
+  // independently need more search storage.
+  Error(storage) <- query.select(fragment.nodes, 0, "div p", { ..query.defaults(), storage: 6 }) { if storage.code != query.Code.StorageLimit() { return false } } or { return false }
+  result <- query.select(fragment.nodes, 0, "div p", { ..query.defaults(), storage: 16 }) or problem { return false }
+  result.indices.len() == 1
+}
+pure namespace_and_values(): Bool {
+  source = "<svg><a id=x xlink:href='url'/><a id=y href='url'/></svg><p class='a b' id=z title='é😀'></p>"
+  selected(source, "a[href]", ["y"]) && selected(source, ".a", []) && selected(source, "[title='é😀']", ["z"]) && selected(source, "[title='É😀']", [])
+}
+pure navigation_bounds(): Bool {
+  fragment <- tree("<p></p><p></p>") or problem { return false }
+  result <- query.children(fragment.nodes, 0, query.defaults()) or problem { return false }
+  exact <- query.children(fragment.nodes, 0, { ..query.defaults(), work: result.work, results: 2, storage: 2 }) or problem { return false }
+  Error(work) <- query.children(fragment.nodes, 0, { ..query.defaults(), work: one_less(result.work) }) { if work.code != query.Code.WorkLimit() { return false } } or { return false }
+  Error(limit) <- query.relative(fragment.nodes, 1, query.Direction.NextSibling(), { ..query.defaults(), results: 0 }) { if limit.code != query.Code.ResultLimit() { return false } } or { return false }
+  exact == result
+}
+
+pure arena_order(): Bool {
+  fragment <- html.parse_fragment("<tr>hello<td>x", fragments.context("tbody"), structure.options()) or problem { return false }
+  result <- query.select(fragment.nodes, 0, "td", query.defaults()) or problem { return false }
+  if result.indices != [3] { return false }
+  scoped <- query.select(fragment.nodes, 1, "tr > td", query.defaults()) or problem { return false }
+  children <- query.children(fragment.nodes, 0, query.defaults()) or problem { return false }
+  row_children <- query.children(fragment.nodes, 1, query.defaults()) or problem { return false }
+  sibling <- query.relative(fragment.nodes, 1, query.Direction.NextSibling(), query.defaults()) or problem { return false }
+  text <- query.text(fragment.nodes, 0, query.defaults()) or problem { return false }
+  row_text <- query.text(fragment.nodes, 1, query.defaults()) or problem { return false }
+  cell_text <- query.text(fragment.nodes, 3, query.defaults()) or problem { return false }
+  cell_children <- query.children(fragment.nodes, 3, query.defaults()) or problem { return false }
+  if cell_text.value != "x" || cell_children.indices != [4] { return false }
+  if scoped.indices != [3] || children.indices != [1, 2] || row_children.indices != [3] || sibling.indices != [2] || text.value != "xhello" || row_text.value != "x" { return false }
+  exact <- query.select(fragment.nodes, 0, "td", { ..query.defaults(), work: result.work, storage: 5 }) or problem { return false }
+  Error(short) <- query.select(fragment.nodes, 0, "td", { ..query.defaults(), work: one_less(result.work) }) { if short.code != query.Code.WorkLimit() { return false } } or { return false }
+  Error(storage) <- query.select(fragment.nodes, 0, "td", { ..query.defaults(), storage: 4 }) { if storage.code != query.Code.StorageLimit() { return false } } or { return false }
+  document <- html.parse("<!doctype html><head></head> <title>x</title>", structure.options()) or problem { return false }
+  title <- query.select(document.nodes, 0, "head > title", query.defaults()) or problem { return false }
+  if title.indices.len() != 1 || document.nodes[title.indices[0]].name != "title" { return false }
+  head <- query.find(document.nodes, 0, "head", query.defaults()) or problem { return false }
+  head_children <- query.children(document.nodes, head.indices[0], query.defaults()) or problem { return false }
+  head_text <- query.text(document.nodes, head.indices[0], query.defaults()) or problem { return false }
+  if head_children.indices != title.indices || head_text.value != "x" || exact != result { return false }
+  nested <- html.parse_fragment("<tr>hello<td><b>x</b><template><b>hidden</b></template>", fragments.context("tbody"), structure.options()) or problem { return false }
+  cell <- query.find(nested.nodes, 0, "td", query.defaults()) or problem { return false }
+  if cell.indices != [3] { return false }
+  visible <- query.select(nested.nodes, 3, "td > b", query.defaults()) or problem { return false }
+  nested_text <- query.text(nested.nodes, 3, query.defaults()) or problem { return false }
+  visible.indices == [4] && nested_text.value == "x"
+}

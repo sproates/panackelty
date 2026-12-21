@@ -1,0 +1,7 @@
+import stdlib/console/async as console
+async value(): Nat { 7 }
+async main(): Unit {
+  text = "value ${await value()}"
+  await console.write_line(text) or problem { return () }
+  ()
+}

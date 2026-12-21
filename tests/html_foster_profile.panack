@@ -1,0 +1,46 @@
+import project/packages/html/src/document as html
+import stdlib/time as time
+import stdlib/host as host
+
+run(wrong: Bool): Result[Unit, Str] {
+  options = html.Options(false, 1048576, 8192, 64, 4096, 1048576, 16777216, 0, false)
+  print("context,count,sample,parse_ns,work,nodes")
+  for count in [32, 128, 512] {
+    prefix = "<!doctype html><body><table>"
+    mut source = prefix
+    mut text = ""
+    for row in 0..count { source += "<tr>x<td>y"; text += "x" }
+    source += "</table>"
+    for sample in 0..3 {
+      start <- time.now() or problem { return Error("Clock unavailable") }
+      parsed <- html.parse(source, options) or problem { return Error(problem.detail) }
+      end <- time.now() or problem { return Error("Clock unavailable") }
+      if parsed.nodes.len() != 8 + count * 3 || parsed.diagnostic_count != count { return Error("Foster size mismatch") }
+      if parsed.nodes[5] != html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", if wrong { "bad" } else { text }, [], Some(4), 3, prefix.len() + 4, false) ||
+        parsed.nodes[6] != html.Node(html.Namespace.Html(), html.Kind.Element(), "table", "", [], Some(4), 3, 21, false) ||
+        parsed.nodes[7] != html.Node(html.Namespace.Html(), html.Kind.Element(), "tbody", "", [], Some(6), 4, prefix.len(), true) { return Error("Foster tree oracle mismatch") }
+      for row in 0..count {
+        at = 8 + row * 3
+        offset = prefix.len() + row * 10
+        expected = [html.Node(html.Namespace.Html(), html.Kind.Element(), "tr", "", [], Some(7), 5, offset, false),
+          html.Node(html.Namespace.Html(), html.Kind.Element(), "td", "", [], Some(at), 6, offset + 5, false),
+          html.Node(html.Namespace.NoNamespace(), html.Kind.Text(), "", "y", [], Some(at + 1), 7, offset + 9, false)]
+        for field in 0..3 { if parsed.nodes[at + field] != expected[field] { return Error("Foster tree oracle mismatch") } }
+      }
+      if count == 512 && sample == 2 {
+        exact <- html.parse(source, { ..options, work: parsed.work }) or problem { return Error("Exact foster work budget rejected") }
+        if exact != parsed { return Error("Exact foster work changed tree") }
+        used = parsed.work
+        if used == 0 { return Error("Foster work was not charged") }
+        if used > 0 {
+          Error(problem) <- html.parse(source, { ..options, work: used - 1 }) {
+            if problem.kind != html.Problem.WorkLimit() { return Error("Wrong foster limit error") }
+          } or { return Error("One-short foster budget accepted") }
+        }
+      }
+      print("foster,${count},${sample},${end.difference(start).as_nanoseconds()},${parsed.work},${parsed.nodes.len()}")
+    }
+  }
+  Ok(())
+}
+main(): Unit { run(host.arguments().len() > 0) or problem { host.stderr(problem); host.exit(1) }; () }

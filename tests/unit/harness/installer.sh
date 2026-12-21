@@ -6,16 +6,26 @@ cat > "$work/bin/curl" <<'STUB'
 #!/bin/sh
 set -eu
 output=
+retry= delay= budget= status_format=
 while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --retry) retry=$2; shift ;;
+        --retry-delay) delay=$2; shift ;;
+        --retry-max-time) budget=$2; shift ;;
+        --write-out) status_format=$2; shift ;;
+        --retry-all-errors|--insecure|--fail|--fail-with-body) exit 98 ;;
+    esac
     if [ "$1" = --output ]; then output=$2; shift; fi
     url=$1
     shift
 done
+[ "$retry:$delay:$budget:$status_format" = '3:1:60:%{http_code}' ] || exit 99
 case "${INSTALL_FAILURE:-}" in
     network) exit 22 ;;
     interrupt) kill -TERM "$PPID"; exit 1 ;;
 esac
 cp "$INSTALL_ASSETS/${url##*/}" "$output"
+printf '%s' "${INSTALL_HTTP_STATUS:-200}"
 STUB
 chmod +x "$work/bin/curl"
 INSTALL_ASSETS=$work/assets
@@ -63,7 +73,7 @@ fixture() {
 checksum() {
     (cd "$work/assets"; if command -v sha256sum >/dev/null; then sha256sum "$asset"; else shasum -a 256 "$asset"; fi) > "$work/assets/$asset.sha256"
 }
-run_install() { env -u SUDO_USER HOME="$work/home ' dollar\$ back\\slash space" sh "$script" "$@" > "$work/out" 2> "$work/error"; }
+run_install() { env -u SUDO_USER HOME="$work/home ' dollar\$ back\\slash space" sh "$script" --no-configure-path "$@" > "$work/out" 2> "$work/error"; }
 install_ok() {
     if ! run_install "$@"; then
         cat "$work/error" >&2
@@ -95,7 +105,7 @@ fixture 0.1.0-alpha.14
 cp "$work/assets/$asset" "$work/pristine.tar.gz"
 cp "$work/assets/$asset.sha256" "$work/pristine.sha256"
 install_ok --version 0.1.0-alpha.14
-contains "$work/out" 'export PATH='
+contains "$work/out" 'Shell configuration unchanged.'
 first=$(readlink "$prefix/current")
 test "$("$link" --version)" = 'panack 0.1.0-alpha.14 (bytecode 9)' || fail 'installed command'
 install_ok --version 0.1.0-alpha.14
@@ -119,6 +129,10 @@ INSTALL_FAILURE=network; export INSTALL_FAILURE
 # Check transport failure status without depending on curl's platform-specific wording.
 if run_install --version 0.1.0-alpha.16; then fail network; fi
 unset INSTALL_FAILURE
+INSTALL_HTTP_STATUS=500; export INSTALL_HTTP_STATUS
+reject 'Download failed: HTTP 500' --version 0.1.0-alpha.16
+test "$(readlink "$prefix/current")" = "$first" || fail 'activated failed HTTP response'
+unset INSTALL_HTTP_STATUS
 printf 'corrupt' >> "$work/assets/$asset"
 reject 'checksum mismatch' --version 0.1.0-alpha.16
 test "$(readlink "$prefix/current")" = "$first" || fail 'activated failed download'
@@ -180,6 +194,101 @@ ln -s "$prefix/current/bin/panack" "$link"
 install_ok --uninstall
 test ! -L "$link" || fail 'dangling owned link remains'
 pass
+case_name=installer-managed-path-and-local-archive
+fixture 0.1.0-alpha.16
+SHELL=/bin/bash; export SHELL
+printf '# user configuration\n' > "$home/.bashrc"
+chmod 640 "$home/.bashrc"
+cp -p "$home/.bashrc" "$work/original-bashrc"
+install_ok --configure-path
+contains "$work/out" 'PATH configuration is installed'
+contains "$home/.bashrc" '# user configuration'
+contains "$home/.bash_profile" '# >>> panackelty PATH >>>'
+cp "$home/.bashrc" "$work/first-bashrc"
+install_ok --configure-path
+cmp "$home/.bashrc" "$work/first-bashrc" || fail 'repeat duplicated configuration'
+# The generated block must treat quotes, dollars and backslashes as path data.
+test "$(HOME="$home" PATH=/usr/bin:/bin /bin/bash -ic 'command -v panack' 2>/dev/null)" = "$link" || fail 'quoted interactive lookup'
+test "$(HOME="$home" PATH=/usr/bin:/bin /bin/bash -lc 'command -v panack' 2>/dev/null)" = "$link" || fail 'quoted login lookup'
+if [ -x /bin/zsh ]; then
+    SHELL=/bin/zsh; ZDOTDIR="$home/first zsh config"; export SHELL ZDOTDIR
+    install_ok --configure-path
+    first_zdot=$ZDOTDIR
+    ZDOTDIR="$home/second zsh config"; export ZDOTDIR
+    install_ok --configure-path
+    rm "$ZDOTDIR/.zshrc"
+    install_ok --configure-path
+    contains "$ZDOTDIR/.zshrc" '# >>> panackelty PATH >>>'
+fi
+install_ok --uninstall
+if [ -x /bin/zsh ]; then
+    test ! -e "$first_zdot/.zshrc" && test ! -e "$ZDOTDIR/.zshrc" || fail 'shell migration records lost'
+    unset ZDOTDIR
+fi
+SHELL=/bin/bash; export SHELL
+cmp "$home/.bashrc" "$work/original-bashrc" || fail 'uninstall changed original profile'
+test ! -e "$home/.bash_profile" || fail 'new profile not removed'
+# No implicit consent in a piped/noninteractive installation.
+if env -u SUDO_USER HOME="$home" SHELL=/bin/bash sh "$script" --version 0.1.0-alpha.16 > "$work/out" 2> "$work/error"; then fail 'implicit PATH consent'; fi
+contains "$work/error" 'choose --configure-path or --no-configure-path'
+test ! -L "$prefix/current" || fail 'activated without consent'
+ln -s "$work/original-bashrc" "$home/.bash_profile"
+reject 'refusing unsafe shell configuration' --configure-path
+cmp "$home/.bashrc" "$work/original-bashrc" || fail 'failed configuration not rolled back'
+rm "$home/.bash_profile"
+INSTALL_FAILURE=network; export INSTALL_FAILURE
+digest=$(awk '{print $1}' "$work/assets/$asset.sha256")
+install_ok --archive "$work/assets/$asset" --sha256 "$digest" --configure-path
+unset INSTALL_FAILURE
+printf '# later user edit\n' >> "$home/.bashrc"
+install_ok --uninstall
+contains "$home/.bashrc" '# later user edit'
+contains "$work/error" 'Preserved changed shell configuration'
+rm "$home/.bashrc"
+pass
+case_name=installer-profile-interruption-and-lookup-rollback
+printf '# original\n' > "$home/.bashrc"
+cp "$home/.bashrc" "$work/original-bashrc"
+cat > "$work/bin/cp" <<'STUB'
+#!/bin/sh
+/bin/cp "$@" || exit $?
+if [ "${INSTALL_PROFILE_KILL:-}" = yes ]; then
+    for argument do
+        case "$argument" in */.bashrc) kill -KILL "$PPID"; break ;; esac
+    done
+fi
+STUB
+chmod +x "$work/bin/cp"
+INSTALL_PROFILE_KILL=yes; export INSTALL_PROFILE_KILL
+if run_install --configure-path; then fail 'interruption accepted'; fi
+unset INSTALL_PROFILE_KILL
+test ! -L "$prefix/current" || fail 'profile interruption activated runtime'
+test -d "$prefix/profiles" || fail 'profile recovery records lost'
+# Simulate the documented recovery after confirming the dead installer.
+rmdir "$prefix/.lock"
+for candidate in "$prefix"/.stage.*; do [ ! -d "$candidate" ] || rm -rf "$candidate"; done
+install_ok --configure-path
+install_ok --uninstall
+cmp "$home/.bashrc" "$work/original-bashrc" || fail 'interruption lost original profile'
+printf 'return 0\n' > "$home/.bashrc"
+reject 'fresh-shell command lookup failed' --configure-path
+test ! -L "$prefix/current" && test ! -L "$link" || fail 'failed lookup activated command'
+test "$(cat "$home/.bashrc")" = 'return 0' || fail 'failed lookup changed profile'
+install_ok --uninstall
+rm "$home/.bashrc" "$work/bin/cp"
+pass
+if [ -x /bin/zsh ]; then
+    case_name=installer-zsh-custom-startup-directory
+    SHELL=/bin/zsh; ZDOTDIR="$home/custom config"; export SHELL ZDOTDIR
+    install_ok --configure-path
+    contains "$ZDOTDIR/.zshrc" '# >>> panackelty PATH >>>'
+    contains "$ZDOTDIR/.zprofile" '# >>> panackelty PATH >>>'
+    test ! -e "$home/.zshrc" || fail 'ignored ZDOTDIR'
+    install_ok --uninstall
+    test ! -e "$ZDOTDIR/.zshrc" || fail 'custom config left behind'
+    unset ZDOTDIR
+    pass
+fi
 case_name=installer-unsupported-target
 cat > "$work/bin/uname" <<'STUB'
 #!/bin/sh

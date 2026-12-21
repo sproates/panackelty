@@ -1,0 +1,53 @@
+import project/packages/html/src/topology as tree
+import project/packages/html/src/topology_slots as slots
+import stdlib/time as time
+import stdlib/host as host
+
+run(count: Nat, wrong: Bool): Result[Unit, Str] {
+  if count < 4 { return Error("Count too small") }
+  mut parents: [Option[Nat]] = [None()]
+  for id in 1..count {
+    if id > 0 { parents = parents.append(if id % 2 == 0 { Some(id - 1) } else { Some(0) }) }
+  }
+  last = if count > 0 { count - 1 } else { 0 }
+  start <- time.now() or problem { return Error("Clock unavailable") }
+  active <- tree.activate(parents, 0, 100000000, count, 4) or problem { return Error("Activation failed") }
+  activated <- time.now() or problem { return Error("Clock unavailable") }
+  moved <- tree.insert(active.table, 1, last, None(), active.work, 100000000, 4) or problem { return Error("Move failed") }
+  children <- tree.move_children(moved.table, 1, last, moved.work, 100000000, 4) or problem { return Error("Children failed") }
+  detached <- tree.detach(children.table, 1, children.work, 100000000) or problem { return Error("Detach failed") }
+  repaired <- tree.insert(detached.table, 1, 0, Some(3), detached.work, 100000000, 4) or problem { return Error("Reattach failed") }
+  edited <- time.now() or problem { return Error("Clock unavailable") }
+  result <- tree.materialise(repaired.table, repaired.work, 100000000, 4) or problem { return Error("Materialisation failed") }
+  end <- time.now() or problem { return Error("Clock unavailable") }
+  // Independent complete expected order; verification is outside the timers.
+  mut expected = [tree.Visit(0, None(), 0), tree.Visit(1, Some(0), 1)]
+  for id in 3..count {
+    if id > 2 {
+      expected = expected.append(tree.Visit(id, if id % 2 == 0 { Some(id - 2) } else { Some(0) }, if id % 2 == 0 { 2 } else { 1 }))
+    }
+  }
+  if count > 2 { expected = expected.append(tree.Visit(2, Some(count - 2), if wrong { 1 } else { 2 })) }
+  if result.nodes != expected { return Error("Repair oracle mismatch") }
+  original <- tree.materialise(active.table, 0, 100000000, 4) or problem { return Error("Snapshot failed") }
+  if original.nodes.len() != count { return Error("Snapshot count mismatch") }
+  for id in 0..count {
+    if original.nodes[id] != tree.Visit(id, parents[id], if id == 0 { 0 } else if id % 2 == 0 { 2 } else { 1 }) { return Error("Snapshot mismatch") }
+  }
+  a = activated.difference(start).as_nanoseconds()
+  e = edited.difference(activated).as_nanoseconds()
+  m = end.difference(edited).as_nanoseconds()
+  print("${count},${a},${e},${m},${active.work},${repaired.work},${result.work}")
+  Ok(())
+}
+
+main(): Unit {
+  args = host.arguments()
+  wrong = args == ["--wrong"]
+  if args.len() > 0 && !wrong { host.stderr("Usage: html_tree_repair_profile [--wrong]"); host.exit(1) }
+  print("nodes,activation_ns,repair_ns,materialise_ns,activation_work,repair_total_work,final_work")
+  for count in [32, 128, 512] {
+    run(count, wrong) or problem { host.stderr(problem); host.exit(1) }
+  }
+  ()
+}

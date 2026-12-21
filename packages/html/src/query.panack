@@ -1,0 +1,736 @@
+// Internal queries over the parser's indexed tree, not the eventual public handles.
+pub import "document.panack" as html
+pub import "topology_slots.panack" as slots
+import "selector_names.panack" as identifiers
+
+pub record Options { selector_bytes: Nat, complexity: Nat, compile_work: Nat, work: Nat, storage: Nat, results: Nat, output_bytes: Nat }
+pub enum Code { Syntax, SelectorLimit, ComplexityLimit, CompileLimit, WorkLimit, StorageLimit, ResultLimit, OutputLimit, InvalidTree, InvalidScope, InvalidIdentifier }
+pub record Problem { code: Code, offset: Nat, detail: Str }
+pub record Selection { indices: [Nat], compile_work: Nat, work: Nat }
+pub record Text { value: Str, work: Nat }
+// Constructor-origin prepared data is shared by the opaque facade. It is not
+// itself a public handle, and the facade never accepts it from callers.
+pub record PreparedTree { nodes: [html.Node], links: slots.Table, mode: html.DocumentMode }
+pub record Prepared { tree: PreparedTree, work: Nat }
+pub pure defaults(): Options { Options(4096, 256, 1048576, 16777216, 65536, 16384, 1048576) }
+pure fail(code: Code, offset: Nat, detail: Str): Problem { Problem(code, offset, detail) }
+pure charge(used: Nat, amount: Nat, limit: Nat, code: Code): Result[Nat, Problem] {
+  if used + amount > limit { Error(fail(code, 0, "query resource limit")) } else { Ok(used + amount) }
+}
+pure space(c: Nat): Bool { c == 9 || c == 10 || c == 12 || c == 13 || c == 32 }
+pure preceding(value: Nat): Nat { if value > 0 { value - 1 } else { 0 } }
+pure at(data: Bytes, index: Nat): Nat { if index < data.length() { data.at(index) } else { 256 } }
+pure spaces(data: Bytes, start: Nat): Nat { mut index = start; while space(at(data, index)) { index += 1 }; index }
+pure word(data: Bytes, start: Nat, storage: Nat, used: Nat, options: Options): Result[identifiers.Word, Problem] {
+  remaining_storage = if options.storage >= storage { (options.storage / 1 - storage).nat() } else { 0 }
+  remaining_work = if options.compile_work >= used { (options.compile_work / 1 - used).nat() } else { 0 }
+  value <- identifiers.word(data, start, remaining_storage, remaining_work) or problem {
+    code = if problem.code == identifiers.Code.Storage() { StorageLimit() }
+      else if problem.code == identifiers.Code.Work() { CompileLimit() } else { Syntax() }
+    return Error(fail(code, problem.offset, problem.detail))
+  }
+  Ok(value)
+}
+enum Test { Tag(Str), Id(Str), Class(Str), Attribute(Str, Option[Str]) }
+enum Relation { Start, Descendant, Child }
+record Part { tests: [Test], relation: Relation }
+record Plan { groups: [[Part]], work: Nat }
+
+// Full parsing always precedes tree access, including for select_first.
+// Four units per input byte cover scanning, slicing and decoding; collection
+// copies and decoded identifier storage are charged separately.
+pure compile(source: Str, options: Options): Result[Plan, Problem] {
+  if source.len() > options.selector_bytes { return Error(fail(SelectorLimit(), 0, "selector byte limit")) }
+  data = source.encode_utf8()
+  if data.length() > options.selector_bytes { return Error(fail(SelectorLimit(), 0, "selector byte limit")) }
+  initial <- charge(0, 4 * data.length(), options.compile_work, CompileLimit())
+  mut work = initial
+  mut index = spaces(data, 0)
+  mut count: Nat = 0
+  mut decoded: Nat = 0
+  mut groups: [[Part]] = []
+  mut parts: [Part] = []
+  mut relation = Start()
+  while true {
+    mut tests: [Test] = []
+    mut qualified = false
+    if at(data, index) == 42 { index += 1; qualified = true } else if identifiers.starts(data, index) {
+      tag <- word(data, index, count + decoded, work, options)
+      decoded += tag.size; work += tag.work
+      tests = tests.append(Tag(tag.value)); index = tag.end
+      qualified = true
+    }
+    while at(data, index) == 35 || at(data, index) == 46 || at(data, index) == 91 {
+      marker = at(data, index)
+      index += 1
+      mut test = Tag("")
+      if marker == 35 || marker == 46 {
+        value <- word(data, index, count + decoded, work, options)
+        decoded += value.size; work += value.work
+        test = if marker == 35 { Id(value.value) } else { Class(value.value) }
+        index = value.end
+      } else {
+        key <- word(data, spaces(data, index), count + decoded, work, options)
+        decoded += key.size; work += key.work
+        index = spaces(data, key.end)
+        mut value: Option[Str] = None()
+        if at(data, index) == 61 {
+          index = spaces(data, index + 1)
+          quote = at(data, index)
+          if quote != 34 && quote != 39 { return Error(fail(Syntax(), index, "attribute equality needs a quoted value")) }
+          start = index + 1
+          index = start
+          while index < data.length() && at(data, index) != quote {
+            c = at(data, index)
+            if c == 92 || c < 32 || c == 127 { return Error(fail(Syntax(), index, "escapes and control bytes are not supported")) }
+            index += 1
+          }
+          if index == data.length() { return Error(fail(Syntax(), index, "unterminated attribute value")) }
+          value = Some(data.slice(start, index).decode_utf8())
+          index = spaces(data, index + 1)
+        }
+        if at(data, index) != 93 { return Error(fail(Syntax(), index, "expected closing attribute bracket")) }
+        index += 1
+        test = Attribute(key.value, value)
+      }
+      count += 1
+      if count > options.complexity { return Error(fail(ComplexityLimit(), index, "selector complexity limit")) }
+      if count + decoded > options.storage { return Error(fail(StorageLimit(), index, "selector storage limit")) }
+      next_work <- charge(work, tests.len() + 1, options.compile_work, CompileLimit())
+      work = next_work
+      tests = tests.append(test)
+      qualified = true
+    }
+    if !qualified { return Error(fail(Syntax(), index, "expected a selector")) }
+    count += 1
+    if count > options.complexity { return Error(fail(ComplexityLimit(), index, "selector complexity limit")) }
+    if count + decoded > options.storage { return Error(fail(StorageLimit(), index, "selector storage limit")) }
+    part_work <- charge(work, parts.len() + 1, options.compile_work, CompileLimit())
+    work = part_work
+    parts = parts.append(Part(tests, relation))
+    end = index
+    index = spaces(data, index)
+    if index == data.length() || at(data, index) == 44 {
+      group_work <- charge(work, groups.len() + 1, options.compile_work, CompileLimit())
+      work = group_work
+      groups = groups.append(parts)
+      if index == data.length() { return Ok(Plan(groups, work)) }
+      parts = []; relation = Start(); index = spaces(data, index + 1)
+    } else if at(data, index) == 62 {
+      relation = Child(); index = spaces(data, index + 1)
+    } else if index > end { relation = Descendant() } else {
+      return Error(fail(Syntax(), index, "unsupported selector syntax"))
+    }
+  }
+  Error(fail(Syntax(), index, "invalid selector"))
+}
+
+// Validate the parser's parent-before-child arena before using indices.
+// A caller-edited internal record produces an error, never an index trap.
+pure check_tree(nodes: [html.Node], scope: Nat, options: Options): Result[Nat, Problem] {
+  if nodes.len() == 0 { return Error(fail(InvalidTree(), 0, "empty tree")) }
+  root = nodes[0]
+  if root.parent != None() || root.depth != 0 || (root.kind != html.Kind.DocumentRoot() && root.kind != html.Kind.FragmentRoot()) { return Error(fail(InvalidTree(), 0, "invalid tree root")) }
+  mut work: Nat = 1
+  for index in 1..nodes.len() {
+    next_work <- charge(work, 1, options.work, WorkLimit())
+    work = next_work
+    node = nodes[index]
+    mut parent: Nat = 0
+    Some(value) <- node.parent { parent = value } or { return Error(fail(InvalidTree(), index, "missing parent")) }
+    if parent >= index || nodes[parent].depth + 1 != node.depth { return Error(fail(InvalidTree(), index, "invalid parent or depth")) }
+    parent_kind = nodes[parent].kind
+    if parent_kind != html.Kind.DocumentRoot() && parent_kind != html.Kind.FragmentRoot() && parent_kind != html.Kind.Element() && parent_kind != html.Kind.TemplateContent() { return Error(fail(InvalidTree(), index, "leaf node cannot have children")) }
+    template_parent = parent_kind == html.Kind.Element() && nodes[parent].namespace == html.Namespace.Html() && nodes[parent].name == "template"
+    if template_parent && (node.kind != html.Kind.TemplateContent() || index != parent + 1) { return Error(fail(InvalidTree(), index, "template needs a separate unique content root")) }
+    if node.kind == html.Kind.DocumentRoot() || node.kind == html.Kind.FragmentRoot() { return Error(fail(InvalidTree(), index, "nested root")) }
+    if node.kind == html.Kind.TemplateContent() && !template_parent { return Error(fail(InvalidTree(), index, "invalid template content")) }
+
+  }
+  if scope >= nodes.len() { return Error(fail(InvalidScope(), scope, "scope outside tree")) }
+  charge(work, 0, options.work, WorkLimit())
+}
+// Empty indices mean natural preorder; otherwise entries retain original IDs.
+record Order { indices: [Nat], start: Nat, work: Nat }
+pure node_at(order: Order, position: Nat): Nat { if order.indices.len() == 0 { position } else { order.indices[position] } }
+pure order_tree(nodes: [html.Node], scope: Nat, options: Options): Result[Order, Problem] {
+  initial <- check_tree(nodes, scope, options)
+  mut work = initial
+  mut natural = true
+  for index in 1..nodes.len() {
+    parent = nodes[index].parent ?? 0
+    mut previous = preceding(index)
+    while nodes[previous].depth >= nodes[index].depth {
+      next_work <- charge(work, 1, options.work, WorkLimit()); work = next_work
+      previous = nodes[previous].parent ?? 0
+    }
+    next_work <- charge(work, 1, options.work, WorkLimit()); work = next_work
+    if previous != parent { natural = false; break }
+  }
+  if natural { return Ok(Order([], scope, work)) }
+  if nodes.len() > options.storage { return Error(fail(StorageLimit(), 0, "tree order storage limit")) }
+  if nodes.len() <= 1024 { return small_order(nodes, scope, work, options) }
+  linked <- order_links(nodes, work, options.work)
+  result <- ordered(nodes, linked.links, 0, nodes.len(), linked.work, options.work)
+  if result.next != None() { return Error(fail(InvalidTree(), 0, "excess tree order")) }
+  scanned <- charge(result.work, nodes.len(), options.work, WorkLimit())
+  mut start: Nat = 0
+  for position in 0..result.indices.len() { if result.indices[position] == scope { start = position; break } }
+  Ok(Order(result.indices, start, scanned))
+}
+// The fixed small-tree path avoids paged-structure overhead. Its quadratic
+// work is explicitly charged and bounded to at most 1,024 nodes.
+pure small_order(nodes: [html.Node], scope: Nat, used: Nat, options: Options): Result[Order, Problem] {
+  mut work = used
+  mut first: Map[Nat, Nat] = map()
+  mut sibling: Map[Nat, Nat] = map()
+  mut remaining = nodes.len()
+  while remaining > 1 {
+    remaining -= 1
+    parent = nodes[remaining].parent ?? 0
+    next_work <- charge(work, 10 * (first.len() + sibling.len() + 1), options.work, WorkLimit()); work = next_work
+    if first.has(parent) { sibling = sibling.put(remaining, first.get(parent)) }
+    first = first.put(parent, remaining)
+  }
+  mut indices: [Nat] = [0]
+  mut current: Nat = 0
+  mut start: Nat = 0
+  while indices.len() < nodes.len() {
+    next_work <- charge(work, 1 + 2 * first.len(), options.work, WorkLimit()); work = next_work
+    mut next: Option[Nat] = if first.has(current) { Some(first.get(current)) } else { None() }
+    mut ancestor = current
+    while next == None() && ancestor > 0 {
+      step <- charge(work, 1 + 2 * sibling.len(), options.work, WorkLimit()); work = step
+      next = if sibling.has(ancestor) { Some(sibling.get(ancestor)) } else { None() }
+      ancestor = nodes[ancestor].parent ?? 0
+    }
+    child = match next { Some(value) => value, None() => { return Error(fail(InvalidTree(), 0, "incomplete tree order")) } }
+    appended <- charge(work, indices.len() + 1, options.work, WorkLimit()); work = appended
+    if child == scope { start = indices.len() }
+    indices = indices.append(child)
+    current = child
+  }
+  Ok(Order(indices, start, work))
+}
+// Recover preorder with first-child/next-sibling indices and balanced output. All
+// structures are constructor-origin and bounded by the validated node count.
+record Linked { table: slots.Table, work: Nat }
+record Cursor { next: Option[Nat], work: Nat }
+record Ordered { indices: [Nat], next: Option[Nat], work: Nat }
+record OrderLinks { first: Positions, next: Positions, width: Nat }
+record OrderLinked { links: OrderLinks, work: Nat }
+pure order_links(nodes: [html.Node], used: Nat, limit: Nat): Result[OrderLinked, Problem] {
+  mut width: Nat = 32
+  mut work = used
+  while width < nodes.len() { grown <- charge(work, 1, limit, WorkLimit()); work = grown; width *= 32 }
+  mut first = NoPositions()
+  mut next = NoPositions()
+  mut remaining = nodes.len()
+  while remaining > 1 {
+    remaining -= 1
+    parent = nodes[remaining].parent ?? 0
+    previous <- position_find(first, width, parent, work, limit)
+    work = previous.work
+    Some(value) <- previous.value {
+      changed <- position_put(next, width, remaining, value, work, limit)
+      next = changed.root
+      work = changed.work
+    }
+    changed <- position_put(first, width, parent, remaining, work, limit)
+    first = changed.root
+    work = changed.work
+  }
+  Ok(OrderLinked(OrderLinks(first, next, width), work))
+}
+pure following(nodes: [html.Node], links: OrderLinks, current: Nat, used: Nat, limit: Nat): Result[Cursor, Problem] {
+  child <- position_find(links.first, links.width, current, used, limit)
+  if child.value != None() { return Ok(Cursor(child.value, child.work)) }
+  mut index = current
+  mut work = child.work
+  while index > 0 {
+    sibling <- position_find(links.next, links.width, index, work, limit)
+    work = sibling.work
+    if sibling.value != None() { return Ok(Cursor(sibling.value, work)) }
+    index = nodes[index].parent ?? 0
+  }
+  Ok(Cursor(None(), work))
+}
+pure ordered(nodes: [html.Node], links: OrderLinks, current: Nat, count: Nat, used: Nat, limit: Nat): Result[Ordered, Problem] {
+  entered <- charge(used, 1, limit, WorkLimit())
+  if count == 1 {
+    cursor <- following(nodes, links, current, entered, limit)
+    return Ok(Ordered([current], cursor.next, cursor.work))
+  }
+  half = count.divide(2)
+  left <- ordered(nodes, links, current, half, entered, limit)
+  next = match left.next { Some(value) => value, None() => { return Error(fail(InvalidTree(), current, "incomplete tree order")) } }
+  right <- ordered(nodes, links, next, (count / 1 - half).nat(), left.work, limit)
+  copied <- charge(right.work, count * 3, limit, WorkLimit())
+  Ok(Ordered(left.indices.concat(right.indices), right.next, copied))
+}
+
+// Original-to-canonical indices use bounded 32-way pages, not a growing map.
+enum Positions { NoPositions, PositionPage(Map[Nat, Nat]), PositionBranch(Map[Nat, Positions]) }
+record Positioned { root: Positions, work: Nat }
+record Position { value: Nat, work: Nat }
+pure position_put(root: Positions, width: Nat, index: Nat, value: Nat, used: Nat, limit: Nat): Result[Positioned, Problem] {
+  entered <- charge(used, 2, limit, WorkLimit())
+  if width == 32 {
+    values: Map[Nat, Nat] = match root { PositionPage(items) => items, NoPositions() => map(), PositionBranch(items) => { return Error(fail(InvalidTree(), index, "invalid position page")) } }
+    copied <- charge(entered, 10 * (values.len() + 1), limit, WorkLimit())
+    return Ok(Positioned(PositionPage(values.put(index, value)), copied))
+  }
+  children: Map[Nat, Positions] = match root { PositionBranch(items) => items, NoPositions() => map(), PositionPage(items) => { return Error(fail(InvalidTree(), index, "invalid position branch")) } }
+  searched <- charge(entered, 2 * children.len(), limit, WorkLimit())
+  half = width.divide(32)
+  key = index.divide(half)
+  previous = if children.has(key) { children.get(key) } else { NoPositions() }
+  child <- position_put(previous, half, index % half, value, searched, limit)
+  copied <- charge(child.work, 10 * (children.len() + 1), limit, WorkLimit())
+  Ok(Positioned(PositionBranch(children.put(key, child.root)), copied))
+}
+record FoundPosition { value: Option[Nat], work: Nat }
+pure position_find(root: Positions, width: Nat, index: Nat, used: Nat, limit: Nat): Result[FoundPosition, Problem] {
+  entered <- charge(used, 2, limit, WorkLimit())
+  match root {
+    PositionPage(items) => {
+      searched <- charge(entered, 2 * items.len(), limit, WorkLimit())
+      if width != 32 { return Error(fail(InvalidTree(), index, "invalid position page")) }
+      Ok(FoundPosition(if items.has(index) { Some(items.get(index)) } else { None() }, searched))
+    },
+    PositionBranch(items) => {
+      searched <- charge(entered, 2 * items.len(), limit, WorkLimit())
+      half = width.divide(32)
+      if half == 0 { return Error(fail(InvalidTree(), index, "invalid position branch")) }
+      if !items.has(index.divide(half)) { return Ok(FoundPosition(None(), searched)) }
+      position_find(items.get(index.divide(half)), half, index % half, searched, limit)
+    },
+    NoPositions() => Ok(FoundPosition(None(), entered))
+  }
+}
+pure position_get(root: Positions, width: Nat, index: Nat, used: Nat, limit: Nat): Result[Position, Problem] {
+  found <- position_find(root, width, index, used, limit)
+  match found.value {
+    Some(value) => Ok(Position(value, found.work)),
+    None() => Error(fail(InvalidTree(), index, "parent missing from canonical order"))
+  }
+}
+record Canonical { nodes: [html.Node], positions: Positions, work: Nat }
+pure canonical_nodes(nodes: [html.Node], order: Order, begin: Nat, count: Nat, positions: Positions, width: Nat, used: Nat, limit: Nat): Result[Canonical, Problem] {
+  entered <- charge(used, 1, limit, WorkLimit())
+  if count == 1 {
+    index = order.indices[begin]
+    node = nodes[index]
+    mut work = entered
+    mut parent: Option[Nat] = None()
+    Some(original) <- node.parent {
+      found <- position_get(positions, width, original, work, limit)
+      parent = Some(found.value)
+      work = found.work
+    }
+    mapped <- position_put(positions, width, index, begin, work, limit)
+    return Ok(Canonical([{ ..node, parent }], mapped.root, mapped.work))
+  }
+  half = count.divide(2)
+  left <- canonical_nodes(nodes, order, begin, half, positions, width, entered, limit)
+  right <- canonical_nodes(nodes, order, begin + half, (count / 1 - half).nat(), left.positions, width, left.work, limit)
+  copied <- charge(right.work, count * 3, limit, WorkLimit())
+  Ok(Canonical(left.nodes.concat(right.nodes), right.positions, copied))
+}
+
+
+record Matched { value: Bool, work: Nat }
+pure equal_name(actual: Str, wanted: Str, insensitive: Bool): Bool {
+  if actual == wanted { return true }
+  if !insensitive { return false }
+  a = actual.encode_utf8(); b = wanted.encode_utf8()
+  if a.length() != b.length() { return false }
+  for index in 0..a.length() {
+    av = a.at(index); bv = b.at(index)
+    if (if av >= 65 && av <= 90 { av + 32 } else { av }) != (if bv >= 65 && bv <= 90 { bv + 32 } else { bv }) { return false }
+  }
+  true
+}
+pure class_has(value: Str, wanted: Str): Bool {
+  data = value.encode_utf8()
+  mut index: Nat = 0
+  while index < data.length() {
+    index = spaces(data, index)
+    start = index
+    while index < data.length() && !space(at(data, index)) { index += 1 }
+    if index > start && data.slice(start, index).decode_utf8() == wanted { return true }
+  }
+  false
+}
+pure compound(node: html.Node, tests: [Test], used: Nat, options: Options): Result[Matched, Problem] {
+  initial <- charge(used, 1, options.work, WorkLimit())
+  mut work = initial
+  if node.kind != html.Kind.Element() { return Ok(Matched(false, work)) }
+  for test in tests {
+    mut key = ""
+    mut wanted: Option[Str] = None()
+    mut class_test = false
+    match test {
+      Tag(name) => {
+        next_work <- charge(work, 1 + 3 * (node.name.encode_utf8().length() + name.encode_utf8().length()), options.work, WorkLimit())
+        work = next_work
+        if !equal_name(node.name, name, node.namespace == html.Namespace.Html()) { return Ok(Matched(false, work)) }
+      },
+      Id(value) => { key = "id"; wanted = Some(value) },
+      Class(value) => { key = "class"; wanted = Some(value); class_test = true },
+      Attribute(name, value) => { key = name; wanted = value }
+    }
+    if key != "" {
+      mut found = false
+      for attribute in node.attributes {
+        next_work <- charge(work, 1 + 3 * (attribute.name.encode_utf8().length() + key.encode_utf8().length()), options.work, WorkLimit())
+        work = next_work
+        if attribute.namespace == html.Namespace.NoNamespace() && equal_name(attribute.name, key, node.namespace == html.Namespace.Html()) {
+          Some(value) <- wanted {
+            value_work <- charge(work, 1 + 4 * (attribute.value.encode_utf8().length() + value.encode_utf8().length()), options.work, WorkLimit())
+            work = value_work
+            found = if class_test { class_has(attribute.value, value) } else { attribute.value == value }
+          } or { found = true }
+          break
+        }
+      }
+      if !found { return Ok(Matched(false, work)) }
+    }
+  }
+  Ok(Matched(true, work))
+}
+record State { node: Nat, part: Nat }
+pure chain(nodes: [html.Node], candidate: Nat, scope: Nat, parts: [Part], used: Nat, options: Options): Result[Matched, Problem] {
+  length = parts.len()
+  if length == 0 { return Ok(Matched(false, used)) }
+  // A single compound has no ancestor search or pending-state allocation.
+  if length == 1 { return compound(nodes[candidate], parts[0].tests, used, options) }
+  mut pending = [State(candidate, preceding(length))]
+  mut cursor: Nat = 0
+  mut work = used
+  while cursor < pending.len() {
+    if pending.len() > options.storage { return Error(fail(StorageLimit(), candidate, "selector search storage limit")) }
+    state = pending[cursor]; cursor += 1
+    result <- compound(nodes[state.node], parts[state.part].tests, work, options)
+    work = result.work
+    if result.value {
+      if state.part == 0 { return Ok(Matched(true, work)) }
+      if state.node != scope {
+        mut ancestor = nodes[state.node].parent
+        while ancestor != None() {
+          mut parent: Nat = 0
+          Some(value) <- ancestor { parent = value }
+          if parent < scope || nodes[parent].kind == html.Kind.TemplateContent() { break }
+          if pending.len() + 1 > options.storage { return Error(fail(StorageLimit(), candidate, "selector search storage limit")) }
+          append_work <- charge(work, pending.len() + 1, options.work, WorkLimit())
+          work = append_work
+          part = state.part
+          pending = pending.append(State(parent, if part > 0 { part - 1 } else { 0 }))
+          if parent == scope || parts[state.part].relation == Child() { break }
+          ancestor = nodes[parent].parent
+        }
+      }
+    }
+  }
+  Ok(Matched(false, work))
+}
+
+pub pure select(nodes: [html.Node], scope: Nat, selector: Str, options: Options): Result[Selection, Problem] { search(nodes, scope, selector, options, false) }
+pub pure select_first(nodes: [html.Node], scope: Nat, selector: Str, options: Options): Result[Selection, Problem] { search(nodes, scope, selector, options, true) }
+pure search(nodes: [html.Node], scope: Nat, selector: Str, options: Options, first: Bool): Result[Selection, Problem] {
+  plan <- compile(selector, options)
+  execute(nodes, scope, plan, options, first)
+}
+
+// Literal tag lookup does not require CSS identifier escaping.
+pub pure find(nodes: [html.Node], scope: Nat, name: Str, options: Options): Result[Selection, Problem] { find_tag(nodes, scope, name, options, true) }
+pub pure find_all(nodes: [html.Node], scope: Nat, name: Str, options: Options): Result[Selection, Problem] { find_tag(nodes, scope, name, options, false) }
+pure find_tag(nodes: [html.Node], scope: Nat, name: Str, options: Options, first: Bool): Result[Selection, Problem] {
+  size = name.encode_utf8().length()
+  if size > options.selector_bytes { return Error(fail(SelectorLimit(), 0, "tag name byte limit")) }
+  if size == 0 { return Error(fail(Syntax(), 0, "empty tag name")) }
+  if options.complexity == 0 { return Error(fail(ComplexityLimit(), 0, "selector complexity limit")) }
+  if options.storage == 0 { return Error(fail(StorageLimit(), 0, "selector storage limit")) }
+  work <- charge(0, 4 * size + 2, options.compile_work, CompileLimit())
+  execute(nodes, scope, Plan([[Part([Tag(name)], Start())]], work), options, first)
+}
+
+pure execute(nodes: [html.Node], scope: Nat, plan: Plan, options: Options, first: Bool): Result[Selection, Problem] {
+  order <- order_tree(nodes, scope, options)
+  execute_order(nodes, scope, plan, options, first, order)
+}
+
+pure execute_order(nodes: [html.Node], scope: Nat, plan: Plan, options: Options, first: Bool, order: Order): Result[Selection, Problem] {
+  mut work = order.work
+  mut indices: [Nat] = []
+  mut position = order.start + 1
+  mut skip: Option[Nat] = None()
+  while position < nodes.len() && nodes[node_at(order, position)].depth > nodes[scope].depth {
+    index = node_at(order, position)
+    next_work <- charge(work, 1, options.work, WorkLimit()); work = next_work
+    node = nodes[index]
+    Some(depth) <- skip { if node.depth <= depth { skip = None() } }
+    if skip == None() {
+      if node.kind == html.Kind.TemplateContent() { skip = Some(node.depth) } else if node.kind == html.Kind.Element() {
+        mut found = false
+        for parts in plan.groups {
+          matched <- chain(nodes, index, scope, parts, work, options); work = matched.work
+          if matched.value { found = true; break }
+        }
+        if found {
+          if indices.len() >= options.results { return Error(fail(ResultLimit(), index, "query result limit")) }
+          if indices.len() >= options.storage { return Error(fail(StorageLimit(), index, "query result storage limit")) }
+          append_work <- charge(work, indices.len() + 1, options.work, WorkLimit()); work = append_work
+          indices = indices.append(index)
+          if first { return Ok(Selection(indices, plan.work, work)) }
+        }
+      }
+    }
+    position += 1
+  }
+  Ok(Selection(indices, plan.work, work))
+}
+
+// Navigation includes all direct node kinds except the separate template fragment.
+pub pure children(nodes: [html.Node], scope: Nat, options: Options): Result[Selection, Problem] {
+  order <- order_tree(nodes, scope, options)
+  mut work = order.work
+  mut indices: [Nat] = []
+  mut position = order.start + 1
+  while position < nodes.len() && nodes[node_at(order, position)].depth > nodes[scope].depth {
+    index = node_at(order, position)
+    next_work <- charge(work, 1, options.work, WorkLimit()); work = next_work
+    if nodes[index].parent == Some(scope) && nodes[index].kind != html.Kind.TemplateContent() {
+      if indices.len() >= options.results { return Error(fail(ResultLimit(), index, "child result limit")) }
+      if indices.len() >= options.storage { return Error(fail(StorageLimit(), index, "child storage limit")) }
+      append_work <- charge(work, indices.len() + 1, options.work, WorkLimit()); work = append_work
+      indices = indices.append(index)
+    }
+    position += 1
+  }
+  Ok(Selection(indices, 0, work))
+}
+pub pure template_content(nodes: [html.Node], scope: Nat, options: Options): Result[Selection, Problem] {
+  work <- check_tree(nodes, scope, options)
+  index = scope + 1
+  if index < nodes.len() && nodes[index].parent == Some(scope) && nodes[index].kind == html.Kind.TemplateContent() {
+    if options.results == 0 { return Error(fail(ResultLimit(), index, "template result limit")) }
+    if options.storage == 0 { return Error(fail(StorageLimit(), index, "template storage limit")) }
+    final_work <- charge(work, 1, options.work, WorkLimit())
+    return Ok(Selection([index], 0, final_work))
+  }
+  Ok(Selection([], 0, work))
+}
+pub pure text(nodes: [html.Node], scope: Nat, options: Options): Result[Text, Problem] {
+  order <- order_tree(nodes, scope, options)
+  text_order(nodes, scope, options, order)
+}
+
+pure text_order(nodes: [html.Node], scope: Nat, options: Options, order: Order): Result[Text, Problem] {
+  mut work = order.work
+  mut value = ""
+  mut size: Nat = 0
+  mut position = order.start + 1
+  mut skip: Option[Nat] = None()
+  while position < nodes.len() && nodes[node_at(order, position)].depth > nodes[scope].depth {
+    index = node_at(order, position)
+    next_work <- charge(work, 1, options.work, WorkLimit()); work = next_work
+    node = nodes[index]
+    Some(depth) <- skip { if node.depth <= depth { skip = None() } }
+    if skip == None() {
+      if node.kind == html.Kind.TemplateContent() { skip = Some(node.depth) } else if node.kind == html.Kind.Text() {
+        added = node.text.encode_utf8().length()
+        if size + added > options.output_bytes { return Error(fail(OutputLimit(), index, "text output limit")) }
+        copy_work <- charge(work, size + 2 * added, options.work, WorkLimit()); work = copy_work
+        value += node.text; size += added
+      }
+    }
+    position += 1
+  }
+  Ok(Text(value, work))
+}
+
+pub enum Direction { Parent, PreviousSibling, NextSibling }
+
+// Canonical indices and all navigation links are derived once, within the
+// caller's remaining parse budget. Counters deliberately stay outside the tree.
+pub pure prepare(nodes: [html.Node], options: Options, mode: html.DocumentMode = html.DocumentMode.NoQuirks()): Result[Prepared, Problem] {
+  order <- order_tree(nodes, 0, options)
+  if nodes.len() > options.storage { return Error(fail(StorageLimit(), 0, "prepared tree storage limit")) }
+  mut work = order.work
+  mut canonical = nodes
+  if order.indices.len() > 0 {
+    if nodes.len() <= 1024 {
+      canonical = []
+      mut positions: Map[Nat, Nat] = map()
+      for position in 0..nodes.len() {
+        index = node_at(order, position)
+        copied <- charge(work, 10 * (positions.len() + 1) + canonical.len() + 1, options.work, WorkLimit())
+        work = copied
+        node = nodes[index]
+        parent = match node.parent {
+          Some(value) => {
+            if !positions.has(value) { return Error(fail(InvalidTree(), index, "parent missing from canonical order")) }
+            Some(positions.get(value))
+          },
+          None() => None()
+        }
+        canonical = canonical.append({ ..node, parent })
+        positions = positions.put(index, position)
+      }
+    } else {
+      mut width: Nat = 32
+      while width < nodes.len() {
+        grown <- charge(work, 1, options.work, WorkLimit()); work = grown
+        width *= 32
+      }
+      result <- canonical_nodes(nodes, order, 0, nodes.len(), NoPositions(), width, work, options.work)
+      canonical = result.nodes
+      work = result.work
+    }
+  }
+  linked <- link_tree(canonical, work, options)
+  Ok(Prepared(PreparedTree(canonical, linked.table, mode), linked.work))
+}
+
+enum PendingLinks { NoLinks, OpenLinks(Nat, Option[Nat], Option[Nat], Option[Nat], PendingLinks) }
+
+// Finalise complete records in postorder using a persistent linked stack. Each
+// node is opened/closed once, without document-depth calls or array-stack copies.
+pure link_tree(canonical: [html.Node], used: Nat, options: Options): Result[Linked, Problem] {
+  initial <- slots.construction(canonical.len(), used, options.work, options.storage) or problem { return Error(preparation_error(problem, 0)) }
+  mut building = initial.value
+  mut work = initial.work
+  mut cursor: Nat = 1
+  mut pending = OpenLinks(0, None(), None(), None(), NoLinks())
+  while true {
+    match pending {
+      NoLinks() => { break },
+      OpenLinks(index, previous, first, last, remaining) => {
+        step <- charge(work, 8, options.work, WorkLimit()); work = step
+        if cursor < canonical.len() && canonical[cursor].parent == Some(index) {
+          pending = OpenLinks(cursor, last, None(), None(), pending)
+          cursor += 1
+          continue
+        }
+        node = canonical[index]
+        detached = node.kind == html.Kind.TemplateContent() || node.parent == None()
+        next = if !detached && cursor < canonical.len() && canonical[cursor].parent == node.parent && canonical[cursor].kind != html.Kind.TemplateContent() {
+          Some(cursor)
+        } else { None() }
+        links = slots.Links(if detached { None() } else { node.parent }, first, last,
+          if detached { None() } else { previous }, next)
+        stored <- slots.construct(building, index, links, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+        building = stored.value
+        work = stored.work
+        pending = remaining
+        if node.kind != html.Kind.TemplateContent() {
+          OpenLinks(parent, before, first_child, last_child, tail) <- remaining {
+            pending = OpenLinks(parent, before, Some(first_child ?? index), Some(index), tail)
+          }
+        }
+      }
+    }
+  }
+  if cursor != canonical.len() { return Error(fail(InvalidTree(), cursor, "incomplete canonical traversal")) }
+  table <- slots.finish(building) or problem { return Error(preparation_error(problem, 0)) }
+  Ok(Linked(table, work))
+}
+
+pure preparation_error(problem: slots.Problem, index: Nat): Problem {
+  code = match problem {
+    slots.Problem.WorkLimit() => WorkLimit(),
+    slots.Problem.NodeLimit() => StorageLimit(),
+    slots.Problem.DepthLimit() => InvalidTree(),
+    slots.Problem.Invalid() => InvalidTree()
+  }
+  fail(code, index, "prepared navigation limit or invalid link")
+}
+
+// Scalar navigation is bounded by the paged table depth, never by a subtree
+// scan. A forged development table is rejected without an unchecked lookup.
+pub pure navigation(tree: PreparedTree, index: Nat): Option[slots.Links] {
+  if index >= tree.nodes.len() { return None() }
+  match slots.read(tree.links, index, 0, 128 * (tree.nodes.len() + 1)) {
+    Ok(read) => Some(read.links),
+    Error(problem) => None()
+  }
+}
+
+pub pure template_index(tree: PreparedTree, index: Nat): Option[Nat] {
+  child = index + 1
+  if child < tree.nodes.len() && tree.nodes[child].parent == Some(index) && tree.nodes[child].kind == html.Kind.TemplateContent() {
+    Some(child)
+  } else { None() }
+}
+
+pure prepared_scope(tree: PreparedTree, scope: Nat): Result[Unit, Problem] {
+  if scope >= tree.nodes.len() || tree.links.count != tree.nodes.len() {
+    Error(fail(InvalidScope(), scope, "scope outside prepared tree"))
+  } else { Ok(()) }
+}
+
+pub pure prepared_select(tree: PreparedTree, scope: Nat, selector: Str, options: Options, first: Bool): Result[Selection, Problem] {
+  plan <- compile(selector, options)
+  prepared_scope(tree, scope) or return
+  execute_order(tree.nodes, scope, plan, options, first, Order([], scope, 0))
+}
+
+pub pure prepared_text(tree: PreparedTree, scope: Nat, options: Options): Result[Text, Problem] {
+  prepared_scope(tree, scope) or return
+  text_order(tree.nodes, scope, options, Order([], scope, 0))
+}
+
+pub pure prepared_children(tree: PreparedTree, scope: Nat, options: Options, elements: Bool): Result[Selection, Problem] {
+  prepared_scope(tree, scope) or return
+  root <- slots.read(tree.links, scope, 0, options.work) or problem { return Error(preparation_error(problem, scope)) }
+  mut next = root.links.first
+  mut indices: [Nat] = []
+  mut work = root.work
+  mut visited: Nat = 0
+  while next != None() {
+    index = next ?? tree.nodes.len()
+    if index >= tree.nodes.len() || visited >= tree.nodes.len() {
+      return Error(fail(InvalidTree(), scope, "invalid prepared child link"))
+    }
+    step <- charge(work, 1, options.work, WorkLimit())
+    work = step
+    visited += 1
+    if !elements || tree.nodes[index].kind == html.Kind.Element() {
+      if indices.len() >= options.results { return Error(fail(ResultLimit(), index, "child result limit")) }
+      if indices.len() >= options.storage { return Error(fail(StorageLimit(), index, "child storage limit")) }
+      copied <- charge(work, indices.len() + 1, options.work, WorkLimit())
+      work = copied
+      indices = indices.append(index)
+    }
+    read <- slots.read(tree.links, index, work, options.work) or problem { return Error(preparation_error(problem, index)) }
+    work = read.work
+    next = read.links.next
+  }
+  Ok(Selection(indices, 0, work))
+}
+
+pub pure relative(nodes: [html.Node], scope: Nat, direction: Direction, options: Options): Result[Selection, Problem] {
+  initial <- check_tree(nodes, scope, options)
+  mut work = initial
+  if scope == 0 || nodes[scope].kind == html.Kind.TemplateContent() { return Ok(Selection([], 0, work)) }
+  mut result: Option[Nat] = None()
+  if direction == Parent() { result = nodes[scope].parent } else {
+    mut index: Nat = 1
+    while index < nodes.len() {
+      next_work <- charge(work, 1, options.work, WorkLimit()); work = next_work
+      if nodes[index].parent == nodes[scope].parent && nodes[index].kind != html.Kind.TemplateContent() {
+        if direction == PreviousSibling() && index < scope { result = Some(index) }
+        if direction == NextSibling() && index > scope { result = Some(index); break }
+      }
+      index += 1
+    }
+  }
+  Some(index) <- result {
+    if options.results == 0 { return Error(fail(ResultLimit(), scope, "navigation result limit")) }
+    if options.storage == 0 { return Error(fail(StorageLimit(), scope, "navigation storage limit")) }
+    final_work <- charge(work, 1, options.work, WorkLimit())
+    return Ok(Selection([index], 0, final_work))
+  }
+  Ok(Selection([], 0, work))
+}

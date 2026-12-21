@@ -1,0 +1,71 @@
+pub import "patterns.panack" as patterns
+import stdlib/path as paths
+import stdlib/filesystem/async as files
+
+enum Pending { Done, Directory(Path, Str, Nat, Pending) }
+
+pub pure before(left: Str, right: Str): Bool { left < right }
+
+pub pure path(text: Str): Result[Path, Str] {
+  value <- paths.from_text(text) or problem { return Error("Invalid path") }
+  Ok(value)
+}
+
+pub pure child(parent: Path, name: Str): Result[Path, Str] {
+  relative <- path(name)
+  joined <- parent.join(relative) or problem { return Error("Invalid relative path") }
+  Ok(joined)
+}
+
+pub async directory(path: Path): Result[Unit, Str] {
+  metadata <- await files.metadata(path) or problem { return Error(problem.render()) }
+  if metadata.kind != files.Directory() { return Error("Expected a real directory: ${path.display()}") }
+  Ok(())
+}
+
+pub async discover(root: Path, include: patterns.Pattern, excludes: [patterns.Pattern]): Result[[Str], Str] {
+  await directory(root) or return
+  mut pending = Directory(root, "", 0, Done())
+  mut found: [Str] = []
+  mut visited: Nat = 0
+  while true {
+    match pending {
+      Done() => { break },
+      Directory(folder, prefix, depth, tail) => {
+        pending = tail
+        await directory(folder) or return
+        entries <- await files.list_directory(folder) or problem { return Error(problem.render()) }
+        visited += entries.len()
+        if visited > 4096 { return Error("Discovery exceeds 4096 directory entries") }
+        mut names: [Str] = []
+        for entry in entries {
+          name <- entry.to_text() or problem { return Error("A filename is not UTF-8") }
+          if !name.has_no_control_characters() { return Error("A filename contains control characters") }
+          names = names.append(name)
+        }
+        for name in names.sort_by(@before) {
+          relative = prefix + name
+          if relative.len() > 1024 { return Error("A relative path exceeds 1024 characters") }
+          if patterns.excluded(excludes, relative) { continue }
+          entry <- child(folder, name)
+          metadata <- await files.metadata(entry) or problem { return Error(problem.render()) }
+          match metadata.kind {
+            files.Directory() => {
+              if depth == 16 { return Error("Discovery exceeds 16 directory levels") }
+              pending = Directory(entry, relative + "/", depth + 1, pending)
+            },
+            files.RegularFile() => {
+              if patterns.matches(include, relative) {
+                if found.len() == 256 { return Error("Discovery exceeds 256 matching files") }
+                found = found.append(relative)
+              }
+            },
+            files.SymbolicLink() => {},
+            files.OtherFile() => {}
+          }
+        }
+      }
+    }
+  }
+  Ok(found.sort_by(@before))
+}

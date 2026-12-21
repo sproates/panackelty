@@ -1,5 +1,12 @@
 # Language ergonomics: agreed implementation design
 
+Historical implementation design, preserved during alpha.17 preparation. Its
+pending statements describe the dated design stage. ER01–ER14 are implemented;
+use the [language specification](../reference/SPEC.md),
+[ergonomics guide](../guides/LANGUAGE_ERGONOMICS.md) and
+[readiness record](../releases/ALPHA17_RELEASE_READINESS.md) for current behaviour
+and release status.
+
 Prepared 2 December 2026. This is an informational design document, not the
 specification of currently supported syntax. The [decision record](LANGUAGE_ERGONOMICS_DISCUSSION.md)
 owns owner agreements; the [programme](../roadmap/records/syntax-improvement-programme.md)

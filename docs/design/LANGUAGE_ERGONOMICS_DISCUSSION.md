@@ -1,5 +1,12 @@
 # Language ergonomics discussion
 
+Historical design record, preserved during alpha.17 preparation. References below
+to current decisions or remaining work describe the dated discussion. ER01–ER14
+and decimal formatting are implemented and allocated to alpha.17. Use the
+[language specification](../reference/SPEC.md), [ergonomics guide](../guides/LANGUAGE_ERGONOMICS.md)
+and [release readiness record](../releases/ALPHA17_RELEASE_READINESS.md) for the
+current contract and status.
+
 Discussion checkpoint of 2 December 2026; delivery status updated 3 December 2026.
 Dated discussion entries retain the decisions and pending work as understood then.
 The status below and final handover supersede their implementation-status wording.

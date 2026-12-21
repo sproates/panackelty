@@ -26,7 +26,8 @@ negative. A literal containing a decimal point is `Dec`. `Dec` stores an
 arbitrarily large base-10 coefficient and scale. Addition, subtraction,
 multiplication, and remainder are exact. Division is exact when it has a finite
 decimal expansion and otherwise reports that an explicit rounding operation is
-needed; rounding modes are not yet part of the language. Exact division removes
+needed. `stdlib/format.decimal` provides explicit rounding to text; exact numeric
+conversion remains unchanged. Exact division removes
 redundant fractional trailing zeros from its result (for example, `1.00 / 2.0`
 prints `0.5`, and `0.00 / 2.0` prints `0`).
 
@@ -223,7 +224,9 @@ never becomes a namespace or global call. Selectively imported declarations
 retain their local-binding collision checks.
 
 `value.name(...)` selects a method even when a callable field has that name.
-Invoke that field explicitly with `(value.name).call(...)`. The temporary
+Invoke that field explicitly with `(value.name)(...)` or `(value.name).call(...)`.
+`value.name(...)` remains method syntax even when no such method exists; it does
+not automatically invoke a field. The temporary
 `receiver->method(...)` syntax is rejected. Compiler, library and maintained
 application sources use owned dots.
 
@@ -411,8 +414,71 @@ unused-binding warnings are not implemented yet.
 `Void` is valid only as a function return type and is not a first-class source
 value: it cannot be used for parameters, bindings, collection elements, or
 arguments. A `Void` function may fall through its closing brace without a final
-expression. Every non-`Void` function must end with a value compatible with its
-declared return type. Empty parentheses produce the first-class `Unit` value.
+expression. Every reachable normal completion of a non-`Void` function must
+produce a value compatible with its declared return type. Explicit returns and
+proven process termination do not need an additional tail value. Empty
+parentheses produce the first-class `Unit` value.
+
+### Checked results and early exits
+
+`value <- operation()` evaluates a `Result[T,E]` once and introduces a fresh,
+immutable `value: T` on success. On failure it returns `Error(problem)` from
+the nearest function or callback. That function must accept the unchanged error
+payload; conversion is explicit:
+
+```panackelty
+value <- operation() or problem {
+  return Error(problem.render())
+}
+```
+
+An `or problem { ... }` branch may instead recover by producing a `T`. A branch
+that returns, exits a loop, or provably terminates the process needs no recovery
+value. The chosen error name binds the error payload, not the whole Result.
+`operation() or return` propagates failure and discards success. Standalone
+`operation() or problem { ... }` also discards success or recovery, including at
+the end of a block. Ordinary `saved = operation()` retains the whole Result;
+a bare Result-valued expression does not propagate. `_ <-` is not supported.
+
+`return expression` exits the nearest function or callback and checks its result
+type. `break` and `continue` target the nearest enclosing loop in that function;
+they cannot cross a callback boundary. There are no labelled exits, loop result
+values, or general bare `return` statement.
+
+Conditional extraction is a statement with variant payload bindings:
+
+```panackelty
+Some(user) <- find_user(id) {
+  greet(user)
+} or {
+  report("User not found.")
+}
+```
+
+The subject is evaluated once, bindings exist only in the success block, and
+both block values are discarded. The optional plain `or` runs on mismatch.
+For `Ok(value) <- operation()`, `or problem` binds the Result error payload.
+Other variant combinations use a plain `or` or an explicit `match`.
+Parenthesise a block-bearing subject such as an `if` or `match` expression.
+
+`while Some(value) <- next_value() { ... } or { ... }` repeats extraction,
+evaluating the subject once per attempt. Its optional handler runs once when
+the pattern fails, even on the first attempt. `continue` starts another attempt;
+`break` and `return` skip the handler. The handler lies outside the completed
+loop: its own `break` or `continue` must target an enclosing outer loop.
+The Result form also supports `while Ok(value) <- ... { ... } or problem { ... }`.
+
+Process termination is proven from intrinsic identity through directly checked
+wrappers, including the standard async exit wrapper. A function named `exit`,
+a `Void` or `Unit` return type, recursion, or an unknown callable is insufficient.
+There is no public never-returning type. This initial analysis is conservative
+for wrappers with local bindings or loops.
+
+No exit schedules cleanup. Save the operation's Result, perform cleanup
+explicitly, then combine the outcomes. There is no finally block, defer,
+exception unwinding, or automatic resource cleanup.
+
+### Statement boundaries
 
 Within a block, a physical line break terminates a complete declaration,
 assignment, or standalone expression. A semicolon remains an explicit separator
@@ -423,7 +489,7 @@ empty block or a block containing only terminated statements has no value.
 
 Line breaks are ignored inside parentheses and brackets and whenever the
 surrounding tokens require continuation: after or before a binary operator,
-after a comma or dot, and before `else`, `where`, or `in`. An opening delimiter
+after a comma or dot, and before `else`, `or`, `where`, or `in`. An opening delimiter
 on a new line starts a new expression; keep a call's opening parenthesis or an
 index's opening bracket on the preceding line. Blank lines and comments do not
 create extra statements. Consequently,
@@ -730,7 +796,12 @@ anonymous bindings are not supported. Named functions remain available for
 recursion. The current bytecode permits at most 255 combined captures and explicit
 parameters. Creating a closure does not run its body or grant any effect permission.
 
-A callable is invoked with `callback.call(arguments)`. Argument and result
+A callable is invoked with `callback(arguments)` or `callback.call(arguments)`.
+Direct invocation also accepts returned closures and parenthesised field values,
+such as `factory()(argument)` and `(record.callback)(argument)`. It requires a
+callable type; an arbitrary record with an owned method named `call` is not itself
+callable. Evaluate the callee once, then arguments once in written order. Async
+callables require `await` with either spelling. Argument and result
 types come directly from its callable type. Calling an `Fn` is an effect, while
 calling a `PureFn` is permitted in pure code. These rules make effect checking
 independent of the eventual runtime target and keep named-reference inference
@@ -799,18 +870,43 @@ command. No implicit shell, PATH search, decoding, or sandbox is added.
 
 ## Strings
 
-`Str` values are Unicode text. They concatenate with `+`, and interpolation uses
-`${name}` for a local scalar variable:
+`Str` values are Unicode text. They concatenate with `+`. Interpolation accepts
+ordinary scalar expressions, including fields, indexes, arithmetic and calls:
 
 ```panackelty
 pure greeting(name: Str, attempts: Nat): Str {
-  "Hello, ${name}; attempt ${attempts}"
+  "Hello, ${name}; next attempt ${attempts + 1}"
 }
 ```
 
-A closed interpolation containing anything other than a local identifier is a
-compile-time error. Assign a field, index or call result to a local first. To
-produce literal placeholder text, concatenate `"$" + "{name}"`.
+Placeholders evaluate once, left to right, interleaved with literal segments.
+Nested delimiters and quoted strings belong to the expression. Empty or malformed
+placeholders and non-scalar results are errors at the expression's source location.
+Normal purity and async rules apply; interpolation grants no extra effect or
+implicit await. To produce literal placeholder text, concatenate `"$" + "{name}"`.
+
+Triple-quoted text requires opening and closing delimiters on their own lines,
+apart from horizontal whitespace. Remove the delimiter lines and the longest
+common prefix of spaces/tabs from nonblank content lines. Tabs are characters,
+not display columns. Preserve additional indentation and intentional blank content
+lines, canonicalise whitespace-only lines to empty lines, and normalise source
+CRLF separators to LF. No automatic boundary newline is added. Empty multiline
+text is empty; all-blank text preserves its content-line count.
+
+```panackelty
+pure note(name: Str): Str {
+  """
+    Hello, ${name}.
+      This line retains two spaces.
+    """
+}
+```
+
+Dedent source literal segments before decoding ordinary string escapes. Explicit
+`\r` remains a carriage return. Interpolated values retain their own whitespace.
+An ordinary quote needs no escape inside multiline text; spell a triple-quote
+sequence as `\"\"\"`. Expression diagnostics and source maps retain original
+file coordinates through dedenting and escapes.
 
 Interpolation accepts `Nat`, `Int`, `Dec`, `Rat`, `Unit`, `Str`, `Bool`, and guarded scalar
 types. It is pure string construction, not I/O. Indexing uses a `Nat` and returns
@@ -867,8 +963,8 @@ available while checking the body, so guarded operations such as decrementing a
 
 ## Records and tagged unions
 
-Records are nominal product types. Construction is positional in declaration
-order, while access is by field name:
+Records are nominal product types. Explicit constructor arguments are positional
+in declaration order, while access is by field name:
 
 ```panackelty
 record SourcePos { offset: Nat, line: Nat, column: Nat }
@@ -877,6 +973,140 @@ pure next_column(position: SourcePos): Nat {
   position.column + 1
 }
 ```
+
+### Opaque records
+
+`pub opaque record` exports a nominal type while keeping its fields and implicit
+constructor private to its defining source module:
+
+```panackelty
+pub opaque record Counter { value: Nat }
+
+pub pure counter(value: Nat): Counter { Counter(value) }
+
+impl Counter {
+  pub pure read(): Nat { self.value }
+}
+```
+
+Other modules can name, retain, pass and return `Counter`, and call its public
+methods or factory functions. They cannot construct it directly, access its
+fields, use a contextual literal or record update to construct it, or destructure
+it, including empty destructuring. Aliases and re-exports preserve the defining
+module's identity and do not grant additional access. Functions in that module
+retain normal access; public callable signatures must still expose accessible
+types. Only the hidden field layout may refer to private types.
+
+Generic records support the same modifier. Ordinary `pub record` remains
+transparent. `opaque` is contextual before `record`; it remains usable as an
+ordinary identifier elsewhere. An opaque record must be public; use an ordinary
+private record when its type need not be exported.
+
+Rendering uses `Counter(<opaque>)`, including inside collections and after
+snapshots, without displaying hidden fields or generic arguments. Equality and
+key eligibility retain ordinary record value semantics. Snapshot eligibility
+still considers hidden stored values. Opacity is source encapsulation, not
+encryption, a resource type or a new immutability rule. Saved execution carries
+the representation flag in the v10 schema extension; legacy lowering rejects
+opaque declarations.
+
+### Contextual record literals
+
+A contextual literal uses the expected named record type from an annotation,
+parameter or enclosing field. It does not infer a record identity from field
+names. All required fields must occur exactly once; unknown fields are errors.
+Same-name shorthand reads an ordinary visible binding:
+
+```panackelty
+line = 1
+position: SourcePos = { column: 1, offset: 0, line }
+next = { ..position, column: 2 }
+```
+
+Fields evaluate once in written order, irrespective of declaration order.
+Nested literals receive the declared field type. Generic arguments use ordinary
+constraints once the expected nominal record shape is known; ambiguous literals
+require an annotation or explicit constructor. No field defaults are introduced.
+
+An update has one leading `..base`, evaluated once before replacement expressions.
+It copies the same nominal type, retaining omitted fields and leaving the source
+unchanged. Duplicate and unknown replacements are errors. Guarded records retain
+their guarded type only when the complete updated value proves its guard under
+the ordinary static rules. The old guard does not prove a changed relationship.
+Otherwise, construct a base-record candidate and use `validate` explicitly.
+Updates introduce no runtime validation, automatic Result or mutation target.
+
+### Lazy Option defaults
+
+`option ?? fallback` accepts `Option[T]`. Some supplies its payload without
+evaluating the fallback; None evaluates the fallback once. The fallback must be
+assignable to T, including its guards. Nested Option layers are preserved, and
+Result errors are not handled by this operator. Both sides are statically checked
+under ordinary purity and async rules; suspension still requires explicit await.
+
+`??` is right-associative and lower precedence than the other binary operators:
+`a ?? b ?? c` means `a ?? (b ?? c)`, and `a ?? b + c` means `a ?? (b + c)`.
+Parenthesise a coalesced receiver: `(value ?? fallback).method()`.
+The existing `value_or` methods remain available; their arguments are evaluated
+normally, unlike this lazy fallback. No general question-mark composition is added.
+
+### Compound and postfix updates
+
+Existing mutable locals support `+=`, `-=`, `*=`, `/=` and `%=`. Read the current
+value once, evaluate the right-hand side once, then apply the existing binary
+operation and assignment checks. The resulting value must satisfy the local's
+fixed type and guards before it is written. String `+=` uses concatenation.
+Integer division still produces `Rat`; `Nat` or `Int` `/=` does not silently round.
+
+Statement-only postfix `++` and `--` apply the same rules as adding or subtracting
+one, restricted to `Nat` and `Int`. A `Nat` decrement requires proof against
+underflow. Prefix and expression forms are rejected; write `-(-value)` for double
+negation. Updates cannot introduce locals, modify immutable bindings, or mutate
+fields or indexed elements. No wrapping or implicit conversion is introduced.
+
+### Record destructuring
+
+`{ name, port: listen_port } = service` binds selected record fields as fresh,
+immutable locals. The source is evaluated once. Fields may be omitted or renamed;
+duplicate fields, duplicate bindings and unknown fields are errors. Each binding
+retains the field's declared type and guards. This is irrefutable nominal record
+binding; enum variants and scalar values are not destructurable records.
+
+The same pattern is supported in `for { name, port } in services { ... }` and in
+typed parameters such as `describe({ name, port }: Service)`. Loop bindings are
+local to each iteration. A destructured parameter takes one positional argument
+and does not expose its field names as argument labels. Nested patterns and
+mutable destructuring are not supported.
+
+### Named arguments and parameter defaults
+
+Statically resolved declarations accept argument labels from their parameter
+names: `connect(port: 8082, host: "localhost")`. Positional arguments fill leading
+positions and must precede named arguments. Named arguments may appear in any
+order. Unknown labels, duplicate supply and missing required arguments are errors.
+Labels are part of the declaration's calling contract, including imported and
+re-exported functions and known methods.
+
+Defaults follow required parameters, for example:
+
+```panackelty
+pure range_end(start: Nat, count: Nat = 10): Nat { start + count }
+```
+
+Evaluate the callee or receiver once, then supplied arguments once in written
+order. Evaluate omitted defaults afterwards in declaration order. A default is
+pure, is checked against its parameter's type and guards in the declaring scope,
+and may refer to earlier parameters. Private names resolve in the declaring
+module. Defaults are evaluated per call when omitted; an explicit `None()` is
+an ordinary supplied value and does not select a default. Every default is checked
+even when all calls supply that argument explicitly.
+
+Callable values retain their full positional arity. Taking `@range_end` does not
+carry labels or defaults into its `PureFn` type. Supply every positional argument
+at a value call, or expose a shorter callable through a wrapper. Async calls still
+require explicit `await`, including calls using labels or defaults.
+
+### Tagged unions
 
 Enums are nominal tagged unions. Every variant is a pure constructor, including
 zero-payload variants, which are called with `()`:
@@ -1720,8 +1950,14 @@ addresses. It rejects IPv6, user information, fragments, non-ASCII hosts,
 control characters and unsupported schemes. Requests use origin-form paths and
 close the connection after one response. Fixed-length, chunked and close-delimited
 responses are supported. Invalid or ambiguous framing is a typed protocol error.
-Redirects, request bodies, cookies, connection reuse and proxy use are not
-supported.
+The compatibility `http/client` export remains GET-only. The diagnostic
+`http/client/async` export also provides `post(url, body, content_type)` and
+`post_with_limits(url, body, content_type, limits)`. POST counts Content-Length
+in bytes and rejects an encoded request above the async stream's 64 KiB limit.
+Its content type must contain 1–256 printable ASCII characters. Response bounds
+and detailed errors follow the diagnostic GET client; codecs remain application
+code. Redirects, automatic retries, cookies, connection reuse and proxy use are
+not supported.
 
 The native runtime uses libcurl multi connect-only mode for asynchronous DNS,
 connection establishment and TLS; the Panackelty package constructs and parses
@@ -1830,14 +2066,61 @@ specific cause from an ambiguous Git exit status. No machine-readable diagnostic
 mode is introduced. See the [verified examples](../design/PACKAGE_DIAGNOSTIC_EXAMPLES.md).
 
 The tool uses generic native modules `stdlib/filesystem_stage`,
-`stdlib/bounded_filesystem`, `stdlib/gzip` and `stdlib/digest`. Their bounded
-operations return `Result[..., HostError]`; handles belong to one VM invocation,
+`stdlib/bounded_filesystem`, `stdlib/gzip` and `stdlib/digest/sha256`. The filesystem
+and gzip operations return `Result[..., HostError]`; SHA-256 operations return
+`Result[..., Sha256Error]`, retaining the host error in `native`. Handles belong to one VM invocation,
 are never reused during it, and reject use after close. SHA-256 uses OpenSSL EVP,
 gzip uses zlib, and both operate on chunks of at most 64 KiB. Native filesystem
 staging publishes one complete directory atomically. See the
 [adapter contracts](../../src/stdlib/README.md#native-streaming-and-confined-filesystem-adapters-on-next)
 for limits, cleanup and platform restrictions. These modules introduce no
 arbitrary foreign-function interface or new bytecode version.
+
+### Crawl invocation groups in development
+
+The local `crawl/run` package provides typed async single-page invocation with an
+explicit context, acknowledged item sink and finalisation callback. It retains
+first-stop and delivery observations in an opaque report. Sink errors after
+submission are uncertain writes, not evidence that no effect occurred. This is
+a development package, not a general source scheduler.
+
+`crawl.batch` admits 1–16 snapshotted contexts before execution, progresses their
+HTTP requests concurrently, serialises their shared item sink and finalises once.
+Reports retain context order; output order is unspecified. Failures stop unfinished
+peers while preserving completed outcomes and acknowledgements. Per-page snapshot
+limits scale with group size, and all pages share a deadline. The internal typed
+native bridge uses the existing v10 instruction format. The source example builds
+bounded groups from the frontier; rolling scheduling and whole-run policies remain
+separate work.
+See its [API and limits](../../packages/crawl/README.md) and
+[execution contract](../roadmap/records/crawl-source-run.md).
+
+### Internal worker endpoints in development
+
+`WorkerEndpoint` is an opaque native-owned resource with no source constructor.
+The experimental `stdlib/internal/worker/async` adapter provides
+`send(endpoint: WorkerEndpoint, data: Bytes): Result[Unit, Str]` and
+`receive(endpoint: WorkerEndpoint): Result[Bytes, Str]` as async operations.
+Send success acknowledges queue commitment, not sink processing or durability.
+Receiving from a closed queue drains its buffered messages before returning an error.
+
+Only an enabled native owner supplies endpoints and binds their authority to a
+worker invocation. Source code cannot mint endpoints, inspect their identities,
+select another queue or expand permissions. Active cross-worker use and expired
+authority are rejected. Endpoints may be passed explicitly within the owning
+invocation but cannot be captured, stored in State, compared or used as keys,
+directly or nested in containers. Rendering reveals only `<WorkerEndpoint>`.
+The compiler and runtime enforce these restrictions; byte queues accept only Bytes.
+
+Permission and configured resource-limit failures return ordinary errors through
+a bounded completion path sharing rotating delivery priority with transfers within each
+task group. Actual allocation failure is fatal, including send-payload copying.
+Service destruction refuses pending source requests until completion or cancellation.
+Cancellation and owner termination remain terminal
+execution outcomes, not exceptions. The native owner must progress queue outcomes
+and lease release independently of handler completion. This adapter exposes no
+source scheduler or stable embedding API and is not a complete crawler. See the
+[development checkpoint](../roadmap/records/source-worker-endpoints.md).
 
 ### Directory staging in alpha.16 development
 

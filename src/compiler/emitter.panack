@@ -13,7 +13,7 @@ import project/src/compiler/parser::{
   RecordField, TopLevel, TopLevel.EnumDeclaration,
   TopLevel.FunctionDeclaration, TopLevel.ImportDeclaration, TopLevel.RecordDeclaration,
   TopLevel.TypeDeclaration,
-  expression_span, lex, parse_program_complete
+  expression_span, unlocated_expression, lex, parse_program_complete
 }
 import project/src/compiler/expression_contracts::{decode_string_literal, split_interpolated_string, InterpolatedString}
 import project/src/compiler/resolver::{render_resolver_diagnostics}
@@ -408,27 +408,44 @@ pure emit_expression_list(
   program: Program,
   next_temporary: Nat,
   offset: Nat,
-  retain_sources: Bool
+  retain_sources: Bool, depth: Nat
 ): EmittedCode {
   mut sources: [InstructionSource] = []
   mut probes: [EmissionProbe] = []
   mut instructions: [Instruction] = []
   mut temporary: Nat = next_temporary
 
+  mut operand_depth: Nat = depth
   for expression in expressions {
-    emitted: EmittedCode = emit_expression(
+    emitted: EmittedCode = emit_expression_flow(
       expression,
       program,
       temporary,
       offset + instructions.len(),
-      retain_sources
+      retain_sources, operand_depth
     )
     sources = sources.concat(emitted.sources)
     probes = probes.concat(emitted.probes)
     instructions = instructions.concat(emitted.instructions)
     temporary = emitted.next_temporary
+    operand_depth = operand_depth + 1
   }
   EmittedCode(instructions, temporary, sources, probes)
+}
+
+// Markers are compiler-internal and are resolved by the nearest loop before
+// bytecode serialization. Pop instructions emitted at the exit release only
+// pending expression operands above that loop's entry stack depth.
+pure resolve_loop_control(code: [Instruction], again: Nat, end: Nat): [Instruction] {
+  mut result: [Instruction] = []
+  for instruction in code {
+    result = result.append(if instruction == UnaryInstruction("$break") {
+      JumpInstruction(end)
+    } else if instruction == UnaryInstruction("$continue") {
+      JumpInstruction(again)
+    } else { instruction })
+  }
+  result
 }
 
 pure emit_block(
@@ -436,7 +453,7 @@ pure emit_block(
   program: Program,
   next_temporary: Nat,
   offset: Nat,
-  retain_sources: Bool
+  retain_sources: Bool, depth: Nat
 ): EmittedCode {
   mut sources: [InstructionSource] = []
   mut probes: [EmissionProbe] = []
@@ -452,12 +469,12 @@ pure emit_block(
     statement_offset: Nat = offset + instructions.len()
     match statement {
       BindingStatement(name, type_name, annotation_span, mutable, value) => {
-        emitted: EmittedCode = emit_expression(
+        emitted: EmittedCode = emit_expression_flow(
           value,
           program,
           temporary,
           statement_offset,
-          retain_sources
+          retain_sources, depth
         )
         sources = sources.concat(emitted.sources)
         probes = probes.concat(emitted.probes)
@@ -467,12 +484,12 @@ pure emit_block(
         temporary = emitted.next_temporary
       },
       AssignmentStatement(name, value) => {
-        emitted: EmittedCode = emit_expression(
+        emitted: EmittedCode = emit_expression_flow(
           value,
           program,
           temporary,
           statement_offset,
-          retain_sources
+          retain_sources, depth
         )
         sources = sources.concat(emitted.sources)
         probes = probes.concat(emitted.probes)
@@ -482,12 +499,12 @@ pure emit_block(
         temporary = emitted.next_temporary
       },
       ExpressionStatement(value) => {
-        emitted: EmittedCode = emit_expression(
+        emitted: EmittedCode = emit_expression_flow(
           value,
           program,
           temporary,
           statement_offset,
-          retain_sources
+          retain_sources, depth
         )
         sources = sources.concat(emitted.sources)
         probes = probes.concat(emitted.probes)
@@ -497,12 +514,12 @@ pure emit_block(
         temporary = emitted.next_temporary
       },
       WhileStatement(condition, body) => {
-        condition_code: EmittedCode = emit_expression(
+        condition_code: EmittedCode = emit_expression_flow(
           condition,
           program,
           temporary,
           statement_offset,
-          retain_sources
+          retain_sources, depth
         )
         jump_index: Nat = statement_offset + condition_code.instructions.len()
         body_code: EmittedCode = emit_block(
@@ -510,7 +527,7 @@ pure emit_block(
           program,
           condition_code.next_temporary,
           jump_index + 1,
-          retain_sources
+          retain_sources, 0
         )
         end: Nat = jump_index + 1 + body_code.instructions.len() + 2
         sources = sources.concat(condition_code.sources)
@@ -528,7 +545,7 @@ pure emit_block(
         instructions = instructions.append(JumpFalseInstruction(end))
         sources = sources.concat(body_code.sources)
         probes = probes.concat(body_code.probes)
-        instructions = instructions.concat(body_code.instructions)
+        instructions = instructions.concat(resolve_loop_control(body_code.instructions, statement_offset, end))
         if retain_sources { sources = add_origin(sources, origin, offset + instructions.len(), true, "Discard the result after this statement or iteration.") }
         instructions = instructions.append(PopInstruction())
         if retain_sources { sources = add_origin(sources, origin, offset + instructions.len(), true, "Return to the loop test for the next iteration.") }
@@ -537,12 +554,12 @@ pure emit_block(
       },
       ForStatement(name, iterable, body) => {
         iterator: Str = "$iter${temporary}"
-        iterable_code: EmittedCode = emit_expression(
+        iterable_code: EmittedCode = emit_expression_flow(
           iterable,
           program,
           temporary + 1,
           statement_offset,
-          retain_sources
+          retain_sources, depth
         )
         iter_init_index: Nat = statement_offset + iterable_code.instructions.len()
         loop_start: Nat = iter_init_index + 1
@@ -552,7 +569,7 @@ pure emit_block(
           program,
           iterable_code.next_temporary,
           body_start,
-          retain_sources
+          retain_sources, 0
         )
         end: Nat = body_start + body_code.instructions.len() + 2
         sources = sources.concat(iterable_code.sources)
@@ -572,7 +589,7 @@ pure emit_block(
         instructions = instructions.append(IterNextInstruction(iterator, name, end))
         sources = sources.concat(body_code.sources)
         probes = probes.concat(body_code.probes)
-        instructions = instructions.concat(body_code.instructions)
+        instructions = instructions.concat(resolve_loop_control(body_code.instructions, loop_start, end))
         if retain_sources { sources = add_origin(sources, origin, offset + instructions.len(), true, "Discard the result after this statement or iteration.") }
         instructions = instructions.append(PopInstruction())
         if retain_sources { sources = add_origin(sources, origin, offset + instructions.len(), true, "Return to the loop test for the next iteration.") }
@@ -587,12 +604,12 @@ pure emit_block(
       instructions = instructions.append(ConstInstruction(VoidConstant()))
     },
     TailBlockValue(value) => {
-      emitted: EmittedCode = emit_expression(
+      emitted: EmittedCode = emit_expression_flow(
         value,
         program,
         temporary,
         offset + instructions.len(),
-        retain_sources
+        retain_sources, depth
       )
       sources = sources.concat(emitted.sources)
       probes = probes.concat(emitted.probes)
@@ -611,20 +628,20 @@ pure emit_short_circuit(
   next_temporary: Nat,
   offset: Nat,
   retain_sources: Bool,
-  origin: Option[SourceSpan]
+  origin: Option[SourceSpan], depth: Nat
 ): EmittedCode {
   mut sources: [InstructionSource] = []
   mut probes: [EmissionProbe] = []
-  left_code: EmittedCode = emit_expression(left, program, next_temporary, offset, retain_sources)
+  left_code: EmittedCode = emit_expression_flow(left, program, next_temporary, offset, retain_sources, depth)
   branch: Nat = offset + left_code.instructions.len()
 
   if operator == "&&" {
-    right_code: EmittedCode = emit_expression(
+    right_code: EmittedCode = emit_expression_flow(
       right,
       program,
       left_code.next_temporary,
       branch + 1,
-      retain_sources
+      retain_sources, depth
     )
     false_target: Nat = branch + 1 + right_code.instructions.len() + 1
     end: Nat = false_target + 1
@@ -651,12 +668,12 @@ pure emit_short_circuit(
   } else {
     true_index: Nat = branch + 1
     right_target: Nat = true_index + 2
-    right_code: EmittedCode = emit_expression(
+    right_code: EmittedCode = emit_expression_flow(
       right,
       program,
       left_code.next_temporary,
       right_target,
-      retain_sources
+      retain_sources, depth
     )
     end: Nat = right_target + right_code.instructions.len()
     sources = left_code.sources
@@ -722,7 +739,7 @@ pure emit_call(
   next_temporary: Nat,
   offset: Nat,
   retain_sources: Bool,
-  origin: Option[SourceSpan]
+  origin: Option[SourceSpan], depth: Nat
 ): EmittedCode {
   mut sources: [InstructionSource] = []
   mut probes: [EmissionProbe] = []
@@ -733,7 +750,7 @@ pure emit_call(
       program,
       next_temporary,
       offset,
-      retain_sources
+      retain_sources, depth
     )
     EmittedCode(
       emitted.instructions.append(CallValueInstruction(prior_index(arguments.len()))),
@@ -750,12 +767,12 @@ pure emit_call(
       item_name: Str = "$item${next_temporary}"
       iterator_name: Str = "$iterator${next_temporary}"
       accumulator_name: Str = "$accumulator${next_temporary}"
-      collection: EmittedCode = emit_expression(
+      collection: EmittedCode = emit_expression_flow(
         arguments[0],
         program,
         next_temporary + 1,
         offset,
-        retain_sources
+        retain_sources, depth
       )
       sources = collection.sources
       probes = collection.probes
@@ -770,12 +787,12 @@ pure emit_call(
       )
       mut temporary: Nat = collection.next_temporary
       if name == "$intrinsic_reduce" {
-        initial: EmittedCode = emit_expression(
+        initial: EmittedCode = emit_expression_flow(
           arguments[1],
           program,
           temporary,
           offset + instructions.len(),
-          retain_sources
+          retain_sources, depth
         )
         sources = sources.concat(initial.sources)
         probes = probes.concat(initial.probes)
@@ -795,12 +812,12 @@ pure emit_call(
         }
         instructions = instructions.append(StoreInstruction(accumulator_name))
       }
-      callback: EmittedCode = emit_expression(
+      callback: EmittedCode = emit_expression_flow(
         arguments[prior_index(arguments.len())],
         program,
         temporary,
         offset + instructions.len(),
-        retain_sources
+        retain_sources, depth
       )
       sources = sources.concat(callback.sources)
       probes = probes.concat(callback.probes)
@@ -896,7 +913,7 @@ pure emit_call(
         program,
         next_temporary,
         offset,
-        retain_sources
+        retain_sources, depth
       )
       sources = emitted.sources
       probes = emitted.probes
@@ -956,17 +973,17 @@ pure emit_match(
   next_temporary: Nat,
   offset: Nat,
   retain_sources: Bool,
-  origin: Option[SourceSpan]
+  origin: Option[SourceSpan], depth: Nat, looping: Bool
 ): EmittedCode {
   mut sources: [InstructionSource] = []
   mut probes: [EmissionProbe] = []
   temporary_name: Str = "$match${next_temporary}"
-  subject_code: EmittedCode = emit_expression(
+  subject_code: EmittedCode = emit_expression_flow(
     subject,
     program,
     next_temporary + 1,
     offset,
-    retain_sources
+    retain_sources, depth
   )
   sources = subject_code.sources
   probes = subject_code.probes
@@ -977,17 +994,18 @@ pure emit_match(
   }
   instructions = instructions.append(StoreInstruction(temporary_name))
   mut temporary: Nat = subject_code.next_temporary
+  mut first = true
   for arm in arms {
     arm_offset: Nat = offset + instructions.len()
     body_offset: Nat = arm_offset + 2 + arm.pattern.bindings.len()
-    body_code: EmittedCode = emit_expression(
+    body_code: EmittedCode = emit_expression_flow(
       arm.body,
       program,
       temporary,
       body_offset,
-      retain_sources
+      retain_sources, if looping && first { 0 } else { depth }
     )
-    failure: Nat = body_offset + body_code.instructions.len() + 1
+    failure: Nat = body_offset + body_code.instructions.len() + if looping { 2 } else { 1 }
     if retain_sources {
       sources = add_origin(sources, origin, offset + instructions.len(), true, "Evaluate the match subject once and select a matching variant.")
     }
@@ -1014,29 +1032,67 @@ pure emit_match(
     }
     sources = sources.concat(body_code.sources)
     probes = probes.concat(body_code.probes)
-    instructions = instructions.concat(body_code.instructions)
+    for instruction in body_code.instructions {
+      instructions = instructions.append(if looping && first && instruction == UnaryInstruction("$break") {
+        UnaryInstruction("$pattern_break")
+      } else if looping && first && instruction == UnaryInstruction("$continue") {
+        JumpInstruction(offset)
+      } else { instruction })
+    }
     if retain_sources {
       sources = add_origin(sources, origin, offset + instructions.len(), true, "Evaluate the match subject once and select a matching variant.")
     }
-    instructions = instructions.append(PendingEndJumpInstruction())
+    if looping && first {
+      instructions = instructions.append(PopInstruction()).append(JumpInstruction(offset))
+    } else {
+      if looping { instructions = instructions.append(PopInstruction()) }
+      instructions = instructions.append(PendingEndJumpInstruction())
+    }
     temporary = body_code.next_temporary
+    first = false
   }
   if retain_sources {
     sources = add_origin(sources, origin, offset + instructions.len(), true, "Evaluate the match subject once and select a matching variant.")
   }
   instructions = instructions.append(MatchFailInstruction())
   end: Nat = offset + instructions.len()
-  EmittedCode(resolve_pending_jumps(instructions, end), temporary, sources, probes)
+  mut resolved: [Instruction] = []
+  for instruction in resolve_pending_jumps(instructions, end) {
+    resolved = resolved.append(if looping && instruction == UnaryInstruction("$pattern_break") {
+      JumpInstruction(end)
+    } else { instruction })
+  }
+  if looping { resolved = resolved.append(ConstInstruction(VoidConstant())) }
+  EmittedCode(resolved, temporary, sources, probes)
 }
 
-pub pure emit_expression(
+pure emit_pattern_loop(expression: Expr, program: Program, temporary: Nat, offset: Nat,
+  retain_sources: Bool, origin: Option[SourceSpan], depth: Nat): EmittedCode {
+  mut result = EmittedCode([], temporary, [], [])
+  match unlocated_expression(expression) {
+    MatchExpr(subject, arms) => { result = emit_match(subject, arms, program, temporary, offset, retain_sources, origin, depth, true) },
+    LocatedExpr(s, v, t) => {}, NatExpr(n) => {}, DecimalExpr(n) => {}, StringExpr(s) => {},
+    BoolExpr(b) => {}, NameExpr(n) => {}, FunctionExpr(n) => {}, AnonymousExpr(e, p, r, b) => {},
+    ArrayExpr(a) => {}, UnaryExpr(o, v) => {}, BinaryExpr(o, a, b) => {}, CallExpr(n, a, g) => {},
+    DotCallExpr(t, n, a, g) => {}, OwnedCallExpr(t, n, a, g) => {}, FieldExpr(t, n) => {},
+    IndexExpr(t, i) => {}, IfExpr(c, a, b, e) => {}, BlockExpr(b) => {}
+  }
+  result
+}
+
+pub pure emit_expression(expression: Expr, program: Program, next_temporary: Nat,
+  offset: Nat, retain_sources: Bool): EmittedCode {
+  emit_expression_flow(expression, program, next_temporary, offset, retain_sources, 0)
+}
+
+pure emit_expression_flow(
   expression: Expr,
   program: Program,
   next_temporary: Nat,
   offset: Nat,
-  retain_sources: Bool
+  retain_sources: Bool, depth: Nat
 ): EmittedCode {
-  emit_expression_at(expression, program, next_temporary, offset, retain_sources, None())
+  emit_expression_at(expression, program, next_temporary, offset, retain_sources, None(), depth)
 }
 
 pure emit_expression_at(
@@ -1045,7 +1101,7 @@ pure emit_expression_at(
   next_temporary: Nat,
   offset: Nat,
   retain_sources: Bool,
-  origin: Option[SourceSpan]
+  origin: Option[SourceSpan], depth: Nat
 ): EmittedCode {
   mut sources: [InstructionSource] = []
   mut probes: [EmissionProbe] = []
@@ -1062,7 +1118,7 @@ pure emit_expression_at(
           Some(span)
         } else {
           None()
-        })
+        }, depth)
       EmittedCode(emitted.instructions, emitted.next_temporary, emitted.sources,
         if retain_sources {
           emitted.probes.append(
@@ -1124,7 +1180,7 @@ pure emit_expression_at(
         program,
         next_temporary,
         offset,
-        retain_sources
+        retain_sources, depth
       )
       sources = emitted.sources
       probes = emitted.probes
@@ -1135,17 +1191,35 @@ pure emit_expression_at(
       EmittedCode(instructions, emitted.next_temporary, sources, probes)
     },
     UnaryExpr(operator, operand) => {
-      emitted: EmittedCode = emit_expression(
+      emitted: EmittedCode = if operator == "$break" || operator == "$continue" {
+        EmittedCode([], next_temporary, [], [])
+      } else if operator == "$pattern_loop" {
+        emit_pattern_loop(operand, program, next_temporary, offset, retain_sources, origin, depth)
+      } else { emit_expression_flow(
         operand,
         program,
         next_temporary,
         offset,
-        retain_sources
-      )
+        retain_sources, depth
+      ) }
       sources = emitted.sources
       probes = emitted.probes
       mut instructions: [Instruction] = []
-      if operator == "await" {
+      if operator == "$break" || operator == "$continue" {
+        mut pending = depth
+        while pending > 0 {
+          instructions = instructions.append(PopInstruction())
+          pending = pending - 1
+        }
+        instructions = instructions.append(UnaryInstruction(operator))
+        if retain_sources { sources = add_origin(sources, origin, offset + depth, true, "Exit to the nearest loop boundary.") }
+      } else if operator == "$pattern_loop" {
+        instructions = emitted.instructions
+      } else if operator == "$return" {
+        instructions = emitted.instructions.append(ReturnInstruction())
+        if retain_sources { sources = add_origin(sources, origin, offset + emitted.instructions.len(), true,
+          "Return explicitly from the nearest function.") }
+      } else if operator == "await" {
         // Only the terminal invocation is awaited; argument calls keep their effects.
         mut index: Nat = 0
         for instruction in emitted.instructions {
@@ -1180,23 +1254,23 @@ pure emit_expression_at(
           next_temporary,
           offset,
           retain_sources,
-          origin
+          origin, depth
         )
       } else {
-        left_code: EmittedCode = emit_expression(
+        left_code: EmittedCode = emit_expression_flow(
           left,
           program,
           next_temporary,
           offset,
-          retain_sources
+          retain_sources, depth
         )
         right_offset: Nat = offset + left_code.instructions.len()
-        right_code: EmittedCode = emit_expression(
+        right_code: EmittedCode = emit_expression_flow(
           right,
           program,
           left_code.next_temporary,
           right_offset,
-          retain_sources
+          retain_sources, depth + 1
         )
         sources = left_code.sources.concat(right_code.sources)
         probes = left_code.probes.concat(right_code.probes)
@@ -1235,15 +1309,15 @@ pure emit_expression_at(
       next_temporary,
       offset,
       retain_sources,
-      origin
+      origin, depth
     ),
     FieldExpr(target, field) => {
-      emitted: EmittedCode = emit_expression(
+      emitted: EmittedCode = emit_expression_flow(
         target,
         program,
         next_temporary,
         offset,
-        retain_sources
+        retain_sources, depth
       )
       sources = emitted.sources
       probes = emitted.probes
@@ -1254,19 +1328,19 @@ pure emit_expression_at(
       EmittedCode(instructions, emitted.next_temporary, sources, probes)
     },
     IndexExpr(target, index) => {
-      target_code: EmittedCode = emit_expression(
+      target_code: EmittedCode = emit_expression_flow(
         target,
         program,
         next_temporary,
         offset,
-        retain_sources
+        retain_sources, depth
       )
-      index_code: EmittedCode = emit_expression(
+      index_code: EmittedCode = emit_expression_flow(
         index,
         program,
         target_code.next_temporary,
         offset + target_code.instructions.len(),
-        retain_sources
+        retain_sources, depth + 1
       )
       sources = target_code.sources.concat(index_code.sources)
       probes = target_code.probes.concat(index_code.probes)
@@ -1278,12 +1352,12 @@ pure emit_expression_at(
       EmittedCode(instructions, index_code.next_temporary, sources, probes)
     },
     IfExpr(condition, yes, no, has_else) => {
-      condition_code: EmittedCode = emit_expression(
+      condition_code: EmittedCode = emit_expression_flow(
         condition,
         program,
         next_temporary,
         offset,
-        retain_sources
+        retain_sources, depth
       )
       branch: Nat = offset + condition_code.instructions.len()
       yes_code: EmittedCode = emit_block(
@@ -1291,7 +1365,7 @@ pure emit_expression_at(
         program,
         condition_code.next_temporary,
         branch + 1,
-        retain_sources
+        retain_sources, depth
       )
       if has_else {
         jump: Nat = branch + 1 + yes_code.instructions.len()
@@ -1301,7 +1375,7 @@ pure emit_expression_at(
           program,
           yes_code.next_temporary,
           no_start,
-          retain_sources
+          retain_sources, depth
         )
         end: Nat = no_start + no_code.instructions.len()
         sources = condition_code.sources
@@ -1347,7 +1421,7 @@ pure emit_expression_at(
         EmittedCode(instructions, yes_code.next_temporary, sources, probes)
       }
     },
-    BlockExpr(block) => emit_block(block, program, next_temporary, offset, retain_sources),
+    BlockExpr(block) => emit_block(block, program, next_temporary, offset, retain_sources, depth),
     MatchExpr(subject, arms) => emit_match(
       subject,
       arms,
@@ -1355,7 +1429,7 @@ pure emit_expression_at(
       next_temporary,
       offset,
       retain_sources,
-      origin
+      origin, depth, false
     )
   }
 }
@@ -1437,7 +1511,7 @@ pure compile_program_selection(program: Program, retain_sources: Bool, prune: Bo
   for declaration in program.declarations {
     match declaration {
       FunctionDeclaration(name, parameters, return_type, is_pure, is_async, body, type_parameters) => {
-        emitted: EmittedCode = emit_block(body, program, 0, 0, retain_sources)
+        emitted: EmittedCode = emit_block(body, program, 0, 0, retain_sources, 0)
         instructions: [Instruction] = emitted.instructions.append(ReturnInstruction())
         if retain_sources {
           sources = sources.append(FunctionSources(name, add_origin(emitted.sources, body.span, emitted.instructions.len(), true, "Return the result of this function body.")))

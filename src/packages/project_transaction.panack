@@ -1,0 +1,254 @@
+pub import project/src/packages/diagnostic::{PackageProblem}
+import project/src/packages/diagnostic::{package_problem}
+pub import project/src/packages/project_graph::{ManifestProject}
+pub import stdlib/package_filesystem::{FilesystemRootIdentity}
+import project/src/packages/project_graph::{read_candidate_project}
+import project/src/packages/local_lock::{candidate_local_lock, locks_match}
+pub import project/src/packages/lock::{PackageLock}
+import project/src/packages/lock::{serialize_package_lock, parse_package_lock, lock_package_id}
+import project/src/packages/acquisition::{AcquisitionOptions, ensure_directory}
+import project/src/packages/tree_digest::{verify_tree_problem}
+import project/src/packages/git_cache::{verify_git_cache}
+import project/src/packages/git_snapshot::{GitSource, git_source_key}
+import project/src/project_model/package_manifest::{manifest_json_string_field}
+import stdlib/path as path
+import stdlib/filesystem/legacy as files
+import stdlib/filesystem_stage as staging
+import stdlib/filesystem/confined as confined
+import stdlib/bounded_filesystem as bounded
+
+pub record CacheEntry { relative: Str, digest: Str, git: Bool }
+pub record PendingTree { handle: Nat, relative: Str, digest: Str, git: Bool }
+record Journal { old_manifest: Bytes, new_manifest: Bytes, old_lock: Option[Bytes], new_lock: Bytes, old_state: Option[Bytes], new_state: Option[Bytes], bundle: Str }
+pub pure transaction_problem(message: Str): PackageProblem { package_problem("PKG_TRANSACTION", message) }
+pub pure project_path(text: Str): Path { path.from_text(text).value_or(path.current()) }
+
+pub optional_bytes(root: Str, relative: Str, limit: Nat): Result[Option[Bytes], PackageProblem] {
+  match files.metadata(project_path(root + "/" + relative)) {
+    Error(error) => if error.code == "not_found" { Ok(None()) } else { Error(transaction_problem(error.code)) },
+    Ok(info) => {
+      if info.kind != files.FileKind.RegularFile() { return Error(transaction_problem("Expected an ordinary file: " + relative)) }
+      read <- confined.read(project_path(root), project_path(relative), limit) or error { return Error(transaction_problem(error.render())) }
+      Ok(Some(read.contents))
+    }
+  }
+}
+
+pub required_bytes(root: Str, relative: Str, limit: Nat): Result[Bytes, PackageProblem] {
+  value <- optional_bytes(root, relative, limit)
+  match value { Some(data) => Ok(data), None() => Error(transaction_problem("Missing " + relative)) }
+}
+
+pub cache_entries(lock: PackageLock): Result[[CacheEntry], PackageProblem] {
+  mut edges = lock.dependencies
+  for package in lock.packages { for edge in package.dependencies { edges = edges.append(edge) } }
+  mut entries: [CacheEntry] = []
+  mut seen: Set[Str] = set()
+  for edge in edges {
+    kind = manifest_json_string_field(edge.source, "kind").value_or("")
+    for package in lock.packages {
+      if edge.package == lock_package_id(package.name, package.version) && package.tree_sha256 != None() {
+        mut relative = ".panack_modules/" + package.name
+        if kind == "git" {
+          source = GitSource(manifest_json_string_field(edge.source, "url").value_or(""),
+            manifest_json_string_field(edge.source, "object_format").value_or(""), manifest_json_string_field(edge.source, "commit").value_or(""))
+          key <- git_source_key(source) or error { return Error(transaction_problem(error)) }
+          relative = ".panack_modules/.sources/" + key
+        }
+        if !seen.has(relative) {
+          entries = entries.append(CacheEntry(relative, package.tree_sha256.value_or(""), kind == "git"))
+          seen = seen.add(relative)
+        }
+      }
+    }
+  }
+  Ok(entries)
+}
+
+pub verify_entry(root: Str, entry: CacheEntry): Result[Bool, PackageProblem] {
+  target = root + "/" + entry.relative
+  match files.metadata(project_path(target)) {
+    Error(error) => if error.code == "not_found" { return Ok(false) } else { return Error(transaction_problem(error.code)) },
+    Ok(info) => if info.kind != files.FileKind.Directory() { return Error(transaction_problem("Cache entry is not a real directory: " + entry.relative)) }
+  }
+  if entry.git { verified <- verify_git_cache(target, entry.digest) }
+  else { verify_tree_problem(target, entry.digest) or return }
+  Ok(true)
+}
+
+// Automatic preparation distinguishes missing materialisation from damage.
+pub preflight_cache(root: Str, lock: PackageLock, check_state: Bool): Result[Bool, PackageProblem] {
+  entries <- cache_entries(lock)
+  mut missing = false
+  mut present = false
+  for entry in entries {
+    found <- verify_entry(root, entry)
+    missing = missing || !found
+    present = present || found
+  }
+  if check_state && entries.len() > 0 {
+    state <- optional_bytes(root, ".panack_modules/.state/lock.json", 1048576)
+    match state {
+      None() => if present { return Error(transaction_problem("Present packages have no state record; use panack deps restore explicitly.")) },
+      Some(data) => if data != serialize_package_lock(lock).encode_utf8() { return Error(transaction_problem("Package state differs from the lock; use panack deps restore explicitly.")) }
+    }
+  }
+  Ok(missing)
+}
+
+pub pending_trees(project: ManifestProject): [PendingTree] {
+  mut result: [PendingTree] = []
+  for source in project.archives { Some(handle) <- source.stage { result = result.append(PendingTree(handle, ".panack_modules/" + source.name, source.tree_hash, false)) } }
+  mut seen: Set[Str] = set()
+  for source in project.gits { Some(handle) <- source.stage {
+    if !seen.has(source.key) { result = result.append(PendingTree(handle, ".panack_modules/.sources/" + source.key, source.tree, true)); seen = seen.add(source.key) }
+  } }
+  result
+}
+
+pub publish_additions(root: Str, pending: [PendingTree]): Result[Unit, PackageProblem] {
+  for item in pending {
+    present <- verify_entry(root, CacheEntry(item.relative, item.digest, item.git))
+    if present { discarded <- staging.close(item.handle) or error { return Error(transaction_problem(error.code)) } }
+    else {
+      mut leaf = item.relative
+      for index in 0..item.relative.len() { if item.relative[index] == "/" { leaf = item.relative.slice(index + 1, item.relative.len()) } }
+      staging.publish(item.handle, project_path(leaf), false) or error { return Error(transaction_problem(error.code)) }
+    }
+  }
+  Ok(())
+}
+
+write_value(root: Str, name: Str, value: Option[Bytes]): Result[Unit, PackageProblem] {
+  match value {
+    Some(data) => { bounded.atomic_write(project_path(root + "/" + name), data) or error { return Error(transaction_problem(error.code)) } },
+    None() => {
+      old <- optional_bytes(root, name, 1048576)
+      if old != None() { files.remove_file(project_path(root + "/" + name)) or error { return Error(transaction_problem(error.code)) } }
+    }
+  }
+  Ok(())
+}
+
+pure journal_files(): [Str] { ["old-manifest", "new-manifest", "old-lock", "new-lock", "old-state", "new-state", "presence", "bundle"] }
+
+save_journal(root: Str, journal: Journal): Result[Unit, PackageProblem] {
+  handle <- staging.begin(project_path(root)) or error { return Error(transaction_problem(error.code)) }
+  values = [journal.old_manifest, journal.new_manifest, journal.old_lock.value_or("".encode_utf8()), journal.new_lock,
+    journal.old_state.value_or("".encode_utf8()), journal.new_state.value_or("".encode_utf8()),
+    ((if journal.old_lock == None() { "0" } else { "1" }) + (if journal.old_state == None() { "0" } else { "1" }) + (if journal.new_state == None() { "0" } else { "1" })).encode_utf8(), journal.bundle.encode_utf8()]
+  names = journal_files()
+  for index in 0..names.len() { staging.write(handle, project_path(names[index]), values[index], 0) or error { return Error(transaction_problem(error.code)) } }
+  staging.publish(handle, project_path(".panack-project-transaction"), false) or error { return Error(transaction_problem(error.code)) }
+  Ok(())
+}
+
+read_journal(root: Str): Result[Journal, PackageProblem] {
+  directory = root + "/.panack-project-transaction"
+  names <- files.list_directory(project_path(directory)) or error { return Error(transaction_problem(error.code)) }
+  if names.len() != journal_files().len() { return Error(transaction_problem("Unrecognised project recovery record; nothing changed.")) }
+  for name in journal_files() { data <- required_bytes(directory, name, 1048576) }
+  flags <- required_bytes(directory, "presence", 3)
+  text = flags.decode_utf8()
+  if text.len() != 3 { return Error(transaction_problem("Invalid project recovery record.")) }
+  for index in 0..3 { if text[index] != "0" && text[index] != "1" { return Error(transaction_problem("Invalid project recovery record.")) } }
+  old_manifest <- required_bytes(directory, "old-manifest", 65536)
+  new_manifest <- required_bytes(directory, "new-manifest", 65536)
+  old_lock <- required_bytes(directory, "old-lock", 1048576)
+  new_lock <- required_bytes(directory, "new-lock", 1048576)
+  old_state <- required_bytes(directory, "old-state", 1048576)
+  new_state <- required_bytes(directory, "new-state", 1048576)
+  bundle <- required_bytes(directory, "bundle", 64)
+  Ok(Journal(old_manifest, new_manifest, if text[0] == "1" { Some(old_lock) } else { None() }, new_lock,
+    if text[1] == "1" { Some(old_state) } else { None() }, if text[2] == "1" { Some(new_state) } else { None() }, bundle.decode_utf8()))
+}
+
+clear_journal(root: Str): Result[Unit, PackageProblem] {
+  // Mark completion by renaming the whole record before deleting any member.
+  // Empty-directory exchange consumes the old record as one managed cleanup.
+  handle <- staging.begin(project_path(root)) or error { return Error(transaction_problem(error.code)) }
+  staging.publish(handle, project_path(".panack-project-transaction"), true) or error { return Error(transaction_problem(error.code)) }
+  files.remove_directory(project_path(root + "/.panack-project-transaction")) or error { return Error(transaction_problem(error.code)) }
+  Ok(())
+}
+
+pub commit_project(root: Str, identity: FilesystemRootIdentity, old_manifest: Bytes, new_manifest: Bytes, old_lock: Option[Bytes], current: PackageLock,
+    pending: [PendingTree], bundle: Str, original_state: Option[Bytes]): Result[Unit, PackageProblem] {
+  identity_now <- confined.root_identity(project_path(root)) or error { return Error(transaction_problem(error.render())) }
+  if identity_now != identity { return Error(transaction_problem("Project directory changed during preparation; nothing published.")) }
+  manifest_now <- required_bytes(root, "panack.json", 65536)
+  lock_now <- optional_bytes(root, "panack.lock.json", 1048576)
+  if manifest_now != old_manifest || lock_now != old_lock { return Error(transaction_problem("Project metadata changed during preparation; nothing published.")) }
+  old_state <- optional_bytes(root, ".panack_modules/.state/lock.json", 1048576)
+  if old_state != original_state { return Error(transaction_problem("Package state changed during preparation; nothing published.")) }
+  entries <- cache_entries(current)
+  missing <- preflight_cache(root, current, false)
+  for item in pending { present <- verify_entry(root, CacheEntry(item.relative, item.digest, item.git)) }
+  canonical_lock = serialize_package_lock(current).encode_utf8()
+  new_lock = if old_manifest == new_manifest { old_lock.value_or(canonical_lock) } else { canonical_lock }
+  new_state = if entries.len() == 0 { old_state } else { Some(canonical_lock) }
+  journal = Journal(old_manifest, new_manifest, old_lock, new_lock, old_state, new_state, bundle)
+  save_journal(root, journal) or return
+  publish_additions(root, pending) or return
+  write_value(root, "panack.json", Some(new_manifest)) or return
+  write_value(root, "panack.lock.json", Some(new_lock)) or return
+  if new_state != None() { ensure_directory(root + "/.panack_modules", true) or return; ensure_directory(root + "/.panack_modules/.state", true) or return }
+  write_value(root, ".panack_modules/.state/lock.json", new_state) or return
+  clear_journal(root)
+}
+
+pub recover_project(root: Str, offline: Bool): Result[Unit, PackageProblem] {
+  match files.metadata(project_path(root + "/.panack-project-transaction")) {
+    Error(error) => if error.code == "not_found" { return Ok(()) } else { return Error(transaction_problem(error.code)) },
+    Ok(info) => if info.kind != files.FileKind.Directory() { return Error(transaction_problem("Invalid recovery directory.")) }
+  }
+  children <- files.list_directory(project_path(root + "/.panack-project-transaction")) or error { return Error(transaction_problem(error.code)) }
+  if children.len() == 0 {
+    files.remove_directory(project_path(root + "/.panack-project-transaction")) or error { return Error(transaction_problem(error.code)) }
+    return Ok(())
+  }
+  journal <- read_journal(root)
+  manifest <- required_bytes(root, "panack.json", 65536)
+  lock <- optional_bytes(root, "panack.lock.json", 1048576)
+  state <- optional_bytes(root, ".panack_modules/.state/lock.json", 1048576)
+  if (manifest != journal.old_manifest && manifest != journal.new_manifest) ||
+      (lock != journal.old_lock && lock != Some(journal.new_lock)) ||
+      (state != journal.old_state && state != journal.new_state) { return Error(transaction_problem("Project changed outside the interrupted operation; recovery will not overwrite it.")) }
+  forward = manifest == journal.new_manifest && lock == Some(journal.new_lock)
+  selected_manifest = if forward { journal.new_manifest } else { journal.old_manifest }
+  selected_lock = if forward { Some(journal.new_lock) } else { journal.old_lock }
+  selected_state = if forward { journal.new_state } else { journal.old_state }
+  // The new lock records every acquired addition, even when rollback selects
+  // the old metadata. Refuse edits to those files in either recovery direction.
+  proposed <- parse_package_lock(journal.new_lock) or error { return Error(transaction_problem(error.message)) }
+  proposed_missing <- preflight_cache(root, proposed, false)
+  if journal.bundle != "" {
+    bundle_present <- verify_entry(root, CacheEntry("vendor/http", journal.bundle, false))
+    if forward && !bundle_present { return Error(transaction_problem("Published bundled dependency is missing.")) }
+  }
+  match selected_lock {
+    None() => {},
+    Some(data) => {
+      pinned <- parse_package_lock(data) or error { return Error(transaction_problem(error.message)) }
+      missing <- preflight_cache(root, pinned, false)
+    }
+  }
+  write_value(root, "panack.json", Some(selected_manifest)) or return
+  write_value(root, "panack.lock.json", selected_lock) or return
+  if selected_state != None() { ensure_directory(root + "/.panack_modules", true) or return; ensure_directory(root + "/.panack_modules/.state", true) or return }
+  // The journal still blocks readers while recovery rebuilds missing entries.
+  write_value(root, ".panack_modules/.state/lock.json", selected_state) or return
+  Some(data) <- selected_lock {
+    pinned <- parse_package_lock(data) or error { return Error(transaction_problem(error.message)) }
+    graph <- read_candidate_project(root, selected_manifest, AcquisitionOptions(root, true, Some(pinned), offline, false, [], None()), map())
+    actual <- candidate_local_lock(graph, Some(selected_manifest), map())
+    if !locks_match(pinned, actual) { return Error(transaction_problem("Recovered graph differs from its recorded pins.")) }
+    publish_additions(root, pending_trees(graph)) or return
+    recovered_entries <- cache_entries(actual)
+    if recovered_entries.len() > 0 {
+      ensure_directory(root + "/.panack_modules/.state", true) or return
+      write_value(root, ".panack_modules/.state/lock.json", Some(serialize_package_lock(actual).encode_utf8())) or return
+    }
+  }
+  clear_journal(root)
+}

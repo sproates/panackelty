@@ -38,6 +38,26 @@ is also the name of this project's command-line tool.
 
 <!-- validation:positioning-copy-end -->
 
+Development builds on `next` include the [HTML package](packages/html/README.md)
+for bounded parsing, selectors and extraction. Applications import its public
+`html/document` export through a manifest dependency. It is not part of the
+published alpha.16 release.
+
+The [project guide](docs/guides/PROJECTS.md) covers `panack init`, an HTTP starter,
+current-directory `panack run`, and `panack http-server --root .`.
+
+The alpha.17 development work adds [application installation and named tools](docs/guides/APPLICATIONS.md), including `panack pack`, directory snapshots and pinned Git installation:
+install a publisher's archive, then invoke its commands through `panack NAME`.
+Explicit `panack update NAME` and `panack cleanup` manage new revisions and
+retained files while protecting running tools.
+The [shared manager foundation](docs/internals/SHARED_MANAGER_FOUNDATION.md)
+keeps default runtime and application selection consistent during installation
+and updates. [Exact-version commands](docs/guides/TOOLCHAIN.md#manage-installed-versions)
+now support installing, listing and selecting compatible versions. Exact updates
+and rollback preserve application pins. [Protected runtime retirement](docs/internals/PROTECTED_ENTRY_COORDINATOR.md) adds reference-aware uninstall and cleanup. Release discovery and channel updates find official versions; application installation can obtain a required runtime without changing the default.
+See the [delivery record](docs/internals/APPLICATION_INSTALLATION.md) for supported
+sources, validation and remaining lifecycle work.
+
 ## Alpha.16
 
 Alpha.16 adds anonymous functions and immutable retained
@@ -72,7 +92,10 @@ show custom APIs, Map coexistence and typed callbacks.
 
 Alpha.15 provides [explicit locks and local, archive and Git dependencies](docs/guides/TOOLCHAIN.md#locked-local-dependencies-on-next) through a separate package tool written in Panack.
 [Package diagnostics](docs/design/PACKAGE_DIAGNOSTIC_EXAMPLES.md) explain failures, show dependency context and guide safe recovery.
-Run `panack deps --help` for lock, update and restore guidance, including offline behaviour.
+Use `panack deps add http` for the bundled HTTP package, or add a dependency from
+an explicit path, archive or Git source. `panack run` prepares missing dependencies
+without moving existing pins. See [project creation and run modes](docs/guides/PROJECTS.md)
+and `panack deps add --help`.
 Its generic host APIs also provide exact-environment process launch and confined
 symbolic-link operations; see the [standard-library contracts](src/stdlib/README.md).
 Git dependencies support pinned HTTPS commits and shared repository subdirectories.
@@ -118,3 +141,6 @@ The native digest adapter uses OpenSSL 3 or later under
 Alpha.16 async stdlib APIs are described in the
 [stdlib guide](src/stdlib/README.md#choosing-an-async-api), with a complete
 [HTTP uptime example](examples/network/http_uptime/README.md). Install the matching compiler, VM and standard library together.
+
+Development on `next` adds [exact decimal formatting](docs/reference/decimal-formatting.md)
+with explicit precision and rounding. This API is not part of released alpha.16.

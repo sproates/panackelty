@@ -1,0 +1,282 @@
+// Private ordered forest. Only mutate constructor-origin tables through this API.
+pub import "topology_slots.panack" as slots
+pub record Visit { id: Nat, parent: Option[Nat], depth: Nat }
+pub record Walk { nodes: [Visit], work: Nat }
+
+pure charge(used: Nat, amount: Nat, limit: Nat): Result[Nat, slots.Problem] {
+  if used + amount > limit { Error(slots.Problem.WorkLimit()) } else { Ok(used + amount) }
+}
+
+// Iterative preorder, bounded even for malformed input. A subtree root's external
+// parent/siblings are deliberately excluded; every traversed edge is reciprocal.
+pub pure walk(table: slots.Table, root: Nat, depth: Nat, used: Nat, limit: Nat, max_depth: Nat): Result[Walk, slots.Problem] {
+  mut nodes: [Visit] = []
+  mut work = used
+  mut current = root
+  mut level = depth
+  while true {
+    read <- slots.read(table, current, work, limit)
+    work = read.work
+    links = read.links
+    if nodes.len() >= table.count { return Error(slots.Problem.Invalid()) }
+    if level > max_depth { return Error(slots.Problem.DepthLimit()) }
+    if (links.first != None()) != (links.last != None()) { return Error(slots.Problem.Invalid()) }
+    copied <- charge(work, 2 * (nodes.len() + 1), limit)
+    work = copied
+    nodes = nodes.append(Visit(current, if current == root { None() } else { links.parent }, level))
+    match links.first {
+      Some(child) => {
+        first <- slots.read(table, child, work, limit)
+        work = first.work
+        if first.links.parent != Some(current) || first.links.previous != None() { return Error(slots.Problem.Invalid()) }
+        current = child
+        level += 1
+        continue
+      },
+      None() => {}
+    }
+    while current != root {
+      tail <- slots.read(table, current, work, limit)
+      work = tail.work
+      parent = match tail.links.parent { Some(id) => id, None() => { return Error(slots.Problem.Invalid()) } }
+      match tail.links.next {
+        Some(sibling) => {
+          next <- slots.read(table, sibling, work, limit)
+          work = next.work
+          if next.links.parent != Some(parent) || next.links.previous != Some(current) { return Error(slots.Problem.Invalid()) }
+          current = sibling
+          break
+        },
+        None() => {
+          owner <- slots.read(table, parent, work, limit)
+          work = owner.work
+          if owner.links.last != Some(current) || level == 0 { return Error(slots.Problem.Invalid()) }
+          current = parent
+          if level > 0 { level -= 1 }
+        }
+      }
+    }
+    if current == root { return Ok(Walk(nodes, work)) }
+  }
+  Error(slots.Problem.Invalid())
+}
+
+// Node zero is the document root; detached subtrees retain their allocation IDs.
+pub pure allocate(table: slots.Table, used: Nat, limit: Nat, max_nodes: Nat): Result[slots.Written, slots.Problem] {
+  slots.append(table, slots.detached(), used, limit, max_nodes)
+}
+
+pub pure detach(table: slots.Table, node: Nat, used: Nat, limit: Nat): Result[slots.Written, slots.Problem] {
+  read <- slots.read(table, node, used, limit)
+  if node == 0 { return Error(slots.Problem.Invalid()) }
+  links = read.links
+  parent = match links.parent {
+    Some(id) => id,
+    None() => {
+      if links.previous != None() || links.next != None() { return Error(slots.Problem.Invalid()) }
+      return Ok(slots.Written(table, read.work))
+    }
+  }
+  mut changed = slots.Written(table, read.work)
+  match links.previous {
+    Some(id) => {
+      item <- slots.read(changed.table, id, changed.work, limit)
+      if item.links.next != Some(node) || item.links.parent != Some(parent) { return Error(slots.Problem.Invalid()) }
+      updated <- slots.write(changed.table, id, { ..item.links, next: links.next }, item.work, limit)
+      changed = updated
+    },
+    None() => {
+      item <- slots.read(changed.table, parent, changed.work, limit)
+      if item.links.first != Some(node) { return Error(slots.Problem.Invalid()) }
+      updated <- slots.write(changed.table, parent, { ..item.links, first: links.next }, item.work, limit)
+      changed = updated
+    }
+  }
+  match links.next {
+    Some(id) => {
+      item <- slots.read(changed.table, id, changed.work, limit)
+      if item.links.previous != Some(node) || item.links.parent != Some(parent) { return Error(slots.Problem.Invalid()) }
+      updated <- slots.write(changed.table, id, { ..item.links, previous: links.previous }, item.work, limit)
+      changed = updated
+    },
+    None() => {
+      item <- slots.read(changed.table, parent, changed.work, limit)
+      if item.links.last != Some(node) { return Error(slots.Problem.Invalid()) }
+      updated <- slots.write(changed.table, parent, { ..item.links, last: links.previous }, item.work, limit)
+      changed = updated
+    }
+  }
+  slots.write(changed.table, node, { ..links, parent: None(), previous: None(), next: None() }, changed.work, limit)
+}
+
+// Insert or move an entire subtree. None appends; Some inserts before a child.
+// Intermediate persistent tables never escape on failure.
+pub pure insert(table: slots.Table, node: Nat, parent: Nat, before: Option[Nat], used: Nat, limit: Nat, max_depth: Nat): Result[slots.Written, slots.Problem] {
+  if node == 0 { return Error(slots.Problem.Invalid()) }
+  mut work = used
+  mut ancestor = Some(parent)
+  mut depth = 0
+  while true {
+    id = match ancestor { Some(value) => value, None() => { break } }
+    if id == node || depth >= table.count { return Error(slots.Problem.Invalid()) }
+    item <- slots.read(table, id, work, limit)
+    work = item.work
+    ancestor = item.links.parent
+    depth += 1
+  }
+  checked <- walk(table, node, depth, work, limit, max_depth)
+  work = checked.work
+  match before {
+    Some(id) => {
+      sibling <- slots.read(table, id, work, limit)
+      work = sibling.work
+      if sibling.links.parent != Some(parent) { return Error(slots.Problem.Invalid()) }
+      if id == node { return Ok(slots.Written(table, work)) }
+    },
+    None() => {}
+  }
+  detached <- detach(table, node, work, limit)
+  owner <- slots.read(detached.table, parent, detached.work, limit)
+  mut changed = slots.Written(detached.table, owner.work)
+  mut previous = owner.links.last
+  match before {
+    Some(id) => {
+      sibling <- slots.read(changed.table, id, changed.work, limit)
+      changed = slots.Written(changed.table, sibling.work)
+      previous = sibling.links.previous
+    },
+    None() => {}
+  }
+  child <- slots.read(changed.table, node, changed.work, limit)
+  attached <- slots.write(changed.table, node, { ..child.links, parent: Some(parent), previous: previous, next: before }, child.work, limit)
+  changed = attached
+  match previous {
+    Some(id) => {
+      item <- slots.read(changed.table, id, changed.work, limit)
+      updated <- slots.write(changed.table, id, { ..item.links, next: Some(node) }, item.work, limit)
+      changed = updated
+    },
+    None() => {
+      item <- slots.read(changed.table, parent, changed.work, limit)
+      updated <- slots.write(changed.table, parent, { ..item.links, first: Some(node) }, item.work, limit)
+      changed = updated
+    }
+  }
+  match before {
+    Some(id) => {
+      item <- slots.read(changed.table, id, changed.work, limit)
+      slots.write(changed.table, id, { ..item.links, previous: Some(node) }, item.work, limit)
+    },
+    None() => {
+      item <- slots.read(changed.table, parent, changed.work, limit)
+      slots.write(changed.table, parent, { ..item.links, last: Some(node) }, item.work, limit)
+    }
+  }
+}
+
+pub pure move_children(table: slots.Table, source: Nat, target: Nat, used: Nat, limit: Nat, max_depth: Nat): Result[slots.Written, slots.Problem] {
+  if source == target { return Error(slots.Problem.Invalid()) }
+  target_node <- slots.read(table, target, used, limit)
+  mut changed = slots.Written(table, target_node.work)
+  mut count = 0
+  while true {
+    owner <- slots.read(changed.table, source, changed.work, limit)
+    changed = slots.Written(changed.table, owner.work)
+    match owner.links.first {
+      None() => { return Ok(changed) },
+      Some(child) => {
+        if count >= table.count { return Error(slots.Problem.Invalid()) }
+        moved <- insert(changed.table, child, target, None(), changed.work, limit, max_depth)
+        changed = moved
+        count += 1
+      }
+    }
+  }
+  Error(slots.Problem.Invalid())
+}
+
+// Activate creation-order parent links. Parents must already exist, but their
+// subtrees need not be contiguous. Sibling order is creation order at activation.
+pub pure activate(parents: [Option[Nat]], used: Nat, limit: Nat, max_nodes: Nat, max_depth: Nat): Result[slots.Written, slots.Problem] {
+  initial <- charge(used, 1, limit)
+  if parents.len() == 0 { return Error(slots.Problem.Invalid()) }
+  mut changed = slots.Written(slots.empty(), initial)
+  for index in 0..parents.len() {
+    added <- allocate(changed.table, changed.work, limit, max_nodes)
+    changed = added
+    match parents[index] {
+      Some(parent) => {
+        if parent >= index { return Error(slots.Problem.Invalid()) }
+        attached <- insert(changed.table, index, parent, None(), changed.work, limit, max_depth)
+        changed = attached
+      },
+      None() => { if index != 0 { return Error(slots.Problem.Invalid()) } }
+    }
+  }
+  Ok(changed)
+}
+
+// Validate every allocated component, including detached subtrees. The document
+// root must be detached externally; unreachable parent cycles cannot hide.
+pub pure check_forest(table: slots.Table, used: Nat, limit: Nat, max_depth: Nat): Result[Nat, slots.Problem] {
+  root <- slots.read(table, 0, used, limit)
+  if root.links.parent != None() { return Error(slots.Problem.Invalid()) }
+  mut work = root.work
+  mut visited = 0
+  for id in 0..table.count {
+    item <- slots.read(table, id, work, limit)
+    work = item.work
+    match item.links.parent {
+      None() => {
+        if item.links.previous != None() || item.links.next != None() { return Error(slots.Problem.Invalid()) }
+        subtree <- walk(table, id, 0, work, limit, max_depth)
+        work = subtree.work
+        visited += subtree.nodes.len()
+        if visited > table.count { return Error(slots.Problem.Invalid()) }
+      },
+      Some(parent) => {}
+    }
+  }
+  if visited != table.count { Error(slots.Problem.Invalid()) } else { Ok(work) }
+}
+
+// Output IDs select unchanged payloads; parents now index this canonical preorder
+// result. Detached nodes are omitted. Depths are recomputed, never copied.
+pub pure materialise(table: slots.Table, used: Nat, limit: Nat, max_depth: Nat): Result[Walk, slots.Problem] {
+  valid <- check_forest(table, used, limit, max_depth)
+  ordered <- walk(table, 0, 0, valid, limit, max_depth)
+  mut work = ordered.work
+  mut nodes: [Visit] = []
+  for node in ordered.nodes {
+    charged <- charge(work, 1 + 2 * (nodes.len() + 1), limit)
+    work = charged
+    mut parent: Option[Nat] = None()
+    Some(original) <- node.parent {
+      if nodes.len() == 0 { return Error(slots.Problem.Invalid()) }
+      mut previous = nodes.len()
+      if previous > 0 { previous -= 1 }
+      // Preorder puts the parent on the previous node's ancestor chain. Each
+      // completed branch is climbed once; no growing original-ID map is needed.
+      while true {
+        observed <- charge(work, 1, limit)
+        work = observed
+        candidate = nodes[previous]
+        if candidate.depth < node.depth {
+          if candidate.id != original || candidate.depth + 1 != node.depth {
+            return Error(slots.Problem.Invalid())
+          }
+          parent = Some(previous)
+          break
+        }
+        previous = match candidate.parent {
+          Some(index) => index,
+          None() => { return Error(slots.Problem.Invalid()) }
+        }
+      }
+    } or {
+      if nodes.len() != 0 || node.depth != 0 { return Error(slots.Problem.Invalid()) }
+    }
+    nodes = nodes.append(Visit(node.id, parent, node.depth))
+  }
+  Ok(Walk(nodes, work))
+}

@@ -1,10 +1,84 @@
 # Self-hosting status and milestone history
 
+The compiler seed includes the restricted typed `worker_crawl_batch_async` bridge and array-of-summary result checking. It retains bytecode v10; the seed refresh verifies compiler fixed points and standard-library source/artifact/output parity.
+
+The development launcher, [bootstrap seed](../../bootstrap/README.md),
+compiler stages and packaged compiler use v10. The direct driver defaults
+to v10 and retains explicit v9 output for compatibility tests. Compiler coverage uses the v10 seed.
+
+The [opaque record implementation](../roadmap/records/opaque-record-implementation.md)
+refreshes the v10 seed for module-private representation, cache metadata and
+typed schema emission. Fresh stages 2–4 and their standard-library artifacts
+matched byte for byte. Opaque values use the optional `OPQ1` v10 extension;
+unchanged transparent programs retain their existing wire layout.
+
+## Earlier seed history
+
+The [module cache](../roadmap/records/typed-module-cache.md) refreshes
+the v9 seed. Reuse applies to v10 output from either compiler.
+The default format and VM are unchanged.
+
+The [example compatibility work](../roadmap/records/concurrency-integration-acceptance.md#example-follow-up)
+refreshes the v9 seed. Both compiler formats produced matching v10 output
+for all 61 example entry points. Default output remains v9.
+
+The [typed writer change](../roadmap/records/typed-function-ordering.md)
+refreshes the v9 seed with stable ordering by emitted function name.
+The v10 compiler reproduced itself byte for byte. The default output
+format remains v9.
+
+The [native lookup change](../roadmap/records/native-value-lookup.md)
+refreshes the v9 seed to skip construction of the value family
+for unrelated names. The VM registry and bytecode format are unchanged.
+
+The [shared string table](../roadmap/records/shared-cache-texts.md)
+refreshes the v9 seed for the generated cache decoder. The cache
+and bytecode formats are unchanged.
+
+The [cached assembly update](../roadmap/records/balanced-cached-assembly.md)
+refreshes the v9 seed after moving balanced joins to the codec and
+changing the cached writer's sort. Stages 2–4 matched. The development
+v10 compiler reproduced both compiler encodings. The wire format stays
+unchanged.
+
+The source-worker endpoint development checkpoint refreshes the v9 compiler seed
+for the opaque type, trusted wrappers and resource restrictions, including\nargument-aware recursive generic traversal after review. Regeneration
+reached the compiler fixed point and reproduced the standard-library artifact;
+there is no bytecode wire-format change. Full checkpoint validation is recorded
+in the [implementation record](../roadmap/records/source-worker-endpoints.md).
+
 The published alpha.16 toolchain is self-hosted. Its compiler, standard-library
 redesign, closures and State support are released; see
 [alpha.16 acceptance](../releases/ALPHA16_RELEASE_ACCEPTANCE.md).
 For the current bootstrap procedure, use [bootstrap/README.md](../../bootstrap/README.md).
 For ongoing work, use the [live next-release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).
+
+The 10 December 2026 development checkpoint emits the full compiler as a verified
+v10 artifact. That saved compiler passes selected source, compile and bytecode
+functional cases and now compiles its full source under the normal runtime.
+The verified 1,601,911-byte output is byte-identical to the ordinary v9 candidate,
+with SHA-256 `dfbf57fbaa8e342bad21e0563d4ab1d21b09c6d627e901e740946acd67ea76c8`.
+Shared nominal handles, proven array summaries and a 256 MiB retained
+allowance remove the initial retention and token-array obstacles. This is execution
+equivalence evidence, not the completed multi-stage bootstrap transition or a seed
+replacement.
+The default writer still emits v9; the [typed execution record](../roadmap/records/typed-artifact-execution-contract.md)
+tracks the remaining transition and acceptance work.
+
+The 12 December integration adds the opt-in writer to the normal compiler driver,
+including standalone and manifest applications and format-separated whole-artifact
+caching. The launcher now supports verified native v10 disassembly of source and
+saved artifacts; opt-in typed source maps and locate now use exact local replay. The [current validation record](../../tests/VALIDATION_PROFILE.md#gi789-production-writer-integration-12-december-2026)
+tracks the production-source fixed point and seed validation separately from the
+earlier isolated proof. The seed format and default writer remain v9.
+
+The typed source-map replay checkpoint refreshes the v9 seed to
+a5e96feaa24fbc1707dcbb797eda93e30a431f1e583822e1dc197dc2c9f3fb16.
+Three successive v10 compiler builds also agree at
+a72df122ddf9052c9bc6c7617854e5632bed7453d143e5c2553d5116b411ad93.
+Optional origin capture preserves emitted bytes. The subsequent typed sidecar
+and locate integration retains exact replay with a distinct v10 profile. The default writer remains v9; the stable installation
+has not changed.
 
 The milestones below preserve evidence from earlier stages. Their seed hashes,
 timings and statements such as “integration pending” describe those checkpoints,
@@ -841,3 +915,169 @@ references use existing v9 instructions. The refreshed seed SHA-256 is
 `987b93428bd3bb92becfa011c376d9379ebe97dc03ba9037b822cfbecd78331e`; stages 2/3/4
 are byte-identical and stdlib artifacts/output agree. Unchanged-program artifact
 checks pass. Next integration acceptance is pending.
+
+## Shared HTTP native declarations, 29 November 2026
+
+The HTTP contract module is ordinary trusted Panackelty source. Compiler queries
+consume it directly; a separate seed-built emitter produces the checked-in C
+registry include. The VM builds from that include before regeneration, avoiding
+a bootstrap cycle. Installed compilers retain embedded declarations and need no
+new runtime contract file or source-language syntax.
+
+The HTTP proof refreshes the v9 seed to
+`5f177e93640295ffb06292fdec003b1cfab1fa1c1e0f211ae9f64142fde02210`.
+Regeneration proves compiler fixed points and preserves the stdlib conformance
+artifact (`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`).
+The [proof record](../roadmap/records/native-contract-inventory.md) owns current
+validation and migration status. Adding a native contract still requires a
+compiler/VM rebuild and seed review; ordinary library changes outside the
+compiler closure do not acquire that requirement.
+
+## Shared directory-staging declarations, 29 November 2026
+
+The shared module now includes 21 typed ordinary, typed async and legacy staging
+contracts alongside the nine HTTP contracts. The v9 seed is refreshed to
+`1782f10b15815aca747b50a5c52545c5b87e7dd921ea8f6eb37ebaf11861ed9d`.
+Compiler fixed points and the unchanged stdlib artifact are verified. The seed
+shrinks from 1,514,100 to 1,501,493 bytes. Ordinary and async staging fixture
+artifacts are byte-identical to the preceding seed's output.
+
+Registry regeneration explicitly rebuilds the VM after writing the include. This
+prevents a same-timestamp incremental build from retaining the pre-generation
+registry. The isolated extension proof exercises that complete build target.
+The migration record and implementation PR own final acceptance evidence.
+
+## Shared digest and gzip resource declarations, 29 November 2026
+
+Twenty-one digest/gzip resource contracts now share compiler queries and C
+registration. Pure one-shot hashing retains its existing declaration path. The
+v9 seed is refreshed to
+`6fabccd69a79166a5e2f70f23680d1267010065cb94884ae98b52b5b963cc8af`.
+Compiler fixed points pass and the stdlib artifact is unchanged. Seed size falls
+from 1,501,493 to 1,490,108 bytes; four ordinary/async resource and error-fixture
+artifacts are identical to the previous compiler's output.
+
+When migrating an operation used by the compiler itself, generate the replacement
+include using the previously registered VM before removing handwritten C rows.
+An intermediate VM missing digest operations cannot run the compiler/emitter.
+The final freshness check rejects retained duplicate registrations.
+
+## Shared bounded filesystem declarations, 29 November 2026
+
+Six ordinary/async chunk-read, atomic-write and confined-link-read contracts now
+share compiler queries and generated C registration. The v9 seed is refreshed to
+`83e28ccc873aba05cdfbc05497cce1ffc98127124b563206cdf13faf38352596`.
+Compiler fixed points pass and the stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,490,108 to 1,486,799 bytes. Six ordinary/async filesystem
+artifacts remain byte-identical to the previous compiler's output.
+The migration record owns validation and integration acceptance.
+
+## Shared confined filesystem declarations, 30 November 2026
+
+Six root-identity, confined-read and directory-overlap contracts now share compiler
+queries and generated C registration. The v9 seed is refreshed to
+`62a1509e9d2386df4dcaa0d70c448ab6bf49bf48cf0236147944143460ccb6fc`.
+Compiler fixed points pass; the stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,486,799 to 1,483,299 bytes. Six ordinary/async filesystem
+artifacts remain identical to baseline. The migration record and implementation
+PR own full validation and integration acceptance.
+
+## Shared general filesystem and host declarations, 30 November 2026
+
+The combined 37-operation batch brings the shared inventory to 100 and extends
+its schema with explicit owner lists and direct/composite results. The refreshed
+v9 seed is `4a869ab8b8251107330ac129117b05b2610720aac5b74a2dca449bfc596fa440`.
+Compiler fixed points pass. The stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,483,299 to 1,474,713 bytes. Twelve filesystem and host
+artifacts retain their baseline bytes; 25 rejected calls retain their diagnostics.
+The migration record
+owns final full validation and integration acceptance.
+
+## Shared pure values and legacy host declarations, 30 November 2026
+
+The 27-operation batch brings the shared inventory to 127, with explicit purity
+and direct Void and optional Path results. The refreshed v9 seed is
+`a51021e30a9bc85649b8c73c32aeea9a85a92e128d73ee4d664ef5e6b6119d9b`.
+Three compiler stages reach the same fixed point. The stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+Seed size falls from 1,474,713 to 1,467,165 bytes. Twelve filesystem and host
+artifacts and 25 rejection diagnostics remain identical to baseline. The native
+eprint operation retains its specialised non-Void value checking. The migration
+record owns full local and hosted acceptance.
+
+[PR #763](https://github.com/sproates/panackelty/pull/763) merged as
+`1ff8bb27a17076c18d810f97c8fa6c46b4121198`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46337196251)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46337193738) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46337193737)
+also passed for that revision. No acceptance remains for this batch; GI#577 stays
+open for compiler-owned, generic, State, closure and specialised networking work.
+
+## Shared specialised native metadata, 30 November 2026
+
+All 209 VM registry rows are now generated from trusted compiler declarations:
+127 fixed signatures and 82 specialised metadata records. The latter preserve
+compiler/runtime names, arity, purity, async classification, source visibility,
+callback and dispatch while leaving specialised type and ownership checks intact.
+The v9 seed is
+`fa7e4b669a0b517cfbb9fde00e3ce36a4026015fcf1678b9b8f6df1d19af8a43`.
+Three compiler stages reach the same fixed point; the stdlib artifact remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+The seed grows by 12,799 bytes, from 1,467,165 to 1,479,964 bytes. Baseline and
+candidate compilers produce identical artifacts from the same compiler source.
+All 661 contract assertions, 2,314 binding assertions and native artifact oracles
+pass. The migration record owns final local and hosted acceptance.
+
+[PR #765](https://github.com/sproates/panackelty/pull/765) merged as
+`f2279875996b9299c4dd6506515a6fc9816e60db`.
+[Integration acceptance](https://github.com/sproates/panackelty/actions/runs/46472271430)
+passed all 17 Linux/macOS jobs and the aggregate check.
+[Check](https://github.com/sproates/panackelty/actions/runs/46472266588) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46472266242)
+also passed for that revision. No acceptance remains for this batch. GI#577 stays
+open for assessment of specialised type/ownership duplication and semantic
+compiler rules.
+
+## Final native-contract cleanup accepted, 30 November 2026
+
+The GI#577 closure assessment identifies 39 remaining specialised wrapper grants
+and eight argument-count tables. These now use shared metadata, with toolchain
+identity preserved and no changes to specialised type/callback/resource checks.
+The [assessment](../roadmap/records/native-contract-inventory.md) records the retained semantic boundary. Full local validation passed in 930 seconds, with 749 contract assertions and
+3,991 module-binding assertions. Coverage retains 107 files, 79 sessions and 122
+executions, with no new executable exclusions; all 88 integrity regressions pass.
+Final hosted integration acceptance passed; GI#577 is complete.
+
+[PR #767](https://github.com/sproates/panackelty/pull/767) merged as
+`a27d9b4d9448a21a4394707b9902684aedc55af2`.
+[Final integration acceptance](https://github.com/sproates/panackelty/actions/runs/46482879455)
+passed all 17 Linux/macOS execution jobs and the aggregate gate.
+[Check](https://github.com/sproates/panackelty/actions/runs/46482874238) and
+[bounded bytecode fuzzing](https://github.com/sproates/panackelty/actions/runs/46482886913)
+also passed for that revision. The compiler logs confirm the exact merged source,
+749 contract assertions, extension execution and stale/dispatch mutation rejection.
+
+The first matrix attempt timed out in the macOS source-mode CLI proof fixture
+(120-second aggregate limit); compilation and saved-bytecode cases passed.
+The focused local repeat and the unchanged-code hosted rerun passed. The precise
+reason for the initial timeout remains unconfirmed; no timeout was relaxed.
+
+GI#577 is complete for the assessed native-contract scope. All 209 VM registry
+rows, 127 fixed signatures and specialised wrapper grants consume shared
+declarations. Generic inference, callback/capture safety and runtime resource
+checks remain deliberate semantic implementations, as documented in the closure
+assessment. No acceptance remains. This does not publish alpha.17 or extend the
+completed E1–E9 programme, which remains 100/100.
+
+## Decimal formatting development checkpoint
+
+The formatting compiler integration refreshed the v9 seed to
+`4966b413c9d30b5e049d54967efd123293f4104c187ca61ca207886e31ac2158`.
+Stages 2–4 are byte-identical. Standard-library conformance remains
+`dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
+The [delivery record](../roadmap/records/decimal-formatting-implementation.md)
+tracks outstanding acceptance; this is not a release.

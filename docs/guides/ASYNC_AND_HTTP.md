@@ -1,18 +1,19 @@
 # Async and HTTP
 
-Native alpha.15 supports `async` functions, explicit `await` and `AsyncFn`
-references. Async operations suspend through the VM's bounded scheduler. General
-source-level task spawning and resource scopes remain future work.
+Panackelty supports `async` functions, explicit `await` and `AsyncFn` references.
+Async operations suspend through the VM's bounded scheduler. Alpha.17 adds owned
+cooperative work through supported native APIs; general source-level task spawning
+remains unavailable. See [concurrency and ownership](CONCURRENCY.md) for limits,
+snapshots, cancellation and native/browser boundaries.
 
-## Alpha.16 development APIs
+## Async service APIs
 
-On the development branch, async handlers can read the clock through
+Async handlers can read the clock through
 `stdlib/time/async`, use filesystem and subprocess APIs through their
 `/async` modules, and handle domain-specific errors. Pure helpers still need
 no await. The [stdlib reference](../reference/STANDARD_LIBRARY.md) lists the
 modules and limits; the [migration guide](STDLIB_MIGRATION.md) explains changes
-from the compatibility interfaces. These additions require the development
-compiler, VM and stdlib together.
+from the compatibility interfaces. Use a matching compiler, VM and stdlib.
 
 Try [async timing](../../examples/async_timing.panack),
 [a temporary note with cleanup](../../examples/async_temporary_note.panack), or
@@ -41,7 +42,7 @@ The released server API exposes `http/server`: create a bound server,
 register named handlers and await `.listen()`. Successful listening returns after
 binding; the native runtime keeps the process alive. `.close()` drains for up to
 one second, `.destroy()` cancels immediately, and SIGINT/SIGTERM perform bounded
-shutdown. `stdlib/async_host` supplies arguments, console output and exit.
+shutdown. `stdlib/host/async` supplies arguments, console output and exit.
 
 Use the [ordinary](../../examples/network/http_server/README.md) or
 [contextual](../../examples/network/http_contextual_server/README.md) example.

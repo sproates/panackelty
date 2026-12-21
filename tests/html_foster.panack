@@ -1,0 +1,157 @@
+pub import project/packages/html/src/document as html
+pub import stdlib/testing as testing
+import project/tests/html_tables as tables
+import project/tests/html_structure as structure
+import stdlib/host as host
+
+pure prefix(): Str { "<!doctype html><body>" }
+pure error(): html.comments.Code { html.comments.Code.UnexpectedTableContent() }
+
+pure text_runs(): Bool {
+  if !tables.checked("A<table>B<tr>C<td>D</td>E</tr>F</table>G",
+    "|     \"ABCEF\"\n|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"D\"\n|     \"G\"\n", [error(), error(), error(), error()]) { return false }
+  if !tables.checked("<table> \t<tr> \n<td>x</table>",
+    "|     <table>\n|       \" \t\"\n|       <tbody>\n|         <tr>\n|           \" \n\"\n|           <td>\n|             \"x\"\n", []) { return false }
+  if !tables.checked("<table>&#32;x&Tab;</table>",
+    "|     \" x\t\"\n|     <table>\n", [error()]) { return false }
+  tables.checked("A<table> B<!--c--> C</table>D",
+    "|     \"A B C\"\n|     <table>\n|       <!-- c -->\n|     \"D\"\n", [error(), error()])
+}
+
+pure elements(): Bool {
+  if !tables.checked("<table></p></table>", "|     <p>\n|     <table>\n",
+    [error(), html.comments.Code.UnexpectedEndTag()]) { return false }
+  if !tables.checked("<table><div>A</div><tr><td>B</table>",
+    "|     <div>\n|       \"A\"\n|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"B\"\n", [error(), error(), error()]) { return false }
+  if !tables.checked("A<table>B<br>C<img src=/x>D</table>",
+    "|     \"AB\"\n|     <br>\n|     \"C\"\n|     <img>\n|       src=\"/x\"\n|     \"D\"\n|     <table>\n", [error(), error(), error(), error(), error()]) { return false }
+  tables.checked("<table><div><span> x </span></div></table>",
+    "|     <div>\n|       <span>\n|         \" x \"\n|     <table>\n", [error(), error(), error(), error(), error()])
+}
+
+pure formatting(): Bool {
+  if !tables.checked("<table><b>A<tr><td>B</td></tr>C</table>D</b>",
+    "|     <b>\n|       \"A\"\n|     <b>\n|       \"C\"\n|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"B\"\n|     <b>\n|       \"D\"\n", [error(), error(), error()]) { return false }
+  if !tables.checked("<table><b><div>x</b>y</div></table>",
+    "|     <b>\n|     <div>\n|       <b>\n|         \"x\"\n|       \"y\"\n|     <table>\n", [error(), error(), error(), error(), html.comments.Code.UnexpectedEndTag(), error(), error()]) { return false }
+  tables.checked("<b>A<table></b>B</table>C</b>",
+    "|     <b>\n|       \"AB\"\n|       <table>\n|       \"C\"\n", [error(), html.comments.Code.UnexpectedEndTag(), error()])
+}
+
+pure nesting(): Bool {
+  if !tables.checked("<table><tr><td>A<table>B<tr><td>C</table>D</table>E",
+    "|     <table>\n|       <tbody>\n|         <tr>\n|           <td>\n|             \"AB\"\n|             <table>\n|               <tbody>\n|                 <tr>\n|                   <td>\n|                     \"C\"\n|             \"D\"\n|     \"E\"\n", [error()]) { return false }
+  tables.checked("<div>A<table>B</table>C<table>D</table>E</div>",
+    "|     <div>\n|       \"AB\"\n|       <table>\n|       \"CD\"\n|       <table>\n|       \"E\"\n", [error(), error()])
+}
+
+pure token_boundaries(): Bool {
+  if !tables.checked("<table>x<div a=1 a=2>y</div></table>",
+    "|     \"x\"\n|     <div>\n|       a=\"1\"\n|       \"y\"\n|     <table>\n",
+    [html.comments.Code.DuplicateAttribute(), error(), error(), error(), error()]) { return false }
+  ignored_prefix = prefix() + "<table></>"
+  provenance <- html.parse(ignored_prefix + "é</table>", structure.options()) or problem { return false }
+  if provenance.nodes[5].text != "é" || provenance.nodes[5].offset != ignored_prefix.encode_utf8().length() ||
+    provenance.diagnostics[1].code != error() || provenance.diagnostics[1].span.start.offset != ignored_prefix.encode_utf8().length() { return false }
+  if !tables.checked("<table><colgroup>&#0;</></table>", "|     \"�\"\n|     <table>\n|       <colgroup>\n",
+    [html.comments.Code.NullCharacterReference(), html.comments.Code.MissingEndTagName(), error()]) { return false }
+  if !tables.checked("<table><colgroup>x</> </table>", "|     \"x \"\n|     <table>\n|       <colgroup>\n",
+    [html.comments.Code.MissingEndTagName(), error()]) { return false }
+  if !tables.checked("<table><colgroup>< x</table>", "|     \"< x\"\n|     <table>\n|       <colgroup>\n",
+    [html.comments.Code.InvalidFirstCharacterOfTagName(), error()]) { return false }
+  if !tables.checked("<table><colgroup> &#32;x</> </table>", "|     \"x \"\n|     <table>\n|       <colgroup>\n|         \"  \"\n",
+    [html.comments.Code.MissingEndTagName(), error()]) { return false }
+  // The ignored malformed end emits no token: whitespace belongs to the same
+  // pending run as x. A real ignored end token instead terminates that run.
+  if !tables.checked("<table> </>x</table>", "|     \" x\"\n|     <table>\n",
+    [html.comments.Code.MissingEndTagName(), error()]) { return false }
+  if !tables.checked("<table> </td>x</table>", "|     \"x\"\n|     <table>\n|       \" \"\n",
+    [html.comments.Code.UnexpectedEndTag(), error()]) { return false }
+  if !tables.checked("<table> < x</table>", "|     \" < x\"\n|     <table>\n",
+    [html.comments.Code.InvalidFirstCharacterOfTagName(), error()]) { return false }
+  tables.checked("<table>x", "|     \"x\"\n|     <table>\n", [error(), html.comments.Code.EofWithOpenElements()])
+}
+
+pure extraction_and_limits(): Bool {
+  source = prefix() + "<table><a href=/outer>A<tr><td><a href=/cell>B</a></td></tr>C</table>D</a>"
+  parsed <- html.parse(source, structure.options()) or problem { return false }
+  extracted <- html.extract(parsed, 1000000) or problem { return false }
+  if extracted.links != [html.Link("/outer", "A"), html.Link("/outer", "C"), html.Link("/cell", "B"), html.Link("/outer", "D")] { return false }
+  exact <- html.parse(source, { ..structure.options(), work: parsed.work, nodes: parsed.nodes.len() }) or problem { return false }
+  if exact != parsed { return false }
+  work = parsed.work
+  if work > 0 { Error(problem) <- html.parse(source, { ..structure.options(), work: work - 1 }) { if problem.kind != html.Problem.WorkLimit() { return false } } or { return false } }
+  count = parsed.nodes.len()
+  if count > 0 { Error(problem) <- html.parse(source, { ..structure.options(), nodes: count - 1 }) { if problem.kind != html.Problem.NodeLimit() { return false } } or { return false } }
+  for node in parsed.nodes {
+    if node.name == "a" && node.implied && node.attributes != [html.Attribute(html.Namespace.NoNamespace(), "", "href", "/outer")] { return false }
+  }
+  merged <- html.parse(prefix() + "A<table>B</table>", { ..structure.options(), output_bytes: 23, nodes: 7, depth: 3 }) or problem { return false }
+  if merged.nodes.len() != 7 || merged.nodes[5].text != "AB" { return false }
+  Error(problem) <- html.parse(prefix() + "A<table>B</table>", { ..structure.options(), output_bytes: 22 }) {
+    if problem.kind != html.Problem.OutputLimit() { return false }
+  } or { return false }
+  Error(problem) <- html.parse(prefix() + "<table>x</table>", { ..structure.options(), nodes: 6 }) {
+    if problem.kind != html.Problem.NodeLimit() || problem.offset != (prefix() + "<table>").len() { return false }
+  } or { return false }
+  shallow <- html.parse(prefix() + "<div><table><span>x</span></table></div>", { ..structure.options(), depth: 5 }) or problem { return false }
+  if shallow.nodes[6].name != "span" || shallow.nodes[6].depth != 4 || shallow.nodes[7].depth != 5 { return false }
+  Error(problem) <- html.parse(prefix() + "<div><table><span>x</span></table></div>", { ..structure.options(), depth: 4 }) {
+    if problem.kind != html.Problem.DepthLimit() || problem.offset != (prefix() + "<div><table><span>").len() { return false }
+  } or { return false }
+  activation_source = prefix() + "<table>x</table>"
+  complete <- html.parse(activation_source, structure.options()) or problem { return false }
+  mut allocation_low = 1
+  mut allocation_high = complete.work
+  while allocation_low < allocation_high {
+    middle = (allocation_low + allocation_high).divide(2)
+    Error(problem) <- html.parse(activation_source, { ..structure.options(), nodes: 6, work: middle }) {
+      if problem.kind == html.Problem.WorkLimit() { allocation_low = middle + 1 }
+      else if problem.kind == html.Problem.NodeLimit() { allocation_high = middle }
+      else { return false }
+    } or { return false }
+  }
+  // NodeLimit is reached only after activation and the live table lookup. An
+  // exact budget reaches that boundary; one unit less must stop within it.
+  Error(problem) <- html.parse(activation_source, { ..structure.options(), nodes: 6, work: allocation_low }) {
+    if problem.kind != html.Problem.NodeLimit() || problem.offset != (prefix() + "<table>").len() { return false }
+  } or { return false }
+  if allocation_low > 0 {
+    Error(problem) <- html.parse(activation_source, { ..structure.options(), nodes: 6, work: allocation_low - 1 }) {
+      if problem.kind != html.Problem.WorkLimit() || problem.offset != (prefix() + "<table>").len() { return false }
+    } or { return false }
+  }
+  mut before = prefix()
+  for index in 0..40 { before += "<div>x</div>" }
+  before += "<table>"
+  strict_source = before + "x</table>"
+  repaired <- html.parse(strict_source, structure.options()) or problem { return false }
+  mut low = 1
+  mut high = repaired.work
+  while low < high {
+    middle = (low + high).divide(2)
+    Error(problem) <- html.parse(strict_source, { ..structure.options(), strict: true, work: middle }) {
+      if problem.kind == html.Problem.WorkLimit() { low = middle + 1 }
+      else {
+        html.Problem.Syntax(issue) <- problem.kind {
+          if issue.code != error() || problem.offset != before.len() { return false }
+          high = middle
+        } or { return false }
+      }
+    } or { return false }
+  }
+  Error(problem) <- html.parse(strict_source, { ..structure.options(), work: low }) {
+    if problem.kind != html.Problem.WorkLimit() || problem.offset != before.len() { return false }
+  } or { return false }
+  true
+}
+
+pub pure cases(): [testing.TestResult] {
+  [testing.expect("foster text merges before tables and retains table whitespace", text_runs(), "text mismatch"),
+   testing.expect("foster elements use ordered siblings and ordinary descendants", elements(), "element mismatch"),
+   testing.expect("foster formatting reconstruction adoption and scope", formatting(), "format mismatch"),
+   testing.expect("nested and sibling tables retain correct foster parents", nesting(), "nesting mismatch"),
+   testing.expect("pending table text respects emitted token boundaries", token_boundaries(), "token mismatch"),
+   testing.expect("foster extraction provenance and resource limits", extraction_and_limits(), "limit mismatch")]
+}
+main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }

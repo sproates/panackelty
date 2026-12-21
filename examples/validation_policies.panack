@@ -1,0 +1,37 @@
+import stdlib/validation as validation
+
+type Label = Str where text =>
+  text.len() >= 1 && text.len() <= 80 &&
+  text.is_non_blank() && text.has_no_control_characters()
+
+// Convert the error to the enclosing function's error type.
+pure checked_label(raw: Str): Result[Label,Str] {
+  label <- validate[Label](raw) or problem {
+    return Error(problem.render())
+  }
+  Ok(label)
+}
+
+// Recover with a Label only when validation fails.
+pure label_or_default(raw: Str): Label {
+  label <- validate[Label](raw) or problem { Label("Untitled") }
+  label
+}
+
+// Preserve the typed validation error unchanged.
+pure validated_label(raw: Str): Result[Label,validation.ValidationError] {
+  label <- validate[Label](raw)
+  Ok(label)
+}
+
+main(): Void {
+  for raw in ["Ticket 42", ""] {
+    match checked_label(raw) {
+      Ok(label) => print(label),
+      Error(message) => print(message)
+    }
+    print(label_or_default(raw))
+    // Both calls must preserve exactly the original typed payload.
+    print(validated_label(raw) == validate[Label](raw))
+  }
+}

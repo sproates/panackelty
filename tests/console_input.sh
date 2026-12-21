@@ -9,34 +9,10 @@ panack() {
   else "${PANACK_TEST_COMMAND:-./bin/panack}" "$@"; fi
 }
 printf 'ab\000\377cd' > "$work/input"
-cat > "$work/template.panack" <<'SOURCE'
-import stdlib/consoleSUFFIX as console
-import stdlib/bytes as byte_buffer
-pure expect(ok: Bool): Unit { n = [0][if ok { 0 } else { 1 }]; () }
-ASYNC main(): Unit {
-  for limit in [0,65537] {
-    match AWAIT console.read(limit) { Error(problem) => expect(problem.native.code == "out_of_range"), Ok(_) => expect(false) }
-  }
-  mut data = byte_buffer.empty()
-  mut done = false
-  while !done {
-    match AWAIT console.read(2) {
-      Error(_) => expect(false),
-      Ok(option) => match option {
-        None() => { done = true; () },
-        Some(chunk) => { expect(chunk.len() > 0 && chunk.len() <= 2); data = data.join(chunk); () }
-      }
-    }
-  }
-  expect(data == "ab".encode_utf8().push(0).push(255).join("cd".encode_utf8()))
-  expect(AWAIT console.read(1) == Ok(None()))
-  output = AWAIT console.write_line("bounded input passed")
-  expect(output == Ok(()))
-}
-SOURCE
+sh tests/fixtures/stdlib/console_input/prepare.sh "$work"
 for mode in ordinary async; do
   if [ "$mode" = async ]; then suffix=/async; effect=async; wait=await; else suffix=; effect=; wait=; fi
-  sed -e "s@SUFFIX@$suffix@g" -e "s/ASYNC/$effect/g" -e "s/AWAIT/$wait/g" "$work/template.panack" > "$work/main.panack"
+  cp "$work/$mode.panack" "$work/main.panack"
   panack run "$work/main.panack" < "$work/input" > "$work/source.out"
   printf 'bounded input passed\n' > "$work/expected"
   cmp "$work/source.out" "$work/expected"

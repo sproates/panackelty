@@ -1,0 +1,29 @@
+pub record Position { offset: Nat, line: Nat, column: Nat }
+pub record Span { start: Position, end: Position }
+pub enum Code {
+  AbruptClosingOfEmptyComment, EofInComment, NestedComment,
+  IncorrectlyClosedComment, UnexpectedNullCharacter,
+  ControlCharacterInInputStream, NoncharacterInInputStream, MissingSemicolonAfterCharacterReference, UnknownNamedCharacterReference,
+  AbsenceOfDigitsInNumericCharacterReference, NullCharacterReference, CharacterReferenceOutsideUnicodeRange,
+  SurrogateCharacterReference, NoncharacterCharacterReference, ControlCharacterReference, MissingDoctype,
+  EofInTextElement, UnexpectedHeadElementAfterHead, EofInTag, EofInScriptHtmlCommentLikeText,
+  EofBeforeTagName, InvalidFirstCharacterOfTagName, MissingEndTagName,
+  IncorrectlyOpenedComment, CdataInHtmlContent, EofInCdata,
+  UnexpectedEqualsSignBeforeAttributeName, UnexpectedCharacterInAttributeName,
+  DuplicateAttribute, MissingAttributeValue, UnexpectedCharacterInUnquotedAttributeValue,
+  MissingWhitespaceBetweenAttributes, UnexpectedSolidusInTag,
+  EndTagWithAttributes, EndTagWithTrailingSolidus, UnexpectedEndTag, EofWithOpenElements,
+  UnexpectedStartTag, UnexpectedContentAfterBody, UnexpectedTableContent,
+  NonVoidHtmlElementStartTagWithTrailingSolidus, InvalidDoctype,
+  EofInDoctype, MissingWhitespaceBeforeDoctypeName, MissingDoctypeName,
+  InvalidCharacterSequenceAfterDoctypeName, MissingWhitespaceAfterDoctypePublicKeyword,
+  MissingDoctypePublicIdentifier, MissingQuoteBeforeDoctypePublicIdentifier,
+  AbruptDoctypePublicIdentifier, MissingWhitespaceBetweenDoctypePublicAndSystemIdentifiers,
+  MissingWhitespaceAfterDoctypeSystemKeyword, MissingDoctypeSystemIdentifier,
+  MissingQuoteBeforeDoctypeSystemIdentifier, AbruptDoctypeSystemIdentifier,
+  UnexpectedCharacterAfterDoctypeSystemIdentifier, UnexpectedContentInHeadNoscript,
+  EofInProcessingInstruction, InvalidFirstCharacterOfProcessingInstructionTarget,
+  InvalidProcessingInstructionTarget, DisallowedProcessingInstructionTarget, InvalidNamespaceDeclaration,
+  UnexpectedFramesetContent
+}
+pub record Diagnostic { code: Code, span: Span }

@@ -1,3 +1,4 @@
+import project/src/compiler/native_contracts::{native_contract, native_result, specialised_native_arity}
 pub import project/src/compiler/domain_guards::{DomainFacts}
 pub import project/src/compiler/parser::{unlocated_expression, parse_program_complete, Expr, Block, Program, Statement, FunctionParameter, RecordField, EnumVariant, IndexedVariant, MatchArm, MatchPattern, TopLevel, SourcePos, SourceSpan, Diagnostic, Expr.LocatedExpr, Expr.NatExpr, Expr.DecimalExpr, Expr.StringExpr, Expr.BoolExpr, Expr.NameExpr, Expr.FunctionExpr, Expr.AnonymousExpr, Expr.ArrayExpr, Expr.UnaryExpr, Expr.BinaryExpr, Expr.CallExpr, Expr.DotCallExpr, Expr.OwnedCallExpr, Expr.FieldExpr, Expr.IndexExpr, Expr.IfExpr, Expr.BlockExpr, Expr.MatchExpr, Statement.BindingStatement, Statement.AssignmentStatement, Statement.ExpressionStatement, Statement.WhileStatement, Statement.ForStatement, TopLevel.ImportDeclaration, TopLevel.TypeDeclaration, TopLevel.RecordDeclaration, TopLevel.EnumDeclaration, TopLevel.FunctionDeclaration, BlockValue.NoBlockValue, BlockValue.TailBlockValue}
 pub import project/src/compiler/resolver::{LoadedSource}
@@ -454,8 +455,9 @@ pure require_type(program: Program, name: Str, parameters: [Str], allow_void: Bo
         (shape.base == "Bytes" ||
         shape.base == "Path" ||
         shape.base == "Duration" ||
-        shape.base == "Instant" || shape.base == "HttpResponseState" || shape.base == "Sha256Context" || shape.base == "GzipDecoder" || shape.base == "HttpStream" || shape.base == "DirectoryStage")
-      if shape.base == "Array" || shape.base == "Set" || shape.base == "State" {
+        shape.base == "Instant" || shape.base == "HttpResponseState" || shape.base == "Sha256Context" || shape.base == "GzipDecoder" || shape.base == "HttpStream" || shape.base == "WorkerEndpoint" || shape.base == "DirectoryStage")
+      if shape.base == "Array" || shape.base == "Set" || shape.base == "State" ||
+          (shape.base == "WorkerEndpoint" && shape.arguments.len() > 0) {
         known = true
         expected = 1
       } else {
@@ -995,69 +997,16 @@ pure environment_type(environment: Map[Str, TypeInfo], name: Str): TypeInfo {
 }
 
 pure builtin_return(name: Str): Str {
-  if name == "tcp_service" { "Result[TcpServiceSummary,Str]" }
-  else { builtin_host_return(name) }
-}
-
-pure builtin_host_return(name: Str): Str {
-  if name == "console_input" || name == "console_input_async" { "Result[Option[Bytes],HostError]" } else
-  if name == "console_output" || name == "console_output_async" { "Result[Unit,HostError]" } else
-  if name == "instant_now_async" { "Result[Instant,ClockError]" }
-  else if name == "environment_lookup_async" { "Option[Str]" }
-  else if name == "host_arguments_async" { "[Str]" }
-  else if name == "host_exit_async" { "Unit" }
-  else if name == "host_stdout_async" || name == "host_stderr_async" {
-    "Result[Unit,HostError]"
-  } else { builtin_filesystem_return(name) }
-}
-
-pure builtin_filesystem_return(name: Str): Str {
-  if (name == "stage_create" || name == "stage_create_async") { "Result[DirectoryStage,HostError]" } else
-  if (name == "stage_path" || name == "stage_path_async") { "Result[Path,HostError]" } else
-  if (name == "stage_directory" || name == "stage_directory_async") { "Result[Unit,HostError]" } else
-  if (name == "stage_write" || name == "stage_write_async") { "Result[Unit,HostError]" } else
-  if (name == "stage_symlink" || name == "stage_symlink_async") { "Result[Unit,HostError]" } else
-  if (name == "stage_publish" || name == "stage_publish_async") { "Result[Unit,HostError]" } else
-  if (name == "stage_discard" || name == "stage_discard_async") { "Result[Unit,HostError]" } else
-  if (name == "fs_root_identity" || name == "fs_root_identity_async") {
-    "Result[FilesystemRootIdentity,HostError]"
-  } else {
-    builtin_legacy_return(name)
+  match native_contract(name) {
+    Some(contract) => native_result(contract),
+    None() => {
+      if name == "tcp_service" { "Result[TcpServiceSummary,Str]" }
+      else { builtin_legacy_return(name) }
+    }
   }
 }
 
 pure builtin_legacy_return(name: Str): Str {
-  if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { "Result[Bytes,HostError]" } else
-  if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { "Result[Unit,HostError]" } else
-  if name == "digest_sha256_open" { "Result[Nat,HostError]" } else
-  if name == "digest_update" { "Result[Unit,HostError]" } else
-  if name == "digest_finish" { "Result[Bytes,HostError]" } else
-  if name == "digest_close" { "Result[Unit,HostError]" } else
-  if name == "sha256_hash" { "Bytes" } else
-  if name == "sha256_create" || name == "sha256_create_async" { "Result[Sha256Context,HostError]" } else
-  if name == "sha256_update" || name == "sha256_update_async" { "Result[Unit,HostError]" } else
-  if name == "sha256_finish" || name == "sha256_finish_async" { "Result[Bytes,HostError]" } else
-  if name == "sha256_close" || name == "sha256_close_async" { "Result[Unit,HostError]" } else
-  if name == "gzip_decoder_create" || name == "gzip_decoder_create_async" { "Result[GzipDecoder,HostError]" } else
-  if name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" { "Result[GzipChunk,HostError]" } else
-  if name == "gzip_decoder_close" || name == "gzip_decoder_close_async" { "Result[Unit,HostError]" } else
-  if name == "http_stream_open_typed" || name == "http_stream_open_async" { "Result[HttpStream,Str]" } else
-  if name == "http_stream_open" { "Result[Nat,Str]" } else
-  if name == "http_stream_read_typed" || name == "http_stream_read_async" { "Result[Bytes,Str]" } else
-  if name == "http_stream_read" { "Result[Bytes,Str]" } else
-  if name == "http_stream_close_typed" || name == "http_stream_close_async" { "Result[Unit,Str]" } else
-  if name == "http_stream_close" { "Result[Unit,Str]" } else
-  if name == "gzip_open" { "Result[Nat,HostError]" } else
-  if name == "gzip_step" { "Result[GzipChunk,HostError]" } else
-  if name == "gzip_close" { "Result[Unit,HostError]" } else
-  if name == "fs_stage_begin" { "Result[Nat,HostError]" } else
-  if name == "fs_stage_path" { "Result[Path,HostError]" } else
-  if name == "fs_stage_directory" { "Result[Unit,HostError]" } else
-  if (name == "fs_read_link" || name == "fs_read_link_async") { "Result[Bytes,HostError]" } else
-  if name == "fs_stage_symlink" { "Result[Unit,HostError]" } else
-  if name == "fs_stage_write" { "Result[Unit,HostError]" } else
-  if name == "fs_stage_publish" { "Result[Unit,HostError]" } else
-  if name == "fs_stage_close" { "Result[Unit,HostError]" } else
   if name == "tcp_serve" || name == "tcp_serve_stream" {
     "Result[[Result[Unit,Str]],Str]"
   } else {
@@ -1065,171 +1014,61 @@ pure builtin_legacy_return(name: Str): Str {
       name == "tcp_server_read_chunk" {
       "Result[Bytes,Str]"
     } else {
-      if (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") || (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_read" || name == "fs_read_async") {
-        if (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-          "Result[Bool,HostError]"
-        } else {
-          if (name == "fs_read_beneath" || name == "fs_read_beneath_async") {
-            "Result[FilesystemRootRead,HostError]"
-          } else {
-            "Result[Bytes,HostError]"
-          }
-        }
+      if name == "instant_before" {
+        "Bool"
       } else {
-        if (name == "fs_write" || name == "fs_write_async") {
-          "Result[Unit,HostError]"
+        if name == "instant_difference" {
+          "Duration"
         } else {
-          if (name == "fs_metadata" || name == "fs_metadata_async") {
-            "Result[FileMetadata,HostError]"
+          if name == "duration_ticks" {
+            "Int"
           } else {
-            if (name == "fs_list" || name == "fs_list_async") {
-              "Result[[Path],HostError]"
+            if name == "instant_add" {
+              "Instant"
             } else {
-              if (name == "fs_create_directory" || name == "fs_create_directory_async") {
-                "Result[Unit,HostError]"
+              if name == "$unit" {
+                "Unit"
               } else {
-                if (name == "fs_remove_file" || name == "fs_remove_file_async") {
-                  "Result[Unit,HostError]"
+                if name == "nat" || name == "quotient" {
+                  "Nat"
                 } else {
-                  if (name == "fs_remove_directory" || name == "fs_remove_directory_async") {
-                    "Result[Unit,HostError]"
+                  if name == "dec" {
+                    "Dec"
                   } else {
-                    if (name == "fs_temp_file" || name == "fs_temp_file_async") {
-                      "Result[Path,HostError]"
+                    if name == "print" || name == "eprint" ||
+                      name == "write_file" ||
+                      name == "run_bytecode" ||
+                      name == "run_bytecode_args" {
+                      "Void"
                     } else {
-                      if (name == "fs_temp_directory" || name == "fs_temp_directory_async") {
-                        "Result[Path,HostError]"
+                      if name == "read_line" ||
+                        name == "slice" ||
+                        name == "reverse" ||
+                        name == "utf8_decode" {
+                        "Str"
                       } else {
-                        if name == "host_decode_utf8" {
-                          "Result[Str,HostError]"
+                        if name == "len" ||
+                          name == "byte_len" ||
+                          name == "byte_get" ||
+                          name == "nat_from_str" {
+                          "Nat"
                         } else {
-                          if (name == "host_sleep" || name == "host_sleep_async") {
-                            "Result[Unit,HostError]"
+                          if name == "starts_with" ||
+                            name == "starts_with_at" ||
+                            name == "is_digit" ||
+                            name == "is_letter" ||
+                            name == "is_whitespace" ||
+                            name == "map_has" ||
+                            name == "set_has" {
+                            "Bool"
                           } else {
-                            if (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") {
-                              "Result[ProcessOutput,HostError]"
+                            if name == "bytes" ||
+                              name == "byte_append" ||
+                              name == "bytes_concat" ||
+                              name == "utf8_encode" {
+                              "Bytes"
                             } else {
-                              if name == "path_from_text" ||
-                                name == "path_from_native" ||
-                                name == "path_append" {
-                                "Result[Path,PathError]"
-                              } else {
-                                if name == "path_to_text" {
-                                  "Result[Str,PathError]"
-                                } else {
-                                  if name == "path_native_bytes" {
-                                    "Bytes"
-                                  } else {
-                                    if name == "path_display" {
-                                      "Str"
-                                    } else {
-                                      if name == "path_absolute" || name == "instant_before" {
-                                        "Bool"
-                                      } else {
-                                        if name == "path_directory" || name == "path_current" {
-                                          "Path"
-                                        } else {
-                                          if name == "path_filename" {
-                                            "Option[Path]"
-                                          } else {
-                                            if name == "duration_nanoseconds" ||
-                                              name == "instant_difference" {
-                                              "Duration"
-                                            } else {
-                                              if name == "duration_ticks" {
-                                                "Int"
-                                              } else {
-                                                if name == "duration_from_seconds" {
-                                                  "Result[Duration,DurationError]"
-                                                } else {
-                                                  if name == "instant_now" {
-                                                    "Result[Instant,ClockError]"
-                                                  } else {
-                                                    if name == "instant_add" {
-                                                      "Instant"
-                                                    } else {
-                                                      if name == "$unit" {
-                                                        "Unit"
-                                                      } else {
-                                                        if name == "nat" || name == "quotient" {
-                                                          "Nat"
-                                                        } else {
-                                                          if name == "dec" {
-                                                            "Dec"
-                                                          } else {
-                                                            if name == "print" ||
-                                                              name == "write_file" ||
-                                                              name == "write_bytes" ||
-                                                              name == "eprint" ||
-                                                              name == "process_exit" ||
-                                                              name == "run_bytecode" ||
-                                                              name == "run_bytecode_args" {
-                                                              "Void"
-                                                            } else {
-                                                              if name == "read_line" ||
-                                                                name == "read_file" ||
-                                                                name == "slice" ||
-                                                                name == "reverse" ||
-                                                                name == "utf8_decode" ||
-                                                                name == "environment_get" ||
-                                                                name == "path_resolve" ||
-                                                                name == "path_parent" ||
-                                                                name == "path_join" ||
-                                                                name == "path_suffix" ||
-                                                                name == "path_with_suffix" {
-                                                                "Str"
-                                                              } else {
-                                                                if name == "len" ||
-                                                                  name == "byte_len" ||
-                                                                  name == "byte_get" ||
-                                                                  name == "nat_from_str" {
-                                                                  "Nat"
-                                                                } else {
-                                                                  if name == "starts_with" ||
-                                                                    name == "starts_with_at" ||
-                                                                    name == "is_digit" ||
-                                                                    name == "is_letter" ||
-                                                                    name == "is_whitespace" ||
-                                                                    name == "map_has" ||
-                                                                    name == "set_has" ||
-
-                                                                    name == "environment_has" ||
-                                                                    name == "path_is_absolute" ||
-                                                                    name == "file_exists" {
-                                                                    "Bool"
-                                                                  } else {
-                                                                    if name == "command_args" {
-                                                                      "[Str]"
-                                                                    } else {
-                                                                      if name == "bytes" ||
-                                                                        name == "byte_append" ||
-                                                                        name == "bytes_concat" ||
-                                                                        name == "utf8_encode" ||
-                                                                        name == "read_bytes" {
-                                                                        "Bytes"
-                                                                      } else {
-                                                                        "Unknown"
-                                                                      }
-                                                                    }
-                                                                  }
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
+                              "Unknown"
                             }
                           }
                         }
@@ -1248,288 +1087,28 @@ pure builtin_legacy_return(name: Str): Str {
 }
 
 pub pure builtin_arity(name: Str): Nat {
-  if name == "state_update" || name == "state_update_async" { 2 } else
-  if name == "state_create" || name == "state_create_async" || name == "state_read" || name == "state_read_async" { 1 } else
-  if name == "$intrinsic_function" { 1 } else
-  if name == "http_bytes_slice" { 3 } else
-  if name == "http_body" { 1 } else
-  if name == "http_body_size" { 1 } else
-  if name == "http_body_append" { 4 } else
-  if name == "http_connection_continue" { 1 } else
-  if name == "http_listen_ordinary" { 2 } else
-  if name == "http_listen_contextual" { 2 } else
-  if name == "http_close" { 1 } else
-  if name == "http_destroy" { 1 } else
-  if name == "http_connection_invoke" { 4 } else
-  if name == "http_connection_writer" { 1 } else
-  if name == "http_connection_routes" { 1 } else
-  if name == "http_connection_fallback" { 1 } else
-  if name == "http_connection_admit" { 1 } else
-  if name == "http_writer_get_status" { 1 } else
-  if name == "http_writer_get_headers" { 1 } else
-  if name == "http_writer_reject" { 1 } else
-  if name == "http_writer_status" { 2 } else
-  if name == "http_writer_headers" { 2 } else
-  if name == "http_writer_commit" { 2 } else
-  if name == "http_state_create" { 3 } else
-  if name == "http_state_context" { 1 } else
-  if name == "http_state_setup_error" { 1 } else
-  if name == "http_state_fail_setup" { 1 } else
-  if name == "http_state_register" { 4 } else
-  if name == "tcp_service" { 6 } else { builtin_host_arity(name) }
-}
-
-pure builtin_host_arity(name: Str): Nat {
-  if name == "console_input" || name == "console_input_async" { 1 } else
-  if name == "console_output" || name == "console_output_async" { 3 } else
-  if name == "instant_now_async" || name == "host_arguments_async" { 0 }
-  else if name == "environment_lookup_async" { 1 }
-  else if name == "host_exit_async" || name == "host_stdout_async" ||
-    name == "host_stderr_async" { 1 }
-  else { builtin_service_arity(name) }
-}
-
-pure builtin_service_arity(name: Str): Nat {
-  if name == "http_transport_exchange" || name == "$http_transport_exchange" {
-    6
-  } else {
-  if name == "tcp_serve_stream" || name == "$tcp_serve_stream" {
-    5
-  } else {
-    if (name == "fs_root_identity" || name == "fs_root_identity_async") || name == "tcp_server_read_chunk" || name == "$tcp_server_read_chunk" {
-      1
-    } else {
-      builtin_legacy_arity(name)
+  match native_contract(name) {
+    Some(contract) => contract.inputs.len(),
+    None() => match specialised_native_arity(name) {
+      Some(arity) => arity,
+      // Compiler-only call/map/reduce instructions have no VM registry row.
+      None() => if name == "$intrinsic_map" { 2 } else { 3 }
     }
-  }}
-}
-
-pure builtin_legacy_arity(name: Str): Nat {
-  if (name == "stage_create" || name == "stage_create_async") { 1 } else
-  if (name == "stage_path" || name == "stage_path_async") { 1 } else
-  if (name == "stage_directory" || name == "stage_directory_async") { 2 } else
-  if (name == "stage_write" || name == "stage_write_async") { 4 } else
-  if (name == "stage_symlink" || name == "stage_symlink_async") { 3 } else
-  if (name == "stage_publish" || name == "stage_publish_async") { 3 } else
-  if (name == "stage_discard" || name == "stage_discard_async") { 1 } else
-  if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { 3 } else
-  if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { 2 } else
-  if name == "digest_sha256_open" { 0 } else
-  if name == "digest_update" { 2 } else
-  if name == "digest_finish" { 1 } else
-  if name == "digest_close" { 1 } else
-  if name == "sha256_hash" { 1 } else
-  if name == "sha256_create" || name == "sha256_create_async" { 0 } else
-  if name == "sha256_update" || name == "sha256_update_async" { 2 } else
-  if name == "sha256_finish" || name == "sha256_finish_async" { 1 } else
-  if name == "sha256_close" || name == "sha256_close_async" { 1 } else
-  if name == "gzip_decoder_create" || name == "gzip_decoder_create_async" { 1 } else
-  if name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" { 3 } else
-  if name == "gzip_decoder_close" || name == "gzip_decoder_close_async" { 1 } else
-  if name == "http_stream_open_typed" || name == "http_stream_open_async" { 6 } else
-  if name == "http_stream_read_typed" || name == "http_stream_read_async" || name == "http_stream_close_typed" || name == "http_stream_close_async" { 1 } else
-  if name == "http_stream_open" { 6 } else
-  if name == "http_stream_read" || name == "http_stream_close" { 1 } else
-  if name == "gzip_open" { 1 } else
-  if name == "gzip_step" { 3 } else
-  if name == "gzip_close" { 1 } else
-  if name == "fs_stage_begin" { 1 } else
-  if name == "fs_stage_path" { 1 } else
-  if name == "fs_stage_directory" { 2 } else
-  if (name == "fs_read_link" || name == "fs_read_link_async") { 2 } else
-  if name == "fs_stage_symlink" { 3 } else
-  if name == "fs_stage_write" { 4 } else
-  if name == "fs_stage_publish" { 3 } else
-  if name == "fs_stage_close" { 1 } else
-  if name == "http_transport_exchange" || name == "$http_transport_exchange" {
-    6
-  } else {
-  if name == "tcp_serve" || name == "$tcp_serve" {
-    4
-  } else {
-    if name == "async_fake_read" || name == "tcp_exchange" || name == "$tcp_exchange" {
-      if name == "tcp_exchange" || name == "$tcp_exchange" {
-        5
-      } else {
-        1
-      }
-    } else {
-      if (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-        if (name == "fs_read_beneath" || name == "fs_read_beneath_async") { 3 } else { 2 }
-      } else {
-        if (name == "fs_write" || name == "fs_write_async") {
-          2
-        } else {
-          if (name == "fs_metadata" || name == "fs_metadata_async") {
-            1
-          } else {
-            if (name == "fs_list" || name == "fs_list_async") {
-              1
-            } else {
-              if (name == "fs_create_directory" || name == "fs_create_directory_async") {
-                1
-              } else {
-                if (name == "fs_remove_file" || name == "fs_remove_file_async") {
-                  1
-                } else {
-                  if (name == "fs_remove_directory" || name == "fs_remove_directory_async") {
-                    1
-                  } else {
-                    if (name == "fs_temp_file" || name == "fs_temp_file_async") {
-                      1
-                    } else {
-                      if (name == "fs_temp_directory" || name == "fs_temp_directory_async") {
-                        1
-                      } else {
-                        if name == "host_decode_utf8" {
-                          1
-                        } else {
-                          if (name == "host_sleep" || name == "host_sleep_async") {
-                            1
-                          } else {
-                            if (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") {
-                              7
-                            } else {
-                              if name == "path_from_text" ||
-                                name == "path_from_native" ||
-                                name == "path_to_text" ||
-                                name == "path_native_bytes" ||
-                                name == "path_display" ||
-                                name == "path_absolute" ||
-                                name == "path_directory" ||
-                                name == "path_filename" ||
-                                name == "duration_nanoseconds" ||
-                                name == "duration_ticks" ||
-                                name == "duration_from_seconds" {
-                                1
-                              } else {
-                                if name == "path_append" ||
-                                  name == "instant_add" ||
-                                  name == "instant_difference" ||
-                                  name == "instant_before" {
-                                  2
-                                } else {
-                                  if name == "path_current" || name == "instant_now" {
-                                    0
-                                  } else {
-                                    if name == "$unit" {
-                                      0
-                                    } else {
-                                      if name == "nat" || name == "dec" {
-                                        1
-                                      } else {
-                                        if name == "quotient" {
-                                          2
-                                        } else {
-                                          if name == "read_line" ||
-                                            name == "map" ||
-                                            name == "set" ||
-                                            name == "bytes" ||
-                                            name == "command_args" {
-                                            0
-                                          } else {
-                                            if name == "print" ||
-                                              name == "read_file" ||
-                                              name == "len" ||
-                                              name == "reverse" ||
-                                              name == "is_digit" ||
-                                              name == "is_letter" ||
-                                              name == "is_whitespace" ||
-                                              name == "byte_len" ||
-                                              name == "utf8_encode" ||
-                                              name == "utf8_decode" ||
-                                              name == "read_bytes" ||
-                                              name == "nat_from_str" ||
-                                              name == "environment_has" ||
-                                              name == "environment_get" ||
-                                              name == "eprint" ||
-                                              name == "process_exit" ||
-                                              name == "path_resolve" ||
-                                              name == "path_parent" ||
-                                              name == "path_suffix" ||
-                                              name == "path_is_absolute" ||
-                                              name == "file_exists" ||
-                                              name == "run_bytecode" {
-                                              1
-                                            } else {
-                                              if name == "write_file" ||
-                                                name == "append" ||
-                                                name == "concat" ||
-                                                name == "starts_with" ||
-                                                name == "map_has" ||
-                                                name == "map_get" ||
-
-
-
-                                                name == "$intrinsic_map" ||
-                                                name == "set_add" ||
-                                                name == "set_has" ||
-                                                name == "byte_append" ||
-                                                name == "bytes_concat" ||
-                                                name == "byte_get" ||
-                                                name == "write_bytes" ||
-                                                name == "path_join" ||
-                                                name == "path_with_suffix" ||
-                                                name == "run_bytecode_args" {
-                                                2
-                                              } else {
-                                                3
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-  }}
+  }
 }
 
 pure builtin_parameter(name: Str, index: Nat): Str {
-  if name == "tcp_service" {
-    if index == 0 { "Str" }
-    else if index == 1 { "Nat" }
-    else if index == 4 { "TcpServiceLimits" }
-    else if index == 5 { "AsyncFn[TcpServiceReady,Result[Unit,Str]]" }
-    else { "Any" }
-  } else { builtin_host_parameter(name, index) }
-}
-
-pure builtin_host_parameter(name: Str, index: Nat): Str {
-  if name == "console_input" || name == "console_input_async" { "Nat" } else
-  if name == "console_output" || name == "console_output_async" { if index == 0 { "Str" } else { "Bool" } } else
-  if name == "host_exit_async" { "Nat" }
-  else if name == "host_stdout_async" || name == "host_stderr_async" { "Str" }
-  else { builtin_filesystem_parameter(name, index) }
-}
-
-pure builtin_filesystem_parameter(name: Str, index: Nat): Str {
-  if (name == "stage_create" || name == "stage_create_async") { if index == 0 { "Path" } else { "Any" } } else
-  if (name == "stage_path" || name == "stage_path_async") { if index == 0 { "DirectoryStage" } else { "Any" } } else
-  if (name == "stage_directory" || name == "stage_directory_async") { if index == 0 { "DirectoryStage" } else if index == 1 { "Path" } else { "Any" } } else
-  if (name == "stage_write" || name == "stage_write_async") { if index == 0 { "DirectoryStage" } else if index == 1 { "Path" } else if index == 2 { "Bytes" } else if index == 3 { "Nat" } else { "Any" } } else
-  if (name == "stage_symlink" || name == "stage_symlink_async") { if index == 0 { "DirectoryStage" } else if index == 1 { "Path" } else if index == 2 { "Path" } else { "Any" } } else
-  if (name == "stage_publish" || name == "stage_publish_async") { if index == 0 { "DirectoryStage" } else if index == 1 { "Path" } else if index == 2 { "Bool" } else { "Any" } } else
-  if (name == "stage_discard" || name == "stage_discard_async") { if index == 0 { "DirectoryStage" } else { "Any" } } else
-  if (name == "fs_root_identity" || name == "fs_root_identity_async") {
-    "Path"
-  } else {
-    builtin_network_parameter(name, index)
+  match native_contract(name) {
+    Some(contract) => if index < contract.inputs.len() { contract.inputs[index] } else { "Any" },
+    None() => {
+      if name == "tcp_service" {
+        if index == 0 { "Str" }
+        else if index == 1 { "Nat" }
+        else if index == 4 { "TcpServiceLimits" }
+        else if index == 5 { "AsyncFn[TcpServiceReady,Result[Unit,Str]]" }
+        else { "Any" }
+      } else { builtin_network_parameter(name, index) }
+    }
   }
 }
 
@@ -1561,35 +1140,6 @@ pure builtin_network_parameter(name: Str, index: Nat): Str {
 }
 
 pure builtin_legacy_parameter(name: Str, index: Nat): Str {
-  if (name == "fs_read_chunk" || name == "fs_read_chunk_async") { if index == 0 { "Path" } else if index == 1 { "Nat" } else if index == 2 { "Nat" } else { "Any" } } else
-  if (name == "fs_atomic_write" || name == "fs_atomic_write_async") { if index == 0 { "Path" } else if index == 1 { "Bytes" } else { "Any" } } else
-  if name == "digest_sha256_open" { "Any" } else
-  if name == "digest_update" { if index == 0 { "Nat" } else if index == 1 { "Bytes" } else { "Any" } } else
-  if name == "digest_finish" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "digest_close" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "sha256_hash" { "Bytes" } else
-  if name == "sha256_create" || name == "sha256_create_async" { "Any" } else
-  if name == "sha256_update" || name == "sha256_update_async" { if index == 0 { "Sha256Context" } else if index == 1 { "Bytes" } else { "Any" } } else
-  if name == "sha256_finish" || name == "sha256_finish_async" { if index == 0 { "Sha256Context" } else { "Any" } } else
-  if name == "sha256_close" || name == "sha256_close_async" { if index == 0 { "Sha256Context" } else { "Any" } } else
-  if name == "gzip_decoder_create" || name == "gzip_decoder_create_async" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "gzip_decoder_decode" || name == "gzip_decoder_decode_async" { if index == 0 { "GzipDecoder" } else if index == 1 { "Bytes" } else if index == 2 { "Bool" } else { "Any" } } else
-  if name == "gzip_decoder_close" || name == "gzip_decoder_close_async" { if index == 0 { "GzipDecoder" } else { "Any" } } else
-  if name == "http_stream_open_typed" || name == "http_stream_open_async" { if index == 0 { "Str" } else if index == 2 { "Bool" } else if index == 3 { "Bytes" } else if index == 5 { "Duration" } else { "Nat" } } else
-  if name == "http_stream_read_typed" || name == "http_stream_read_async" || name == "http_stream_close_typed" || name == "http_stream_close_async" { "HttpStream" } else
-  if name == "http_stream_open" { if index == 0 { "Str" } else if index == 2 { "Bool" } else if index == 3 { "Bytes" } else { "Nat" } } else
-  if name == "http_stream_read" || name == "http_stream_close" { "Nat" } else
-  if name == "gzip_open" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "gzip_step" { if index == 0 { "Nat" } else if index == 1 { "Bytes" } else if index == 2 { "Bool" } else { "Any" } } else
-  if name == "gzip_close" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "fs_stage_begin" { if index == 0 { "Path" } else { "Any" } } else
-  if name == "fs_stage_path" { if index == 0 { "Nat" } else { "Any" } } else
-  if name == "fs_stage_directory" { if index == 0 { "Nat" } else if index == 1 { "Path" } else { "Any" } } else
-  if (name == "fs_read_link" || name == "fs_read_link_async") { if index < 2 { "Path" } else { "Any" } } else
-  if name == "fs_stage_symlink" { if index == 0 { "Nat" } else if index < 3 { "Path" } else { "Any" } } else
-  if name == "fs_stage_write" { if index == 0 { "Nat" } else if index == 1 { "Path" } else if index == 2 { "Bytes" } else if index == 3 { "Nat" } else { "Any" } } else
-  if name == "fs_stage_publish" { if index == 0 { "Nat" } else if index == 1 { "Path" } else if index == 2 { "Bool" } else { "Any" } } else
-  if name == "fs_stage_close" { if index == 0 { "Nat" } else { "Any" } } else
   if name == "tcp_serve" {
     if index == 0 {
       "Str"
@@ -1610,280 +1160,92 @@ pure builtin_legacy_parameter(name: Str, index: Nat): Str {
         if index == 2 { "Bool" } else { if index == 3 { "Bytes" } else { "Nat" } }
       }
     } else {
-    if name == "async_fake_read" || name == "tcp_exchange" {
-      if name == "async_fake_read" {
-        "Bool"
-      } else {
-        if index == 0 {
-          "Str"
+      if name == "async_fake_read" || name == "tcp_exchange" {
+        if name == "async_fake_read" {
+          "Bool"
         } else {
-          if index == 2 {
-            "Bytes"
-          } else {
-            "Nat"
-          }
-        }
-      }
-    } else {
-      if (name == "fs_read_beneath" || name == "fs_read_beneath_async") || (name == "fs_read" || name == "fs_read_async") || (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-        if (name == "fs_read_beneath" || name == "fs_read_beneath_async") {
-          if index == 2 { "Nat" } else { "Path" }
-        } else {
-          if (name == "fs_directories_overlap" || name == "fs_directories_overlap_async") {
-            "Path"
-          } else {
-            if index == 0 {
-              "Path"
-            } else {
-              if index == 1 { "Nat" } else { "Any" }
-            }
-          }
-        }
-      } else {
-        if (name == "fs_write" || name == "fs_write_async") {
           if index == 0 {
-            "Path"
+            "Str"
           } else {
-            if index == 1 {
+            if index == 2 {
               "Bytes"
             } else {
-              "Any"
+              "Nat"
             }
           }
+        }
+      } else {
+        if name == "duration_ticks" {
+          "Duration"
         } else {
-          if (name == "fs_metadata" || name == "fs_metadata_async") {
+          if name == "instant_add" {
             if index == 0 {
-              "Path"
+              "Instant"
             } else {
-              "Any"
+              "Duration"
             }
           } else {
-            if (name == "fs_list" || name == "fs_list_async") {
-              if index == 0 {
-                "Path"
-              } else {
-                "Any"
-              }
+            if name == "instant_difference" ||
+              name == "instant_before" {
+              "Instant"
             } else {
-              if (name == "fs_create_directory" || name == "fs_create_directory_async") {
-                if index == 0 {
-                  "Path"
-                } else {
-                  "Any"
-                }
+              if name == "nat" || name == "dec" {
+                "Rat"
               } else {
-                if (name == "fs_remove_file" || name == "fs_remove_file_async") {
-                  if index == 0 {
-                    "Path"
-                  } else {
-                    "Any"
-                  }
+                if name == "quotient" {
+                  "Nat"
                 } else {
-                  if (name == "fs_remove_directory" || name == "fs_remove_directory_async") {
-                    if index == 0 {
-                      "Path"
-                    } else {
-                      "Any"
-                    }
+                  if name == "nat_from_str" ||
+                    name == "reverse" ||
+                    name == "is_digit" ||
+                    name == "is_letter" ||
+                    name == "is_whitespace" ||
+                    name == "utf8_encode" {
+                    "Str"
                   } else {
-                    if (name == "fs_temp_file" || name == "fs_temp_file_async") {
-                      if index == 0 {
-                        "Path"
-                      } else {
-                        "Any"
-                      }
+                    if name == "write_file" {
+                      "Str"
                     } else {
-                      if (name == "fs_temp_directory" || name == "fs_temp_directory_async") {
+                      if name == "slice" {
                         if index == 0 {
-                          "Path"
+                          "Str"
                         } else {
-                          "Any"
+                          "Nat"
                         }
                       } else {
-                        if name == "host_decode_utf8" {
-                          if index == 0 {
-                            "Bytes"
-                          } else {
-                            "Any"
-                          }
+                        if name == "starts_with" {
+                          "Str"
                         } else {
-                          if (name == "host_sleep" || name == "host_sleep_async") {
-                            if index == 0 {
-                              "Duration"
+                          if name == "starts_with_at" {
+                            if index < 2 {
+                              "Str"
                             } else {
-                              "Any"
+                              "Nat"
                             }
                           } else {
-                            if (name == "process_run" || name == "process_run_isolated" || name == "process_run_async" || name == "process_run_isolated_async") {
+                            if name == "byte_append" ||
+                              name == "byte_get" {
                               if index == 0 {
-                                "Path"
+                                "Bytes"
                               } else {
-                                if index == 1 {
-                                  "[Str]"
-                                } else {
-                                  if index == 2 {
-                                    "Bytes"
-                                  } else {
-                                    if index == 3 {
-                                      "Path"
-                                    } else {
-                                      if index == 4 {
-                                        "[Str]"
-                                      } else {
-                                        if index == 5 {
-                                          "Duration"
-                                        } else {
-                                          if index == 6 {
-                                            "Nat"
-                                          } else {
-                                            "Any"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
+                                "Nat"
                               }
                             } else {
-                              if name == "path_from_text" {
-                                "Str"
+                              if name == "bytes_concat" {
+                                "Bytes"
                               } else {
-                                if name == "path_from_native" {
+                                if name == "utf8_decode" {
                                   "Bytes"
                                 } else {
-                                  if name == "path_to_text" ||
-                                    name == "path_native_bytes" ||
-                                    name == "path_display" ||
-                                    name == "path_absolute" ||
-                                    name == "path_append" ||
-                                    name == "path_directory" ||
-                                    name == "path_filename" {
-                                    "Path"
-                                  } else {
-                                    if name == "path_current" || name == "instant_now" {
-                                      "Any"
+                                  if name == "run_bytecode" ||
+                                    name == "run_bytecode_args" {
+                                    if index == 0 {
+                                      "Bytes"
                                     } else {
-                                      if name == "duration_nanoseconds" {
-                                        "Int"
-                                      } else {
-                                        if name == "duration_ticks" {
-                                          "Duration"
-                                        } else {
-                                          if name == "duration_from_seconds" {
-                                            "Rat"
-                                          } else {
-                                            if name == "instant_add" {
-                                              if index == 0 {
-                                                "Instant"
-                                              } else {
-                                                "Duration"
-                                              }
-                                            } else {
-                                              if name == "instant_difference" ||
-                                                name == "instant_before" {
-                                                "Instant"
-                                              } else {
-                                                if name == "nat" || name == "dec" {
-                                                  "Rat"
-                                                } else {
-                                                  if name == "quotient" {
-                                                    "Nat"
-                                                  } else {
-                                                    if name == "read_file" ||
-                                                      name == "read_bytes" ||
-                                                      name == "nat_from_str" ||
-                                                      name == "reverse" ||
-                                                      name == "is_digit" ||
-                                                      name == "is_letter" ||
-                                                      name == "is_whitespace" ||
-                                                      name == "utf8_encode" ||
-                                                      name == "environment_has" ||
-                                                      name == "environment_get" ||
-                                                      name == "environment_lookup_async" ||
-                                                      name == "path_resolve" ||
-                                                      name == "path_parent" ||
-                                                      name == "path_suffix" ||
-                                                      name == "path_is_absolute" ||
-                                                      name == "file_exists" {
-                                                      "Str"
-                                                    } else {
-                                                      if name == "write_file" {
-                                                        "Str"
-                                                      } else {
-                                                        if name == "slice" {
-                                                          if index == 0 {
-                                                            "Str"
-                                                          } else {
-                                                            "Nat"
-                                                          }
-                                                        } else {
-                                                          if name == "starts_with" {
-                                                            "Str"
-                                                          } else {
-                                                            if name == "starts_with_at" {
-                                                              if index < 2 {
-                                                                "Str"
-                                                              } else {
-                                                                "Nat"
-                                                              }
-                                                            } else {
-                                                              if name == "byte_append" ||
-                                                                name == "byte_get" {
-                                                                if index == 0 {
-                                                                  "Bytes"
-                                                                } else {
-                                                                  "Nat"
-                                                                }
-                                                              } else {
-                                                                if name == "bytes_concat" {
-                                                                  "Bytes"
-                                                                } else {
-                                                                  if name == "utf8_decode" {
-                                                                    "Bytes"
-                                                                  } else {
-                                                                    if name == "write_bytes" {
-                                                                      if index == 0 {
-                                                                        "Str"
-                                                                      } else {
-                                                                        "Bytes"
-                                                                      }
-                                                                    } else {
-                                                                      if name == "path_join" ||
-                                                                        name == "path_with_suffix" {
-                                                                        "Str"
-                                                                      } else {
-                                                                        if name == "process_exit" {
-                                                                          "Nat"
-                                                                        } else {
-                                                                          if name == "run_bytecode" ||
-                                                                            name == "run_bytecode_args" {
-                                                                            if index == 0 {
-                                                                              "Bytes"
-                                                                            } else {
-                                                                              "[Str]"
-                                                                            }
-                                                                          } else {
-                                                                            "Any"
-                                                                          }
-                                                                        }
-                                                                      }
-                                                                    }
-                                                                  }
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
+                                      "[Str]"
                                     }
+                                  } else {
+                                    "Any"
                                   }
                                 }
                               }
@@ -1898,8 +1260,7 @@ pure builtin_legacy_parameter(name: Str, index: Nat): Str {
             }
           }
         }
-      }
-    }}
+      }}
 
   }
 }

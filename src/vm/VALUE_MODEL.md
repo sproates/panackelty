@@ -177,3 +177,16 @@ Aggregate construction and array append/concatenation propagate it. Map/Set key
 operations reject flagged values without walking the graph on every lookup.
 Immutable aggregate keys remain supported. Partial aggregate construction treats
 null children as forbidden while preserving allocation/trap cleanup.
+
+## Deep equality
+
+Equality borrows both graphs and uses an explicit traversal stack for collections,
+records, variants and closure captures. Identical pointers compare equal without
+walking children. Distinct values retain the existing scalar, positional and
+identity semantics. Traversal uses 32 inline frames, then grows on the heap;
+nesting does not consume the native call stack or impose a new language limit.
+
+A failed traversal allocation is distinct from inequality. Numeric equality and
+map/set operations propagate it as an allocation failure, without returning a
+false comparison, a missing key or a partially updated collection. Inputs remain
+unchanged. Scalar collection indexes do not need traversal storage.

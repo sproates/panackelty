@@ -19,15 +19,15 @@
     "codec-disassembly.stdout": "466f9fe4a52c2f3243c9d23dab529bd56f9060c59b815be385c699466288bdb0",
     "decimal.stdin": "b164725e8adf0b672a62aa771ccbead5a76329942a1d98db97e91901242f4f44",
     "decimal.stdout": "923ba5819be9f1083803c448d044901ccc8ee4eee422fd4019cdff545e98b8af",
-    "driver-basic.hex": "be3bd568af38c4ba143452d79825e117e91fc27973671b42a2117b15a32cadea",
-    "driver-logical.hex": "0196e21c3421bd03c7b4183173e07d8a719f591d06698bfd0bf979f6f07c99e4",
-    "driver-relative.hex": "be3bd568af38c4ba143452d79825e117e91fc27973671b42a2117b15a32cadea",
-    "euler001.hex": "c71f6445c03e375776714ce138ecfdbc18bc9f3ba502441e1d1ddbab75a0d9e3",
+    "driver-basic.hex": "7c9c16878437e4e7c77fe69a0b527297f2278f2d2ec4c1d6c973e26db1411604",
+    "driver-logical.hex": "c9e8477ca2b0a66f11e95222dd331a1baaee749d1b87c4b72ec17fb9847e89fb",
+    "driver-relative.hex": "55f29e42382c374af673e950bb958460122f5a272d3bfcb406f794b73bae0c7d",
+    "euler001.hex": "be9d8fe4ff951f60d5af7ad5004c844fa35014d58dfecacbcdcd927180504931",
     "integer.stdin": "eea20683cf0740b780d617d4276f056ea7d9e7a12163a90a23d6b6d1514e316f",
     "integer.stdout": "b76ed4198632a6466e759d15b4ba7968cb2395f81400e28e1ec0aead6c5b76cd",
     "rational.panack": "90083187fd0e85d3d5310517390ca796b8695206ec15ab7a75fde85349dd60d6",
     "rational.stdout": "0090c4a2f10d38441e3801b3a4aadd236f2475ae3921eb1092259161d052ae3a",
-    "stdlib.hex": "52c24fe01c1da922a2c126ab59ec63413585d0265adb409ae2b67e86799142c1"
+    "stdlib.hex": "7d839d9d1a79986737b2d2bf615029d338c781a48bcacbf0d61f5c4c1f0e0d52"
   },
   "artifact_updates": {
     "stdlib": {
@@ -89,6 +89,12 @@
       "reason": "Canonical filesystem results carry FilesystemError with operation and native detail",
       "generator": "Candidate compiler; review compares module-identity-adjusted disassembly and unchanged stdout",
       "review": "38 of 51 previous function blocks are identical after accounting for the inserted errors module and module-qualified SleepError declarations. Twelve canonical filesystem wrappers add operation construction/result conversion; main reads native.code instead of code on the error branch. Two added blocks are FilesystemError.render and convert. Successful output is identical."
+    },
+    "typed-default": {
+      "date": "2026-12-14",
+      "reason": "Direct compiler output now defaults to v10.",
+      "generator": "Public launcher at 81549756 and candidate direct compiler independently produce identical bytes.",
+      "review": "All five verified v10 programs match both the saved v9 executions and fixed stdout expectations."
     }
   }
 }

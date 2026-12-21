@@ -1,6 +1,5 @@
 import stdlib/bytes as byte_buffer
 import project/src/compiler/emitter::{
-  Instruction,
   Instruction.ConstInstruction, Instruction.LoadInstruction, Instruction.StoreInstruction,
   Instruction.PopInstruction, Instruction.UnaryInstruction, Instruction.BinaryInstruction,
   Instruction.MakeRangeInstruction, Instruction.MakeArrayInstruction, Instruction.IndexGetInstruction,
@@ -14,7 +13,7 @@ import project/src/compiler/emitter::{
   ConstantValue.DecimalPartsConstant, ConstantValue.StringConstant, ConstantValue.BoolConstant,
   ConstantValue.VoidConstant, compile_program
 }
-pub import project/src/compiler/emitter::{BytecodeProgram, FunctionCode}
+pub import project/src/compiler/emitter::{BytecodeProgram, FunctionCode, Instruction}
 import project/src/compiler/purity::{check_program_frontend}
 import project/src/compiler/parser::{Diagnostic, lex, parse_program_complete}
 
@@ -22,7 +21,7 @@ pub pure encode_u8(value: Nat): Bytes {
   byte_buffer.empty().push(value)
 }
 
-pure encode_u16(value: Nat): Bytes {
+pub pure encode_u16(value: Nat): Bytes {
   mut output: Bytes = byte_buffer.empty()
   output = output.push((value.divide(256)) % 256)
   output.push(value % 256)
@@ -50,7 +49,7 @@ pure encode_i16_negative(magnitude: Nat): Bytes {
   }
 }
 
-pure encode_name(value: Str): Bytes {
+pub pure encode_name(value: Str): Bytes {
   encoded: Bytes = value.encode_utf8()
   encode_u16(encoded.length()).join(encoded)
 }
@@ -206,7 +205,7 @@ pure encode_texts(values: [Str]): Bytes {
   output
 }
 
-pure encode_instruction(instruction: Instruction): Bytes {
+pub pure encode_instruction(instruction: Instruction): Bytes {
   match instruction {
     ConstInstruction(value) => encode_u8(0).join(encode_constant(value)),
     LoadInstruction(name) => encode_u8(1).join(encode_name(name)),
@@ -288,6 +287,20 @@ pure encode_function(function: FunctionCode): Bytes {
   output
 }
 
+// Join adjacent ranges in order so each byte is copied at most once per level.
+pub pure join_byte_chunks(chunks: [Bytes], start: Nat, end: Nat): Bytes {
+  if start >= end {
+    byte_buffer.empty()
+  } else {
+    if end == start + 1 {
+      chunks[start]
+    } else {
+      middle: Nat = (start + end).divide(2)
+      join_byte_chunks(chunks, start, middle).join(join_byte_chunks(chunks, middle, end))
+    }
+  }
+}
+
 pub pure serialize_bytecode(program: BytecodeProgram): Bytes {
   mut output: Bytes = "PANACKBC".encode_utf8()
   output = output.push(0)
@@ -330,6 +343,32 @@ pub pure encode_functions(program: BytecodeProgram): [EncodedFunction] {
   }
   result
 }
+// Merge each range once instead of rebuilding the ordered prefix after every record.
+pure sorted_record_names(names: [Str], start: Nat, end: Nat): [Str] {
+  if start >= end { [] }
+  else if end == start + 1 { [names[start]] }
+  else {
+    middle = (start + end).divide(2)
+    left = sorted_record_names(names, start, middle)
+    right = sorted_record_names(names, middle, end)
+    mut ordered: [Str] = []
+    mut i: Nat = 0
+    mut j: Nat = 0
+    while i < left.len() && j < right.len() {
+      if right[j] < left[i] {
+        ordered = ordered.append(right[j])
+        j += 1
+      } else {
+        ordered = ordered.append(left[i])
+        i += 1
+      }
+    }
+    while i < left.len() { ordered = ordered.append(left[i]); i += 1 }
+    while j < right.len() { ordered = ordered.append(right[j]); j += 1 }
+    ordered
+  }
+}
+
 pub pure serialize_encoded_functions(functions: [EncodedFunction]): Bytes {
   mut used: Set[Str] = set()
   mut changed = true
@@ -347,18 +386,12 @@ pub pure serialize_encoded_functions(functions: [EncodedFunction]): Bytes {
   mut records: Map[Str,Bytes] = map()
   for function in functions {
     if !function.name.starts_with_at("$core_", 0) || used.has(function.name) {
-      mut ordered: [Str] = []
-      mut inserted = false
-      for name in names {
-        if !inserted && function.name < name { ordered = ordered.append(function.name); inserted = true }
-        ordered = ordered.append(name)
-      }
-      if !inserted { ordered = ordered.append(function.name) }
-      names = ordered
+      names = names.append(function.name)
       records = records.put(function.name, function.data)
     }
   }
-  mut output = "PANACKBC".encode_utf8().push(0).join(encode_u16(9)).join(encode_u16(names.len()))
-  for name in names { output = output.join(records.get(name)) }
-  output
+  header = "PANACKBC".encode_utf8().push(0).join(encode_u16(9)).join(encode_u16(names.len()))
+  mut chunks: [Bytes] = [header]
+  for name in sorted_record_names(names, 0, names.len()) { chunks = chunks.append(records.get(name)) }
+  join_byte_chunks(chunks, 0, chunks.len())
 }

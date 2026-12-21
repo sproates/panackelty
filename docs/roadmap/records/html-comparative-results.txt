@@ -1,0 +1,41 @@
+Comparative correctness acceptance, 18 December 2026.
+Native product baseline: c5b6260d4027ca596f3be3658e6b7d8ff0457011 (PR #910).
+Python 3.15.2; full installed dependency set matches tests/comparisons/crawl-requirements.txt.
+Native launcher: panack 0.1.0-alpha.16 (bytecode 10).
+
+Native artifact SHA-256:
+sections.bc 3d32f87c8802778636898038bc7c9809d8c02a895d58fab7dba94e6c8111f797
+catalogue.bc 207f08e87a1d3dcad6ffb5b6ab5863fce8df1291c9cbc254905a97c234906445
+server.bc c02bfa1cc216aa1909086d526fb7758ff2a69fa7ef26bc148889f51c8ae31a35
+panack-vm 3d80a8dc6b195270d645e7087f68decbe0c223da6c036ddb8c507c83b0f68aac
+
+Every nested outcome executes the complete CLI, checking exit status and no stdout on failure.
+versions={"beautifulsoup4": "4.15.0", "html5lib": "1.1", "lxml": "6.2.1", "soupsieve": "4.1.5"}
+panackelty: 30/30 exact application outcomes; 0 classified differences
+classified_difference={"case": "html.parser/recovered", "expected": {"rows": [{"id": null, "path": ["Recovered"], "paragraphs": ["First", "Second & last\n"]}]}, "observed": {"error": "heading or paragraph nested inside a field"}}
+html.parser: 29/30 exact application outcomes; 1 classified differences
+lxml: 30/30 exact application outcomes; 0 classified differences
+html5lib: 30/30 exact application outcomes; 0 classified differences
+Nested comparison passed; parser resource budgets and JSON byte encodings are not equivalent.
+versions={"beautifulsoup4": "4.15.0", "html5lib": "1.1", "lxml": "6.2.1", "parsel": "1.12.1", "soupsieve": "4.1.5"}
+html.parser: 4/4 exact real-site extraction records passed
+lxml: 4/4 exact real-site extraction records passed
+html5lib: 4/4 exact real-site extraction records passed
+parsel/lxml: 4/4 exact real-site extraction records passed
+Scope: selected fields and URL resolution; not full-tree equivalence or live Scrapy crawling.
+versions={"Scrapy": "2.20.0", "Twisted": "26.10.0", "lxml": "6.2.1", "parsel": "1.12.1"}
+panackelty/shop/list/1: 4 exact records, exit=0, failure=None
+panackelty/start: 4 exact records, exit=0, failure=None
+panackelty/newline: 1 exact records, exit=0, failure=None
+panackelty/failure: 0 exact records, exit=1, failure='product lacks a name or price'
+panackelty/invalid: 0 exact records, exit=1, failure='invalid product UTF-8'
+panackelty/partial: 1 exact records, exit=1, failure='product lacks a name or price'
+scrapy/lxml/shop/list/1: 4 exact records, exit=0, failure=None
+scrapy/lxml/start: 4 exact records, exit=0, failure=None
+scrapy/lxml/newline: 1 exact records, exit=0, failure=None
+scrapy/lxml/failure: 0 exact records, exit=1, failure='product lacks a name or price'
+scrapy/lxml/invalid: 0 exact records, exit=1, failure='invalid product UTF-8'
+scrapy/lxml/partial: 1 exact records, exit=1, failure='product lacks a name or price'
+Crawl comparison passed: actual callbacks, item writes, closure and causal partial output; no timing ranking.
+Wrong-oracle controls: all four nested implementations and both crawler applications reject changed expected records. Both comparison drivers exit 1; four nested and two crawler mismatch markers are asserted.
+No timings were collected by this comparison.

@@ -1,5 +1,9 @@
 # Language tour
 
+For alpha.17's Result handling, patterns, records, calls and text improvements,
+see [Write clearer Panackelty](LANGUAGE_ERGONOMICS.md). The complete examples there
+are checked from source and saved bytecode.
+
 ## Exact fractions and Unit
 
 ```panackelty
@@ -68,23 +72,26 @@ The examples deliberately stay small enough to modify. The
 [`examples` guide](../../examples/README.md) continues with complete algorithms,
 including palindrome detection, memoized Fibonacci, and Project Euler 1–5.
 
-### Interpolate a local value
+<a id="interpolate-a-local-value"></a>
+### Interpolate values and expressions
 
-Interpolation accepts a local scalar name, such as `${first}`. If the value comes
-from an expression or field access, bind it to a local first:
+Interpolation accepts scalar names and, in alpha.17, expressions such as indexes,
+field access, arithmetic and function calls:
 
 ```panackelty
 pure describe(name: Str, score: Nat): Str {
-  first: Str = name[0]
-  "${first}: ${name} scored ${score}"
+  "${name[0]}: ${name} scored ${score}"
 }
 ```
 
-For example, `${name[0]}` is not an interpolation form; `first = name[0]`
-followed by `${first}` is. See the complete [strings example](../../examples/strings.panack).
+This function assumes a nonempty name; interpolation does not remove indexing
+bounds checks. Placeholders evaluate once in written order, and ordinary purity
+and async rules still apply. A local binding remains useful when a value is reused.
+See the complete [strings example](../../examples/strings.panack) and the
+[text and update guide](LANGUAGE_ERGONOMICS.md#keep-text-and-local-updates-readable).
 
-From alpha.15, Panack points at an unsupported interpolation and asks you to
-bind its value first. Older versions could print the expression unchanged.
+Alpha.15 and alpha.16 require a local scalar binding for interpolation. Use that
+form when maintaining code for those older toolchains.
 To print the characters `${name[0]}` deliberately, write
 `print("$" + "{name[0]}")`.
 

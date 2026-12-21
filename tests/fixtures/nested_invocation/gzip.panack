@@ -1,0 +1,3 @@
+import stdlib/compression/gzip as gzip
+import stdlib/compression/gzip::{GzipError}
+main(): Result[GzipDecoder,GzipError] { gzip.create_decoder(7) }

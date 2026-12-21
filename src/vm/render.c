@@ -1,6 +1,7 @@
 #include "render.h"
 
 #include "buffer.h"
+#include "schema.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,12 +51,14 @@ static bool render_decimal(Buffer *b, const Decimal *d)
     return ok;
 }
 
-bool render(Buffer *b, const Value *v, bool display)
+static bool render_scalar(Buffer *b, const Value *v, bool display)
 {
     char *number = NULL;
     switch (v->kind) {
     case V_STATE:
         return buffer_text(b, "<State>");
+    case V_WORKER_ENDPOINT:
+        return buffer_text(b, "<WorkerEndpoint>");
     case V_CLOSURE:
         return buffer_text(b, "<closure>");
     case V_SHA256_CONTEXT:
@@ -134,63 +137,87 @@ bool render(Buffer *b, const Value *v, bool display)
         }
         return buffer_text(b, ")");
     }
-    case V_ARRAY:
-    case V_SET: {
-        if (!buffer_text(b, v->kind == V_SET ? "set{" : "[")) {
-            return false;
-        }
-        for (size_t i = 0; i < v->as.sequence.count; i++) {
-            if (i && !buffer_text(b, ", ")) {
-                return false;
-            }
-            if (!render(b, v->as.sequence.items[i], true)) {
-                return false;
-            }
-        }
-        return buffer_text(b, v->kind == V_SET ? "}" : "]");
-    }
-    case V_MAP:
-        if (!buffer_text(b, "{")) {
-            return false;
-        }
-        for (size_t i = 0; i < v->as.sequence.count; i += 2) {
-            if (i && !buffer_text(b, ", ")) {
-                return false;
-            }
-            if (!render(b, v->as.sequence.items[i], true) || !buffer_text(b, ": ") ||
-                !render(b, v->as.sequence.items[i + 1], true)) {
-                return false;
-            }
-        }
-        return buffer_text(b, "}");
-    case V_VARIANT:
-        if (!buffer_text(b, v->as.named.name) || !buffer_text(b, "(")) {
-            return false;
-        }
-        for (size_t i = 0; i < v->as.named.count; i++) {
-            if (i && !buffer_text(b, ", ")) {
-                return false;
-            }
-            if (!render(b, v->as.named.values[i], true)) {
-                return false;
-            }
-        }
-        return buffer_text(b, ")");
-    case V_RECORD:
-        if (!buffer_text(b, v->as.named.name) || !buffer_text(b, "(")) {
-            return false;
-        }
-        for (size_t i = 0; i < v->as.named.count; i++) {
-            if (i && !buffer_text(b, ", ")) {
-                return false;
-            }
-            if (!buffer_text(b, v->as.named.names[i]) || !buffer_text(b, ": ") ||
-                !render(b, v->as.named.values[i], true)) {
-                return false;
-            }
-        }
-        return buffer_text(b, ")");
     default:
         return buffer_text(b, "<value>");
     }
+}
+
+/* Only ancestors occupy the traversal stack; wide collections do not need a
+ * work item per child. Heap growth failure retains render's existing false /
+ * partial-buffer contract. The common shallow case needs no extra allocation. */
+typedef struct {
+    const Value *value;
+    size_t next;
+} RenderFrame;
+
+static bool composite(const Value *v)
+{
+    return v->kind == V_ARRAY || v->kind == V_SET || v->kind == V_MAP ||
+           v->kind == V_RECORD || v->kind == V_VARIANT;
+}
+
+bool render(Buffer *b, const Value *v, bool display)
+{
+    RenderFrame local[32], *frames = local;
+    size_t depth = 0, capacity = sizeof(local) / sizeof(*local);
+    bool ok = true;
+    for (;;) {
+        const VMSchemaRecord *record = NULL;
+        VMSchemaHandle *type = value_schema(v);
+        if (v->kind == V_RECORD && type && vm_schema_handle_kind(type) == SCHEMA_NOMINAL)
+            record = vm_schema_record(vm_schema_handle_owner(type), vm_schema_handle_target(type));
+        if (record && record->opaque) {
+            ok = buffer_text(b, record->name) && buffer_text(b, "(<opaque>)");
+            if (!ok) break;
+        } else if (composite(v)) {
+            if (depth == capacity) {
+                if (capacity > SIZE_MAX / 2 / sizeof(*frames)) { ok = false; break; }
+                size_t grown = capacity * 2;
+                RenderFrame *next = malloc(grown * sizeof(*next));
+                if (!next) { ok = false; break; }
+                memcpy(next, frames, depth * sizeof(*next));
+                if (frames != local) free(frames);
+                frames = next;
+                capacity = grown;
+            }
+            switch (v->kind) {
+            case V_ARRAY: ok = buffer_text(b, "["); break;
+            case V_SET: ok = buffer_text(b, "set{"); break;
+            case V_MAP: ok = buffer_text(b, "{"); break;
+            default:
+                ok = buffer_text(b, v->as.named.name) && buffer_text(b, "(");
+                break;
+            }
+            if (!ok) break;
+            frames[depth++] = (RenderFrame){v, 0};
+        } else if (!render_scalar(b, v, display)) {
+            ok = false;
+            break;
+        }
+        bool found = false;
+        while (depth && ok) {
+            RenderFrame *frame = &frames[depth - 1];
+            const Value *parent = frame->value;
+            bool named = parent->kind == V_RECORD || parent->kind == V_VARIANT;
+            size_t count = named ? parent->as.named.count : parent->as.sequence.count;
+            size_t i = frame->next++;
+            if (i == count) {
+                const char *end = named ? ")" : parent->kind == V_ARRAY ? "]" : "}";
+                ok = buffer_text(b, end);
+                depth--;
+                continue;
+            }
+            if (i) ok = buffer_text(b, parent->kind == V_MAP && i % 2 ? ": " : ", ");
+            if (ok && parent->kind == V_RECORD)
+                ok = buffer_text(b, parent->as.named.names[i]) && buffer_text(b, ": ");
+            if (!ok) break;
+            v = named ? parent->as.named.values[i] : parent->as.sequence.items[i];
+            display = true;
+            found = true;
+            break;
+        }
+        if (!ok || !found) break;
+    }
+    if (frames != local) free(frames);
+    return ok;
 }

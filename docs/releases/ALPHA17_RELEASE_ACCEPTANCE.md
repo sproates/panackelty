@@ -141,6 +141,14 @@ The harness runs beside compiler probes, so its finite watchdog now allows
 900 seconds for contention and prints the existing per-phase timings. Assertions
 and reported performance budgets are unchanged; this is not performance acceptance.
 
+Continued functional acceptance found an outdated offline-HTTPS installation
+assertion. It now requires the current diagnostic requesting an exact digest and
+an earlier online acquisition, and verifies that rejection preserves the registry.
+The complete application-install suite passes. The isolated macOS compiler lane
+also lacked `pkgutil` on its native-tool PATH; the allowlist now includes it, and
+the real package expansion and installer lifecycle fixtures pass under that same
+restricted PATH. No application or installer implementation changed in these fixes.
+
 ## Governing checklist
 
 The checklist below is copied from the governing release checklist. All boxes

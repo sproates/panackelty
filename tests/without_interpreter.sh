@@ -24,7 +24,7 @@ trap 'exit 1' HUP INT TERM
 mkdir "$work/bin"
 for utility in sh bash git make cc gcc clang node as ld ar ranlib xcrun xcodebuild curl curl-config openssl security ps pgrep \
     awk basename cat chmod cmp comm cp cut date dd diff dirname env find grep gzip \
-    head install ldd ln ls mkdir mkfifo mktemp mv od otool readlink realpath rm rmdir sed sha256sum shasum \
+    head install ldd ln ls mkdir mkfifo mktemp mv od otool pkgutil readlink realpath rm rmdir sed sha256sum shasum \
     sleep sort stat sw_vers sysctl tail tar tee time touch tr uname wc which xargs; do
     if [ "$utility" = time ]; then
         # bash reports its keyword from command -v; the isolated PATH needs the

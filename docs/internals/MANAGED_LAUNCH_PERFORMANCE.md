@@ -1,5 +1,57 @@
 # Managed launch performance investigation
 
+## Alpha.17 assessment, 21 December 2026
+
+**Recommendation awaiting owner acceptance:** retain permission batching and
+accept the current managed-launch cost as a known alpha.17 limitation. Defer
+further optimisation until a separately agreed, bounded task. This assessment
+does not mark startup accepted or authorise release.
+
+The retained measurements below put a complete tiny named invocation at a
+0.41-second median and the asset fixture at 0.52 seconds. The later helper
+experiment's unchanged-validator comparison measured 0.49 and 0.91 seconds
+respectively in a different run. Keep both sets visible: neither is a latency
+promise, and 0.52 seconds is not an upper bound. These measure whole invocations,
+including validation and execution, not isolated launcher overhead. They do not
+measure HTTP request latency, sustained crawl throughput or compiler speed.
+
+That delay is noticeable for a command which prints one line. It is less
+important for a server or a longer-running tool because the startup work occurs
+at invocation, rather than for every operation inside the running program.
+Repeated short commands remain a poor fit for the present launcher. Alpha.17's
+functional installation and recovery acceptance does not erase this limitation.
+
+Source inspection still shows repeated external record reads and size checks in
+`manager.sh` and `entry-library.sh`. The existing process trace counted 232
+selected utilities per named invocation. It excludes shells, supervisors and VMs;
+it identifies an opportunity, but does not quantify the gain from a replacement.
+The rejected helper reduced that count to 163 while making dense-registry
+validation much slower. Fewer processes alone is therefore insufficient evidence
+for another implementation.
+
+Accepting the limitation lets release preparation proceed without introducing
+another launcher change after clean-Mac acceptance. The alternative is one new
+design for reducing scalar-record process overhead, with tiny, asset-rich and
+dense-registry cases included from the outset. That design would need to preserve
+byte bounds, newline semantics, metadata checks, integrity verification and
+invocation lifetimes, and explain the immutable-bootstrap upgrade boundary.
+No new daemon, validation cache, helper restoration or compiler/VM optimisation
+is proposed here. Implementation effort is unknown until that design is agreed.
+
+The recommendation is complete when the owner either accepts this alpha.17
+limitation or chooses the bounded design. Owner acceptance would resolve this
+startup decision only. Final-artifact functional checks, release delivery and
+published-version interoperability would still be required. A reproducible
+regression against a matched baseline or a concrete repeated-command use case
+would justify reopening performance work; unrelated release checks would not.
+
+This assessment reuses the recorded experiments and inspects the current shell
+validators. It adds no benchmark run or new performance result. Product code is
+unchanged, so documentation checks and review of the evidence are sufficient for
+this record.
+
+## Retained investigation
+
 PR #932's permission batching is integrated. The subsequent
 [self-hosted record-helper experiment](MANAGED_RECORD_VALIDATION.md) is complete
 and rejected: small-launch gains did not justify a substantial dense-registry

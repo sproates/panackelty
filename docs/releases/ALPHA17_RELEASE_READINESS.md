@@ -68,7 +68,9 @@ acceptance for unchanged programs; run focused checks for revised ones.
 ## Decisions and external acceptance
 
 - [ ] **Managed startup:** the owner must accept the measured cost or select a
-  further bounded design. [Permission batching](../internals/MANAGED_LAUNCH_PERFORMANCE.md)
+  further bounded design. The [21 December assessment](../internals/MANAGED_LAUNCH_PERFORMANCE.md#alpha17-assessment-21-december-2026)
+  recommends accepting the current cost as an alpha.17 limitation, pending the
+  owner's decision. [Permission batching](../internals/MANAGED_LAUNCH_PERFORMANCE.md)
   remains implemented. The subsequent [record-helper experiment](../internals/MANAGED_RECORD_VALIDATION.md)
   was rejected: its 10,000-command registry median rose from 0.073 s to 1.197 s.
   Do not silently restore that helper or call startup accepted. Measurements of

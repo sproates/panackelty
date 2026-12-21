@@ -2,10 +2,10 @@
 
 ## Alpha.17 assessment, 21 December 2026
 
-**Recommendation awaiting owner acceptance:** retain permission batching and
+**Accepted by the owner, 21 December 2026:** retain permission batching and
 accept the current managed-launch cost as a known alpha.17 limitation. Defer
-further optimisation until a separately agreed, bounded task. This assessment
-does not mark startup accepted or authorise release.
+further optimisation until a separately agreed, bounded task. This resolves
+startup acceptance; it does not authorise release publication.
 
 The retained measurements below put a complete tiny named invocation at a
 0.41-second median and the asset fixture at 0.52 seconds. The later helper
@@ -38,10 +38,9 @@ invocation lifetimes, and explain the immutable-bootstrap upgrade boundary.
 No new daemon, validation cache, helper restoration or compiler/VM optimisation
 is proposed here. Implementation effort is unknown until that design is agreed.
 
-The recommendation is complete when the owner either accepts this alpha.17
-limitation or chooses the bounded design. Owner acceptance would resolve this
-startup decision only. Final-artifact functional checks, release delivery and
-published-version interoperability would still be required. A reproducible
+The owner accepted this recommendation after reviewing the assessment in PR #944.
+That resolves this startup decision only. Final-artifact functional checks,
+release delivery and published-version interoperability remain required. A reproducible
 regression against a matched baseline or a concrete repeated-command use case
 would justify reopening performance work; unrelated release checks would not.
 

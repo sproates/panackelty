@@ -57,12 +57,15 @@ are preserved by the [planning reconciliation](alpha17-planning-reconciliation.m
 
 The integrated [joined acceptance batch](../../internals/INSTALL_RUN_ACCEPTANCE.md)
 records fresh-home author/recipient execution and bounded timing/storage evidence.
-PR #931 is merged; the functional journey passed on Ubuntu 22.04/24.04 and macOS 15. Managed startup performance remains
-unaccepted; this batch records the gap rather than declaring release readiness.
+PR #931 is merged; the functional journey passed on Ubuntu 22.04/24.04 and macOS 15.
 
 The current [managed-launch batch](../../internals/MANAGED_LAUNCH_PERFORMANCE.md)
 reduces permission-probe process launches while preserving validation. Its bounded
-measurements support this change, not final startup-performance acceptance.
+measurements support this change. On 21 December the owner accepted the remaining
+startup cost as an alpha.17 limitation, following the recorded assessment.
+Further optimisation is deferred. Signing provisioning and a clean-Mac rehearsal
+have also passed; final artifact and published-version acceptance remain pending
+in the [release candidate record](../../releases/ALPHA17_RELEASE_ACCEPTANCE.md).
 
 ## Problem and intended outcome
 

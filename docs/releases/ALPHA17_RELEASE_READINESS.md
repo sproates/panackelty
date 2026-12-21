@@ -21,7 +21,7 @@ supersedes the older PR snapshots; promotion to `main` remains part of release.
 | Workers and concurrency | Native-owned cooperative implementation and measured costs accepted on 14 December | Supported-model and host-boundary guide delivered; verify release artifacts. General public worker construction and multicore execution are outside the accepted scope |
 | HTML parser and crawler | First version accepted on 18 December with known performance limits; repository references and practical guides merged in PR #934 | Owner review of website draft, installed-consumer release acceptance and publication |
 | Other useful programs | The developer-tools and typed HTTP batches supply the retained demonstrations | Exact-release acceptance remains; see the [developer-tools batch](../roadmap/records/developer-tools-examples.md) and [typed HTTP delivery](../roadmap/records/typed-http-exchange.md) |
-| Installation and running tools | Functional author/recipient journey integrated through PR #931; recovery, updates and exact runtime acquisition implemented | Startup acceptance, signed package delivery, clean-Mac graphical acceptance and published-version interoperability |
+| Installation and running tools | Functional author/recipient journey integrated through PR #931; startup cost accepted, signing provisioned and clean-Mac rehearsal passed | Final signed-package delivery and clean-Mac acceptance, existing-installation and published-version interoperability |
 | Documentation and distribution | Repository installation/application guides exist; HTML/crawl website draft prepared | Repository guide gaps completed; website integration and the cross-repository release sequence remain |
 
 Further language changes, the separate inference/diagnostics assessment and
@@ -40,10 +40,11 @@ to reopen accepted parser implementation.
 - [x] **Signing provisioning:** both Developer ID certificates and all seven restricted GitHub environment secrets are configured. Certificate/key matching, bundle reimport and timestamped executable/installer signing probes passed on 21 December. The unpublished full-package rehearsal also passed Apple notarisation, stapling and Gatekeeper, with signed-payload execution in two isolated homes. Final release-job and clean-Mac acceptance remain separate gates.
 - [x] **Clean-VM rehearsal:** the unpublished signed package passed graphical installation and administrator authentication on fresh macOS 15.6.1 arm64 with Gatekeeper enabled. Fresh-Terminal PATH discovery, source/saved-bytecode execution, named HTTP dispatch and two distinct OS users passed. Repeat installation, system-only removal and reinstallation preserved both users' files and selections. See the [bounded evidence](../internals/MACOS_RELEASE_DELIVERY.md#clean-macos-vm-rehearsal-21-december-2026); final release bytes and cross-version transitions remain separate gates.
 - [x] **Planning-record reconciliation:** the [reconciliation batch](../roadmap/records/alpha17-planning-reconciliation.md) preserves eight unique design/evidence documents and the agreed scope, with current-contract links. Older PRs #787, #788 and #790 are superseded and retired after validated integration.
-- [ ] **Release candidate preparation:** confirm supported platform/runtime
-  requirements, v10 compatibility and source-recompilation guidance; prepare
-  VERSION, changelog and release notes in the release PR. Keep advertised
-  downloads and installer defaults on the verified published release meanwhile.
+- [x] **Release candidate preparation:** VERSION, bundled manifests and regenerated
+  locks select alpha.17; changelog, platform/runtime requirements and v10
+  source-recompilation guidance are prepared. The [candidate acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md)
+  distinguishes preparation from exact-source validation and release approval.
+  Advertised downloads and installer defaults retain verified alpha.16.
 
 The retained useful-program demonstrations are complete on validated integration.
 The ergonomics and supported-concurrency repository guides are complete;
@@ -67,13 +68,12 @@ acceptance for unchanged programs; run focused checks for revised ones.
 
 ## Decisions and external acceptance
 
-- [ ] **Managed startup:** the owner must accept the measured cost or select a
-  further bounded design. The [21 December assessment](../internals/MANAGED_LAUNCH_PERFORMANCE.md#alpha17-assessment-21-december-2026)
-  recommends accepting the current cost as an alpha.17 limitation, pending the
-  owner's decision. [Permission batching](../internals/MANAGED_LAUNCH_PERFORMANCE.md)
+- [x] **Managed startup:** the owner accepted the current cost as an alpha.17
+  limitation on 21 December, following the [assessment](../internals/MANAGED_LAUNCH_PERFORMANCE.md#alpha17-assessment-21-december-2026).
+  Further optimisation is deferred to separately agreed work. [Permission batching](../internals/MANAGED_LAUNCH_PERFORMANCE.md)
   remains implemented. The subsequent [record-helper experiment](../internals/MANAGED_RECORD_VALIDATION.md)
   was rejected: its 10,000-command registry median rose from 0.073 s to 1.197 s.
-  Do not silently restore that helper or call startup accepted. Measurements of
+  Do not restore that helper. Measurements of
   different workloads/runs are not interchangeable performance promises.
 - [ ] **Final-package clean Mac:** credentials and clean-VM rehearsal acceptance
   are complete as recorded above. Repeat the applicable Installer, Gatekeeper,

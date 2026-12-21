@@ -6,6 +6,47 @@ in `docs/releases/RELEASE_POLICY.md`.
 
 ## Unreleased
 
+## 0.1.0-alpha.17 - pending release
+
+Alpha.17 makes Panackelty more useful for building tools and makes those tools
+easier to develop, share, install and run. This section describes the release
+candidate; publication and exact-artifact acceptance remain pending.
+
+### Language ergonomics
+
+- Follow successful Result values with `<-`, discard success while propagating errors with `or return`, or recover explicitly with `or problem { ... }`. Cleanup remains ordinary explicit code; no exceptions or finally blocks are introduced.
+- Use lazy `Option` defaults with `??`, conditional pattern blocks and pattern loops, and explicit loop exits. Missing input and failed operations remain distinct typed cases.
+- Construct records from context, use field shorthand, update records and destructure values. Call function values directly, use named arguments and parameter defaults, and update mutable numeric/string locals with the supported compound operators.
+- Write multiline strings and interpolate expressions. Exact decimal formatting is available within interpolation. The ergonomics guide explains the complete syntax and migration advice.
+
+### HTML, crawling and useful programs
+
+- Parse and query HTML through a reusable document API, with selector escaping, extraction helpers and bounded recovery. Use complete examples for links, products and nested sections.
+- Crawl through a separate library with bounded concurrency, rolling scheduling, routes, processing identity, redirect handling, scope policy, robots.txt, per-site pacing and retries. Structured results preserve partial progress and actionable failures.
+- Parse JSON through the public standard library with exact numeric values, including decimal and exponent notation.
+- Follow practical guides for typed HTTP services, recursive file discovery, subprocess handling and a small build tool, alongside the language and concurrency guides.
+
+### Workers, compiler and runtime
+
+- Run native-owned cooperative workers through the supported HTTP and crawler APIs, with explicit ownership, snapshots, cancellation and bounded delivery. This does not expose general-purpose task creation or promise multicore execution.
+- Emit and verify typed bytecode v10. Retained compiler and VM optimisation work reduces typed compilation costs and reuses unchanged compilation work; performance depends on the workload.
+- Consolidate native-interface contracts and strengthen validation and engineering checks while preserving explicit effects and resource ownership.
+
+### Installation and applications
+
+- Set up the command path automatically through the supported installer flow. Supply a signed, notarised macOS arm64 Installer package alongside the release archives, subject to final release validation.
+- Use one `panack` command to create and run projects, add dependencies and prepare projects automatically. Run the bundled directory server through `panack http-server`.
+- Publish application archives and install tools from an archive, Git or a local directory. Run installed tools by name, update, repair or roll them back, and clean up retained revisions.
+- Discover, acquire and select exact toolchain versions, with migration, retained runtimes and explicit interrupted-invocation recovery.
+
+### Compatibility and known limits
+
+- Native targets remain Ubuntu 22.04+ x86-64 and macOS 15+ Apple silicon. Use matching compiler, VM and standard-library files. Alpha.17 accepts only v10 bytecode: recompile v9 and older artifacts from source, or retain their original toolchain.
+- Alpha.16 predates the new management protocol. A second compatible published manager version is not yet available; cross-version interoperability must be reported separately from local rehearsal evidence.
+- Managed-tool startup is accepted as an alpha.17 limitation. Separate warm-cache runs recorded tiny-tool medians of 0.41 and 0.49 seconds and asset-rich medians of 0.52 and 0.91 seconds. These are whole-invocation observations, not upper bounds or portable promises.
+- The first HTML parser/crawler version is functionally accepted with documented conformance and resource limits. Comparability with Beautiful Soup on matched performance workloads remains unmet; further optimisation is deferred.
+- The browser compiler, VM and library must be promoted together before the complete website rollout. Native host capabilities remain unavailable in the browser.
+
 ## 0.1.0-alpha.16 — 2026-11-28
 
 ### Functions, closures and shared State

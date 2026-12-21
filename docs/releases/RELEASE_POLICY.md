@@ -15,7 +15,7 @@ recommended for production systems or irreplaceable data.
 The initial preview targets:
 
 - Ubuntu 22.04 or newer on x86-64
-- Apple silicon (arm64) running macOS 15 or newer for alpha.15 and alpha.16. Alpha.14 supports macOS 14 or newer.
+- Apple silicon (arm64) running macOS 15 or newer for alpha.15, alpha.16 and the alpha.17 candidate. Alpha.14 supports macOS 14 or newer.
 
 Each supported release archive must pass the exact-artifact smoke test on its
 target system. Other POSIX-like systems may work from source but are best effort.
@@ -23,8 +23,8 @@ Windows and other processor architectures are not supported by the initial
 preview.
 
 Downloaded toolchains require the operating system, a terminal, `tar`, and
-the platform's standard SHA-256 utility for download verification. Alpha.15 and
-alpha.16 Linux archives require `libcurl4`, `zlib1g`, `libssl3` and
+the platform's standard SHA-256 utility for download verification. Alpha.15,
+alpha.16 and the alpha.17 candidate Linux archives require `libcurl4`, `zlib1g`, `libssl3` and
 `ca-certificates` on Ubuntu 22.04. macOS archives use system curl/zlib and bundle
 OpenSSL crypto into the VM; users do not need Homebrew. Source builds require
 the development headers and `curl-config` described in the installation guide. The archive
@@ -83,12 +83,11 @@ is in alpha:
   surface. Incompatible CLI changes require release notes and a new preview
   version.
 - Bytecode is an exchange format within one toolchain release, not a durable
-  distribution format. The VM currently accepts bytecode version 9 only, and
-  compatibility with bytecode produced by another Panackelty release is not
-  promised. Version 8 artifacts must be recompiled from source; loaders reject
-  them explicitly. The alpha.10 v9 seed replaced the alpha.9 v8 seed; alpha.11 retains v9
-  with an updated compiler and additive TCP operations. Use the matching compiler,
-  VM and standard library together.
+  distribution format. Published alpha.16 uses v9. The alpha.17 candidate emits
+  and accepts only v10; its loader rejects older formats. Recompile older
+  artifacts from source, or run them with their original retained toolchain.
+  Even matching bytecode format numbers do not promise compatibility between
+  different releases. Use the matching compiler, VM and standard library together.
 - Patch releases in the same preview series should correct defects without
   deliberately changing accepted source programs.
 

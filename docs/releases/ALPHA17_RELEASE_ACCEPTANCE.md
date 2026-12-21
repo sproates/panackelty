@@ -103,6 +103,25 @@ separately before changing them.
 No final release artifact, publication or cross-version acceptance is claimed
 by this preparation record.
 
+### Validation corrections, 21 December 2026
+
+The first hosted run on `a4f7525b` exposed a stale release-gate assertion,
+a synthetic manager fixture whose second version collided with alpha.17, and
+a Ruby invocation inside the interpreter-free compiler lane. The assertions now
+require signed-package publication, the fixture selects a distinct version, and
+the release harness extracts the literal workflow shell blocks using native tools.
+Preflight and cleanup execution checks remain present and pass with Ruby absent
+from PATH. The 81 coverage-integrity tests and manager-generation tests pass locally.
+
+Continued installed-consumer checks found a nested project coordination file
+copied into the static-HTTP package. Installation now excludes that known nested
+project's coordinator and refuses its pending transaction directory or symlink.
+Regression cases use a private source fixture and preserve the source coordinator.
+The corrected installed inventory, relocated application, publishing, installer,
+stdin and complete author/recipient journey checks pass locally. This packaging
+correction changes the candidate after the initial archive rehearsal; final
+hosted checks must cover the corrected head before promotion.
+
 ## Governing checklist
 
 The checklist below is copied from the governing release checklist. All boxes

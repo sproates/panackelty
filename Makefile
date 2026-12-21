@@ -672,14 +672,14 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc $(BU
 	  install -d "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib/$$(dirname "$$relative")"; \
 	  install -m 644 "$$source" "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib/$$relative"; \
 	done
-	@for package in http static_http html; do \
+	@for package in http static_http static_http/tests html; do \
 	  test ! -e "packages/$$package/.panack-project-transaction" && test ! -L "packages/$$package/.panack-project-transaction" || \
 	    { echo "Recover the interrupted packages/$$package project before installation" >&2; exit 1; }; \
 	done
 	cp -R packages/http/. "$(DESTDIR)$(PREFIX)/packages/http/"
 	cp -R packages/static_http/. "$(DESTDIR)$(PREFIX)/packages/static_http/"
 	cp -R packages/html/. "$(DESTDIR)$(PREFIX)/packages/html/"
-	rm -f "$(DESTDIR)$(PREFIX)/packages/http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/static_http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/html/.panack-project.lock"
+	rm -f "$(DESTDIR)$(PREFIX)/packages/http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/static_http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/static_http/tests/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/html/.panack-project.lock"
 	install -m 644 docs/reference/html.md "$(DESTDIR)$(PREFIX)/packages/html/API.md"
 	install -m 644 tools/http-server/panack.json tools/http-server/panack.lock.json tools/http-server/README.md "$(DESTDIR)$(PREFIX)/tools/http-server/"
 	install -m 644 tools/http-server/src/*.panack "$(DESTDIR)$(PREFIX)/tools/http-server/src/"

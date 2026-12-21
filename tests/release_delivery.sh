@@ -145,7 +145,20 @@ contains "$work/error" 'missing signing prerequisite: MACOS_SIGNING_P12_BASE64'
 pass
 
 case_name=release-preflight-stops-before-expensive-validation
-ruby -ryaml -e 'puts YAML.load_file(".github/workflows/release.yml").fetch("jobs").fetch("prerequisites").fetch("steps").first.fetch("run")' > "$work/preflight.sh"
+# Extract the literal shell blocks, as the publication harness does. YAML syntax
+# and job wiring are checked separately; the isolated compiler lane has no Ruby.
+workflow_script() {
+    awk -v step="$1" '
+        $0 == "      - name: " step { selected=1; matches++; next }
+        selected && /^      - / { selected=0 }
+        selected && /^        run: \|$/ { body=1; next }
+        body && /^          / { print substr($0,11); lines++; next }
+        body && NF==0 { print ""; next }
+        body { body=0; selected=0 }
+        END { exit (matches!=1 || lines==0) }
+    ' .github/workflows/release.yml
+}
+workflow_script 'Check required signing secrets without printing values' > "$work/preflight.sh"
 if bash "$work/preflight.sh" > "$work/out" 2> "$work/error"; then fail 'preflight accepted missing credentials'; fi
 contains "$work/error" 'Missing signing prerequisite: MACOS_SIGNING_P12_BASE64'
 MACOS_SIGNING_P12_BASE64=Zml4dHVyZQ==; export MACOS_SIGNING_P12_BASE64
@@ -160,7 +173,7 @@ residual=$RUNNER_TEMP/panack-release-signing.interrupted
 mkdir "$residual"
 printf '    "/fixture/login.keychain-db"\n' > "$residual/original-default"
 touch "$residual/signing.keychain-db"
-ruby -ryaml -e 'puts YAML.load_file(".github/workflows/release.yml").fetch("jobs").fetch("macos_installer").fetch("steps").find { |s| s["name"] == "Remove temporary signing material" }.fetch("run")' > "$work/cleanup.sh"
+workflow_script 'Remove temporary signing material' > "$work/cleanup.sh"
 PATH="$work/stubs:$PATH" bash -e "$work/cleanup.sh" > "$work/out" 2> "$work/error" || fail 'workflow cleanup failed'
 test ! -e "$residual" || fail 'workflow retained keychain material'
 contains "$FIXTURE_SELECTIONS" 'default-keychain -d user -s /fixture/login.keychain-db'

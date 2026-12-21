@@ -37,7 +37,7 @@ to reopen accepted parser implementation.
 - [x] **Typed HTTP demonstration:** the [typed HTTP batch](../roadmap/records/typed-http-exchange.md) completes GI#166 on validated integration, including two independent services, typed request/response codecs, malformed-message rejection and focused source/saved/relocation acceptance.
 - [x] **Repository guides:** the [language/concurrency batch](../roadmap/records/alpha17-language-guides.md) covers the accepted ergonomics, migration advice and supported ownership model, with source/saved checks. Website integration and release-artifact acceptance remain separate.
 - [x] **Package release integration:** the [macOS delivery batch](../internals/MACOS_RELEASE_DELIVERY.md) connects signed/notarised package verification, checksum/provenance and mandatory asset publication on validated integration.
-- [ ] **Signing provisioning and acceptance:** the 21 December inspection found no available Developer ID identities, no documented notary profile metadata and no repository signing secrets/environment. Configure the documented credentials, then verify a real signed package and the clean-Mac journey; simulated orchestration checks are not signing acceptance.
+- [x] **Signing provisioning:** both Developer ID certificates and all seven restricted GitHub environment secrets are configured. Certificate/key matching, bundle reimport and timestamped executable/installer signing probes passed on 21 December. The unpublished full-package rehearsal also passed Apple notarisation, stapling and Gatekeeper, with signed-payload execution in two isolated homes. Final release-job and clean-Mac acceptance remain separate gates.
 - [x] **Planning-record reconciliation:** the [reconciliation batch](../roadmap/records/alpha17-planning-reconciliation.md) preserves eight unique design/evidence documents and the agreed scope, with current-contract links. Older PRs #787, #788 and #790 are superseded and retired after validated integration.
 - [ ] **Release candidate preparation:** confirm supported platform/runtime
   requirements, v10 compatibility and source-recompilation guidance; prepare
@@ -72,7 +72,7 @@ acceptance for unchanged programs; run focused checks for revised ones.
   was rejected: its 10,000-command registry median rose from 0.073 s to 1.197 s.
   Do not silently restore that helper or call startup accepted. Measurements of
   different workloads/runs are not interchangeable performance promises.
-- [ ] **Signing and clean Mac:** establish signing/notarisation access and a
+- [ ] **Signing and clean Mac:** signing/notarisation credentials are provisioned; use a
   clean supported Mac for real Finder/Installer and Gatekeeper acceptance,
   administrator interaction, fresh-terminal PATH discovery, coexistence,
   upgrade/removal and rollback. Sandbox package activation is supporting evidence,

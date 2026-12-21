@@ -5,24 +5,64 @@ package alongside its native archives. The existing package builder already
 performs signing, notarisation, stapling and Gatekeeper assessment; this batch
 connects it to the release workflow and makes the package a publication gate.
 
-## Prerequisite inspection, 21 December 2026
+## Signing provisioning, 21 December 2026
 
-The selected Mac has `codesign`, `pkgbuild`, `productbuild`, `pkgutil`, `security`,
-`notarytool` and `stapler`. Its available keychain identities contain no valid
-Developer ID Application or Developer ID Installer identity. The documented
-`panackelty-release` notary profile metadata was not found; Apple authentication
-was not attempted. This describes the accessible configuration, not every account
-or certificate the owner might have elsewhere.
+The initial inspection found no accessible Developer ID identities or GitHub
+signing environment. Provisioning has since completed with owner authorisation:
 
-The verified repository account reports no Actions repository secrets and only
-the existing `github-pages` environment. There is no `macos-release` signing
-environment. No credentials were printed, exported, installed or changed by
-this inspection. Real signed/notarised delivery remains blocked on provisioning.
+- Apple issued Developer ID Application and Developer ID Installer certificates,
+  both expiring on 20 January 2028. Each certificate matches its prepared private
+  key, and macOS recognises both identities as valid.
+- A password-protected PKCS#12 bundle containing both identities and the Developer
+  ID G2 intermediate was exported and successfully reimported.
+- Timestamped signing and verification passed for a test executable and a test
+  Installer package. These probes establish credential usability, not acceptance
+  of the full Panackelty installer.
+- The existing team API credentials authenticated successfully with Apple's
+  notarisation service. All seven required secrets are configured in the
+  repository's `macos-release` environment, restricted to branch `main` and tags
+  matching `v*`.
+
+Private keys, passwords and API credentials remain outside the repository and
+are not included in evidence. Temporary keychains were removed and the original
+user keychain configuration restored. No certificate was revoked and no release
+was published.
+
+## Signed package rehearsal, 21 December 2026
+
+The package builder completed a real signing/notarisation rehearsal from source
+revision `2b1aa98221b079ad485a984a9e5ab95e14c7d8e2`. The source still reports
+`0.1.0-alpha.16`; this is an unpublished development rehearsal, not an alpha.16
+release replacement or the final alpha.17 artifact. `make package-checksum`
+rebuilt the native archive and passed its relocated release smoke checks. The
+smoke took 205 seconds and emitted a warning against its historical 15-second
+budget; this rehearsal does not claim validation-speed acceptance. The input
+archive SHA-256 is
+`0cd13e5afa9ff0d3641805599833a1bb562efaf97b253d7be2d4f05b8c93ea5c`.
+
+Apple accepted submission `24aa57ed-2620-4821-8eb6-ff2c85975fc4`. The builder
+stapled the ticket, verified it, checked the Installer signature and passed
+Gatekeeper's installation assessment. Independent checks of the completed copy
+also passed, with Gatekeeper reporting `source=Notarized Developer ID`.
+
+The completed package SHA-256 is
+`0960167b25172f9c03471fcfd5fd67be64d76d5fc31b0afb732d8c25bed7fd1c`.
+The signed archive extracted from that package installed into two isolated user
+homes. The first ran a source program successfully; the second ran the bundled
+HTTP tool's help. Existing macOS installer fixtures also passed for package
+structure, conflicts, repeated activation, protocol refusal, user isolation and
+system removal preserving user data.
+
+These are local signing and isolated-payload checks. They do not establish hosted
+release-job execution, Finder/administrator interaction, real system PATH setup,
+clean-Mac installation, or compatibility with the final published artifacts.
+The stable local installation was not changed. Final alpha.17 bytes must repeat
+the signing/notarisation checks through the release workflow.
 
 ## Required release configuration
 
-The owner must provide Apple Developer signing access and a supported clean Mac
-for final acceptance. Create a GitHub environment named `macos-release`, restrict
+A supported clean Mac remains necessary for final installation acceptance.
+The configured GitHub environment is named `macos-release`; restrict
 it to approved release sources (`main` and version tags), and apply the owner's
 chosen deployment approvals. Store the following environment secrets through
 GitHub's secret-entry interface, never in source files or chat:
@@ -103,10 +143,11 @@ success-only evidence/upload. Existing publication tests retain annotated-tag,
 wrong-source and retry safeguards. No compiler/runtime semantics change and no
 whole-project validation is needed for this integration batch.
 
-Real credential import, Apple acceptance, final downloaded-package signature and
-staple verification, Finder installation, administrator interaction, fresh-shell
-PATH, two-user isolation, upgrades/removal and clean-Mac Gatekeeper acceptance
-remain release gates. No release is dispatched or published by this batch.
+Credential import and local full-package signing/notarisation acceptance have
+passed as recorded above. Final downloaded-release signature and staple
+verification, Finder installation, administrator interaction, fresh-shell PATH,
+real two-user isolation, upgrades/removal and clean-Mac Gatekeeper acceptance
+remain release gates. No release was dispatched or published by this rehearsal.
 
 Website impact: the existing alpha.17 installer handover already covers the new
 package download and usage guidance. This batch changes release orchestration,

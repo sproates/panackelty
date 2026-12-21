@@ -38,6 +38,7 @@ to reopen accepted parser implementation.
 - [x] **Repository guides:** the [language/concurrency batch](../roadmap/records/alpha17-language-guides.md) covers the accepted ergonomics, migration advice and supported ownership model, with source/saved checks. Website integration and release-artifact acceptance remain separate.
 - [x] **Package release integration:** the [macOS delivery batch](../internals/MACOS_RELEASE_DELIVERY.md) connects signed/notarised package verification, checksum/provenance and mandatory asset publication on validated integration.
 - [x] **Signing provisioning:** both Developer ID certificates and all seven restricted GitHub environment secrets are configured. Certificate/key matching, bundle reimport and timestamped executable/installer signing probes passed on 21 December. The unpublished full-package rehearsal also passed Apple notarisation, stapling and Gatekeeper, with signed-payload execution in two isolated homes. Final release-job and clean-Mac acceptance remain separate gates.
+- [x] **Clean-VM rehearsal:** the unpublished signed package passed graphical installation and administrator authentication on fresh macOS 15.6.1 arm64 with Gatekeeper enabled. Fresh-Terminal PATH discovery, source/saved-bytecode execution, named HTTP dispatch and two distinct OS users passed. Repeat installation, system-only removal and reinstallation preserved both users' files and selections. See the [bounded evidence](../internals/MACOS_RELEASE_DELIVERY.md#clean-macos-vm-rehearsal-21-december-2026); final release bytes and cross-version transitions remain separate gates.
 - [x] **Planning-record reconciliation:** the [reconciliation batch](../roadmap/records/alpha17-planning-reconciliation.md) preserves eight unique design/evidence documents and the agreed scope, with current-contract links. Older PRs #787, #788 and #790 are superseded and retired after validated integration.
 - [ ] **Release candidate preparation:** confirm supported platform/runtime
   requirements, v10 compatibility and source-recompilation guidance; prepare
@@ -72,12 +73,12 @@ acceptance for unchanged programs; run focused checks for revised ones.
   was rejected: its 10,000-command registry median rose from 0.073 s to 1.197 s.
   Do not silently restore that helper or call startup accepted. Measurements of
   different workloads/runs are not interchangeable performance promises.
-- [ ] **Signing and clean Mac:** signing/notarisation credentials are provisioned; use a
-  clean supported Mac for real Finder/Installer and Gatekeeper acceptance,
-  administrator interaction, fresh-terminal PATH discovery, coexistence,
-  upgrade/removal and rollback. Sandbox package activation is supporting evidence,
-  not a substitute. This audit authorises neither credential changes nor system
-  installation of an unpublished build.
+- [ ] **Final-package clean Mac:** credentials and clean-VM rehearsal acceptance
+  are complete as recorded above. Repeat the applicable Installer, Gatekeeper,
+  administrator, fresh-Terminal and lifecycle checks on the final release bytes.
+  Existing-installation coexistence and cross-version upgrade/rollback remain
+  unverified by the identical-package rehearsal. The VM authorisation does not
+  authorise installing an unpublished build as the host's stable toolchain.
 - [ ] **Published-version interoperability:** test official acquisition,
   discovery, migration and retained-runtime behaviour with the actual compatible
   published artifacts. Alpha.16 predates the new manager protocol. If testing a

@@ -1,4 +1,4 @@
-RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset on validated integration. Signing credentials are currently unavailable; real signed-package and clean-Mac acceptance remain open. No release is published.
+RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset. Credentials are provisioned. The unpublished package passed notarisation, clean-VM graphical installation, fresh-Terminal discovery, two-user execution and repeat/removal/reinstall preservation. Final release bytes and cross-version interoperability remain open. No release is published.
 
 Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
 
@@ -1074,7 +1074,9 @@ complete-command rollback and independent recovery copies (PR #928). The integra
 lifetime protection and explicit archival of verified abandoned records (PR #929).
 The current [offline HTTPS batch](docs/internals/APPLICATION_OFFLINE_HTTPS.md)
 adds pinned source/dependency reuse from verified retained revisions;
-signing/notarisation and clean-Mac installer acceptance are also open.
+signing/notarisation and clean-VM rehearsal acceptance have since passed, as
+recorded in [macOS release delivery](docs/internals/MACOS_RELEASE_DELIVERY.md).
+Final release artifacts and published-version interoperability remain open.
 The [toolchain management proposal](docs/design/TOOLCHAIN_INSTALL_UPGRADES.md)
 defines installation and default-version upgrades. The
 [exact-version batch](docs/internals/EXACT_TOOLCHAIN_COMMANDS.md) implements

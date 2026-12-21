@@ -53,11 +53,43 @@ HTTP tool's help. Existing macOS installer fixtures also passed for package
 structure, conflicts, repeated activation, protocol refusal, user isolation and
 system removal preserving user data.
 
-These are local signing and isolated-payload checks. They do not establish hosted
+Those initial signing and isolated-payload checks did not establish hosted
 release-job execution, Finder/administrator interaction, real system PATH setup,
 clean-Mac installation, or compatibility with the final published artifacts.
-The stable local installation was not changed. Final alpha.17 bytes must repeat
+The subsequent clean-VM checks are recorded below. The stable local installation
+was not changed. Final alpha.17 bytes must repeat
 the signing/notarisation checks through the release workflow.
+
+## Clean macOS VM rehearsal, 21 December 2026
+
+The same signed package passed installation and lifecycle checks in a fresh
+Apple macOS 15.6.1 (24G90), arm64 virtual machine. Before installation there was
+no Panackelty command, package receipt, system payload or Command Line Tools
+installation. Gatekeeper remained enabled and accepted the package as
+`Notarized Developer ID`; its checksum matched the rehearsal digest above.
+
+The graphical Installer completed its standard all-users installation after
+the disposable administrator authenticated. A newly opened Terminal window
+found `/usr/local/bin/panack` without PATH edits. Version discovery, source
+execution, compilation and saved-bytecode execution passed, as did named
+`panack http-server --help` dispatch.
+
+A second actual macOS account, with a distinct UID and owned home directory,
+independently prepared its toolchain and passed those checks through a login
+shell. This was OS-user execution, not another HOME value under the first UID;
+a second graphical desktop login was not tested. Reinstalling identical package
+bytes preserved both users' installed file hashes, selection links and test
+data. System-only removal removed the owned system command, PATH entry and
+current link while preserving both users and the immutable system payload.
+Reinstallation restored the command and both users passed the smoke checks again.
+After a guest reboot and administrator login, command discovery and the complete
+source/saved-bytecode/named-tool smoke passed again.
+
+These results cover the unpublished rehearsal bytes. They do not establish a
+cross-version upgrade or rollback, migration from an existing installation,
+hosted release-job execution or acceptance of the final alpha.17 package.
+The host's stable installation was unchanged. No security protection was
+disabled and no release or website content was published.
 
 ## Required release configuration
 
@@ -143,11 +175,12 @@ success-only evidence/upload. Existing publication tests retain annotated-tag,
 wrong-source and retry safeguards. No compiler/runtime semantics change and no
 whole-project validation is needed for this integration batch.
 
-Credential import and local full-package signing/notarisation acceptance have
-passed as recorded above. Final downloaded-release signature and staple
-verification, Finder installation, administrator interaction, fresh-shell PATH,
-real two-user isolation, upgrades/removal and clean-Mac Gatekeeper acceptance
-remain release gates. No release was dispatched or published by this rehearsal.
+Credential import, full-package signing/notarisation and clean-VM installation
+and lifecycle acceptance passed for the rehearsal bytes as recorded above.
+Repeat the applicable checks for the final downloaded release. Cross-version
+upgrades/rollback, existing-installation coexistence and hosted release-job
+execution remain unverified by this rehearsal. No release was dispatched or
+published.
 
 Website impact: the existing alpha.17 installer handover already covers the new
 package download and usage guidance. This batch changes release orchestration,

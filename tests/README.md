@@ -272,6 +272,50 @@ final worker tail. Make-driven validation uses four workers by default; set
 and fixture mutation remain serial. The worker pool buffers stdout/stderr and prints
 results in the requested order, waits for every probe, and propagates failures.
 
+### HTML and crawler validation scheduling
+
+`make functional-groups` prepares the native fixtures and runs the document,
+end-tag recovery and worker/crawler groups. Full `make functional` includes this
+target once. The original `sh tests/html_document.sh`, `sh tests/html_end_tags.sh`
+and `sh tests/worker_dispatch.sh` commands still run their complete groups.
+
+These groups schedule 19 independent suites through one bounded Make pool.
+`RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
+comparison. The focused `tests/html_check.mk` keeps its existing outer worker
+pool and runs each nested group with one worker to avoid multiplying concurrency.
+Every scheduled suite runs even if another fails; any failure fails the group.
+Each suite retains its own fixture workspace, HTTP peers and output assertions.
+
+A private cache outside the checkout survives for the duration of the group run.
+Each source/project entry has its own cache directory, avoiding eviction when
+tests alternate between programs. The compiler still checks source/import,
+descriptor and toolchain identity and verifies artifacts. Runtime arguments,
+fixture files, execution and assertions are never cached. The runner removes the
+cache at completion; there is no persistent CI cache or download. Set
+`RUNTIME_VALIDATION_REUSE=0` to measure the previous suite-local cache behaviour.
+
+For measurements, set `VALIDATION_PROFILE_FILE` to an absolute TSV path and
+`PANACK_VALIDATION_CALLS` to an existing absolute directory. The former contains
+suite wall times; the latter records command kind, elapsed whole seconds, exit
+status and source/artifact path in one file per invocation. Source/run timings
+include compilation and execution; explicit compile and saved-bytecode calls
+help distinguish those costs. Long-lived peers terminated during cleanup do not
+produce completed-call records. Nested suite durations overlap their parents
+and must not be summed twice. Non-zero invocation statuses can be expected
+negative cases; the enclosing suite determines whether their assertions passed.
+
+`sh tests/validation_groups_test.sh` checks exact scheduling, concurrency bounds,
+failure propagation, cleanup, command streams and cache routing with fixtures.
+`sh tests/validation_cache_test.sh` checks reuse and dependency invalidation
+through the real compiler. Neither substitutes for executing the full affected
+groups after changing their harness.
+
+The manual **Validation profile** workflow accepts `runtime_groups_trial=true`
+to run only these groups on Linux and macOS. `runtime_workers` and `runtime_reuse`
+control the comparison. Preparation is separate from the measured target, and
+suite/command timings and runner identity are archived even on failure. Ordinary
+pushes and pull requests do not start this measurement workflow.
+
 The complete workflow builds the stage-2 self-hosted compiler once, before the
 native oracle corpus. Oracle and functional compiler-driver checks and the
 compiler program's compiled-output case reuse

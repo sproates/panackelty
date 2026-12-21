@@ -1,5 +1,14 @@
 # Specification coverage
 
+HTML document, end-tag recovery and worker/crawler validation now use the
+[bounded group runner](README.md#html-and-crawler-validation-scheduling).
+The same source/saved assertions, corpora, error paths and oracle mutations are
+retained. Scheduling contracts check all 19 groups exactly once, serial and
+parallel operation, failure propagation and cache/fixture isolation. Real-compiler
+contracts prove that alternating entry points can reuse compilation while changed
+dependencies and invalid programs remain observable. These are harness changes,
+not additional parser conformance or language coverage claims.
+
 Developer-tools acceptance covers configurable `*`/`?`/`**` matching, sorted
 include/exclude discovery and symlink/limit policy; subprocess arguments, streams,
 exit/signal/spawn errors and timeout cleanup; and clean/repeat/changed/failing

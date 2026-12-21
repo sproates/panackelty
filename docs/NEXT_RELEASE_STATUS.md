@@ -2,7 +2,7 @@
 
 ## Current alpha.17 completion checklist
 
-Updated 21 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)
+Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)
 for the agreed scope, completed guides/examples, acceptance decisions and release order.
 Ergonomics, native-owned cooperative concurrency and the first parser/crawler
 version retain their accepted implementation status. Installation is functionally
@@ -25,11 +25,18 @@ complete the repository ergonomics/concurrency guide gap.
 regenerated locks now select `0.1.0-alpha.17`. The changelog and v10 migration
 guidance are prepared. This is an unpublished candidate; advertised downloads
 and installer defaults still select verified alpha.16. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
-tracks the complete remaining sequence: review and promote the reconciled source;
-run release checks and publish/verify native archives, signed macOS package and
+records source promotion through [PR #945](https://github.com/sproates/panackelty/pull/945),
+whose final validation passed on 21 December at 22:56 CET. Remaining work:
+publish/verify native archives, signed macOS package and
 browser runtime bundle; promote installer defaults and test public acquisition;
 publish the matching browser playground; assemble and review the full website
 candidate; publish the website last and verify live behaviour.
+
+**Validation efficiency:** the owner requested measurement and improvement of the
+three largest runtime groups after the release checks took over two hours.
+The [runtime-validation record](history/performance/RUNTIME_VALIDATION_REUSE.md)
+tracks compilation reuse, bounded scheduling and retained coverage. This work
+does not reopen parser/crawler functionality or publish alpha.17.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

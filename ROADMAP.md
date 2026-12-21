@@ -10,7 +10,7 @@ RM#88 / GI#167, RM#89 / GI#168 and RM#90 / GI#169: the [developer-tools batch](d
 
 **Current alpha.17 completion:** use the [release-readiness checklist](docs/releases/ALPHA17_RELEASE_READINESS.md) for accepted scope, concrete remaining work and release gates. The checkpoint notes below preserve their historical evidence; old "remaining" claims do not reopen accepted work.
 
-RM#163: functional installation work and the joined author/recipient acceptance are integrated through PR #931. PR #932 reduces permission-probe processes while preserving validation. The subsequent [record-helper experiment](docs/internals/MANAGED_RECORD_VALIDATION.md) was rejected because dense registries became slower; its implementation is removed. Startup acceptance remains open; signed clean-Mac and published-version checks remain release gates. Website guidance remains gated on alpha.17 release.
+RM#163: functional installation work and the joined author/recipient acceptance are integrated through PR #931. PR #932 reduces permission-probe processes while preserving validation. The subsequent [record-helper experiment](docs/internals/MANAGED_RECORD_VALIDATION.md) was rejected because dense registries became slower; its implementation is removed. The owner accepted startup cost as an alpha.17 limitation on 21 December. Final signed-package, clean-Mac and published-version checks remain release gates. Website guidance remains gated on alpha.17 release.
 
 <a id="rm-191"></a>
 
@@ -48,7 +48,7 @@ RM#191 / GI#789: [robots rules and per-origin pacing](docs/roadmap/records/crawl
 
 # Roadmap
 
-RM#163: the [managed-startup assessment](docs/internals/MANAGED_LAUNCH_PERFORMANCE.md#alpha17-assessment-21-december-2026) recommends retaining permission batching and accepting its current latency as an alpha.17 limitation. Owner acceptance remains pending; no further performance implementation or release is authorised by this recommendation.
+RM#163: the owner accepted [managed startup latency](docs/internals/MANAGED_LAUNCH_PERFORMANCE.md#alpha17-assessment-21-december-2026) as an alpha.17 limitation on 21 December. The [release candidate](docs/releases/ALPHA17_RELEASE_ACCEPTANCE.md) prepares version, manifests, locks, changelog and compatibility notes. Exact-release validation, public-artifact interoperability and the browser/website rollout remain pending.
 
 RM#191 / GI#789: [concurrent crawling in bounded groups](docs/roadmap/records/crawl-concurrent-groups.md) adds 1–16 overlapping page invocations, one serial sink and one finalisation callback. The linked-site example defaults to four pages. Reports preserve context order and prior outcomes on failure; rolling replacement and whole-run policy remain ahead. Delivery takes effect on validated integration into `next`.
 
@@ -963,7 +963,7 @@ released. See the [current allocation and boundaries](docs/roadmap/records/next-
 - **alpha.17:** accepted ergonomics, native-owned cooperative concurrency and the
   first parser/crawler; completed HTTP/discovery/subprocess/build demonstrations
   and repository guides; [RM#163 installation and running tools](#rm-163), with
-  startup, signed-package and release acceptance still open. Website publication
+  startup cost accepted and final signed-package/release acceptance open. Website publication
   follows release. Necessary delivery fixes remain in scope.
 - **alpha.18:** everyday development: GI#139 editor support, GI#136 source-aware
   runtime errors and GI#147 Homebrew installation; the deferred GI#170 assessment

@@ -142,6 +142,8 @@ contains "$work/core-out" ready
 old_version=$version
 # Controlled release metadata fixture, not published-release interoperability.
 version=0.1.0-alpha.17
+# Keep the synthetic second release distinct when the source version advances.
+case "$version" in "$old_version") version=0.1.0-alpha.18 ;; esac
 printf '%s\n' "$version" > "$work/stage/panackelty/share/panackelty/VERSION"
 printf '\n# Compatible manager implementation fixture.\n' >> "$work/stage/panackelty/libexec/panackelty/manager.sh"
 sed '/driver_context=ordinary/a\

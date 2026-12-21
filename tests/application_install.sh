@@ -103,7 +103,8 @@ mv "$work/manifest" "$work/app/panack.json"; archive
 reject 'another application runtime requires a protected managed installation' install "$work/application.tar.gz"
 manifest '"bad-tool":"other.panack"'; archive
 reject 'checksum mismatch' install "$work/application.tar.gz" --sha256 0000000000000000000000000000000000000000000000000000000000000000
-reject 'online installation' install https://example.invalid/application.tar.gz --offline
+reject 'offline HTTPS installation or source replacement requires --sha256 DIGEST; install the exact URL online first' install https://example.invalid/application.tar.gz --offline
+cmp "$registry" "$work/registry-before" || fail 'rejected offline install changed registry'
 "$panack" other-tool > "$work/out"
 contains "$work/out" 'second command'
 pass

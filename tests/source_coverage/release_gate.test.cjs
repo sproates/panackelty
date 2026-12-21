@@ -12,7 +12,8 @@ test('release still requires exact identity, full tests and native package valid
   assert.match(workflow,/sh scripts\/release_request.sh/);
   assert.match(workflow,/run: make check/);
   assert.match(workflow,/package:\n    needs: validate/);
-  assert.match(workflow,/needs: \[validate, package\]/);
+  assert.match(workflow,/macos_installer:\n    name: Sign and notarise macOS installer\n    needs: package/);
+  assert.match(workflow,/publish:\n    needs: \[validate, package, macos_installer\]/);
   assert.match(workflow,/target: linux-x86_64/);
   assert.match(workflow,/target: macos-arm64/);
   assert.match(workflow,/run: make package/);

@@ -135,6 +135,7 @@ contains Makefile 'package: native-check
 contains tests/quick_start.sh 'for utility in awk cmp dirname gzip ln mkdir mktemp mv readlink rm tar; do'
 pass
 case_name=layout-version-and-implementation
+LC_ALL=C sort -c tests/unit/harness/installed-files.txt || fail 'installed inventory must be sorted'
 sh tests/no_python.sh
 awk 'NR!=1 || !/^[0-9]+\.[0-9]+\.[0-9]+-[a-z]+\.[0-9]+$/ { bad=1 } END { exit bad || NR!=1 }' VERSION || fail 'invalid version'
 version=$(cat VERSION)

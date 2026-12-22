@@ -5,6 +5,19 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+### Runtime validation, 22 December 2026
+
+GI#106 now includes the owner's selected [runtime-validation batch](../../history/performance/RUNTIME_VALIDATION_REUSE.md):
+measure the three largest release-validation groups, reuse compilation and bound
+parallel execution without removing assertions. The core development work keeps
+the same compiler/VM and parser/crawler implementations. Complete local and
+focused Linux/macOS acceptance are in progress.
+
+Project-source loading remains a measured limitation: cache hits occur after the
+loader, unlike the earlier standalone-input cache path. The next investigation,
+if selected, is a project fast path preserving confinement and dependency
+invalidation. This batch does not claim that cost is solved or close GI#106.
+
 ### HTML/crawl first-version disposition, 18 December 2026
 
 The owner [accepted the first parser/crawler version](html-functional-completion.md#first-version-acceptance)

@@ -8,7 +8,7 @@ import stdlib/path as paths
 record Observed { retries: Nat, denied: Nat, active: Nat, peak: Nat }
 pure empty(): Observed { Observed(0,0,0,0) }
 
-async fixture(request: http.Request, response: http.ResponseWriter, observed: State[Observed], released: State[Bool]): Result[Unit,Str] {
+async fixture(request: http.Request, response: http.ResponseWriter, observed: State[Observed], released: State[Bool], started: State[Bool]): Result[Unit,Str] {
   response.header("Content-Type","text/html; charset=utf-8")
   if request.path == "/ready" { response.send("ready"); return Ok(()) }
   if request.path == "/reset" { changed = await state.update(observed,pure (prior: Observed): Observed => empty()); response.send("reset"); return Ok(()) }
@@ -31,7 +31,16 @@ async fixture(request: http.Request, response: http.ResponseWriter, observed: St
     changed = await state.update(released,pure (prior: Bool): Bool => true)
     response.send("released"); return Ok(())
   }
+  if request.path == "/prepare-partial" {
+    changed = await state.update(started,pure (prior: Bool): Bool => false)
+    response.send("prepared"); return Ok(())
+  }
+  if request.path == "/partial-started" {
+    response.send(if await state.read(started) { "started" } else { "waiting" })
+    return Ok(())
+  }
   if request.path == "/partial" {
+    marked = await state.update(started,pure (prior: Bool): Bool => true)
     changed = await state.update(released,pure (prior: Bool): Bool => false)
     response.send("<a class=product href=/shop/item/milk>Milk</a><a class=next href=/partial-next>Next</a>")
     return Ok(())
@@ -77,8 +86,9 @@ async main(): Unit {
   arguments = await host.arguments()
   observed = await state.create(empty())
   released = await state.create(false)
+  started = await state.create(false)
   server = http.create_bound_server("127.0.0.1",arguments[0].parse_nat())
-  server.fallback(async (request: http.Request, response: http.ResponseWriter): Result[Unit,Str] => { await fixture(request,response,observed,released) })
+  server.fallback(async (request: http.Request, response: http.ResponseWriter): Result[Unit,Str] => { await fixture(request,response,observed,released,started) })
   await server.listen() or problem { reported = await host.stderr(problem.message); await host.exit(1) }
   ()
 }

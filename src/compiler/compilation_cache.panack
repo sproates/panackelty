@@ -1,5 +1,7 @@
 import project/src/compiler/artifact_format::{has_typed_header}
 pub import project/src/compiler/loader::{LoadedProjectSources}
+import project/src/compiler/loader::{read_package_source}
+pub import stdlib/package_filesystem::{FilesystemRootIdentity}
 import project/src/compiler/path_support as paths
 import project/src/compiler/source_maps::{source_map_blob, source_map_join}
 import project/src/bytecode/codec::{encode_text}
@@ -21,6 +23,13 @@ pub record CompilationCache {
   descriptor: Bytes,
   compiler: Str,
   vm: Str
+}
+
+// Supplied only after the driver validates the current resolved descriptor.
+pub record CacheInputRoot {
+  source: Str,
+  package: Str,
+  identity: FilesystemRootIdentity
 }
 
 pub cache_trace(message: Str): Void {
@@ -207,9 +216,8 @@ pub save_compilation(cache: CompilationCache, source: LoadedProjectSources, arti
   } else { cache_trace("not stored: inputs changed or reuse limit exceeded") }
 }
 
-// A successful standalone closure is sufficient to recheck its content key before
-// parsing. Explicit import paths cannot change while their source bytes match.
-// Package loading retains its existing confinement/descriptor checks.
+// A successful closure can recheck its content key before parsing. Projects also
+// revalidate their descriptor and read each source through its physical root.
 pure input_magic(): Bytes { "PANACK-INPUTS-1\n".encode_utf8() }
 
 pure input_line_valid(text: Str): Bool {
@@ -231,29 +239,41 @@ pure input_lines(text: Str): [Str] {
 }
 
 save_compilation_inputs(cache: CompilationCache, source: LoadedProjectSources): Void {
-  if !source.context.package_confined && cache.descriptor.length() == 0 {
-    mut lines: [Str] = [source.entry_path, source.context.project_root, source.context.stdlib_root, cache.compiler, cache.vm]
-    lines = lines.concat(source.loaded.source_paths)
-    mut valid = source.loaded.source_paths.len() > 0 && source.loaded.source_paths.len() <= 256
-    mut text = ""
-    for line in lines { valid = valid && input_line_valid(line); text = text + line + "\n" }
-    payload = text.encode_utf8()
-    if valid && payload.length() <= 1048576 {
-      match cache_digest([payload]) {
-        None() => {},
-        Some(hash) => match path.from_text(cache.file.to_text().value_or("") + ".inputs") {
-          Error(problem) => {},
-          Ok(file) => { written = bounded.atomic_write(file, input_magic().join(cache.key).join(hash).join(payload)) }
-        }
+  mut lines: [Str] = [source.entry_path, source.context.project_root, source.context.stdlib_root, cache.compiler, cache.vm]
+  lines = lines.concat(source.loaded.source_paths)
+  mut valid = source.loaded.source_paths.len() > 0 && source.loaded.source_paths.len() <= 256
+  mut text = ""
+  for line in lines { valid = valid && input_line_valid(line); text = text + line + "\n" }
+  payload = text.encode_utf8()
+  if valid && payload.length() <= 1048576 {
+    match cache_digest([payload]) {
+      None() => {},
+      Some(hash) => match path.from_text(cache.file.to_text().value_or("") + ".inputs") {
+        Error(problem) => {},
+        Ok(file) => { written = bounded.atomic_write(file, input_magic().join(cache.key).join(hash).join(payload)) }
       }
     }
   }
 }
 
 pub cached_standalone_inputs(entry: Str, root: Str, stdlib: Str): Option[Bytes] {
+  cached_inputs(entry, root, stdlib, byte_buffer.empty(), [])
+}
+
+pub cached_project_inputs(entry: Str, root: Str, stdlib: Str, descriptor: Bytes,
+  roots: [CacheInputRoot]): Option[Bytes] {
+  if descriptor.length() == 0 || roots.len() == 0 { return None() }
+  cached_inputs(entry, root, stdlib, descriptor, roots)
+}
+
+cached_inputs(entry: Str, root: Str, stdlib: Str, descriptor: Bytes,
+  roots: [CacheInputRoot]): Option[Bytes] {
   directory = environment.get("PANACKELTY_COMPILE_CACHE_DIR").value_or("")
   compiler = environment.get("PANACKELTY_COMPILER_PATH").value_or("")
   vm = environment.get("PANACKELTY_VM_PATH").value_or("")
+  for owner in roots {
+    if cache_within(paths.resolve(directory), owner.package) { return None() }
+  }
   if !paths.is_absolute(directory) || !paths.is_absolute(compiler) || !paths.is_absolute(vm) ||
       stdlib == "" || cache_within(paths.resolve(directory), root) || cache_within(paths.resolve(directory), stdlib) {
     None()
@@ -280,11 +300,13 @@ pub cached_standalone_inputs(entry: Str, root: Str, stdlib: Str): Option[Bytes] 
               mut total: Nat = 0
               for index in 5..lines.len() {
                 name = lines[index]
+                mut allowed = cache_within(name, root) || cache_within(name, stdlib)
+                for owner in roots { allowed = allowed || cache_within(name, owner.source) }
                 valid = valid && input_line_valid(name) && paths.is_absolute(name) && paths.resolve(name) == name &&
-                  (cache_within(name, root) || cache_within(name, stdlib)) && !seen.has(name)
+                  allowed && !seen.has(name)
                 seen = seen.add(name)
                 if valid {
-                  match cache_file(name, 8388608) {
+                  match cached_input_contents(name, stdlib, roots) {
                     None() => { valid = false },
                     Some(bytes) => {
                       total = total + bytes.length()
@@ -298,12 +320,12 @@ pub cached_standalone_inputs(entry: Str, root: Str, stdlib: Str): Option[Bytes] 
               valid = valid && seen.has(entry) && seen.has(paths.join(stdlib, "core.panack"))
               if !valid { None() } else {
                 key = byte_buffer.slice(data, magic.length(), magic.length() + 32)
-                if cache_input_key(entry, root, stdlib, byte_buffer.empty(), compiler, vm, names, contents) != Some(key) { None() }
+                if cache_input_key(entry, root, stdlib, descriptor, compiler, vm, names, contents) != Some(key) { None() }
                 else { match path.from_text(filename) {
                   Error(problem) => None(),
                   Ok(file) => {
-                    result = cached_compilation(CompilationCache(file, key, byte_buffer.empty(), compiler, vm))
-                    if result != None() { cache_trace("source inputs hit") }
+                    result = cached_compilation(CompilationCache(file, key, descriptor, compiler, vm))
+                    if result != None() { cache_trace(if roots.len() == 0 { "source inputs hit" } else { "project inputs hit" }) }
                     result
                   }
                 } }
@@ -313,5 +335,27 @@ pub cached_standalone_inputs(entry: Str, root: Str, stdlib: Str): Option[Bytes] 
         }
       }
     }
+  }
+}
+
+cached_input_contents(name: Str, stdlib: Str, roots: [CacheInputRoot]): Option[Bytes] {
+  if roots.len() == 0 { return cache_file(name, 8388608) }
+  mut owner_root = stdlib
+  mut identity: Option[FilesystemRootIdentity] = None()
+  if !cache_within(name, stdlib) {
+    mut found = false
+    for owner in roots {
+      if cache_within(name, owner.source) {
+        if found { return None() }
+        found = true
+        owner_root = owner.package
+        identity = Some(owner.identity)
+      }
+    }
+    if !found { return None() }
+  }
+  match read_package_source(name, owner_root, identity, true, [], map()) {
+    Error(problem) => None(),
+    Ok(source) => Some(source.encode_utf8())
   }
 }

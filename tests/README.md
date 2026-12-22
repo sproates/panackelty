@@ -281,16 +281,46 @@ and `sh tests/worker_dispatch.sh` commands still run their complete groups.
 
 These groups schedule 34 independent suites/cases through one bounded Make pool.
 `RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
-comparison. The focused `tests/html_check.mk` keeps its existing outer worker
+comparison.
+
+The four-worker hosted experiment failed at the lifetime fixture's first source
+checkpoint on Linux and did not reduce its elapsed time. Keep the default two
+workers for hosted acceptance; larger settings remain available for explicit
+diagnostic/local runs, not a claim of accepted higher-concurrency timing.
+The focused `tests/html_check.mk` keeps its existing outer worker
 pool and runs each nested group with one worker to avoid multiplying concurrency.
 Recovery cases retain their original assertion blocks, selected individually so
 the pool can schedule their compilation and execution independently.
 Every scheduled suite runs even if another fails; any failure fails the group.
 Each suite retains its own fixture workspace, HTTP peers and output assertions.
 The catalogue partial-output case waits for an explicit server acknowledgement
-of startup before its row assertion. Source compilation has a separate finite
-startup allowance; the row/failure handshake and fixture response deadline stay
-unchanged when compilation competes with other suites.
+of startup before its row assertion. It uses prepared bytecode; the row/failure
+handshake and fixture response deadline remain unchanged.
+
+Before scheduling HTML suites, the runner compiles `html_validation.panack` once.
+This entry point imports 36 existing assertion/corpus/profile modules and selects
+one per invocation. Each suite still compares source execution with verified
+saved bytecode and checks its original counts, golden output and oracle failures.
+The bundle shares compilation, not test results or runtime state. Its artifact
+exists only inside the current run's private directory. Corpus/profile modules
+expose their existing runner with explicit arguments; their standalone `main`
+passes the same host arguments. `html_validation_test.sh` checks selection,
+argument forwarding, standalone fallback and error propagation.
+
+Direct leaf-script invocations retain their standalone source entry points.
+Set `RUNTIME_VALIDATION_PREPARED=0` on a group run when investigating standalone
+entry-point compilation. This is useful for relevant compiler/import changes;
+ordinary parser assertion changes use the shared compilation by default. Files
+mutated by negative compiler tests are never taken from the prepared bundle.
+
+The catalogue, product and identifier applications each retain real project
+source execution for a successful case and an application failure. Their complete
+behavioural matrices use freshly compiled, verified bytecode. Every input,
+golden output, error, streaming handshake and server-statistics assertion remains;
+the matrices no longer repeat project loading for every case. The nested-section
+application already uses this arrangement. This is deliberate source integration
+coverage plus complete behavioural coverage, not a claim that every matrix cell
+still runs through both launch modes.
 
 A private cache outside the checkout survives for the duration of the group run.
 Each source/project entry has its own cache directory, avoiding eviction when

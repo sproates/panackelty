@@ -1,0 +1,159 @@
+import project/tests/html_end_tags as html_end_tags
+import project/tests/html_formatting as html_formatting
+import project/tests/html_adoption as html_adoption
+import project/tests/html_markers as html_markers
+import project/tests/html_tables as html_tables
+import project/tests/html_foster as html_foster
+import project/tests/html_forms as html_forms
+import project/tests/html_select as html_select
+import project/tests/html_body as html_body
+import project/tests/html_generic as html_generic
+import project/tests/html_head_recovery as html_head_recovery
+import project/tests/html_wrappers as html_wrappers
+import project/tests/html_doctypes as html_doctypes
+import project/tests/html_instructions as html_instructions
+import project/tests/html_foreign as html_foreign
+import project/tests/html_templates as html_templates
+import project/tests/html_framesets as html_framesets
+import project/tests/html_fragments as html_fragments
+import project/tests/html_input as html_input
+import project/tests/html_queries as html_queries
+import project/tests/html_handles as html_handles
+import project/tests/html_recovered_preparation as html_recovered_preparation
+import project/tests/html_noscript as html_noscript
+import project/tests/html_doctype_corpus as html_doctype_corpus
+import project/tests/html_instruction_corpus as html_instruction_corpus
+import project/tests/html_foreign_corpus as html_foreign_corpus
+import project/tests/html_template_corpus as html_template_corpus
+import project/tests/html_frameset_corpus as html_frameset_corpus
+import project/tests/html_fragment_corpus as html_fragment_corpus
+import project/tests/html_noscript_corpus as html_noscript_corpus
+import project/tests/html_select_profile as html_select_profile
+import project/tests/html_foster_profile as html_foster_profile
+import project/tests/html_table_profile as html_table_profile
+import project/tests/html_formatting_profile as html_formatting_profile
+import project/tests/html_identifiers as html_identifiers
+import project/packages/html/src/document_test as html_document
+import stdlib/testing as testing
+import stdlib/host as host
+
+// Share one compilation, but execute each suite in its own invocation.
+// Corpus/profile runners receive exactly their original runtime arguments.
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() == 0 {
+    host.stderr("Expected an HTML test suite")
+    host.exit(2)
+  }
+  mut remaining: [Str] = []
+  for index in 1..arguments.len() {
+    remaining = remaining.append(arguments[index])
+  }
+  if arguments[0] == "html_doctype_corpus" {
+    html_doctype_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_instruction_corpus" {
+    html_instruction_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_foreign_corpus" {
+    html_foreign_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_template_corpus" {
+    html_template_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_frameset_corpus" {
+    html_frameset_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_fragment_corpus" {
+    html_fragment_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_noscript_corpus" {
+    html_noscript_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_select_profile" {
+    html_select_profile.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_foster_profile" {
+    html_foster_profile.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_table_profile" {
+    html_table_profile.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_formatting_profile" {
+    html_formatting_profile.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_identifiers" {
+    html_identifiers.run_tests(remaining)
+    return ()
+  }
+  if remaining.len() != 0 {
+    host.stderr("Expected only an HTML test suite")
+    host.exit(2)
+  }
+  failures = if arguments[0] == "html_end_tags" {
+    testing.report(html_end_tags.cases())
+  } else if arguments[0] == "html_formatting" {
+    testing.report(html_formatting.cases())
+  } else if arguments[0] == "html_adoption" {
+    testing.report(html_adoption.cases())
+  } else if arguments[0] == "html_markers" {
+    testing.report(html_markers.cases())
+  } else if arguments[0] == "html_tables" {
+    testing.report(html_tables.cases())
+  } else if arguments[0] == "html_foster" {
+    testing.report(html_foster.cases())
+  } else if arguments[0] == "html_forms" {
+    testing.report(html_forms.cases())
+  } else if arguments[0] == "html_select" {
+    testing.report(html_select.cases())
+  } else if arguments[0] == "html_body" {
+    testing.report(html_body.cases())
+  } else if arguments[0] == "html_generic" {
+    testing.report(html_generic.cases())
+  } else if arguments[0] == "html_head_recovery" {
+    testing.report(html_head_recovery.cases())
+  } else if arguments[0] == "html_wrappers" {
+    testing.report(html_wrappers.cases())
+  } else if arguments[0] == "html_doctypes" {
+    testing.report(html_doctypes.cases())
+  } else if arguments[0] == "html_instructions" {
+    testing.report(html_instructions.cases())
+  } else if arguments[0] == "html_foreign" {
+    testing.report(html_foreign.cases())
+  } else if arguments[0] == "html_templates" {
+    testing.report(html_templates.cases())
+  } else if arguments[0] == "html_framesets" {
+    testing.report(html_framesets.cases())
+  } else if arguments[0] == "html_fragments" {
+    testing.report(html_fragments.cases())
+  } else if arguments[0] == "html_input" {
+    testing.report(html_input.cases())
+  } else if arguments[0] == "html_queries" {
+    testing.report(html_queries.cases())
+  } else if arguments[0] == "html_handles" {
+    testing.report(html_handles.cases())
+  } else if arguments[0] == "html_recovered_preparation" {
+    testing.report(html_recovered_preparation.cases())
+  } else if arguments[0] == "html_document" {
+    testing.report(html_document.cases())
+  } else if arguments[0] == "html_noscript" {
+    testing.report(html_noscript.cases())
+  } else {
+    host.stderr("Unknown HTML test suite")
+    host.exit(2)
+    0
+  }
+  if failures > 0 { host.exit(1) }
+  ()
+}

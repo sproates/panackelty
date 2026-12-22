@@ -99,6 +99,7 @@ abort 'profile workload has automatic triggers' unless events.keys == ['workflow
 inputs = events.fetch('workflow_dispatch').fetch('inputs')
 abort 'runtime measurement is not opt-in' unless inputs.fetch('runtime_groups_trial').fetch('default') == false
 abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').fetch('options') == %w[1 2 3 4]
+abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
 jobs = profile.fetch('jobs')
 job = jobs.fetch('runtime_groups')
 abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ inputs.runtime_groups_trial }}'

@@ -301,7 +301,9 @@ jobs:
         run: |
           mkdir -p runtime-validation/calls
       - name: Check scheduling contracts
-        run: sh tests/validation_groups_test.sh
+        run: |
+          sh tests/validation_groups_test.sh
+          sh tests/html_validation_test.sh
       - name: Measure complete affected groups
         run: make check-no-interpreter CI_SUITE=runtime-groups
       - name: Record environment

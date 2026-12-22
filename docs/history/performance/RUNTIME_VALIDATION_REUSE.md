@@ -24,7 +24,7 @@ The three groups account for 5,921 seconds, or 74% of the macOS functional
 phase. Parent and child profile rows overlap; nested crawl rows are not added
 again. These figures are validation timings, not application benchmarks.
 
-## Measurement and changes
+## First-batch measurement and changes
 
 The local diagnosis retains the validated native toolchain and measures the
 three original groups with per-invocation timing. Source calls include compilation
@@ -139,3 +139,120 @@ was cancelled when recovery scheduling changed; it is not acceptance evidence.
 The historical whole-project budgets and wider GI#106 acceptance remain separate.
 
 No installed API, release asset or website content changes are required.
+
+## Prepared-program follow-up
+
+The owner requested another reduction after PR #946: 44–59 minutes for these
+three groups is still too long. The working target is under 15 minutes on hosted
+runners. This is a target for investigation, not a new acceptance threshold or a
+claim that the wider GI#106 work is finished.
+
+The retained macOS invocation records explain the next change. Completed source
+calls total 2,881 seconds, project `run` calls 2,311 seconds, explicit compilation
+1,337 seconds and saved-bytecode execution 126 seconds. These are summed invocation
+durations, not elapsed time; parallel work overlaps and terminated peers are
+excluded. Catalogue project execution alone accounts for 1,154 seconds across
+17 calls. Identifier extraction takes 485 seconds across seven project calls.
+
+The follow-up shares one fresh compilation across 36 HTML assertion, corpus and
+profile modules. Each selected suite still executes in its own process through
+the source launcher and verified saved bytecode. Existing test functions and
+oracle expectations remain authoritative. Corpus/profile runners receive explicit
+arguments; their standalone main functions pass the original host arguments.
+Reversing that mechanical wrapper change reproduces each original file exactly.
+Direct leaf scripts retain standalone entry-point compilation; the group-level
+`RUNTIME_VALIDATION_PREPARED=0` switch provides the same path for compiler/import
+investigations. The shared artifact is private to one run, with no persisted
+cache or assertion-result reuse. Mutated compiler fixtures are excluded.
+
+Catalogue, product and identifier extraction retain explicit project-source
+success and failure checks, while their complete behavioural matrices run from
+freshly compiled bytecode. This follows the existing nested-section acceptance
+pattern. Every distinct input, golden output, error and streaming/server-state
+assertion remains. Repeating every matrix cell through project loading is no
+longer part of the claimed coverage; source integration and behavioural coverage
+are recorded separately in the testing guide.
+
+Validation covers selector inventory, runtime argument forwarding, failure
+propagation, preparation/verification failures before scheduling, cleanup,
+standalone fallback, the complete existing workload and both hosted platforms.
+The complete group timing includes shared preparation. The first two-worker
+measurement keeps the previous scheduling unchanged, so it distinguishes less
+repeated work from additional parallelism.
+Compiler, VM, parser, crawler and application implementations are unchanged.
+
+On executable head `eb164db7`, all 34 units passed locally with two workers in
+657 seconds (10m57s), including shared preparation. Their summed duration was
+1,220 seconds. Catalogue acceptance took 115 seconds; the earlier local observation
+was 455 seconds. The previous complete local group run used three workers, so
+it is not a matched before/after elapsed-time comparison. Hosted two-worker
+measurement is [run 50948184794](https://github.com/sproates/panackelty/actions/runs/50948184794).
+
+Both hosted jobs passed, with all 34 units and both parent targets returning zero:
+
+| Platform | Previous two-worker groups | Prepared two-worker groups | Reduction |
+| --- | ---: | ---: | ---: |
+| Linux x86_64 | 2,653s (44m13s) | 1,534s (25m34s) | 42.2% |
+| macOS arm64 | 3,529s (58m49s) | 1,409s (23m29s) | 60.1% |
+
+These group times include shared compilation. Native prerequisites and the cache
+regression add 42 seconds on Linux and 27 on macOS. Summed unit durations are
+2,830 and 2,635 seconds respectively. The same two-worker setting demonstrates
+a reduction in repeated work, independently of the subsequent scheduling change.
+
+Both platforms retain 92 completed source-program calls and 166 saved-bytecode
+calls. Explicit compile calls fall from 61 to 26 because 36 compatible programs
+share one compilation. Project `run` calls fall from 38 to 19 through the deliberate
+application coverage split described above. Counts exclude terminated peers and
+per-invocation instrumentation of the lifetime suite, as in the reference.
+These are single observations on separate hosted instances, not repeated controlled
+cohorts; their runner images and compiler versions match the previous measurements.
+
+### Four-worker experiment and final decision
+
+[Run 50950030453](https://github.com/sproates/panackelty/actions/runs/50950030453)
+tested executable head `3d2ec057`. It separated recovered preparation and
+nested-section acceptance from the public-handle unit, producing 36 scheduling
+units for the same assertions, started long applications first and used four
+workers. macOS passed all 36 units in 1,263 seconds (21m03s), with 4,237 summed
+unit-seconds. Its complete target took 1,306 seconds.
+
+Linux failed the lifetime fixture before its first source-mode baseline checkpoint.
+The source output was empty, and cleanup terminated the client. That wait includes
+project loading/compilation before the application can print its first checkpoint;
+the nominal 90-second polling allowance does not distinguish those phases.
+Other completed project calls in the same run took 172–184 seconds. This supports
+startup contention as a plausible cause, but the log does not establish the exact
+state of the timed-out process. It is not evidence of a leak or a completed
+lifetime test. The other 35 scheduling units passed.
+
+The failed Linux group took 1,634 seconds (27m14s), and its complete target took
+1,676 seconds. This is **failed experiment evidence**, not an accepted timing or
+a speedup. The two-worker configuration passed both platforms and was faster on
+Linux even before accounting for the interrupted lifetime assertions. The modest
+macOS gain does not justify adopting a configuration that failed on Linux.
+
+The scheduling experiment is reverted: the final default and 34-unit arrangement
+match the fully validated `eb164db7` execution. Shared HTML compilation and the
+prepared application matrices remain. No lifetime assertion or timeout is relaxed.
+Scheduler contracts additionally exercise the existing explicit four-worker option
+and enforce the retained two-worker default. Larger settings remain diagnostic
+options; higher-concurrency hosted acceptance is not claimed.
+
+A separate local cold catalogue compilation took 31.16 seconds and reported
+335,970,304 bytes maximum resident size on the M5 Pro. This single-process result
+does not establish resource use or the failure's cause on a hosted runner.
+
+Final self-review checked the unchanged Panackelty assertion bodies, exact selector
+inventory, source/saved argument and failure forwarding, preparation/verification
+failures, and source coverage boundaries. The retained runtime scripts match the
+successful two-worker head, apart from equivalent formatting of the invocation
+helper and catalogue shell script. Later changes strengthen harness contracts and
+update documentation; they do not invalidate the complete two-platform execution.
+Focused orchestration, routing/partition, workflow and documentation checks pass.
+Exact-head integration checks remain required before merging.
+
+The under-15-minute target is **not met**. Repeated HTML compilation has been
+removed, but project loading and the remaining real compilation/privacy checks
+still dominate. GI#106 remains open; this batch does not claim whole-release
+pipeline timing or change its acceptance criteria.

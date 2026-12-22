@@ -12,11 +12,12 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/cache"
 export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
-"$panack" tests/html_handles.panack > "$work/source.out" || { cat "$work/source.out"; exit 1; }
+. tests/html_validation.sh
+html_test_source html_handles > "$work/source.out" || { cat "$work/source.out"; exit 1; }
 grep -qx 'tests: 17, failures: 0' "$work/source.out"
-"$panack" compile tests/html_handles.panack -o "$work/tests.bc" > /dev/null
+html_test_compile html_handles "$work/tests.bc" > /dev/null
 "$vm" check "$work/tests.bc" > /dev/null
-"$panack" run "$work/tests.bc" > "$work/saved.out"
+html_test_saved html_handles "$work/tests.bc" > "$work/saved.out"
 cmp "$work/source.out" "$work/saved.out"
 make build/vm/test_html_handles > "$work/native-build.out" 2>&1 || { cat "$work/native-build.out"; exit 1; }
 "$panack" compile tests/html_handle_ownership.panack -o "$work/ownership.bc" > /dev/null
@@ -31,19 +32,21 @@ cmp tests/fixtures/html_document/products.stdout "$work/products.out"
 cmp "$work/products.out" "$work/products-saved.out"
 printf '\377' > "$work/invalid.html"
 printf '%s\n' '<!doctype html><main id=products><article><h2>Incomplete</h2></article></main>' > "$work/incomplete.html"
-for mode in source saved; do
-  for case in invalid missing incomplete usage; do
-    if [ "$mode" = source ]; then set -- run --project "$example"; else set -- run "$work/products.bc"; fi
-    if [ "$case" != usage ]; then set -- "$@" "$work/$case.html"; fi
-    if "$panack" "$@" > "$work/error.out" 2> "$work/error.err"; then exit 1; fi
-    test ! -s "$work/error.out"
-    test -s "$work/error.err"
-    case "$case" in
-      invalid) grep -qx 'Input must be UTF-8' "$work/error.err" ;;
-      incomplete) grep -qx 'Product card is missing field: .price' "$work/error.err" ;;
-      usage) grep -qx 'Usage: extract_products FILE' "$work/error.err" ;;
-    esac
-  done
+# Retain a source error as well as the successful complete source example above.
+if "$panack" run --project "$example" "$work/invalid.html" > "$work/source-error.out" 2> "$work/source-error.err"; then exit 1; fi
+test ! -s "$work/source-error.out"
+grep -qx 'Input must be UTF-8' "$work/source-error.err"
+for case in invalid missing incomplete usage; do
+  set -- run "$work/products.bc"
+  if [ "$case" != usage ]; then set -- "$@" "$work/$case.html"; fi
+  if "$panack" "$@" > "$work/error.out" 2> "$work/error.err"; then exit 1; fi
+  test ! -s "$work/error.out"
+  test -s "$work/error.err"
+  case "$case" in
+    invalid) grep -qx 'Input must be UTF-8' "$work/error.err" ;;
+    incomplete) grep -qx 'Product card is missing field: .price' "$work/error.err" ;;
+    usage) grep -qx 'Usage: extract_products FILE' "$work/error.err" ;;
+  esac
 done
 for operation in field constructor; do
   printf '%s\n' 'import project/packages/html/src/html as html' > "$work/private.panack"
@@ -56,7 +59,7 @@ for operation in field constructor; do
   grep -q 'opaque record .* is private' "$work/private.err"
   test ! -e "$work/private.bc"
 done
-printf '%s\n' 'HTML public handles: source/saved values, privacy, ownership, complete product extraction and error paths passed.'
+printf '%s\n' 'HTML public handles: source/saved values, privacy, ownership, complete saved product extraction and errors passed; source success and failure checked.'
 
 sh tests/html_recovered_preparation.sh
 

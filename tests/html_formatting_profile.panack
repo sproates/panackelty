@@ -48,9 +48,11 @@ run(wrong: Bool): Result[Unit, Str] {
   }
   Ok(())
 }
-main(): Unit {
-  args = host.arguments()
+pub run_tests(validation_arguments: [Str]): Unit {
+  args = validation_arguments
   if args.len() > 0 && args != ["--wrong"] { host.stderr("Usage: html_formatting_profile [--wrong]"); host.exit(1) }
   run(args == ["--wrong"]) or problem { host.stderr(problem); host.exit(1) }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

@@ -1,5 +1,14 @@
 # Next release status
 
+## Future alpha release planning
+
+Owner decision, 22 December 2026: alpha.17 is released; the former alpha.18,
+alpha.19 and alpha.20 allocations are combined as **Future alpha releases**.
+The work and its boundaries remain, without individual release assignments or
+an automatic one-release shift when priorities change. The next release’s scope
+will be selected explicitly. See the [current planning record](roadmap/records/next-release--agreed-scope-2026-10-06.md#future-alpha-releases).
+The alpha.17 completion evidence and dated allocation history below remain intact.
+
 ## Current alpha.17 completion checklist
 
 Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)

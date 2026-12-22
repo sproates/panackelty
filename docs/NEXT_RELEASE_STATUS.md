@@ -32,7 +32,11 @@ the validated project-input cache improvement and refreshed compiler seed.
 The refreshed candidate is now merged into main through owner-approved
 [PR #949](https://github.com/sproates/panackelty/pull/949), at `1035d897`, with
 all 33 checks passed and the merged tree identical to the validated head.
-Publication notes are being finalised for 22 December. Remaining work:
+Publication notes were finalised in owner-approved PR #950. The first release
+attempt passed complete validation and Linux native archive smoke, then stopped
+on an incomplete browser-runtime source inventory. The focused correction and
+remaining artifact acceptance are recorded in the release acceptance document.
+Remaining work:
 publish/verify native archives, signed macOS package and
 browser runtime bundle; promote installer defaults and test public acquisition;
 publish the matching browser playground; assemble and review the full website

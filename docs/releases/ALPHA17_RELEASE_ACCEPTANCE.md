@@ -73,6 +73,28 @@ Publication, installer-default changes, final signed-package acceptance, public
 acquisition, matching browser promotion and the complete website review remain
 separate release steps. A green promotion PR does not complete those gates.
 
+## First publication attempt, 22 December 2026
+
+[Release run 51064924763](https://github.com/sproates/panackelty/actions/runs/51064924763)
+selected main `6b81ab91817d21f05e8bbabc9c20bb3773df446d` after the owner-approved
+documentation-only PR #950. Its one-off required-check exception ended immediately
+after merge; the original strict required checks and other protections were
+restored and verified before dispatch.
+
+Signing prerequisites and complete project validation passed. The validation job
+took 94m47s including setup; this is distinct from the runtime-only timings above.
+The Linux native archive passed its smoke and quick-start checks, then publication
+stopped because the browser-runtime bundle's explicit inventory lacked the newer
+worker and crawler files (`crawl_registry.h` was the first missing include).
+No release was published by this attempt.
+
+The correction adds the ten worker/crawl implementation and header pairs without
+changing their contents. A regression check compares every VM C/header/include
+file with the bundle, retaining the deliberate `host_capabilities.c` exclusion.
+The release workflow runs this inexpensive check before complete validation.
+Final browser compilation and playground acceptance remain separate; native
+compile/link verification of bundled sources is not browser acceptance.
+
 ## Scope and compatibility
 
 The [readiness record](ALPHA17_RELEASE_READINESS.md) defines the accepted scope:

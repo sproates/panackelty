@@ -124,3 +124,4 @@ test "$(wc -l < "$RELEASE_CALLS")" = "$before" || fail 'published wrong commit'
 pass
 
 (cd "$root" && sh tests/release_delivery.sh)
+(cd "$root" && sh tests/browser_runtime_bundle.sh)

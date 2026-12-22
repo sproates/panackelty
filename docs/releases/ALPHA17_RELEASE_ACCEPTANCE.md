@@ -1,19 +1,20 @@
 # Alpha.17 release candidate and acceptance
 
 Version: `0.1.0-alpha.17`. Prepared 21 December; candidate refreshed 22 December 2026.
-Status: unpublished candidate, promoted to main through owner-approved
+Status: native packages published on 22 December 2026; installer-default,
+clean-Mac final-package, public-version interoperability, browser playground and
+website acceptance remain open. Source was promoted through owner-approved
 [PR #949](https://github.com/sproates/panackelty/pull/949). All 33 checks passed
 on head `d87a3e9532814c4ec9d2179071e460a1b82535b3`, including
 [run 51022352545](https://github.com/sproates/panackelty/actions/runs/51022352545).
-The merged tree at `1035d89789c6673e605cec60c13b7ab6b1b676f6` is identical.
+The merged tree at `1035d89789c6673e605cec60c13b7ab6b1b676f6` was identical.
 The two route-specific skipped checks were expected; no reruns were needed.
 
-Publication notes are dated 22 December 2026 for the intended release. This
-documentation-only finalisation changes no executable, seed, manifest, test or
-workflow inputs. Documentation checks and release-note extraction apply; the
-validated implementation evidence above remains valid. If publication moves to
-another date, correct the date before dispatch. Final signed artifacts and
-public acquisition still require their own acceptance.
+Publication notes were finalised for 22 December 2026 through PR #950. That
+documentation-only change altered no executable, seed, manifest, test or workflow
+inputs. Documentation checks and release-note extraction passed; the validated
+implementation evidence above remained valid. Final artifact identity and the
+remaining acquisition/installation acceptance are distinguished below.
 
 The complete runtime targets took 49m41s on Ubuntu 22.04, 50m53s on Ubuntu 24.04
 and 60m09s on macOS arm64. These are hosted observations, not whole-release
@@ -30,9 +31,45 @@ Preparation starts from integration commit
 passed on its exact head `564bb5b7eae932053ae87109084b3c610f24bd06`.
 The refreshed implementation baseline is integration commit
 `6754982e6e68786705c031bcac0291b749be48f1`, containing PRs #946–#948.
-This record update does not approve publication. Alpha.16 remains the latest
-verified native release and installer default. Final public artifact hashes and
-release-workflow identity must be recorded when those artifacts exist.
+The subsequent publication and artifact identity are recorded below. The public
+installer default still selects alpha.16 until its follow-up acceptance passes.
+
+## Native publication, 22 December 2026
+
+[Alpha.17](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.17)
+was published at 17:50:01 UTC by successful
+[run 51101352685](https://github.com/sproates/panackelty/actions/runs/51101352685),
+from `03e7a0208a8f8343dc55307b12aeb79ad582e1cc`. The annotated version tag resolves
+to that exact commit. Owner-approved PR #951 corrected the bundle inventory
+failure described below; its one-off required-check exception ended immediately
+after merge, with the original branch protections restored and verified.
+
+Signing prerequisites, browser-runtime preflight, complete project validation,
+both native package jobs, macOS signing/notarisation and publication passed.
+All 11 public assets were downloaded and compared byte-for-byte with the retained
+workflow artifacts. Checksums, source provenance and signed-package provenance
+passed the complete release-asset verifier. Independent checks of the downloaded
+package passed signature validation, stapled-ticket validation and Gatekeeper,
+which reported `Notarized Developer ID`.
+
+The downloaded macOS archive passed the complete relocated release smoke test
+locally, including source/saved execution, HTTP checks and installed project
+consumers. The owner's stable installation was updated through its existing
+`current` link to published alpha.17/v10, preserving alpha.16 for rollback.
+Installed compiler, source execution, saved-bytecode execution, named HTTP dispatch
+and the existing HTTP launcher passed. This is archive acceptance on the owner's
+Mac, not the outstanding graphical Installer test in the disposable VM.
+
+| Public artifact | SHA-256 |
+| --- | --- |
+| Linux x86-64 archive | `38567b273592c1086741e0a785539823cea322f4f54a3fbfce95ec4a711bb3cd` |
+| macOS arm64 archive | `325023c538d10b066cfa396e6b0831d252fa79959bb71a527741b5545e6b72dd` |
+| Signed macOS Installer package | `64da1c9b700656e5f5038a78c381847338d55f2d68e6ebbb0a45ebc6ccb06b71` |
+| Browser-runtime dependency bundle | `01967b4dd890ff9f15a35063c05aa03a67da6d2c3610bc590c7e398694ade970` |
+
+This establishes native publication and artifact identity. It does not complete
+the graphical clean-Mac acceptance, published-version transitions, installer
+default promotion, browser playground or website rollout.
 
 ## Candidate refresh, 22 December 2026
 
@@ -249,7 +286,7 @@ final-artifact acceptance remain separate.
       records. Identify every remaining blocker before starting publication.
 - [x] Confirm supported platforms, runtime dependencies, compatibility changes,
       migration instructions and the intended browser capabilities.
-- [ ] Prepare and review the version, changelog and release notes. Distinguish
+- [x] Prepare and review the version, changelog and release notes. Distinguish
       current features from historical releases and future work.
 - [x] Identify the core, browser and website changes needed for this release.
       Include installer defaults, documentation, examples and all version pins.
@@ -261,14 +298,14 @@ final-artifact acceptance remain separate.
 
 Follow [the release policy](RELEASE_POLICY.md#release-gate).
 
-- [ ] Complete the required native, compiler, runtime, sanitizer and package
+- [x] Complete the required native, compiler, runtime, sanitizer and package
       checks for the exact release source.
-- [ ] Publish the versioned native archives, checksums and browser runtime
+- [x] Publish the versioned native archives, checksums and browser runtime
       dependency bundle through the release workflow.
 - [ ] Download the public artifacts and verify their hashes and source provenance
       against the tested artifacts. Verify installation and execution on every
       supported target platform.
-- [ ] Confirm public release notes, asset names and download URLs are correct.
+- [x] Confirm public release notes, asset names and download URLs are correct.
       Preserve older release assets and links; do not overwrite releases.
 
 ## 3. Update and verify the installer

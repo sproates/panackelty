@@ -11,8 +11,12 @@ Signing provisioning and the clean-Mac rehearsal passed. Final-artifact and
 published-version acceptance remain open.
 Repository HTML/crawl docs are merged through PR #934; the refreshed website
 snapshot is prepared in [draft website PR #92](https://github.com/sproates/panackelty-website/pull/92).
-Owner preview review and production integration remain. Nothing is published for
-alpha.17. Practical demonstrations and repository ergonomics/concurrency guides
+Owner preview review and production integration remain. Alpha.17 native packages
+and the browser-runtime dependency bundle were published on 22 December through
+[run 51101352685](https://github.com/sproates/panackelty/actions/runs/51101352685).
+All 11 public assets match the tested artifacts; macOS signing, notarisation and
+downloaded-package Gatekeeper checks passed. This is native publication, not
+completion of the full rollout. Practical demonstrations and repository ergonomics/concurrency guides
 are now integrated through PRs #936, #938 and #939.
 
 **Developer-tool demonstrations:** the [completion batch](roadmap/records/developer-tools-examples.md)
@@ -23,8 +27,8 @@ complete the repository ergonomics/concurrency guide gap.
 
 **Release candidate preparation:** `VERSION`, bundled project manifests and
 regenerated locks now select `0.1.0-alpha.17`. The changelog and v10 migration
-guidance are prepared. This is an unpublished candidate; advertised downloads
-and installer defaults still select verified alpha.16. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
+guidance are prepared. Native alpha.17 is published; website downloads
+and installer defaults still select verified alpha.16 pending promotion. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
 records source promotion through [PR #945](https://github.com/sproates/panackelty/pull/945),
 whose original candidate validation passed on 21 December. The current promotion
 refresh incorporates PRs #946–#948 from integration baseline `6754982e`, including
@@ -36,9 +40,10 @@ Publication notes were finalised in owner-approved PR #950. The first release
 attempt passed complete validation and Linux native archive smoke, then stopped
 on an incomplete browser-runtime source inventory. The focused correction and
 remaining artifact acceptance are recorded in the release acceptance document.
-Remaining work:
-publish/verify native archives, signed macOS package and
-browser runtime bundle; promote installer defaults and test public acquisition;
+PR #951 corrected that inventory; the successful retry published native archives,
+the signed macOS package and the browser-runtime dependency bundle at `03e7a020`.
+Remaining work: finish final-package clean-Mac acceptance, promote installer
+defaults and test public acquisition;
 publish the matching browser playground; assemble and review the full website
 candidate; publish the website last and verify live behaviour.
 

@@ -306,6 +306,8 @@ jobs:
           sh tests/html_validation_test.sh
       - name: Measure complete affected groups
         run: make check-no-interpreter CI_SUITE=runtime-groups
+      - name: Check compilation reuse and invalidation
+        run: sh tests/harness.sh compilation-cache
       - name: Record environment
         if: always()
         run: |

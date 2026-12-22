@@ -497,11 +497,95 @@ capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile "$input_project
 equal_files "$work/input.bc" "$work/input-fresh.bc"
 pass
 
-case_name=source-inputs-resolved-project-keeps-package-loader
+case_name=project-inputs-resolved-project-reuses-validated-closure
 capture 0 15 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/input-package.bc"
 capture 0 15 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/input-package.bc"
 contains "$work/stderr" 'compile cache: hit'
+contains "$work/stderr" 'compile cache: project inputs hit'
 absent "$work/stderr" 'compile cache: source inputs hit'
+capture 0 15 env PANACKELTY_COMPILE_INPUT_CACHE=0 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/input-package-loaded.bc"
+absent "$work/stderr" 'compile cache: project inputs hit'
+equal_files "$work/input-package.bc" "$work/input-package-loaded.bc"
+capture 0 15 "$panack" run --project "$work/application/panack.json" first second
+contains "$work/stderr" 'compile cache: project inputs hit'
+printf '2\n2\n' > "$work/expected"
+equal_files "$work/expected" "$work/stdout"
+pass
+
+case_name=project-inputs-dependency-content-and-fresh-diagnostics
+cp -p "$work/library/src/api.panack" "$work/project-api-original"
+printf 'pub pure answer(): Nat { 8 }\n' > "$work/library/src/api.panack"
+touch -r "$work/project-api-original" "$work/library/src/api.panack"
+capture 0 15 "$panack" compile --incremental --project "$work/application/panack.json" -o "$work/input-package.bc"
+absent "$work/stderr" 'compile cache: project inputs hit'
+capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR= "$panack" compile --project "$work/application/panack.json" -o "$work/input-package-fresh.bc"
+equal_files "$work/input-package.bc" "$work/input-package-fresh.bc"
+capture 0 15 "$panack" check --incremental --project "$work/application/panack.json"
+contains "$work/stderr" 'compile cache: project inputs hit'
+printf 'pub pure answer(): Nat { "wrong" }\n' > "$work/library/src/api.panack"
+capture failure 15 "$panack" check --incremental --project "$work/application/panack.json"
+absent "$work/stderr" 'compile cache: project inputs hit'
+sed '/^compile cache: /d' "$work/stderr" > "$work/project-error"
+capture failure 15 env PANACKELTY_COMPILE_CACHE_DIR= PANACKELTY_COMPILE_CACHE_TRACE= "$panack" check --project "$work/application/panack.json"
+equal_files "$work/project-error" "$work/stderr"
+cp "$work/project-api-original" "$work/library/src/api.panack"
+capture 0 15 "$panack" check --incremental --project "$work/application/panack.json"
+pass
+
+case_name=project-inputs-transitive-import-and-missing-file
+printf 'import "extra.panack" as extra\npub pure answer(): Nat { extra.answer() }\n' > "$work/library/src/api.panack"
+printf 'pub pure answer(): Nat { 2 }\n' > "$work/library/src/extra.panack"
+capture 0 15 "$panack" check --incremental --project "$work/application/panack.json"
+absent "$work/stderr" 'compile cache: project inputs hit'
+capture 0 15 "$panack" check --incremental --project "$work/application/panack.json"
+contains "$work/stderr" 'compile cache: project inputs hit'
+rm "$work/library/src/extra.panack"
+capture failure 15 "$panack" check --incremental --project "$work/application/panack.json"
+absent "$work/stderr" 'compile cache: project inputs hit'
+cp "$work/project-api-original" "$work/library/src/api.panack"
+capture 0 15 "$panack" check --incremental --project "$work/application/panack.json"
+pass
+
+case_name=project-inputs-confinement-and-ledger-fallback
+capture 0 15 "$panack" check --incremental --project "$work/application/panack.json"
+contains "$work/stderr" 'compile cache: project inputs hit'
+mv "$work/library/src/api.panack" "$work/project-api-outside"
+ln -s "$work/project-api-outside" "$work/library/src/api.panack"
+capture failure 15 "$panack" check --incremental --project "$work/application/panack.json"
+absent "$work/stderr" 'compile cache: project inputs hit'
+rm "$work/library/src/api.panack"
+mv "$work/project-api-outside" "$work/library/src/api.panack"
+printf 'broken\n' > "$work/input-cache/compilation-v1.cache.inputs"
+capture 0 15 "$panack" check --incremental --project "$work/application/panack.json"
+absent "$work/stderr" 'compile cache: project inputs hit'
+contains "$work/stderr" 'compile cache: hit'
+pass
+
+case_name=project-inputs-dependency-root-cache-is-disabled
+mkdir "$work/library/cache"
+capture 0 15 env PANACKELTY_COMPILE_CACHE_DIR="$work/library/cache" "$panack" check --incremental --project "$work/application/panack.json"
+contains "$work/stderr" 'compile cache: disabled'
+absent "$work/stderr" 'compile cache: project inputs hit'
+pass
+
+case_name=project-inputs-stale-physical-root-is-rejected-before-reuse
+capture 0 15 env PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" "$root/panack-vm" run build/tools/panack-packages.bc prepare --project "$work/application/panack.json"
+cp "$work/stdout" "$work/resolved-project"
+resolved_check() {
+    capture "$1" 15 env PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$prefix/share/panackelty/stdlib" PANACKELTY_COMPILER_PATH="$compiler" PANACKELTY_VM_PATH="$root/panack-vm" "$root/panack-vm" run "$compiler" --local-compile-cache check --resolved-project "$work/resolved-project"
+}
+resolved_check 0
+resolved_check 0
+contains "$work/stderr" 'compile cache: project inputs hit'
+mv "$work/library" "$work/library-original"
+cp -R "$work/library-original" "$work/library"
+resolved_check failure
+contains "$work/stderr" 'resolved project package root changed after resolution'
+absent "$work/stderr" 'compile cache: project inputs hit'
+mv "$work/library" "$work/library-replacement"
+mv "$work/library-original" "$work/library"
+resolved_check 0
+contains "$work/stderr" 'compile cache: project inputs hit'
 pass
 
 export PANACKELTY_COMPILE_CACHE_DIR=$work/snapshot-cache

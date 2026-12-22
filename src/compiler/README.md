@@ -530,10 +530,12 @@ Run `node --test tests/source_coverage/manifest.test.cjs tests/source_coverage/p
 before integration. These quick inventory/policy checks are separate from
 `make check`; passing the full product suite does not establish manifest completeness.
 
-Standalone incremental commands can validate a successful source-input ledger
+Standalone and resolved application commands can validate a successful source-input ledger
 before invoking the loader. `compilation_cache.panack` rereads bounded source and
 toolchain bytes and verifies the existing whole-artifact key; a miss returns to
-normal loading. Package confinement and rich tooling retain their current paths.
+normal loading. Projects first validate their current resolved descriptor and
+read each source through its owning physical package root; rich tooling retains
+its current path.
 See [persistent reuse](../../docs/internals/COMPILER_PERSISTENT_REUSE.md#standalone-unchanged-build-fast-path).
 
 After a standalone input-key miss, the loader reads complete sources before

@@ -11,9 +11,12 @@ sh tests/profile_command.sh harness/supervisor-build ./bin/panack compile tests/
 case "${1:-all}" in
     all) groups='layout installer release validation probes compiler_shared compilation_cache typed_writer bootstrap runner distribution' ;;
     compiler) groups='installer probes compiler_shared compilation_cache typed_writer bootstrap runner' ;;
-    *) echo 'usage: sh tests/harness.sh [all|compiler]' >&2; exit 1 ;;
+    compilation-cache) groups=compilation_cache ;;
+    *) echo 'usage: sh tests/harness.sh [all|compiler|compilation-cache]' >&2; exit 1 ;;
 esac
 for group in $groups; do
     sh tests/profile_command.sh "harness/$group" sh "$root/tests/unit/harness/$group.sh"
 done
-sh tests/profile_command.sh harness/macos_installer sh "$root/tests/macos_installer.sh"
+if [ "${1:-all}" != compilation-cache ]; then
+    sh tests/profile_command.sh harness/macos_installer sh "$root/tests/macos_installer.sh"
+fi

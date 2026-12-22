@@ -256,3 +256,41 @@ The under-15-minute target is **not met**. Repeated HTML compilation has been
 removed, but project loading and the remaining real compilation/privacy checks
 still dominate. GI#106 remains open; this batch does not claim whole-release
 pipeline timing or change its acceptance criteria.
+
+## Earlier resolved-project lookup
+
+The next bounded batch moves the whole-artifact lookup ahead of application
+source parsing. It retains package-tool manifest/lock resolution and compiler
+validation of the current descriptor, physical roots and toolchain. A successful
+compilation records its source paths; reuse rereads every source through the
+existing confined package reader and reconstructs the content key with the exact
+descriptor. Changed imports, dependencies, exports or root identities miss and
+return to normal loading. Library-only checks and rich tooling are unchanged.
+
+This is an extension of the existing private local compilation cache, not a
+separate compiler or linker. It caches no test result and introduces no new
+bytecode format. The same input-cache switch disables early lookup for matched
+comparisons. The acceptance scope is warm-project timing, cache invalidation and
+confinement, compiler fixed-point verification and the affected validation groups.
+
+The local matched catalogue comparison uses the refreshed compiler on the same
+M5 Pro, a disposable installed-layout prefix and one private cache. After one
+cold build, three alternating `PANACKELTY_COMPILE_INPUT_CACHE=0` and `=1`
+compilations produce byte-identical output. No compiler build or other validation
+job runs alongside these samples:
+
+| Operation | Elapsed seconds |
+| --- | --- |
+| Cold compilation | 33.07 |
+| Parsed warm hit, early lookup disabled | 27.73, 33.31, 27.37 |
+| Early warm hit | 0.27, 0.26, 0.26 |
+
+The median warm comparison is 27.73s against 0.26s. It measures this project,
+including launcher and package preparation, not total validation or cold-build
+performance. The initial overlapping-build observation is not used for this
+comparison. The standard-library artifact and three fresh compiler stages match
+at the refreshed fixed point. All 41 compiler-driver assertions pass. Focused
+cache regressions cover descriptor/lock changes, changed dependency contents
+with restored timestamps, transitive imports and deletion, exact diagnostics,
+private-cache placement, symlink substitution, physical-root replacement and
+corrupt-ledger fallback. Complete hosted group acceptance remains to be recorded.

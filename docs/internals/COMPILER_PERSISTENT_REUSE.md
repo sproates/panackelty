@@ -46,11 +46,11 @@ An exact whole-build match requires a v10 header and matching digest. After
 edits, unchanged modules can supply checked declarations and function bytes.
 The compiler replaces the typed snapshot atomically. Different entry paths have separate module-file
 namespaces. The whole-build shortcut retains one last successful build per cache
-directory. Standalone file commands first check the recorded successful source
+directory. Standalone file and resolved application commands first check the recorded successful source
 closure against current file contents and toolchain bytes. An exact match returns
 the artifact without lexing/parsing. A mismatch uses normal source discovery and
-module reuse. Package commands retain source discovery, parsing and confinement
-validation on every invocation.
+module reuse. Package commands retain descriptor and confinement validation on
+every invocation; unchanged application inputs can skip discovery and parsing.
 
 After a whole-build miss, signatures, guarded-type checks and global effect permissions run fresh. The
 compiler combines fresh and cached function records, recomputes core-function
@@ -100,7 +100,8 @@ Imports resolve to explicit paths, so identical source bytes preserve the source
 closure. An import edit invalidates the key and runs discovery again; missing or
 changed dependencies cannot hit. Adding an unrelated, unimported file does not
 change the program. Symlink substitutions fail the bounded read and fall back.
-Package descriptors/confinement and rich tooling are outside this shortcut.
+Resolved applications use the additional checks below. Rich tooling remains
+outside this shortcut.
 
 The ledger is optional private trusted state, with at most 256 unique sources
 and 8 MiB of source bytes. Its UTF-8 payload is limited to 1 MiB; paths containing
@@ -114,6 +115,32 @@ a successful compilation publishes a replacement.
 `PANACKELTY_COMPILE_INPUT_CACHE=0` disables the early lookup for controlled
 development comparisons. `run` still executes the reused artifact with current
 arguments. `compile` still refuses to overwrite its source file.
+
+### Resolved application input reuse
+
+Resolved applications also publish the successful input ledger. Before trying
+early reuse, the package tool still resolves and validates manifests and locks;
+the compiler still validates the descriptor, toolchain, package-root identities
+and non-overlapping source roots. The exact descriptor bytes remain part of the
+whole-compilation key, including dependency aliases, exports and identities.
+
+Each recorded source is reread through the loader's confined package reader,
+with the current owning root identity. Standard-library reads retain their own
+root. The same per-file and total source limits apply. Missing files, changed
+contents, invalid descriptors, root replacement and changed import mappings
+cannot reuse the previous compilation. Cache storage inside any dependency
+package is excluded as well as storage inside the application and standard
+library. No parsed syntax or filesystem result is trusted from the ledger.
+
+Only an unchanged closure skips parsing. A miss returns to the existing loader,
+diagnostics and compilation path. Library-only checks retain their existing
+export traversal. `PANACKELTY_COMPILE_INPUT_CACHE=0` disables this lookup too;
+`project inputs hit` identifies an early application hit in the optional trace.
+
+Run `sh tests/harness.sh compilation-cache` for the focused real-compiler
+reuse/invalidation regression suite. It includes source and resolved-project
+commands, fresh-bytecode comparisons, corrupt artifacts, dependency edits,
+confinement and stale physical-root rejection.
 
 ## Standalone declaration-summary reuse
 

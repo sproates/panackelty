@@ -7,7 +7,7 @@ import project/src/compiler/typed_source_maps::{inspect_typed_source_map}
 import project/src/bytecode/typed_codec::{compile_checked_typed_modules}
 import project/src/compiler/loader::{loaded_package_binding_graph}
 import project/src/compiler/module_cache::{module_cache}
-import project/src/compiler/compilation_cache::{CompilationCache, compilation_cache, cached_compilation, save_compilation, cache_trace, cached_standalone_inputs}
+import project/src/compiler/compilation_cache::{CompilationCache, CacheInputRoot, compilation_cache, cached_compilation, save_compilation, cache_trace, cached_standalone_inputs, cached_project_inputs}
 import stdlib/bytes as byte_buffer
 import project/src/compiler/path_support as path_support
 import stdlib/environment as std_environment
@@ -486,6 +486,23 @@ driver_run_resolved_command(
       report_driver_error("library projects support check only; compile and run require an application entry")
     },
     Some(entry) => {
+      if cache_enabled && std_environment.get("PANACKELTY_COMPILE_INPUT_CACHE") != Some("0") {
+        stdlib = match std_environment.get("PANACKELTY_STDLIB_PATH") {
+          None() => "", Some(value) => path_support.resolve(value)
+        }
+        mut roots = [CacheInputRoot(project.source_root, project.package_root, project.identity)]
+        mut seen: Set[Str] = set().add(project.package_root)
+        for dependency in dependencies {
+          if !seen.has(dependency.package_root) {
+            roots = roots.append(CacheInputRoot(dependency.source_root, dependency.package_root, dependency.root_identity))
+            seen = seen.add(dependency.package_root)
+          }
+        }
+        match cached_project_inputs(entry, project.source_root, stdlib, descriptor, roots) {
+          None() => {},
+          Some(artifact) => { return driver_use_artifact(command, entry, entry, output, program_arguments, artifact) }
+        }
+      }
       source: LoadedProjectSources = load_project_package_sources(
         entry, project.source_root, project.package_root, project.identity,
         project.name, project.version, dependencies

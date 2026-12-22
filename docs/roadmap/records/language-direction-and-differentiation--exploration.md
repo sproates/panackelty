@@ -800,7 +800,7 @@ element-wide predicates; arbitrary user-defined validation functions; or guarant
 based on external state such as file existence. A Set's existing uniqueness is
 unchanged; this scope adds no new uniqueness guard. Validated text does not imply
 context-independent injection safety. Separate-argument relationships and broader
-predicate families remain for later explicit selection, including alpha.19 work.
+predicate families remain for later explicit selection under [Future alpha releases](next-release--agreed-scope-2026-10-06.md#future-alpha-releases), without an individual release allocation.
 JSON parsing and schema export remain separate under [RM#73](#rm-73) and
 [RM#74](#rm-74); reference/example coordination remains under GI#552.
 

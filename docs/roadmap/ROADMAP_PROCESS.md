@@ -139,6 +139,15 @@ the roadmap refresh, not silently treated as current commitments.
 
 ## Release deferrals
 
+Owner direction, 22 December 2026: future work previously assigned to alpha.18,
+alpha.19 and alpha.20 is grouped under **Future alpha releases**, without individual
+release commitments. Select each release’s scope explicitly; new priorities do not
+automatically move all other work back one release. Preserve scope, acceptance,
+optional/candidate status and completed-release credit. This supersedes the default
+following-release allocation below for this future-alpha planning pool.
+
+Historical default, superseded for that pool:
+
 Owner direction, 26 October 2026: when agreed release work is deferred, allocate
 it to the immediately following release unless the owner explicitly chooses a
 different destination. Do not return it to an unscheduled backlog by default.

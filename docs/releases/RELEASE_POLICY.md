@@ -5,8 +5,9 @@ rollout across core, installer, browser and website. Website publication is the
 final delivery step, after the packages, installer and updated playground are
 verified. The gates below describe individual parts, not overall completion.
 
-Panackelty `0.1.0-alpha.16` is the latest published native developer preview.
-The rollout is complete; see its [acceptance record](ALPHA16_RELEASE_ACCEPTANCE.md). It is intended for learning,
+Panackelty `0.1.0-alpha.17` is the latest published native developer preview.
+Its installer, browser and website rollout remains in progress; see the
+[acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md). It is intended for learning,
 experimentation, feedback, and non-critical terminal programs. It is not yet
 recommended for production systems or irreplaceable data.
 
@@ -15,7 +16,7 @@ recommended for production systems or irreplaceable data.
 The initial preview targets:
 
 - Ubuntu 22.04 or newer on x86-64
-- Apple silicon (arm64) running macOS 15 or newer for alpha.15, alpha.16 and the alpha.17 candidate. Alpha.14 supports macOS 14 or newer.
+- Apple silicon (arm64) running macOS 15 or newer for alpha.15, alpha.16 and alpha.17. Alpha.14 supports macOS 14 or newer.
 
 Each supported release archive must pass the exact-artifact smoke test on its
 target system. Other POSIX-like systems may work from source but are best effort.
@@ -24,7 +25,7 @@ preview.
 
 Downloaded toolchains require the operating system, a terminal, `tar`, and
 the platform's standard SHA-256 utility for download verification. Alpha.15,
-alpha.16 and the alpha.17 candidate Linux archives require `libcurl4`, `zlib1g`, `libssl3` and
+alpha.16 and alpha.17 Linux archives require `libcurl4`, `zlib1g`, `libssl3` and
 `ca-certificates` on Ubuntu 22.04. macOS archives use system curl/zlib and bundle
 OpenSSL crypto into the VM; users do not need Homebrew. Source builds require
 the development headers and `curl-config` described in the installation guide. The archive
@@ -83,7 +84,7 @@ is in alpha:
   surface. Incompatible CLI changes require release notes and a new preview
   version.
 - Bytecode is an exchange format within one toolchain release, not a durable
-  distribution format. Published alpha.16 uses v9. The alpha.17 candidate emits
+  distribution format. Published alpha.16 uses v9. Alpha.17 emits
   and accepts only v10; its loader rejects older formats. Recompile older
   artifacts from source, or run them with their original retained toolchain.
   Even matching bytecode format numbers do not promise compatibility between

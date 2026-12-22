@@ -2,10 +2,16 @@
 
 Initial audit: 20 December 2026 against core `cbe0425c` and website draft
 [PR #92](https://github.com/sproates/panackelty-website/pull/92), head `61860c9`.
-This is the current completion checklist, not release approval. Alpha.16 remains
-the latest published native release. No release artifacts were built or tested
-by this documentation audit. Linked delivery records below include subsequent
-validated work on `next`.
+This is the current completion checklist, not release approval. Alpha.17 native
+packages were published on 22 December by successful run 51101352685 at core
+`03e7a020`; the [acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md#native-publication-22-december-2026)
+records public artifact identity and signing verification. Final macOS package
+graphical/lifecycle checks, installer-default promotion and browser publication
+have passed. Website PR #92 is merged and publication run 51165259056 passed
+deployment and live verification; see the [final publication evidence](ALPHA17_RELEASE_ACCEPTANCE.md#website-publication-22-december-2026).
+The final package used the earlier
+rehearsal VM with application state cleared, not a fresh OS restore. The original audit
+did not itself build or validate release artifacts; subsequent evidence is dated.
 
 ## Agreed purpose and scope
 
@@ -21,7 +27,7 @@ supersedes the older PR snapshots; promotion to `main` remains part of release.
 | Workers and concurrency | Native-owned cooperative implementation and measured costs accepted on 14 December | Supported-model and host-boundary guide delivered; verify release artifacts. General public worker construction and multicore execution are outside the accepted scope |
 | HTML parser and crawler | First version accepted on 18 December with known performance limits; repository references and practical guides merged in PR #934 | Owner review of website draft, installed-consumer release acceptance and publication |
 | Other useful programs | The developer-tools and typed HTTP batches supply the retained demonstrations | Exact-release acceptance remains; see the [developer-tools batch](../roadmap/records/developer-tools-examples.md) and [typed HTTP delivery](../roadmap/records/typed-http-exchange.md) |
-| Installation and running tools | Functional author/recipient journey integrated through PR #931; startup cost accepted, signing provisioned and clean-Mac rehearsal passed | Final signed-package delivery and clean-Mac acceptance, existing-installation and published-version interoperability |
+| Installation and running tools | Functional journey, signed-package delivery, pristine-OS rehearsal, final-package graphical/lifecycle tests and public acquisition passed; startup cost accepted | Cross-version managed update/rollback awaits a second compatible published version; website publication remains |
 | Documentation and distribution | Repository installation/application guides exist; HTML/crawl website draft prepared | Repository guide gaps completed; website integration and the cross-repository release sequence remain |
 
 Further language changes, the separate inference/diagnostics assessment and
@@ -45,6 +51,15 @@ to reopen accepted parser implementation.
   source-recompilation guidance are prepared. The [candidate acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md)
   distinguishes preparation from exact-source validation and release approval.
   Advertised downloads and installer defaults retain verified alpha.16.
+
+The 22 December [candidate refresh](ALPHA17_RELEASE_ACCEPTANCE.md#candidate-refresh-22-december-2026)
+promotes the completed validation-efficiency and project-input cache batches,
+PRs #946–#948, from integration baseline `6754982e`. It retains the agreed scope
+and final publication gates. The earlier PR #945 validation is recorded as
+historical acceptance. The refreshed candidate passed all 33 checks and was
+promoted through owner-approved PR #949 to main `1035d897` on 22 December.
+Publication-note finalisation is documentation-only; final signed-artifact,
+public-acquisition, browser and website acceptance remain open.
 
 The retained useful-program demonstrations are complete on validated integration.
 The ergonomics and supported-concurrency repository guides are complete;

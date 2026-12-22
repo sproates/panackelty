@@ -2,52 +2,37 @@
 
 This playbook walks through a working HTTP server, from sending your first
 request to sharing settings between handlers and shutting the server down.
-Each example includes the complete code, so you can read it here or try it with
-your alpha.16 release package. For individual methods and their options, see the
-[API reference](../reference/http-server.md).
-
-For the new installed-tool workflow, see [create an HTTP service](PROJECTS.md#create-an-http-service)
-and [serve an existing folder](PROJECTS.md#serve-an-existing-folder). Those commands
-remove the source-layout steps below; the existing examples remain an alpha.16
-reference until the release documentation is updated.
+Each example includes complete code. Install alpha.17 using the
+[installation guide](INSTALLATION.md), then use the `panack` command throughout.
+For individual methods and options, see the [API reference](../reference/http-server.md).
 
 ## Your first server
 
-### Open your alpha.16 release package
-
-Use the alpha.16 release package for your operating system and processor. Unpack
-it and open a terminal in the extracted `panackelty` directory. The package
-includes the compiler, runtime, standard library, HTTP package and the examples
-used in this playbook. You do not need Git, Make, a C compiler or Xcode tools.
-
-Check that you are using the supplied compiler:
+Create an HTTP project in your normal projects directory. Panackelty creates the
+manifest, copies its bundled HTTP package into the project and prepares the lock:
 
 ```sh
-./bin/panack --version
+panack init hello-service --http
+cd hello-service
 ```
-
-The version should be `0.1.0-alpha.16`. All commands below run from this extracted
-directory, which contains `bin`, `examples` and `packages`. Using `./bin/panack`
-keeps the compiler and bundled packages together, even if another version is
-installed on your machine. Use `curl` in a second terminal to try the requests.
 
 ### Run it before changing anything
 
 ```sh
-./bin/panack run --project examples/network/http_server/panack.json 8080
+panack run -- 8080
 ```
 
-The terminal prints `Listening on http://127.0.0.1:8080/` and stays running.
+The server stays running in the terminal.
 In a second terminal:
 
 ```sh
-curl http://127.0.0.1:8080/
+curl http://127.0.0.1:8080/status
 ```
 
 Expected body:
 
 ```text
-hello from Panackelty HTTP server
+Hello from Panackelty!
 ```
 
 When you've finished, press Ctrl-C in the terminal running the server. If
@@ -66,8 +51,9 @@ IP address with your machine's address; don't put `0.0.0.0` in your browser.
 Here's the complete server program. The next two sections explain how its routes
 handle requests, responses and fallbacks.
 
-If you'd like to edit and run it, you'll find this example in your extracted
-release package at `examples/network/http_server/src/main.panack`.
+Replace `src/main.panack` in your new project with this program, then run
+`panack run -- 8080` again. Its root route, `http://127.0.0.1:8080/`, returns
+`hello from Panackelty HTTP server`.
 
 ```panack
 import http/server as http
@@ -128,32 +114,10 @@ after `main` finishes, so it can keep answering requests.
 
 ### The project manifest
 
-The example also includes a `panack.json` file, which tells Panackelty where to
-find the program and its dependencies. Here's the manifest from
-`examples/network/http_server/panack.json`:
-
-```json
-{
-  "schema": 1,
-  "package": "examples.http_server",
-  "version": "0.1.0",
-  "language": "modules-v1",
-  "toolchain": "0.1.0-alpha.16",
-  "source": "src",
-  "entry": "main.panack",
-  "exports": {},
-  "dependencies": {
-    "http": {
-      "path": "../../../packages/http"
-    }
-  }
-}
-```
-
-Together, `source` and `entry` point to `src/main.panack`. The `http` dependency
-points to the HTTP package bundled with the release. Its path is relative to
-`panack.json`, so if you copy the example to another directory, copy the manifest
-too and update the dependency path to match the HTTP package's location.
+`panack init --http` already created `panack.json` and `panack.lock.json` for you.
+The HTTP dependency lives at `vendor/http` inside your project. Move the complete
+project together; no path into the Panackelty installation is needed.
+See [create and run projects](PROJECTS.md) for dependency and preparation options.
 
 ## Handle requests and responses
 
@@ -244,11 +208,11 @@ The example below uses an `AppContext` record with a greeting and a service name
 Each handler receives this context alongside the incoming request and the response
 writer. There's no need to store the settings in global variables.
 
-To try the bundled example, start it with the following command, then run the
-curl request in a second terminal:
+Create another project with `panack init contextual-service --http`, change
+into it and save the complete program below as `src/main.panack`. Then run:
 
 ```sh
-./bin/panack run --project examples/network/http_contextual_server/panack.json 8081
+panack run -- 8081
 curl -i 'http://127.0.0.1:8081/health?probe=1'
 ```
 
@@ -270,7 +234,7 @@ query string from this request. A GET request to `/` returns `Hello`. Press
 Ctrl-C in the server terminal when you've finished.
 
 Here's the full program. To edit it, look for
-`examples/network/http_contextual_server/src/main.panack` in your release package:
+`src/main.panack` in your new project:
 
 ```panack
 import http/server as http
@@ -313,26 +277,7 @@ async main(): Unit {
 }
 ```
 
-The accompanying manifest is shown below. It's included at
-`examples/network/http_contextual_server/panack.json`:
-
-```json
-{
-  "schema": 1,
-  "package": "examples.http_contextual_server",
-  "version": "0.1.0",
-  "language": "modules-v1",
-  "toolchain": "0.1.0-alpha.16",
-  "source": "src",
-  "entry": "main.panack",
-  "exports": {},
-  "dependencies": {
-    "http": {
-      "path": "../../../packages/http"
-    }
-  }
-}
-```
+The manifest and local HTTP dependency were created by `panack init --http`.
 
 Every handler on this server takes `AppContext` as its first argument, followed
 by the request and response writer. The compiler works out the context type from
@@ -365,8 +310,8 @@ do in a test. It won't stay running for you to visit in a browser. It also calls
 `destroy()` after `close()` to show that calling it on a stopped server is safe;
 in your own application, you'd normally choose one or the other.
 
-The full code is below. You'll also find it in the release package at
-`examples/network/http_server_lifecycle/src/main.panack`:
+Create `lifecycle-service` with `panack init lifecycle-service --http`. Save
+the complete program below as `src/main.panack` in that project:
 
 ```panack
 import http/server as http
@@ -412,29 +357,10 @@ async main(): Unit {
 }
 ```
 
-Here's the accompanying manifest, included at
-`examples/network/http_server_lifecycle/panack.json`:
-
-```json
-{
-  "schema": 1,
-  "package": "examples.http_server_lifecycle",
-  "version": "0.1.0",
-  "language": "modules-v1",
-  "toolchain": "0.1.0-alpha.16",
-  "source": "src",
-  "entry": "main.panack",
-  "exports": {},
-  "dependencies": {
-    "http": {
-      "path": "../../../packages/http"
-    }
-  }
-}
-```
+Run from the lifecycle project directory after saving the program:
 
 ```sh
-./bin/panack run --project examples/network/http_server_lifecycle/panack.json 8082
+panack run -- 8082
 ```
 
 The program prints these messages and then exits:
@@ -455,15 +381,15 @@ program's behaviour depend on the exact wording of that message.
 ## Serve a directory
 
 If you want to serve HTML, stylesheets or other files, the release includes
-`panack-http-server`. It uses the same routed server framework, with a static
+the named `http-server` tool. It uses the same routed server framework, with a static
 file handler that keeps requests inside the directory you choose.
 
-From your extracted release directory, create a small page and start the tool:
+From any directory you own, create a small page and start the tool:
 
 ```sh
 mkdir -p demo-site
 printf '<h1>Hello from Panackelty</h1>\n' > demo-site/index.html
-./bin/panack-http-server --root ./demo-site --port 8084 --no-cache --noindex
+panack http-server --root ./demo-site --port 8084 --no-cache --noindex
 ```
 
 Once it prints `Serving http://127.0.0.1:8084/`, open that address in a browser.

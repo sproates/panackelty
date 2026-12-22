@@ -70,6 +70,9 @@ jobs:
           sh scripts/release_request.sh "$GITHUB_EVENT_NAME" "$GITHUB_REF" \
             "$GITHUB_SHA" "$REQUESTED_VERSION" "$REQUESTED_COMMIT" > "$RUNNER_TEMP/release-notes.md"
 
+      - name: Check browser-runtime bundle before expensive validation
+        run: sh tests/browser_runtime_bundle.sh
+
       - name: Install native HTTP client dependency
         timeout-minutes: 5
         if: runner.os == 'Linux'

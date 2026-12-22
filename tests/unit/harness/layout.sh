@@ -92,6 +92,12 @@ contains .github/workflows/release.yml 'workflow_dispatch:'
 contains .github/workflows/release.yml 'cancel-in-progress: false'
 contains .github/workflows/release.yml 'test "$(git rev-parse "refs/tags/$expected_tag^{}")" = "$GITHUB_SHA"'
 contains .github/workflows/release.yml 'run: make check'
+contains .github/workflows/release.yml 'run: sh tests/browser_runtime_bundle.sh'
+awk '
+    /run: sh tests\/browser_runtime_bundle.sh/ { bundle=NR }
+    /run: make check/ { validation=NR }
+    END { exit !(bundle > 0 && validation > bundle) }
+' .github/workflows/release.yml || fail 'browser bundle check must precede complete validation'
 contains .github/workflows/release.yml 'needs: validate'
 contains .github/workflows/release.yml 'run: make package'
 contains .github/workflows/release.yml 'target: linux-x86_64

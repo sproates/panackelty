@@ -2,29 +2,23 @@
 
 The [developer-tools project](../../examples/tools/developer_tools/README.md)
 combines file discovery, explicit subprocess execution and a small build loop.
-It uses the alpha.17 development language and existing filesystem/process APIs;
+It uses the alpha.17 language and existing filesystem/process APIs;
 it does not add a build-system runtime or require a shell to interpret commands.
 
 The application declares one installed command, `dev-tools`. Its three operations
-are `find`, `run` and `build`. From a development checkout, try them with:
+are `find`, `run` and `build`. Install the released example directly from its
+Git repository (Git 2.29 or newer is needed):
 
 ```sh
-./bin/panack run --project examples/tools/developer_tools/panack.json --help
-```
-
-To distribute it, run `panack pack --output ../dev-tools.tar.gz` from the
-project directory. With a matching toolchain, a recipient uses:
-
-```sh
-panack install ./dev-tools.tar.gz --offline
+panack install --git https://github.com/sproates/panackelty.git --ref 03e7a0208a8f8343dc55307b12aeb79ad582e1cc --subdir examples/tools/developer_tools
 panack dev-tools --help
 ```
 
 The publisher supplies the manifest and lock; recipients need neither a source
-checkout nor a manually created project. The checked-in manifest follows this
-development checkout's VERSION, which still says alpha.16. It is not a claim that
-the published alpha.16 compiler supports this example. Final alpha.17 release
-preparation must reconcile the example's exact toolchain pin and lock.
+checkout nor a manually created project. To adapt the program, start from the
+linked project source. From its directory, `panack pack --output ../dev-tools.tar.gz`
+creates an archive that another user can install with
+`panack install ./dev-tools.tar.gz --offline` using the matching toolchain.
 See [sharing a tool](SHARE_A_TOOL.md) for the complete installation workflow.
 
 ## Find inputs

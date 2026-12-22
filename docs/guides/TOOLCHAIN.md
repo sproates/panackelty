@@ -2,7 +2,7 @@
 
 ## Manage installed versions
 
-The alpha.17 development implementation supports version management after
+Alpha.17 supports version management after
 establishing a managed installation with the supported installer:
 
 ```sh
@@ -11,8 +11,8 @@ panack toolchain list
 panack toolchain use 0.1.0-alpha.17
 ```
 
-These examples require a published release supporting the management protocols;
-they do not imply alpha.17 is already published. `install` obtains and retains the
+These commands require a release supporting the management protocols.
+Alpha.17 is the first published release with that support. `install` obtains and retains the
 version without changing the default. `use` selects an already verified version
 for subsequent commands and never downloads anything. Installed applications keep
 their pinned runtimes. Repeating `use` does not change selection history.
@@ -133,10 +133,10 @@ detached background work remains necessary. See the
 
 Panack source files use the `.panack` extension. Compiled programs use `.bc`.
 
-The alpha.17 candidate's `panack compile` produces only v10.
+Alpha.17’s `panack compile` produces only v10.
 The same writer handles source execution, checks and source maps.
 Remove any old `PANACKELTY_EXPERIMENTAL_TYPED=0` setting before using the
-development launcher. Its VM accepts only v10; recompile older saved bytecode
+launcher. Its VM accepts only v10; recompile older saved bytecode
 from source using the matching compiler and standard library. The published
 alpha.16 toolchain still emits v9. Keep that older toolchain to run its saved
 artifacts; bytecode compatibility across releases is not promised.

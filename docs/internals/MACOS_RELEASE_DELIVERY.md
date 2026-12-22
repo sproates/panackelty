@@ -91,9 +91,50 @@ hosted release-job execution or acceptance of the final alpha.17 package.
 The host's stable installation was unchanged. No security protection was
 disabled and no release or website content was published.
 
+## Published alpha.17 package acceptance, 22 December 2026
+
+The published `panackelty-0.1.0-alpha.17-macos-arm64.pkg`, SHA-256
+`64da1c9b700656e5f5038a78c381847338d55f2d68e6ebbb0a45ebc6ccb06b71`,
+passed the final graphical and lifecycle checks on macOS 15.6.1 (24G90), arm64.
+The package comes from release source `03e7a0208a8f8343dc55307b12aeb79ad582e1cc`.
+Signature verification and Gatekeeper assessment passed with
+`Notarized Developer ID`; Gatekeeper remained enabled throughout.
+
+The test used a clone of the successful 21 December rehearsal VM. An initial
+clone selected an older, inaccessible setup VM; no installation evidence is
+attributed to that clone. On the working clone, graphical installation first
+preserved the two users' existing rehearsal toolchain selections. The documented
+system-only uninstaller then removed the active system entry points. Remaining
+system payloads and both users' managed installation directories were moved to
+backups, and the package receipt was forgotten. A baseline check confirmed no
+Panackelty command, active system payload, receipt or Command Line Tools before
+the second graphical installation. This is a cleared application baseline on
+the earlier rehearsal OS, not a newly restored operating system.
+
+The graphical Installer completed with administrator authentication. A fresh
+login shell found `/usr/local/bin/panack` without PATH edits and activated
+`panack 0.1.0-alpha.17 (bytecode 10)`. Source execution, compilation, saved-bytecode
+execution and `panack http-server --help` passed. Two actual OS users, UIDs 501
+and 502, independently passed these checks with user-owned installation state.
+The second account was exercised through a login shell, not a graphical login.
+
+Repeated installation preserved both users' file hashes, selection links and
+test data. System-only removal removed the command, PATH entry and system
+current link while retaining user state and the immutable payload. Reinstallation
+restored the command; both users passed the smoke checks again. The complete
+lifecycle script exited zero. After a guest reboot and administrator login, the
+same source, saved-bytecode and named-tool smoke passed again.
+
+These results complete the final-package graphical/lifecycle checks alongside
+the pristine-OS rehearsal above. They do not establish a second published
+manager-compatible version's upgrade or rollback behaviour. Test VM originals,
+backups and local lifecycle/reboot transcripts are retained for inspection.
+Future repetitions should record the source VM and verify its login before
+cloning, then capture script output directly through the shared evidence folder.
+
 ## Required release configuration
 
-A supported clean Mac remains necessary for final installation acceptance.
+The supported-Mac installation evidence is recorded above.
 The configured GitHub environment is named `macos-release`; restrict
 it to approved release sources (`main` and version tags), and apply the owner's
 chosen deployment approvals. Store the following environment secrets through

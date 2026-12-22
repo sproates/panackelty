@@ -1,6 +1,6 @@
 # JSON parsing and encoding
 
-Development API on `next`; not allocated to a published release.
+Available in alpha.17.
 
 ```panack
 import stdlib/json as json

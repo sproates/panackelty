@@ -133,10 +133,10 @@ detached background work remains necessary. See the
 
 Panack source files use the `.panack` extension. Compiled programs use `.bc`.
 
-The alpha.17 candidate's `panack compile` produces only v10.
+Alpha.17’s `panack compile` produces only v10.
 The same writer handles source execution, checks and source maps.
 Remove any old `PANACKELTY_EXPERIMENTAL_TYPED=0` setting before using the
-development launcher. Its VM accepts only v10; recompile older saved bytecode
+launcher. Its VM accepts only v10; recompile older saved bytecode
 from source using the matching compiler and standard library. The published
 alpha.16 toolchain still emits v9. Keep that older toolchain to run its saved
 artifacts; bytecode compatibility across releases is not promised.

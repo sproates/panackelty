@@ -64,8 +64,13 @@ reduces permission-probe process launches while preserving validation. Its bound
 measurements support this change. On 21 December the owner accepted the remaining
 startup cost as an alpha.17 limitation, following the recorded assessment.
 Further optimisation is deferred. Signing provisioning and a clean-Mac rehearsal
-have also passed; final artifact and published-version acceptance remain pending
-in the [release candidate record](../../releases/ALPHA17_RELEASE_ACCEPTANCE.md).
+have also passed. On 22 December the published alpha.17 package passed graphical
+installation, automatic command discovery, two-user lifecycle and reboot checks
+on the rehearsal VM after clearing its application state. Public acquisition and
+installer-default promotion also passed. Managed cross-version update/rollback
+awaits a second compatible published version; website publication remains open.
+The [release acceptance record](../../releases/ALPHA17_RELEASE_ACCEPTANCE.md)
+preserves the exact artifact identity and test limits.
 
 ## Problem and intended outcome
 

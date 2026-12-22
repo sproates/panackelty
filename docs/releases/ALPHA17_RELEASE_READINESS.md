@@ -5,8 +5,10 @@ Initial audit: 20 December 2026 against core `cbe0425c` and website draft
 This is the current completion checklist, not release approval. Alpha.17 native
 packages were published on 22 December by successful run 51101352685 at core
 `03e7a020`; the [acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md#native-publication-22-december-2026)
-records public artifact identity and signing verification. Final clean-Mac,
-installer-default, browser and website gates remain open. The original audit
+records public artifact identity and signing verification. Final macOS package
+graphical/lifecycle checks, installer-default promotion and browser publication
+have passed; website publication remains open. The final package used the earlier
+rehearsal VM with application state cleared, not a fresh OS restore. The original audit
 did not itself build or validate release artifacts; subsequent evidence is dated.
 
 ## Agreed purpose and scope
@@ -23,7 +25,7 @@ supersedes the older PR snapshots; promotion to `main` remains part of release.
 | Workers and concurrency | Native-owned cooperative implementation and measured costs accepted on 14 December | Supported-model and host-boundary guide delivered; verify release artifacts. General public worker construction and multicore execution are outside the accepted scope |
 | HTML parser and crawler | First version accepted on 18 December with known performance limits; repository references and practical guides merged in PR #934 | Owner review of website draft, installed-consumer release acceptance and publication |
 | Other useful programs | The developer-tools and typed HTTP batches supply the retained demonstrations | Exact-release acceptance remains; see the [developer-tools batch](../roadmap/records/developer-tools-examples.md) and [typed HTTP delivery](../roadmap/records/typed-http-exchange.md) |
-| Installation and running tools | Functional author/recipient journey integrated through PR #931; startup cost accepted, signing provisioned and clean-Mac rehearsal passed | Final signed-package delivery and clean-Mac acceptance, existing-installation and published-version interoperability |
+| Installation and running tools | Functional journey, signed-package delivery, pristine-OS rehearsal, final-package graphical/lifecycle tests and public acquisition passed; startup cost accepted | Cross-version managed update/rollback awaits a second compatible published version; website publication remains |
 | Documentation and distribution | Repository installation/application guides exist; HTML/crawl website draft prepared | Repository guide gaps completed; website integration and the cross-repository release sequence remain |
 
 Further language changes, the separate inference/diagnostics assessment and

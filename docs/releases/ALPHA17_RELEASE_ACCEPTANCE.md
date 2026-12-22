@@ -187,6 +187,34 @@ two-user and lifecycle checks in the preserved disposable VM using final bytes.
 The accepted rehearsal is evidence for the installation design, not the final
 artifact identity. The host's stable installation remains on a published release.
 
+### Public installer promotion, 22 December 2026
+
+The installer promotion changes its default to the published alpha.17 archive
+and updates installation instructions, including the signed macOS package route.
+On macOS arm64, the public-release installer acceptance passed first installation,
+repeat installation and the documented source/check/compile/saved-bytecode journey
+in an isolated home whose path contains spaces. A separate alpha.16 installation
+migrated to alpha.17 and passed the same journey.
+
+Public alpha-channel discovery, official alpha.17 acquisition, repeat offline
+acquisition and an equal-version offline update also passed. There is still no
+second published manager-compatible version for a genuine cross-version
+managed update or rollback check.
+
+The acceptance also verifies that an incompatible alpha.11 downgrade and
+whole-install removal are refused, preserving the selected alpha.17 command.
+The older acceptance script assumed legacy whole-install removal remained
+available; the guide now states the managed-installation restriction explicitly.
+Hosted run [51132587077](https://github.com/sproates/panackelty/actions/runs/51132587077)
+passed both documented archive installation and the public-installer journey on
+Ubuntu 22.04, Ubuntu 24.04 and macOS 15 at `00470e57`. Subsequent edits only record
+that result; installer, acceptance scripts and workflow bytes are unchanged.
+Final graphical package acceptance remains open. No compiler or VM implementation
+changed in this promotion.
+The installed-toolchain workflow has an explicit published-release mode that
+runs these network acceptance journeys on Ubuntu 22.04, Ubuntu 24.04 and macOS 15
+without rebuilding the already validated compiler or native packages.
+
 Official discovery/acquisition, retained runtimes and migration require public
 artifacts. Alpha.16 predates the manager protocol, and no second compatible
 published version currently exists. Record unsupported or unavailable transitions

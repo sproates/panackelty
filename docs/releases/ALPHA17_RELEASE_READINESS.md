@@ -2,10 +2,12 @@
 
 Initial audit: 20 December 2026 against core `cbe0425c` and website draft
 [PR #92](https://github.com/sproates/panackelty-website/pull/92), head `61860c9`.
-This is the current completion checklist, not release approval. Alpha.16 remains
-the latest published native release. No release artifacts were built or tested
-by this documentation audit. Linked delivery records below include subsequent
-validated work on `next`.
+This is the current completion checklist, not release approval. Alpha.17 native
+packages were published on 22 December by successful run 51101352685 at core
+`03e7a020`; the [acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md#native-publication-22-december-2026)
+records public artifact identity and signing verification. Final clean-Mac,
+installer-default, browser and website gates remain open. The original audit
+did not itself build or validate release artifacts; subsequent evidence is dated.
 
 ## Agreed purpose and scope
 

@@ -68,7 +68,8 @@ have also passed. On 22 December the published alpha.17 package passed graphical
 installation, automatic command discovery, two-user lifecycle and reboot checks
 on the rehearsal VM after clearing its application state. Public acquisition and
 installer-default promotion also passed. Managed cross-version update/rollback
-awaits a second compatible published version; website publication remains open.
+awaits a second compatible published version. Website PR #92 was published on
+22 December; deployment and live verification passed in run 51165259056.
 The [release acceptance record](../../releases/ALPHA17_RELEASE_ACCEPTANCE.md)
 preserves the exact artifact identity and test limits.
 

@@ -12,13 +12,13 @@ graphical/lifecycle checks passed. Final-package testing used the rehearsal VM
 with active Panackelty state cleared, including two users and post-reboot execution.
 Cross-version managed transitions await a second compatible published version.
 Repository HTML/crawl docs are merged through PR #934; the refreshed website
-snapshot is prepared in [website PR #92](https://github.com/sproates/panackelty-website/pull/92).
-Owner preview review and production integration remain. Alpha.17 native packages
+snapshot was published through owner-approved [website PR #92](https://github.com/sproates/panackelty-website/pull/92).
+Production deployment and live verification passed on 22 December. Alpha.17 native packages
 and the browser-runtime dependency bundle were published on 22 December through
 [run 51101352685](https://github.com/sproates/panackelty/actions/runs/51101352685).
 All 11 public assets match the tested artifacts; macOS signing, notarisation and
-downloaded-package Gatekeeper checks passed. This is native publication, not
-completion of the full rollout. Practical demonstrations and repository ergonomics/concurrency guides
+downloaded-package Gatekeeper checks passed. Native, browser and website publication
+are complete. Practical demonstrations and repository ergonomics/concurrency guides
 are now integrated through PRs #936, #938 and #939.
 
 **Developer-tool demonstrations:** the [completion batch](roadmap/records/developer-tools-examples.md)
@@ -29,8 +29,7 @@ complete the repository ergonomics/concurrency guide gap.
 
 **Release candidate preparation:** `VERSION`, bundled project manifests and
 regenerated locks now select `0.1.0-alpha.17`. The changelog and v10 migration
-guidance are prepared. Native alpha.17 is published; website downloads
-still select verified alpha.16 pending website promotion; the public installer
+guidance are published. Native alpha.17 and website downloads are live; the public installer
 now selects alpha.17 through PR #953. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
 records source promotion through [PR #945](https://github.com/sproates/panackelty/pull/945),
 whose original candidate validation passed on 21 December. The current promotion
@@ -49,10 +48,13 @@ Public archive installation/acquisition passed on Ubuntu 22.04, Ubuntu 24.04 and
 macOS 15. Browser v0.5.0 is published and its public checksum verified. Final
 macOS package checks passed; [the delivery record](internals/MACOS_RELEASE_DELIVERY.md#published-alpha17-package-acceptance-22-december-2026)
 distinguishes the cleared application baseline from the earlier pristine-OS test.
-Remaining work: merge the final guide/evidence PR #954 with owner approval,
-complete website PR #92 checks and owner review, then publish the website last
-and verify live behaviour. Managed cross-version update/rollback remains
-unavailable until a second compatible release exists.
+The final guide/evidence PR #954 merged as `22c6dd86`. Website PR #92 merged as
+`1ddbe190`; [publication run 51165259056](https://github.com/sproates/panackelty-website/actions/runs/51165259056)
+reused the exact validated PR artifact and passed live page, playground asset and
+provenance comparisons. Both article release notes are live; an interactive
+production playground run printed `Hello, browser!`. Publication work is complete.
+Managed cross-version update/rollback remains unavailable until a second compatible
+release exists. Validation speed remains the agreed first post-release priority.
 
 **Validation efficiency:** the owner requested measurement and improvement of the
 three largest runtime groups after the release checks took over two hours.

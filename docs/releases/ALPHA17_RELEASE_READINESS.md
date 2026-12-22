@@ -7,7 +7,9 @@ packages were published on 22 December by successful run 51101352685 at core
 `03e7a020`; the [acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md#native-publication-22-december-2026)
 records public artifact identity and signing verification. Final macOS package
 graphical/lifecycle checks, installer-default promotion and browser publication
-have passed; website publication remains open. The final package used the earlier
+have passed. Website PR #92 is merged and publication run 51165259056 passed
+deployment and live verification; see the [final publication evidence](ALPHA17_RELEASE_ACCEPTANCE.md#website-publication-22-december-2026).
+The final package used the earlier
 rehearsal VM with application state cleared, not a fresh OS restore. The original audit
 did not itself build or validate release artifacts; subsequent evidence is dated.
 

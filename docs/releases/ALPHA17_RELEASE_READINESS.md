@@ -50,8 +50,10 @@ The 22 December [candidate refresh](ALPHA17_RELEASE_ACCEPTANCE.md#candidate-refr
 promotes the completed validation-efficiency and project-input cache batches,
 PRs #946–#948, from integration baseline `6754982e`. It retains the agreed scope
 and final publication gates. The earlier PR #945 validation is recorded as
-historical acceptance; the refreshed main-targeting candidate has its own checks
-and requires owner review before promotion.
+historical acceptance. The refreshed candidate passed all 33 checks and was
+promoted through owner-approved PR #949 to main `1035d897` on 22 December.
+Publication-note finalisation is documentation-only; final signed-artifact,
+public-acquisition, browser and website acceptance remain open.
 
 The retained useful-program demonstrations are complete on validated integration.
 The ergonomics and supported-concurrency repository guides are complete;

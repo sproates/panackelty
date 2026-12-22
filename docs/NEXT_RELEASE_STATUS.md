@@ -29,8 +29,10 @@ records source promotion through [PR #945](https://github.com/sproates/panackelt
 whose original candidate validation passed on 21 December. The current promotion
 refresh incorporates PRs #946–#948 from integration baseline `6754982e`, including
 the validated project-input cache improvement and refreshed compiler seed.
-The acceptance record separates retained evidence from the new main-targeting
-candidate checks and owner review. Remaining work:
+The refreshed candidate is now merged into main through owner-approved
+[PR #949](https://github.com/sproates/panackelty/pull/949), at `1035d897`, with
+all 33 checks passed and the merged tree identical to the validated head.
+Publication notes are being finalised for 22 December. Remaining work:
 publish/verify native archives, signed macOS package and
 browser runtime bundle; promote installer defaults and test public acquisition;
 publish the matching browser playground; assemble and review the full website
@@ -55,7 +57,12 @@ cache regressions pass on both hosted platforms: **10m14s on Linux and 14m09s on
 macOS**, meeting the under-15-minute investigation target for these groups.
 The same performance record contains the matched local comparison, hosted
 observations and limits. Wider GI#106 acceptance remains the owner's decision.
-Delivery takes effect on validated integration into `next`.
+These changes are integrated and promoted to main. Complete runtime validation
+now takes roughly 50 minutes on Linux and 60 minutes on macOS. The owner agreed
+that validation speed is the first post-release engineering priority, targeting
+complete release validation below 30 minutes without losing coverage. That goal
+requires measured feasibility work; it does not delay alpha.17 publication or
+close GI#106.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

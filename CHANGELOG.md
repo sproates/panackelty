@@ -6,11 +6,10 @@ in `docs/releases/RELEASE_POLICY.md`.
 
 ## Unreleased
 
-## 0.1.0-alpha.17 - pending release
+## 0.1.0-alpha.17 - 2026-12-22
 
 Alpha.17 makes Panackelty more useful for building tools and makes those tools
-easier to develop, share, install and run. This section describes the release
-candidate; publication and exact-artifact acceptance remain pending.
+easier to develop, share, install and run.
 
 ### Language ergonomics
 
@@ -35,7 +34,7 @@ candidate; publication and exact-artifact acceptance remain pending.
 
 ### Installation and applications
 
-- Set up the command path automatically through the supported installer flow. Supply a signed, notarised macOS arm64 Installer package alongside the release archives, subject to final release validation.
+- Set up the command path automatically through the supported installer flow. Supply a signed, notarised macOS arm64 Installer package alongside the release archives.
 - Use one `panack` command to create and run projects, add dependencies and prepare projects automatically. Run the bundled directory server through `panack http-server`.
 - Publish application archives and install tools from an archive, Git or a local directory. Run installed tools by name, update, repair or roll them back, and clean up retained revisions.
 - Discover, acquire and select exact toolchain versions, with migration, retained runtimes and explicit interrupted-invocation recovery.

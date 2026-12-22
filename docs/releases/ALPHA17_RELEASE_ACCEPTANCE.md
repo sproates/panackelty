@@ -1,9 +1,26 @@
 # Alpha.17 release candidate and acceptance
 
 Version: `0.1.0-alpha.17`. Prepared 21 December; candidate refreshed 22 December 2026.
-Status: unpublished candidate. The original promotion passed validation; the
-updated candidate below is prepared for owner review. Its main-targeting checks
-are reported on the promotion PR and must pass before merge.
+Status: unpublished candidate, promoted to main through owner-approved
+[PR #949](https://github.com/sproates/panackelty/pull/949). All 33 checks passed
+on head `d87a3e9532814c4ec9d2179071e460a1b82535b3`, including
+[run 51022352545](https://github.com/sproates/panackelty/actions/runs/51022352545).
+The merged tree at `1035d89789c6673e605cec60c13b7ab6b1b676f6` is identical.
+The two route-specific skipped checks were expected; no reruns were needed.
+
+Publication notes are dated 22 December 2026 for the intended release. This
+documentation-only finalisation changes no executable, seed, manifest, test or
+workflow inputs. Documentation checks and release-note extraction apply; the
+validated implementation evidence above remains valid. If publication moves to
+another date, correct the date before dispatch. Final signed artifacts and
+public acquisition still require their own acceptance.
+
+The complete runtime targets took 49m41s on Ubuntu 22.04, 50m53s on Ubuntu 24.04
+and 60m09s on macOS arm64. These are hosted observations, not whole-release
+durations. The owner agreed that validation speed is the first post-release
+engineering priority, with a target below 30 minutes for complete release
+validation while preserving coverage. Feasibility remains to be measured;
+GI#106 is not closed by the current improvement.
 
 Preparation starts from integration commit
 `f40453c446338b2a8614b7ecc71008018dee4142`. The original candidate was promoted by

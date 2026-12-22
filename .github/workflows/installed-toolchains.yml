@@ -46,6 +46,11 @@ on:
       - 'tests/unit/harness/installer.sh'
       - 'tools/http-server/launch.sh'
   workflow_dispatch:
+    inputs:
+      published_release:
+        description: Check published archives and installer instructions without rebuilding core
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,7 +60,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  published:
+    if: github.event_name == 'workflow_dispatch' && inputs.published_release
+    name: Published installation (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Check documented archive and installer journeys
+        run: |
+          sh tests/release_install_readme.sh
+          sh tests/release_installer.sh
+
   installed:
+    if: github.event_name != 'workflow_dispatch' || !inputs.published_release
     name: Installed toolchains (${{ matrix.runner }})
     strategy:
       fail-fast: false

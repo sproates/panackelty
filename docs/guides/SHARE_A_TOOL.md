@@ -1,8 +1,7 @@
 # Create a tool and share it
 
-This journey uses the installation and application commands prepared for alpha.17.
-It needs an installed `panack`, not a compiler checkout. The published alpha.16
-installer does not yet provide the complete workflow; see the
+This journey uses the installation and application commands in alpha.17.
+Start with an installed `panack`; no compiler checkout is needed. See the
 [installation guide](INSTALLATION.md) for the released distribution.
 
 ## As the author

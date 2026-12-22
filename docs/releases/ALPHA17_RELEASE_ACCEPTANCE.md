@@ -1,13 +1,160 @@
 # Alpha.17 release candidate and acceptance
 
-Version: `0.1.0-alpha.17`. Prepared 21 December 2026.
-Status: unpublished candidate; release approval and final validation pending.
+Version: `0.1.0-alpha.17`. Prepared 21 December; candidate refreshed 22 December 2026.
+Status: native packages, installer-default promotion and browser v0.5.0 are
+published. Final macOS package graphical/lifecycle checks passed on 22 December;
+website publication and live verification passed. Cross-version managed update/rollback cannot
+yet be tested against a second compatible published version. Source was promoted through owner-approved
+[PR #949](https://github.com/sproates/panackelty/pull/949). All 33 checks passed
+on head `d87a3e9532814c4ec9d2179071e460a1b82535b3`, including
+[run 51022352545](https://github.com/sproates/panackelty/actions/runs/51022352545).
+The merged tree at `1035d89789c6673e605cec60c13b7ab6b1b676f6` was identical.
+The two route-specific skipped checks were expected; no reruns were needed.
+
+Publication notes were finalised for 22 December 2026 through PR #950. That
+documentation-only change altered no executable, seed, manifest, test or workflow
+inputs. Documentation checks and release-note extraction passed; the validated
+implementation evidence above remained valid. Final artifact identity and the
+remaining acquisition/installation acceptance are distinguished below.
+
+The complete runtime targets took 49m41s on Ubuntu 22.04, 50m53s on Ubuntu 24.04
+and 60m09s on macOS arm64. These are hosted observations, not whole-release
+durations. The owner agreed that validation speed is the first post-release
+engineering priority, with a target below 30 minutes for complete release
+validation while preserving coverage. Feasibility remains to be measured;
+GI#106 is not closed by the current improvement.
 
 Preparation starts from integration commit
-`f40453c446338b2a8614b7ecc71008018dee4142`. The final release source, promotion PR,
-workflow IDs and artifact hashes must be recorded after they exist. The current
-candidate is not an approved or published release. Alpha.16 remains the latest
-verified native release and installer default.
+`f40453c446338b2a8614b7ecc71008018dee4142`. The original candidate was promoted by
+[PR #945](https://github.com/sproates/panackelty/pull/945) to main commit
+`08fff68f96d5dab06fc5064e07fe1a3fc80ca5a4` after
+[run 50880533106](https://github.com/sproates/panackelty/actions/runs/50880533106)
+passed on its exact head `564bb5b7eae932053ae87109084b3c610f24bd06`.
+The refreshed implementation baseline is integration commit
+`6754982e6e68786705c031bcac0291b749be48f1`, containing PRs #946–#948.
+The subsequent publication and artifact identity are recorded below. The public
+installer default now selects alpha.17 through PR #953.
+
+## Native publication, 22 December 2026
+
+[Alpha.17](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.17)
+was published at 17:50:01 UTC by successful
+[run 51101352685](https://github.com/sproates/panackelty/actions/runs/51101352685),
+from `03e7a0208a8f8343dc55307b12aeb79ad582e1cc`. The annotated version tag resolves
+to that exact commit. Owner-approved PR #951 corrected the bundle inventory
+failure described below; its one-off required-check exception ended immediately
+after merge, with the original branch protections restored and verified.
+
+Signing prerequisites, browser-runtime preflight, complete project validation,
+both native package jobs, macOS signing/notarisation and publication passed.
+All 11 public assets were downloaded and compared byte-for-byte with the retained
+workflow artifacts. Checksums, source provenance and signed-package provenance
+passed the complete release-asset verifier. Independent checks of the downloaded
+package passed signature validation, stapled-ticket validation and Gatekeeper,
+which reported `Notarized Developer ID`.
+
+The downloaded macOS archive passed the complete relocated release smoke test
+locally, including source/saved execution, HTTP checks and installed project
+consumers. The owner's stable installation was updated through its existing
+`current` link to published alpha.17/v10, preserving alpha.16 for rollback.
+Installed compiler, source execution, saved-bytecode execution, named HTTP dispatch
+and the existing HTTP launcher passed. This is archive acceptance on the owner's
+Mac; the separate graphical Installer results are recorded below.
+
+| Public artifact | SHA-256 |
+| --- | --- |
+| Linux x86-64 archive | `38567b273592c1086741e0a785539823cea322f4f54a3fbfce95ec4a711bb3cd` |
+| macOS arm64 archive | `325023c538d10b066cfa396e6b0831d252fa79959bb71a527741b5545e6b72dd` |
+| Signed macOS Installer package | `64da1c9b700656e5f5038a78c381847338d55f2d68e6ebbb0a45ebc6ccb06b71` |
+| Browser-runtime dependency bundle | `01967b4dd890ff9f15a35063c05aa03a67da6d2c3610bc590c7e398694ade970` |
+
+This establishes native publication and artifact identity. Subsequent installer
+and browser acceptance is recorded below; website rollout remains open.
+
+## Website publication, 22 December 2026
+
+Owner-approved website PR #92 merged as `1ddbe190668df87acc3eababe6b84ddc90182477`.
+Its tree exactly matches validated PR head `5c86b75306762a7b99858dc65582fe60ee99b365`.
+[PR run 51163756449](https://github.com/sproates/panackelty-website/actions/runs/51163756449)
+passed assembly, published-release integrity, all 33 browser execution tests and
+all 15 editorial/mobile tests. The browser job allowance was raised from five
+to ten minutes after the old cap interrupted the additional editorial suite;
+test coverage and individual test timeouts were unchanged.
+
+[Publication run 51165259056](https://github.com/sproates/panackelty-website/actions/runs/51165259056)
+reused that exact validated artifact. Deployment and live byte/provenance checks
+passed for the site pages and every playground asset, including Wasm MIME type.
+The live `publication.json` identifies the merged website revision, PR check run
+and publication run above. Independent live checks confirmed the installation
+page's alpha.17 package and automatic PATH instructions, both approved article
+release notes, ergonomics/concurrency/HTTP guides, and successful interactive
+playground execution producing `Hello, browser!`.
+
+Native alpha.17, browser v0.5.0 and website publication are complete. The known
+installation startup cost and unavailable second-compatible-release transitions
+remain explicitly bounded as above. Validation-speed improvement remains the
+owner's first post-release engineering priority.
+
+## Candidate refresh, 22 December 2026
+
+The promotion carries three completed batches onto the already prepared alpha.17
+candidate. Main is an ancestor of the selected integration baseline; no conflict
+resolution or product changes are needed to reconcile their histories.
+
+| Batch | Change | Retained evidence |
+| --- | --- | --- |
+| PR #946 | Private per-entry compilation reuse and two-worker scheduling for 34 validation units; source-startup handshake correction | Complete local and hosted group evidence in the [performance record](../history/performance/RUNTIME_VALIDATION_REUSE.md) |
+| PR #947 | One compilation for 36 HTML test modules and prepared application matrices, retaining source integration and behavioural assertions | [Run 50948184794](https://github.com/sproates/panackelty/actions/runs/50948184794), both platforms passed; failed four-worker experiment reverted |
+| PR #948 | Validate unchanged project inputs before parsing, preserving descriptor/content/root checks; refreshed compiler seed | [Run 51010578282](https://github.com/sproates/panackelty/actions/runs/51010578282), all 34 units and cache regressions passed on both platforms; local compiler fixed point, 41 driver tests and 48 cache tests passed |
+
+The final two-worker group observations are 10m14s on Linux and 14m09s on macOS.
+They meet the investigation target for those groups, not a whole-release timing
+budget or closure of GI#106. The measured warm catalogue compilation median falls
+from 27.73s to 0.26s with identical bytecode. Cold compilation remains necessary.
+No accepted language, concurrency, HTML/crawl, installation or compatibility
+scope is reopened. The bytecode version remains 10; version and lock pins remain
+alpha.17. The current changelog includes the project-input reuse improvement.
+
+This promotion's implementation, seed, fixtures and workflow files are identical
+to the selected integration baseline. Its new changes reconcile acceptance and
+release-status documentation. The main-targeting PR will run the existing full
+hosted compiler/runtime, bootstrap, sanitizer, conformance and package matrix
+once on the settled candidate. That wider gate checks the refreshed seed and
+validation machinery in their release context; no duplicate local full run is
+needed. Prior evidence remains attributable to its recorded revision, rather
+than being relabelled as a pass for the new head.
+
+Focused promotion preflight checks documentation/local links, repository policy,
+the release-note extractor, alpha.17/v10 identity and the seed checksum. Version
+and project-lock files are unchanged from the original candidate. Hosted check
+results and the final tested head belong to the promotion PR's live check record;
+they must be verified before main merge and again when selecting publication.
+
+Publication, installer-default changes, final signed-package acceptance, public
+acquisition, matching browser promotion and the complete website review remain
+separate release steps. A green promotion PR does not complete those gates.
+
+## First publication attempt, 22 December 2026
+
+[Release run 51064924763](https://github.com/sproates/panackelty/actions/runs/51064924763)
+selected main `6b81ab91817d21f05e8bbabc9c20bb3773df446d` after the owner-approved
+documentation-only PR #950. Its one-off required-check exception ended immediately
+after merge; the original strict required checks and other protections were
+restored and verified before dispatch.
+
+Signing prerequisites and complete project validation passed. The validation job
+took 94m47s including setup; this is distinct from the runtime-only timings above.
+The Linux native archive passed its smoke and quick-start checks, then publication
+stopped because the browser-runtime bundle's explicit inventory lacked the newer
+worker and crawler files (`crawl_registry.h` was the first missing include).
+No release was published by this attempt.
+
+The correction adds the ten worker/crawl implementation and header pairs without
+changing their contents. A regression check compares every VM C/header/include
+file with the bundle, retaining the deliberate `host_capabilities.c` exclusion.
+The release workflow runs this inexpensive check before complete validation.
+Final browser compilation and playground acceptance remain separate; native
+compile/link verification of bundled sources is not browser acceptance.
 
 ## Scope and compatibility
 
@@ -47,7 +194,7 @@ evidence while preparing the candidate; perform the full release gate once the
 candidate is ready, rather than once per documentation edit. A changed source
 after validation requires an explicit assessment of invalidated evidence.
 
-Reconciliation with published `main` at `d9ec8ebe` resolves 26 conflicting files.
+The original preparation reconciled `main` at `d9ec8ebe`, resolving 26 conflicting files.
 The executable conflicts retain the current integration versions: bounded
 artifact-download retries, signing-gated release publication, focused CI routing
 and nightly source/failure diagnostics. Main's corresponding earlier fixes are
@@ -63,6 +210,62 @@ applicable graphical Installer, administrator, Gatekeeper, fresh-Terminal,
 two-user and lifecycle checks in the preserved disposable VM using final bytes.
 The accepted rehearsal is evidence for the installation design, not the final
 artifact identity. The host's stable installation remains on a published release.
+
+### Public installer promotion, 22 December 2026
+
+Installer promotion PR #953 merged as `e8dc6010` with owner approval using the
+focused public-release evidence below. Browser PR #21 merged as `810e563b`;
+publication run 51137691205 passed and published browser v0.5.0. Its public archive
+checksum is `2fc973f3c8aeb22dcc02543dfd80355b91ce2dadf53ab49c43a4cab39d7f5b26`,
+verified against the published checksum file. Website promotion remains separate.
+
+The installer promotion changes its default to the published alpha.17 archive
+and updates installation instructions, including the signed macOS package route.
+On macOS arm64, the public-release installer acceptance passed first installation,
+repeat installation and the documented source/check/compile/saved-bytecode journey
+in an isolated home whose path contains spaces. A separate alpha.16 installation
+migrated to alpha.17 and passed the same journey.
+
+Public alpha-channel discovery, official alpha.17 acquisition, repeat offline
+acquisition and an equal-version offline update also passed. There is still no
+second published manager-compatible version for a genuine cross-version
+managed update or rollback check.
+
+The acceptance also verifies that an incompatible alpha.11 downgrade and
+whole-install removal are refused, preserving the selected alpha.17 command.
+The older acceptance script assumed legacy whole-install removal remained
+available; the guide now states the managed-installation restriction explicitly.
+Hosted run [51132587077](https://github.com/sproates/panackelty/actions/runs/51132587077)
+passed both documented archive installation and the public-installer journey on
+Ubuntu 22.04, Ubuntu 24.04 and macOS 15 at `00470e57`. Subsequent edits only record
+that result; installer, acceptance scripts and workflow bytes are unchanged.
+Final graphical package acceptance subsequently passed as recorded below. No compiler or VM implementation
+changed in this promotion.
+The installed-toolchain workflow has an explicit published-release mode that
+runs these network acceptance journeys on Ubuntu 22.04, Ubuntu 24.04 and macOS 15
+without rebuilding the already validated compiler or native packages.
+
+The final guide refresh replaces HTTP examples' distribution-relative setup
+with `panack init --http`, current-directory execution and named static serving.
+Using the published alpha.17 archive in an isolated managed home, the generated
+starter, all three complete HTTP guide programs and static serving passed.
+The developer-tools guide's pinned Git installation and named `dev-tools --help`
+also passed. JSON, sharing and toolchain descriptions now identify the released
+alpha.17 features rather than their earlier development status.
+
+### Final macOS package verification, 22 December 2026
+
+The published package passed graphical installation, administrator authentication,
+Gatekeeper, automatic command discovery in a fresh login shell, source and saved
+bytecode execution, and named HTTP-tool dispatch. Two distinct macOS users passed
+independently. Repeat installation, system-only removal and reinstallation
+preserved user files and selections; execution also passed after reboot.
+
+The [macOS delivery record](../internals/MACOS_RELEASE_DELIVERY.md#published-alpha17-package-acceptance-22-december-2026)
+records the exact package digest and test provenance. Final-byte testing used the
+successful rehearsal VM with active Panackelty state cleared and backed up;
+it was not a new OS restore. The earlier pristine-OS rehearsal remains separately
+attributed. No compiler/runtime rebuild was needed to verify these published bytes.
 
 Official discovery/acquisition, retained runtimes and migration require public
 artifacts. Alpha.16 predates the manager protocol, and no second compatible
@@ -92,7 +295,7 @@ separately before changing them.
 - After reconciliation, workflow YAML/action-pin contracts, nightly source and
   failure-reporting contracts, repository layout checks and documentation checks
   passed. Self-review compared every conflict with its main-branch change;
-  executable files are identical to preparation commit `3a8e787c`.
+executable files are identical to preparation commit `3a8e787c`.
 - `make package-checksum` passed on macOS arm64. Its relocated archive smoke
   passed in 194 seconds, including source/saved execution, diagnostics, coverage
   commands and independent HTTP client checks. The historical 15-second warning
@@ -104,6 +307,9 @@ No final release artifact, publication or cross-version acceptance is claimed
 by this preparation record.
 
 ### Validation corrections, 21 December 2026
+
+The following chronology records failures corrected before PR #945's successful
+validation and promotion. These are resolved findings, not current blockers.
 
 The first hosted run on `a4f7525b` exposed a stale release-gate assertion,
 a synthetic manager fixture whose second version collided with alpha.17, and
@@ -151,19 +357,20 @@ restricted PATH. No application or installer implementation changed in these fix
 
 ## Governing checklist
 
-The checklist below is copied from the governing release checklist. All boxes
-remain pending until their complete evidence exists, including owner review.
+The checklist below follows the governing release checklist. Preparation boxes
+are marked only for the work recorded above; candidate approval, publication and
+final-artifact acceptance remain separate.
 ## 1. Confirm scope and prepare the release
 
-- [ ] Reconcile the agreed scope with delivered work, issues and acceptance
+- [x] Reconcile the agreed scope with delivered work, issues and acceptance
       records. Identify every remaining blocker before starting publication.
-- [ ] Confirm supported platforms, runtime dependencies, compatibility changes,
+- [x] Confirm supported platforms, runtime dependencies, compatibility changes,
       migration instructions and the intended browser capabilities.
-- [ ] Prepare and review the version, changelog and release notes. Distinguish
+- [x] Prepare and review the version, changelog and release notes. Distinguish
       current features from historical releases and future work.
-- [ ] Identify the core, browser and website changes needed for this release.
+- [x] Identify the core, browser and website changes needed for this release.
       Include installer defaults, documentation, examples and all version pins.
-- [ ] Record the full remaining sequence in `docs/NEXT_RELEASE_STATUS.md` on the
+- [x] Record the full remaining sequence in `docs/NEXT_RELEASE_STATUS.md` on the
       integration branch. Do not describe browser promotion as optional follow-up
       while calling the overall release complete.
 
@@ -171,14 +378,14 @@ remain pending until their complete evidence exists, including owner review.
 
 Follow [the release policy](RELEASE_POLICY.md#release-gate).
 
-- [ ] Complete the required native, compiler, runtime, sanitizer and package
+- [x] Complete the required native, compiler, runtime, sanitizer and package
       checks for the exact release source.
-- [ ] Publish the versioned native archives, checksums and browser runtime
+- [x] Publish the versioned native archives, checksums and browser runtime
       dependency bundle through the release workflow.
 - [ ] Download the public artifacts and verify their hashes and source provenance
       against the tested artifacts. Verify installation and execution on every
       supported target platform.
-- [ ] Confirm public release notes, asset names and download URLs are correct.
+- [x] Confirm public release notes, asset names and download URLs are correct.
       Preserve older release assets and links; do not overwrite releases.
 
 ## 3. Update and verify the installer

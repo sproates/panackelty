@@ -64,8 +64,14 @@ reduces permission-probe process launches while preserving validation. Its bound
 measurements support this change. On 21 December the owner accepted the remaining
 startup cost as an alpha.17 limitation, following the recorded assessment.
 Further optimisation is deferred. Signing provisioning and a clean-Mac rehearsal
-have also passed; final artifact and published-version acceptance remain pending
-in the [release candidate record](../../releases/ALPHA17_RELEASE_ACCEPTANCE.md).
+have also passed. On 22 December the published alpha.17 package passed graphical
+installation, automatic command discovery, two-user lifecycle and reboot checks
+on the rehearsal VM after clearing its application state. Public acquisition and
+installer-default promotion also passed. Managed cross-version update/rollback
+awaits a second compatible published version. Website PR #92 was published on
+22 December; deployment and live verification passed in run 51165259056.
+The [release acceptance record](../../releases/ALPHA17_RELEASE_ACCEPTANCE.md)
+preserves the exact artifact identity and test limits.
 
 ## Problem and intended outcome
 
@@ -112,7 +118,7 @@ syntax is imposed by this scope record.
 
 Build on the existing installer and package manager. This does not automatically
 add a package registry, a sandbox, new platforms, Homebrew or a package-manager
-rewrite. GI#147: Homebrew installation retains its alpha.18 allocation. Respect
+rewrite. GI#147: Homebrew installation remains in [Future alpha releases](next-release--agreed-scope-2026-10-06.md#future-alpha-releases), without an individual release allocation. Respect
 existing installation ownership and explain conflicts rather than replacing an
 unrelated installation silently.
 

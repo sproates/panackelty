@@ -1,5 +1,14 @@
 # Next release status
 
+## Future alpha release planning
+
+Owner decision, 22 December 2026: alpha.17 is released; the former alpha.18,
+alpha.19 and alpha.20 allocations are combined as **Future alpha releases**.
+The work and its boundaries remain, without individual release assignments or
+an automatic one-release shift when priorities change. The next release’s scope
+will be selected explicitly. See the [current planning record](roadmap/records/next-release--agreed-scope-2026-10-06.md#future-alpha-releases).
+The alpha.17 completion evidence and dated allocation history below remain intact.
+
 ## Current alpha.17 completion checklist
 
 Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)
@@ -7,12 +16,18 @@ for the agreed scope, completed guides/examples, acceptance decisions and releas
 Ergonomics, native-owned cooperative concurrency and the first parser/crawler
 version retain their accepted implementation status. Installation is functionally
 integrated; the owner accepted managed startup as a known alpha.17 limitation.
-Signing provisioning and the clean-Mac rehearsal passed. Final-artifact and
-published-version acceptance remain open.
+Signing provisioning, the pristine-Mac rehearsal and final published-package
+graphical/lifecycle checks passed. Final-package testing used the rehearsal VM
+with active Panackelty state cleared, including two users and post-reboot execution.
+Cross-version managed transitions await a second compatible published version.
 Repository HTML/crawl docs are merged through PR #934; the refreshed website
-snapshot is prepared in [draft website PR #92](https://github.com/sproates/panackelty-website/pull/92).
-Owner preview review and production integration remain. Nothing is published for
-alpha.17. Practical demonstrations and repository ergonomics/concurrency guides
+snapshot was published through owner-approved [website PR #92](https://github.com/sproates/panackelty-website/pull/92).
+Production deployment and live verification passed on 22 December. Alpha.17 native packages
+and the browser-runtime dependency bundle were published on 22 December through
+[run 51101352685](https://github.com/sproates/panackelty/actions/runs/51101352685).
+All 11 public assets match the tested artifacts; macOS signing, notarisation and
+downloaded-package Gatekeeper checks passed. Native, browser and website publication
+are complete. Practical demonstrations and repository ergonomics/concurrency guides
 are now integrated through PRs #936, #938 and #939.
 
 **Developer-tool demonstrations:** the [completion batch](roadmap/records/developer-tools-examples.md)
@@ -23,14 +38,32 @@ complete the repository ergonomics/concurrency guide gap.
 
 **Release candidate preparation:** `VERSION`, bundled project manifests and
 regenerated locks now select `0.1.0-alpha.17`. The changelog and v10 migration
-guidance are prepared. This is an unpublished candidate; advertised downloads
-and installer defaults still select verified alpha.16. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
+guidance are published. Native alpha.17 and website downloads are live; the public installer
+now selects alpha.17 through PR #953. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
 records source promotion through [PR #945](https://github.com/sproates/panackelty/pull/945),
-whose final validation passed on 21 December at 22:56 CET. Remaining work:
-publish/verify native archives, signed macOS package and
-browser runtime bundle; promote installer defaults and test public acquisition;
-publish the matching browser playground; assemble and review the full website
-candidate; publish the website last and verify live behaviour.
+whose original candidate validation passed on 21 December. The current promotion
+refresh incorporates PRs #946–#948 from integration baseline `6754982e`, including
+the validated project-input cache improvement and refreshed compiler seed.
+The refreshed candidate is now merged into main through owner-approved
+[PR #949](https://github.com/sproates/panackelty/pull/949), at `1035d897`, with
+all 33 checks passed and the merged tree identical to the validated head.
+Publication notes were finalised in owner-approved PR #950. The first release
+attempt passed complete validation and Linux native archive smoke, then stopped
+on an incomplete browser-runtime source inventory. The focused correction and
+remaining artifact acceptance are recorded in the release acceptance document.
+PR #951 corrected that inventory; the successful retry published native archives,
+the signed macOS package and the browser-runtime dependency bundle at `03e7a020`.
+Public archive installation/acquisition passed on Ubuntu 22.04, Ubuntu 24.04 and
+macOS 15. Browser v0.5.0 is published and its public checksum verified. Final
+macOS package checks passed; [the delivery record](internals/MACOS_RELEASE_DELIVERY.md#published-alpha17-package-acceptance-22-december-2026)
+distinguishes the cleared application baseline from the earlier pristine-OS test.
+The final guide/evidence PR #954 merged as `22c6dd86`. Website PR #92 merged as
+`1ddbe190`; [publication run 51165259056](https://github.com/sproates/panackelty-website/actions/runs/51165259056)
+reused the exact validated PR artifact and passed live page, playground asset and
+provenance comparisons. Both article release notes are live; an interactive
+production playground run printed `Hello, browser!`. Publication work is complete.
+Managed cross-version update/rollback remains unavailable until a second compatible
+release exists. Validation speed remains the agreed first post-release priority.
 
 **Validation efficiency:** the owner requested measurement and improvement of the
 three largest runtime groups after the release checks took over two hours.
@@ -51,7 +84,12 @@ cache regressions pass on both hosted platforms: **10m14s on Linux and 14m09s on
 macOS**, meeting the under-15-minute investigation target for these groups.
 The same performance record contains the matched local comparison, hosted
 observations and limits. Wider GI#106 acceptance remains the owner's decision.
-Delivery takes effect on validated integration into `next`.
+These changes are integrated and promoted to main. Complete runtime validation
+now takes roughly 50 minutes on Linux and 60 minutes on macOS. The owner agreed
+that validation speed is the first post-release engineering priority, targeting
+complete release validation below 30 minutes without losing coverage. That goal
+requires measured feasibility work; it does not delay alpha.17 publication or
+close GI#106.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

@@ -30,6 +30,7 @@ candidate; publication and exact-artifact acceptance remain pending.
 
 - Run native-owned cooperative workers through the supported HTTP and crawler APIs, with explicit ownership, snapshots, cancellation and bounded delivery. This does not expose general-purpose task creation or promise multicore execution.
 - Emit and verify typed bytecode v10. Retained compiler and VM optimisation work reduces typed compilation costs and reuses unchanged compilation work; performance depends on the workload.
+- Reuse unchanged application projects before parsing when compilation caching is enabled, including `check --incremental` and `compile --incremental`. Dependency contents, resolved descriptors and physical package roots are still validated.
 - Consolidate native-interface contracts and strengthen validation and engineering checks while preserving explicit effects and resource ownership.
 
 ### Installation and applications

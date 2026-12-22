@@ -45,8 +45,12 @@ matrices, retaining explicit source integration cases. Both hosted platforms pas
 all 34 units with two workers: 25m34s on Linux and 23m29s on macOS. The four-worker
 experiment failed Linux's first source lifetime checkpoint and was slower there;
 that scheduling change is reverted, with no relaxed assertions or timeouts.
-The under-15-minute target remains open. The same performance record contains
-the successful measurements, failed experiment and remaining project-loading cost.
+PR #948 then moves validated project-input reuse ahead of parsing, retaining
+descriptor, dependency-content and physical-root checks. All 34 units and the
+cache regressions pass on both hosted platforms: **10m14s on Linux and 14m09s on
+macOS**, meeting the under-15-minute investigation target for these groups.
+The same performance record contains the matched local comparison, hosted
+observations and limits. Wider GI#106 acceptance remains the owner's decision.
 Delivery takes effect on validated integration into `next`.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)

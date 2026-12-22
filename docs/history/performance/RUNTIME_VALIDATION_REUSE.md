@@ -293,4 +293,37 @@ at the refreshed fixed point. All 41 compiler-driver assertions pass. Focused
 cache regressions cover descriptor/lock changes, changed dependency contents
 with restored timestamps, transitive imports and deletion, exact diagnostics,
 private-cache placement, symlink substitution, physical-root replacement and
-corrupt-ledger fallback. Complete hosted group acceptance remains to be recorded.
+corrupt-ledger fallback. All 48 cache regression cases pass locally.
+
+[Hosted run 51010578282](https://github.com/sproates/panackelty/actions/runs/51010578282)
+passes both platforms on `d32f8a9431245e0dbaeda0dcdef2a8e3db419d65`. Every one of the
+34 units and each parent target returns zero. The additional complete cache
+regression suite passes on both platforms after the measurement:
+
+| Platform | Previous two-worker groups | Earlier project lookup | Reduction |
+| --- | ---: | ---: | ---: |
+| Linux x86_64 | 1,534s (25m34s) | 614s (10m14s) | 60.0% |
+| macOS arm64 | 1,409s (23m29s) | 849s (14m09s) | 39.7% |
+
+These elapsed group times include shared preparation. Native prerequisites and
+the validation-cache regression bring the restricted targets to 639s and 887s;
+the subsequent cache-harness steps add 17s and 27s respectively. Summed unit
+durations are 1,068s and 1,476s, not elapsed time. The invocation inventories
+remain 92 source, 166 saved-bytecode, two check, 19 project-run and 26 explicit
+compile calls on each platform. No assertions or scheduled units were removed.
+
+Summed project-run time falls from 1,037s to 77s on Linux and 965s to 107s on
+macOS. Other invocation timings also vary between hosted instances, including
+unchanged saved-bytecode execution. The runner images and compiler versions match
+the previous observations, but these remain single hosted observations, not
+controlled repeated cohorts or a whole-release-pipeline benchmark. The matched
+local toggle comparison separately establishes the early-lookup benefit.
+
+The under-15-minute investigation target is met for these three groups on both
+platforms. Wider GI#106 acceptance remains the owner's decision; this does not
+declare all validation performance settled. The bounded implementation is
+complete, with no separate-compilation redesign, additional worker scheduling,
+relaxed timeout or bytecode-format change. Final documentation and changelog
+updates reuse this exact executable evidence and require only focused checks
+and normal integration gates. Delivery is through PR #948 into `next`; no release
+or website is published.

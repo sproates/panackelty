@@ -323,7 +323,7 @@ Save this as `http-client-example/panack.json`:
   "package": "examples.http_client",
   "version": "0.1.0",
   "language": "modules-v1",
-  "toolchain": "0.1.0-alpha.16",
+  "toolchain": "0.1.0-alpha.17",
   "source": "src",
   "entry": "main.panack",
   "exports": {},

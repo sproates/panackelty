@@ -70,10 +70,12 @@ run(file: Str, count: Nat, wrong: Bool): Result[Nat, Str] {
   Ok(selected)
 }
 
-main(): Unit {
-  match run("template", 112, host.arguments().len() > 0) {
+pub run_tests(validation_arguments: [Str]): Unit {
+  match run("template", 112, validation_arguments.len() > 0) {
     Ok(selected) => print("HTML template trees: ${selected} selected, 1 fragment exclusion"),
     Error(problem) => { host.stderr(problem); host.exit(1) }
   }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

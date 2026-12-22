@@ -139,3 +139,44 @@ was cancelled when recovery scheduling changed; it is not acceptance evidence.
 The historical whole-project budgets and wider GI#106 acceptance remain separate.
 
 No installed API, release asset or website content changes are required.
+
+## Prepared-program follow-up
+
+The owner requested another reduction after PR #946: 44–59 minutes for these
+three groups is still too long. The working target is under 15 minutes on hosted
+runners. This is a target for investigation, not a new acceptance threshold or a
+claim that the wider GI#106 work is finished.
+
+The retained macOS invocation records explain the next change. Completed source
+calls total 2,881 seconds, project `run` calls 2,311 seconds, explicit compilation
+1,337 seconds and saved-bytecode execution 126 seconds. These are summed invocation
+durations, not elapsed time; parallel work overlaps and terminated peers are
+excluded. Catalogue project execution alone accounts for 1,154 seconds across
+17 calls. Identifier extraction takes 485 seconds across seven project calls.
+
+The follow-up shares one fresh compilation across 36 HTML assertion, corpus and
+profile modules. Each selected suite still executes in its own process through
+the source launcher and verified saved bytecode. Existing test functions and
+oracle expectations remain authoritative. Corpus/profile runners receive explicit
+arguments; their standalone main functions pass the original host arguments.
+Reversing that mechanical wrapper change reproduces each original file exactly.
+Direct leaf scripts retain standalone entry-point compilation; the group-level
+`RUNTIME_VALIDATION_PREPARED=0` switch provides the same path for compiler/import
+investigations. The shared artifact is private to one run, with no persisted
+cache or assertion-result reuse. Mutated compiler fixtures are excluded.
+
+Catalogue, product and identifier extraction retain explicit project-source
+success and failure checks, while their complete behavioural matrices run from
+freshly compiled bytecode. This follows the existing nested-section acceptance
+pattern. Every distinct input, golden output, error and streaming/server-state
+assertion remains. Repeating every matrix cell through project loading is no
+longer part of the claimed coverage; source integration and behavioural coverage
+are recorded separately in the testing guide.
+
+Validation covers selector inventory, runtime argument forwarding, failure
+propagation, preparation/verification failures before scheduling, cleanup,
+standalone fallback, all 34 existing units and both hosted platforms. The complete
+group timing includes shared preparation. The two-worker setting is unchanged,
+so the comparison can distinguish less repeated work from additional parallelism.
+Compiler, VM, parser, crawler and application implementations are unchanged.
+Measurements are pending; the earlier hosted results above remain the baseline.

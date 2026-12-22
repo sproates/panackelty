@@ -2,8 +2,13 @@
 
 HTML document, end-tag recovery and worker/crawler validation now use the
 [bounded group runner](README.md#html-and-crawler-validation-scheduling).
-The same source/saved assertions, corpora, error paths and oracle mutations are
-retained. Scheduling contracts check all 34 units exactly once, serial and
+All behavioural assertions, corpora, error paths and oracle mutations are
+retained. A single prepared HTML program imports 36 test modules; every selected
+suite executes separately through source and saved bytecode. The catalogue,
+product and identifier application matrices execute from prepared bytecode,
+with explicit source success/failure integration cases. Direct leaf scripts
+and `RUNTIME_VALIDATION_PREPARED=0` retain standalone HTML entry-point compilation
+for relevant compiler investigations. Scheduling contracts check all 34 units exactly once, serial and
 parallel operation, failure propagation and cache/fixture isolation. Real-compiler
 contracts prove that alternating entry points can reuse compilation while changed
 dependencies and invalid programs remain observable. These are harness changes,

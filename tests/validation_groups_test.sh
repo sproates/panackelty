@@ -4,6 +4,9 @@ set -eu
 unset VALIDATION_PROFILE_FILE VALIDATION_PROFILE_PARENT VALIDATION_PROFILE_RUN
 unset PANACK_VALIDATION_CALLS PANACK_VALIDATION_CACHE_ROOT PANACK_VALIDATION_COMMAND PANACK_BIN
 unset RUNTIME_VALIDATION_REUSE
+# This test replaces every leaf with a scheduling probe; compilation is covered
+# separately by the real HTML bundle and its source/saved assertions.
+export RUNTIME_VALIDATION_PREPARED=0
 root=$PWD
 work=$(mktemp -d "${TMPDIR:-/tmp}/panack-validation-contracts.XXXXXX")
 trap 'rm -rf "$work"' 0
@@ -91,6 +94,38 @@ for jobs in 1 2; do
         test "$(sort -u "$work/control/roots" | wc -l | tr -d ' ')" = 1
         test ! -e "$(head -1 "$work/control/roots")"
     done
+done
+cat > "$work/prepare" <<'SH'
+#!/bin/sh
+printf '%s\n' "$4" > "$VALIDATION_TEST_CONTROL/prepared"
+test "${VALIDATION_TEST_PREPARE_FAIL:-0}" = 0 || exit 7
+printf 'prepared\n' > "$4"
+SH
+cat > "$work/verify" <<'SH'
+#!/bin/sh
+test "$1" = check
+grep -qx prepared "$2"
+test "${VALIDATION_TEST_VERIFY_FAIL:-0}" = 0 || exit 8
+SH
+chmod +x "$work/prepare" "$work/verify"
+for fault in none prepare verify; do
+    : > "$work/control/calls"
+    printf '0\n' > "$work/control/active"
+    status=0
+    (cd "$work/tree with spaces"; RUNTIME_VALIDATION_PREPARED=1 \
+        PANACK_BIN="$work/prepare" PANACK_VM="$work/verify" \
+        VALIDATION_TEST_PREPARE_FAIL=$([ "$fault" = prepare ] && echo 1 || echo 0) \
+        VALIDATION_TEST_VERIFY_FAIL=$([ "$fault" = verify ] && echo 1 || echo 0) \
+        sh tests/run_validation_groups.sh all) > "$work/output" 2> "$work/error" || status=$?
+    if [ "$fault" = none ]; then
+        test "$status" = 0
+        sort "$work/control/calls" > "$work/actual"
+        cmp "$work/expected" "$work/actual"
+    else
+        test "$status" != 0
+        test ! -s "$work/control/calls"
+    fi
+    test ! -e "$(cat "$work/control/prepared")"
 done
 for jobs in 0 5 invalid; do
     if (cd "$work/tree with spaces"; RUNTIME_VALIDATION_JOBS=$jobs sh tests/run_validation_groups.sh all) > "$work/output" 2>&1; then

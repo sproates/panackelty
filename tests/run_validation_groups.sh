@@ -35,6 +35,29 @@ case "${RUNTIME_VALIDATION_REUSE:-1}" in
     0) unset PANACK_VALIDATION_CACHE_ROOT ;;
     *) echo 'RUNTIME_VALIDATION_REUSE must be 0 or 1' >&2; exit 2 ;;
 esac
+# Compile compatible HTML assertions together once. Direct suite invocations
+# retain individual source entry points for compiler/entry-point investigations.
+unset PANACK_HTML_VALIDATION_BYTECODE
+case "${RUNTIME_VALIDATION_PREPARED:-1}" in
+    1)
+        case "$1" in
+            all|documents|recovery)
+                PANACK_HTML_VALIDATION_BYTECODE=$work/html-validation.bc
+                export PANACK_HTML_VALIDATION_BYTECODE
+                printf '%s\n' 'Preparing shared HTML validation program'
+                PANACKELTY_BOOTSTRAP_ROOT=$PWD "$PANACK_BIN" compile tests/html_validation.panack \
+                    -o "$PANACK_HTML_VALIDATION_BYTECODE" > "$work/prepare.out" &
+                child=$!
+                status=0
+                wait "$child" || status=$?
+                child=
+                [ "$status" = 0 ] || exit "$status"
+                "${PANACK_VM:-./panack-vm}" check "$PANACK_HTML_VALIDATION_BYTECODE" > /dev/null
+                ;;
+        esac ;;
+    0) ;;
+    *) echo 'RUNTIME_VALIDATION_PREPARED must be 0 or 1' >&2; exit 2 ;;
+esac
 # Keep going after a failed leaf so every independent assertion group produces
 # evidence. Make still returns failure, and no subsequent functional phase runs.
 make --no-print-directory -f tests/validation_groups.mk -j"$jobs" -k "$1" &

@@ -54,4 +54,3 @@ done
 if "$panack" "$example" > "$work/usage.out" 2> "$work/usage.err"; then exit 1; fi
 grep -qx 'Usage: extract_saved_page FILE' "$work/usage.err"
 printf '%s\n' 'HTML documents: focused checks and saved-page extraction passed in source and saved v10.'
-

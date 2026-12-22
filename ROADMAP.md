@@ -945,12 +945,15 @@ locally and on both hosted platforms. Group elapsed time fell 48.2% on Linux and
 cancellation after successful tests and the corrected profiling backstop.
 Delivery is through PR #946; wider GI#106 acceptance remains separate.
 The owner requested a further reduction because 44–59 minutes remains too long.
-The next batch shares compilation across compatible HTML test modules and uses
+The follow-up shares compilation across 36 compatible HTML test modules and uses
 prepared applications for repeated behavioural cases, retaining explicit source
-success/failure coverage. The working target is under 15 minutes for the three
-groups on hosted runners; it is an investigation target, not an acceptance claim.
-Measurement and validation are in progress. No compiler or runtime change is
-part of this batch.
+success/failure coverage. All 34 scheduling units pass on both hosted platforms:
+25m34s on Linux and 23m29s on macOS, including shared preparation. The four-worker
+experiment failed Linux's first source lifetime checkpoint and was slower there;
+its scheduling changes are reverted. The proven two-worker configuration remains
+the default, with no relaxed lifetime checks. The under-15-minute investigation
+target remains unmet. Compiler/runtime implementations are unchanged, and wider
+GI#106 acceptance remains open. Delivery takes effect on validated integration.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

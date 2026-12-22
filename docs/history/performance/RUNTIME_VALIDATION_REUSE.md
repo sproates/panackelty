@@ -24,7 +24,7 @@ The three groups account for 5,921 seconds, or 74% of the macOS functional
 phase. Parent and child profile rows overlap; nested crawl rows are not added
 again. These figures are validation timings, not application benchmarks.
 
-## Measurement and changes
+## First-batch measurement and changes
 
 The local diagnosis retains the validated native toolchain and measures the
 three original groups with per-invocation timing. Source calls include compilation
@@ -188,10 +188,71 @@ was 455 seconds. The previous complete local group run used three workers, so
 it is not a matched before/after elapsed-time comparison. Hosted two-worker
 measurement is [run 50948184794](https://github.com/sproates/panackelty/actions/runs/50948184794).
 
-The subsequent scheduling change separates recovered preparation and nested-section
-acceptance from the public-handle unit. This produces 36 independent units for
-the same assertions. Long application suites start first, and the default worker
-limit becomes four. Scheduler contracts exercise one, two and four workers,
-including failed preparation and failed leaves. The four-worker hosted measurement
-will be reported separately; it must not be attributed solely to compilation reuse.
-Hosted measurements remain pending.
+Both hosted jobs passed, with all 34 units and both parent targets returning zero:
+
+| Platform | Previous two-worker groups | Prepared two-worker groups | Reduction |
+| --- | ---: | ---: | ---: |
+| Linux x86_64 | 2,653s (44m13s) | 1,534s (25m34s) | 42.2% |
+| macOS arm64 | 3,529s (58m49s) | 1,409s (23m29s) | 60.1% |
+
+These group times include shared compilation. Native prerequisites and the cache
+regression add 42 seconds on Linux and 27 on macOS. Summed unit durations are
+2,830 and 2,635 seconds respectively. The same two-worker setting demonstrates
+a reduction in repeated work, independently of the subsequent scheduling change.
+
+Both platforms retain 92 completed source-program calls and 166 saved-bytecode
+calls. Explicit compile calls fall from 61 to 26 because 36 compatible programs
+share one compilation. Project `run` calls fall from 38 to 19 through the deliberate
+application coverage split described above. Counts exclude terminated peers and
+per-invocation instrumentation of the lifetime suite, as in the reference.
+These are single observations on separate hosted instances, not repeated controlled
+cohorts; their runner images and compiler versions match the previous measurements.
+
+### Four-worker experiment and final decision
+
+[Run 50950030453](https://github.com/sproates/panackelty/actions/runs/50950030453)
+tested executable head `3d2ec057`. It separated recovered preparation and
+nested-section acceptance from the public-handle unit, producing 36 scheduling
+units for the same assertions, started long applications first and used four
+workers. macOS passed all 36 units in 1,263 seconds (21m03s), with 4,237 summed
+unit-seconds. Its complete target took 1,306 seconds.
+
+Linux failed the lifetime fixture before its first source-mode baseline checkpoint.
+The source output was empty, and cleanup terminated the client. That wait includes
+project loading/compilation before the application can print its first checkpoint;
+the nominal 90-second polling allowance does not distinguish those phases.
+Other completed project calls in the same run took 172–184 seconds. This supports
+startup contention as a plausible cause, but the log does not establish the exact
+state of the timed-out process. It is not evidence of a leak or a completed
+lifetime test. The other 35 scheduling units passed.
+
+The failed Linux group took 1,634 seconds (27m14s), and its complete target took
+1,676 seconds. This is **failed experiment evidence**, not an accepted timing or
+a speedup. The two-worker configuration passed both platforms and was faster on
+Linux even before accounting for the interrupted lifetime assertions. The modest
+macOS gain does not justify adopting a configuration that failed on Linux.
+
+The scheduling experiment is reverted: the final default and 34-unit arrangement
+match the fully validated `eb164db7` execution. Shared HTML compilation and the
+prepared application matrices remain. No lifetime assertion or timeout is relaxed.
+Scheduler contracts additionally exercise the existing explicit four-worker option
+and enforce the retained two-worker default. Larger settings remain diagnostic
+options; higher-concurrency hosted acceptance is not claimed.
+
+A separate local cold catalogue compilation took 31.16 seconds and reported
+335,970,304 bytes maximum resident size on the M5 Pro. This single-process result
+does not establish resource use or the failure's cause on a hosted runner.
+
+Final self-review checked the unchanged Panackelty assertion bodies, exact selector
+inventory, source/saved argument and failure forwarding, preparation/verification
+failures, and source coverage boundaries. The retained runtime scripts match the
+successful two-worker head, apart from equivalent formatting of the invocation
+helper and catalogue shell script. Later changes strengthen harness contracts and
+update documentation; they do not invalidate the complete two-platform execution.
+Focused orchestration, routing/partition, workflow and documentation checks pass.
+Exact-head integration checks remain required before merging.
+
+The under-15-minute target is **not met**. Repeated HTML compilation has been
+removed, but project loading and the remaining real compilation/privacy checks
+still dominate. GI#106 remains open; this batch does not claim whole-release
+pipeline timing or change its acceptance criteria.

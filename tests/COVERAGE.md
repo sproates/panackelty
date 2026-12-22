@@ -8,14 +8,11 @@ suite executes separately through source and saved bytecode. The catalogue,
 product and identifier application matrices execute from prepared bytecode,
 with explicit source success/failure integration cases. Direct leaf scripts
 and `RUNTIME_VALIDATION_PREPARED=0` retain standalone HTML entry-point compilation
-for relevant compiler investigations. Scheduling contracts check all 36 units exactly once, serial and
+for relevant compiler investigations. Scheduling contracts check all 34 units exactly once, serial and
 parallel operation, failure propagation and cache/fixture isolation. Real-compiler
 contracts prove that alternating entry points can reuse compilation while changed
 dependencies and invalid programs remain observable. These are harness changes,
 not additional parser conformance or language coverage claims.
-The two additional scheduling units split recovered preparation and nested-section
-acceptance out of the public-handle group; they add no new assertions to the
-previous 34-unit workload. Contracts exercise one, two and four workers.
 
 Developer-tools acceptance covers configurable `*`/`?`/`**` matching, sorted
 include/exclude discovery and symlink/limit policy; subprocess arguments, streams,

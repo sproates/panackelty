@@ -2,8 +2,7 @@
 # the caller must prepare the compiler, VM, package tool and native fixtures.
 .DEFAULT_GOAL := all
 
-documents := html_handles html_recovered_preparation html_sections \
-             html_document_cases html_doctypes html_instructions html_foreign \
+documents := html_handles html_document_cases html_doctypes html_instructions html_foreign \
              html_templates html_framesets html_fragments html_input \
              html_queries html_identifiers
 recovery_programs := html_end_tags html_formatting html_adoption html_markers \
@@ -17,17 +16,13 @@ workers := worker_dispatch_cases crawl_worker_http crawl_frontier crawl_batch \
 suites := $(documents) $(recovery) $(workers)
 
 .PHONY: all documents recovery workers $(suites)
-# Start the long independent application suites before the short HTML selectors.
-all: html_handles crawl_worker_http crawl_batch crawl_acceptance workers documents recovery
+all: workers documents recovery
 documents: $(documents)
 recovery: $(recovery)
 workers: $(workers)
 
-$(filter-out recovery-% html_handles,$(suites)):
+$(filter-out recovery-%,$(suites)):
 	@sh tests/validation_suite.sh "$@"
-
-html_handles:
-	@sh tests/validation_suite.sh "$@" sh tests/html_handles.sh facade
 
 $(addprefix recovery-,$(recovery_programs)): recovery-%:
 	@sh tests/validation_suite.sh "$@" sh tests/html_end_tags_cases.sh "$*"

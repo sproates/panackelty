@@ -31,8 +31,6 @@ html_input
 html_instructions
 html_noscript
 html_queries
-html_recovered_preparation
-html_sections
 html_templates
 recovery-html_adoption
 recovery-html_body
@@ -59,7 +57,6 @@ while IFS= read -r suite; do
 set -eu
 suite=${0##*/}; suite=${suite%.sh}
 if [ "$suite" = html_end_tags_cases ]; then suite=recovery-$1; fi
-if [ "$suite" = html_handles ]; then test "$#" = 1 && test "$1" = facade; fi
 control=$VALIDATION_TEST_CONTROL
 while ! mkdir "$control/lock" 2>/dev/null; do sleep 0.01; done
 active=$(cat "$control/active")
@@ -113,6 +110,7 @@ SH
 chmod +x "$work/prepare" "$work/verify"
 for fault in none prepare verify; do
     : > "$work/control/calls"
+    : > "$work/control/concurrency"
     printf '0\n' > "$work/control/active"
     status=0
     (cd "$work/tree with spaces"; RUNTIME_VALIDATION_PREPARED=1 \
@@ -124,6 +122,7 @@ for fault in none prepare verify; do
         test "$status" = 0
         sort "$work/control/calls" > "$work/actual"
         cmp "$work/expected" "$work/actual"
+        test "$(sort -nr "$work/control/concurrency" | head -1)" = 2
     else
         test "$status" != 0
         test ! -s "$work/control/calls"
@@ -142,10 +141,6 @@ status=0
 sh "$root/tests/html_end_tags_cases.sh" unknown > "$work/output" 2> "$work/error" || status=$?
 test "$status" = 2
 grep -qx 'unknown recovery case' "$work/error"
-status=0
-sh "$root/tests/html_handles.sh" unknown > "$work/output" 2> "$work/error" || status=$?
-test "$status" = 2
-grep -qx 'expected all or facade' "$work/error"
 
 # Both full validation and the focused parent commands must use the same list.
 # The other functional groups remain in their original serial recipe.

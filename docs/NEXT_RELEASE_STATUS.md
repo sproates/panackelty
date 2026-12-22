@@ -40,11 +40,14 @@ elapsed time reduced by 48.2% on Linux and 40.4% on macOS. PR #946 also corrects
 a source-startup wait and the profiling job's backstop; the record distinguishes
 macOS's complete successful tests from its subsequent job-boundary cancellation.
 This work does not reopen parser/crawler functionality or publish alpha.17.
-The owner requested another efficiency batch because 44–59 minutes is still too
-long. Shared HTML test compilation and prepared application matrices are being
-validated, with explicit source integration cases retained. The working target
-is under 15 minutes for the three groups; current measurements and limitations
-belong in the same performance record.
+The follow-up shares HTML test compilation and prepares repeated application
+matrices, retaining explicit source integration cases. Both hosted platforms pass
+all 34 units with two workers: 25m34s on Linux and 23m29s on macOS. The four-worker
+experiment failed Linux's first source lifetime checkpoint and was slower there;
+that scheduling change is reverted, with no relaxed assertions or timeouts.
+The under-15-minute target remains open. The same performance record contains
+the successful measurements, failed experiment and remaining project-loading cost.
+Delivery takes effect on validated integration into `next`.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

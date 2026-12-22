@@ -26,8 +26,8 @@ cmp "$work/expected" "$work/arguments"
 
 export PANACK_HTML_VALIDATION_BYTECODE="$work/prepared bundle.bc"
 printf 'prepared bytecode\n' > "$PANACK_HTML_VALIDATION_BYTECODE"
-# Every registered case has exactly one selector and import. Corpus/application
-# programs must stay on their own entry points, including mutation arguments.
+# Every registered case has exactly one selector and import. Unregistered native
+# fixtures stay standalone; corpus mutation arguments reach the selected runner.
 sed -n 's/^  .*arguments\[0\] == "\([^"]*\)".*/\1/p' tests/html_validation.panack > "$work/names"
 test "$(wc -l < "$work/names" | tr -d ' ')" = 36
 test "$(sort -u "$work/names" | wc -l | tr -d ' ')" = 36

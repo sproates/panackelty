@@ -1,7 +1,6 @@
 #!/bin/sh
 # Complete public-API application acceptance; compile once for the error matrix.
 set -eu
-export PANACKELTY_BOOTSTRAP_ROOT="$PWD"
 mkdir -p build
 work=$(mktemp -d "$PWD/build/html-sections.XXXXXX")
 trap 'rm -r "$work"' 0

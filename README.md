@@ -38,15 +38,14 @@ is also the name of this project's command-line tool.
 
 <!-- validation:positioning-copy-end -->
 
-Development builds on `next` include the [HTML package](packages/html/README.md)
+Alpha.17 includes the [HTML package](packages/html/README.md)
 for bounded parsing, selectors and extraction. Applications import its public
-`html/document` export through a manifest dependency. It is not part of the
-published alpha.16 release.
+`html/document` export through a manifest dependency.
 
 The [project guide](docs/guides/PROJECTS.md) covers `panack init`, an HTTP starter,
 current-directory `panack run`, and `panack http-server --root .`.
 
-The alpha.17 development work adds [application installation and named tools](docs/guides/APPLICATIONS.md), including `panack pack`, directory snapshots and pinned Git installation:
+Alpha.17 adds [application installation and named tools](docs/guides/APPLICATIONS.md), including `panack pack`, directory snapshots and pinned Git installation:
 install a publisher's archive, then invoke its commands through `panack NAME`.
 Explicit `panack update NAME` and `panack cleanup` manage new revisions and
 retained files while protecting running tools.
@@ -64,12 +63,11 @@ Alpha.16 adds anonymous functions and immutable retained
 closures, including HTTP/TCP callbacks. `panack explain` shows capture decisions
 and their binding origins. Ordinary and async State modules provide shared cells
 with pure, atomic updates. See the [anonymous functions, closures and State guide](docs/guides/CALLABLES_AND_STATE.md)
-for examples. The default installer and public downloads
-select alpha.16.
+for examples.
 
 ## Get started
 
-**Latest native release: [0.1.0-alpha.16](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.16).**
+**Latest native release: [0.1.0-alpha.17](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.17).**
 Available for Ubuntu 22.04+ x86-64 and macOS 15+ Apple silicon. This is a developer preview:
 source APIs and bytecode may change between releases.
 

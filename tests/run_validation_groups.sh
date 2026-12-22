@@ -9,7 +9,7 @@ case "$1" in
             command -v "$utility" >/dev/null || { printf 'worker/crawl acceptance requires %s on PATH\n' "$utility" >&2; exit 1; }
         done ;;
 esac
-jobs=${RUNTIME_VALIDATION_JOBS:-2}
+jobs=${RUNTIME_VALIDATION_JOBS:-4}
 case "$jobs" in 1|2|3|4) ;; *) echo 'RUNTIME_VALIDATION_JOBS must be 1, 2, 3 or 4' >&2; exit 2 ;; esac
 # TMPDIR may itself be inside a source checkout. /tmp keeps this disposable
 # cache outside projects, where the compiler's reuse policy permits it.

@@ -175,8 +175,23 @@ are recorded separately in the testing guide.
 
 Validation covers selector inventory, runtime argument forwarding, failure
 propagation, preparation/verification failures before scheduling, cleanup,
-standalone fallback, all 34 existing units and both hosted platforms. The complete
-group timing includes shared preparation. The two-worker setting is unchanged,
-so the comparison can distinguish less repeated work from additional parallelism.
+standalone fallback, the complete existing workload and both hosted platforms.
+The complete group timing includes shared preparation. The first two-worker
+measurement keeps the previous scheduling unchanged, so it distinguishes less
+repeated work from additional parallelism.
 Compiler, VM, parser, crawler and application implementations are unchanged.
-Measurements are pending; the earlier hosted results above remain the baseline.
+
+On executable head `eb164db7`, all 34 units passed locally with two workers in
+657 seconds (10m57s), including shared preparation. Their summed duration was
+1,220 seconds. Catalogue acceptance took 115 seconds; the earlier local observation
+was 455 seconds. The previous complete local group run used three workers, so
+it is not a matched before/after elapsed-time comparison. Hosted two-worker
+measurement is [run 50948184794](https://github.com/sproates/panackelty/actions/runs/50948184794).
+
+The subsequent scheduling change separates recovered preparation and nested-section
+acceptance from the public-handle unit. This produces 36 independent units for
+the same assertions. Long application suites start first, and the default worker
+limit becomes four. Scheduler contracts exercise one, two and four workers,
+including failed preparation and failed leaves. The four-worker hosted measurement
+will be reported separately; it must not be attributed solely to compilation reuse.
+Hosted measurements remain pending.

@@ -85,27 +85,27 @@ grep -qx 'page 2 stop: handler failure' "$work/source-failure.err"
 mode=saved
 set -- run "$work/catalogue.bc"
 for format in csv jsonl; do
-for start in shop/list/1 start; do
-  phase=products-and-server-statistics
-  curl --silent --fail "$base/reset" > /dev/null
-  "$panack" "$@" "--$format" "$base/$start" > "$work/products.csv" 2> "$work/summary"
-  LC_ALL=C sort "$work/products.csv" > "$work/products.sorted"
-  LC_ALL=C sort "tests/fixtures/crawl_acceptance/products.$format" > "$work/format.expected"
-  cmp "$work/format.expected" "$work/products.sorted"
-  if [ "$start" = start ]; then duplicates=7; admitted=8; else duplicates=3; admitted=7; fi
-  grep -qx "products=4 duplicates=$duplicates admitted=$admitted pending=0 skipped=2" "$work/summary"
-  curl --silent --fail "$base/stats" > "$work/stats"
-  grep -qx 'retries=2 denied=0 overlap=true' "$work/stats"
-done
+  for start in shop/list/1 start; do
+    phase=products-and-server-statistics
+    curl --silent --fail "$base/reset" > /dev/null
+    "$panack" "$@" "--$format" "$base/$start" > "$work/products.csv" 2> "$work/summary"
+    LC_ALL=C sort "$work/products.csv" > "$work/products.sorted"
+    LC_ALL=C sort "tests/fixtures/crawl_acceptance/products.$format" > "$work/format.expected"
+    cmp "$work/format.expected" "$work/products.sorted"
+    if [ "$start" = start ]; then duplicates=7; admitted=8; else duplicates=3; admitted=7; fi
+    grep -qx "products=4 duplicates=$duplicates admitted=$admitted pending=0 skipped=2" "$work/summary"
+    curl --silent --fail "$base/stats" > "$work/stats"
+    grep -qx 'retries=2 denied=0 overlap=true' "$work/stats"
+  done
 done
 phase=multiline-records
 "$panack" "$@" --csv "$base/newline" > "$work/newline.csv" 2> "$work/summary"
 printf 'category,name,price\n"catalogue","Line\nTwo","£1"\n' > "$work/newline.expected"
-  cmp "$work/newline.expected" "$work/newline.csv"
-  "$panack" "$@" --jsonl "$base/newline" > "$work/newline.jsonl" 2> "$work/summary"
-  printf '%s\n' '{"category":"catalogue","name":"Line\u000aTwo","price":"£1"}' > "$work/newline-json.expected"
-  cmp "$work/newline-json.expected" "$work/newline.jsonl"
-  for format in csv jsonl; do
+cmp "$work/newline.expected" "$work/newline.csv"
+"$panack" "$@" --jsonl "$base/newline" > "$work/newline.jsonl" 2> "$work/summary"
+printf '%s\n' '{"category":"catalogue","name":"Line\u000aTwo","price":"£1"}' > "$work/newline-json.expected"
+cmp "$work/newline-json.expected" "$work/newline.jsonl"
+for format in csv jsonl; do
   for failure in failure invalid; do
     phase=failed-extraction-$failure
     if "$panack" "$@" "--$format" "$base/$failure" > "$work/failure.csv" 2> "$work/failure.err"; then
@@ -155,11 +155,11 @@ printf 'category,name,price\n"catalogue","Line\nTwo","£1"\n' > "$work/newline.e
   grep -qx 'products=1 duplicates=0 admitted=4 pending=0 skipped=0' "$work/partial.err"
   grep -qx 'crawl incomplete; printed products remain written' "$work/partial.err"
   grep -F "failed: $base/broken: product lacks a name or price" "$work/partial.err" > /dev/null
-  done
-  phase=usage
-  if "$panack" "$@" --csv > "$work/usage.out" 2> "$work/usage.err"; then exit 1; fi
-  test ! -s "$work/usage.out"
-  grep -qx 'Usage: crawl_catalogue \[--csv|--jsonl\] URL \[ALLOWED_ORIGIN ...\]' "$work/usage.err"
+done
+phase=usage
+if "$panack" "$@" --csv > "$work/usage.out" 2> "$work/usage.err"; then exit 1; fi
+test ! -s "$work/usage.out"
+grep -qx 'Usage: crawl_catalogue \[--csv|--jsonl\] URL \[ALLOWED_ORIGIN ...\]' "$work/usage.err"
 printf '%s\n' 'Catalogue acceptance: complete saved v10 matrix passed; real project source success and failure checked.'
 # Optional external comparison, deliberately outside normal dependency/CI scope.
 if [ -n "${PANACK_COMPARE_PYTHON:-}" ]; then

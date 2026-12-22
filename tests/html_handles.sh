@@ -1,6 +1,7 @@
 #!/bin/sh
 # Public facade acceptance: source, saved artifacts, privacy and native ownership.
 set -eu
+case "${1:-all}" in all|facade) ;; *) echo 'expected all or facade' >&2; exit 2 ;; esac
 PANACKELTY_BOOTSTRAP_ROOT=$PWD
 export PANACKELTY_BOOTSTRAP_ROOT
 mkdir -p build
@@ -61,7 +62,8 @@ for operation in field constructor; do
 done
 printf '%s\n' 'HTML public handles: source/saved values, privacy, ownership, complete saved product extraction and errors passed; source success and failure checked.'
 
-sh tests/html_recovered_preparation.sh
-
-# Complete nested-section consumer of the same public facade.
-sh tests/html_sections.sh
+if [ "${1:-all}" = all ]; then
+  sh tests/html_recovered_preparation.sh
+  # Complete nested-section consumer of the same public facade.
+  sh tests/html_sections.sh
+fi

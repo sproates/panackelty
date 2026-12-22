@@ -4,8 +4,15 @@
 html_bundled() {
     [ -n "${PANACK_HTML_VALIDATION_BYTECODE:-}" ] || return 1
     case "$1" in
-        html_doctype_corpus|html_instruction_corpus|html_foreign_corpus|html_template_corpus|html_frameset_corpus|html_fragment_corpus|html_noscript_corpus|html_select_profile|html_foster_profile|html_table_profile|html_formatting_profile|html_identifiers|html_noscript) return 0 ;;
-        html_end_tags|html_formatting|html_adoption|html_markers|html_tables|html_foster|html_forms|html_select|html_body|html_generic|html_head_recovery|html_wrappers|html_doctypes|html_instructions|html_foreign|html_templates|html_framesets|html_fragments|html_input|html_queries|html_handles|html_recovered_preparation|html_document) return 0 ;;
+        html_doctype_corpus|html_instruction_corpus|html_foreign_corpus|html_template_corpus|\
+        html_frameset_corpus|html_fragment_corpus|html_noscript_corpus|html_select_profile|\
+        html_foster_profile|html_table_profile|html_formatting_profile|html_identifiers|\
+        html_noscript|html_end_tags|html_formatting|html_adoption|\
+        html_markers|html_tables|html_foster|html_forms|\
+        html_select|html_body|html_generic|html_head_recovery|\
+        html_wrappers|html_doctypes|html_instructions|html_foreign|\
+        html_templates|html_framesets|html_fragments|html_input|\
+        html_queries|html_handles|html_recovered_preparation|html_document) return 0 ;;
         *) return 1 ;;
     esac
 }

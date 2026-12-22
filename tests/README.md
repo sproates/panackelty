@@ -279,8 +279,11 @@ end-tag recovery and worker/crawler groups. Full `make functional` includes this
 target once. The original `sh tests/html_document.sh`, `sh tests/html_end_tags.sh`
 and `sh tests/worker_dispatch.sh` commands still run their complete groups.
 
-These groups schedule 34 independent suites/cases through one bounded Make pool.
-`RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
+These groups schedule 36 independent suites/cases through one bounded Make pool.
+The recovered-preparation and nested-section suites run independently of the
+public-handle suite; its direct command still includes both. Long application
+suites start before short HTML selectors to reduce the final serial wait.
+`RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 4. Use 1 for a serial
 comparison. The focused `tests/html_check.mk` keeps its existing outer worker
 pool and runs each nested group with one worker to avoid multiplying concurrency.
 Recovery cases retain their original assertion blocks, selected individually so

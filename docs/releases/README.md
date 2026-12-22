@@ -8,6 +8,7 @@ These pages are for preparing releases and checking their acceptance evidence.
 ## Preparing a release
 
 - [Alpha.17 readiness](ALPHA17_RELEASE_READINESS.md): current scope, completion tasks and remaining acceptance.
+- [Alpha.17 candidate acceptance](ALPHA17_RELEASE_ACCEPTANCE.md): prepared identity, compatibility and pending release gates.
 
 - [Release checklist](RELEASE_CHECKLIST.md): the complete sequence, with website publication last.
 - [Release policy](RELEASE_POLICY.md): support and validation requirements.

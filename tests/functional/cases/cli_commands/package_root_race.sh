@@ -77,6 +77,18 @@ replace_root() {
 }
 replace_root "$work/app-a"
 
+# Preparation has its own transaction/root checks. Resolve both identities before
+# racing so this fixture exercises the compiler's source loader, not preparation.
+for variant in a b; do
+    replace_root "$work/app-$variant"
+    PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$stdlib" \
+        ./panack-vm run build/tools/panack-packages.bc prepare \
+        --project "$active/panack.json" > "$work/resolved-$variant" || {
+        echo 'package race preparation failed before source loading' >&2
+        exit 1
+    }
+done
+
 # The rename is atomic on supported hosts, so every invocation sees one valid
 # root. A loader must either read one root consistently or reject a root change
 # before combining files from different package trees.
@@ -103,20 +115,15 @@ successes=0
 identity_changes=0
 source_read_errors=0
 manifest_read_errors=0
-lock_read_errors=0
 load_and_run() {
+    case $((attempt % 2)) in 0) variant=a ;; *) variant=b ;; esac
     PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$stdlib" \
-        ./panack-vm run build/tools/panack-packages.bc prepare \
-        --project "$active/panack.json" > "$work/resolved" || return $?
-    PANACKELTY_VERSION="$version" PANACKELTY_STDLIB_PATH="$stdlib" \
-        ./panack-vm run "$compiler" run --resolved-project "$work/resolved"
+        ./panack-vm run "$compiler" run --resolved-project "$work/resolved-$variant"
 }
 while [ "$attempt" -lt 40 ]; do
     attempt=$((attempt + 1))
     result=0
-    # Exercise the supplied compiler's source loader directly. The public run
-    # command now prepares projects first; racing that transaction would test a
-    # different lifecycle and could reject the root before loading any source.
+    # Alternate the previously resolved identities while the root is replaced.
     load_and_run > "$work/stdout" 2> "$work/stderr" || result=$?
     if [ "$result" -eq 0 ]; then
         output=$(cat "$work/stdout")
@@ -138,14 +145,6 @@ while [ "$attempt" -lt 40 ]; do
             'error: cannot verify resolved project package manifest')
                 # read_beneath can reject the changing root before returning an identity.
                 manifest_read_errors=$((manifest_read_errors + 1)) ;;
-            *'cannot read project manifest ('*|*'package manifest was not found: '*|\
-            'panack: error[PKG_FILESYSTEM]: Cannot read panack.json: '*|\
-            'panack: error[PKG_MANIFEST_MISSING]: Cannot load the package because panack.json is missing.'*)
-                manifest_read_errors=$((manifest_read_errors + 1)) ;;
-            'panack: error[PKG_FILESYSTEM]: Cannot inspect panack.lock.json: '*)
-                # The package tool inspects the optional lock before reading the
-                # manifest. Path lookup can fail during the same root replacement.
-                lock_read_errors=$((lock_read_errors + 1)) ;;
             *) echo "unexpected package race failure: $errors" >&2; exit 1 ;;
         esac
     fi
@@ -158,5 +157,5 @@ test "$identity_changes" -gt 0 || {
 }
 printf 'package root race passed (%s consistent reads, %s identity changes, ' \
     "$successes" "$identity_changes"
-printf '%s source read errors, %s manifest read errors, %s lock read errors)\n' \
-    "$source_read_errors" "$manifest_read_errors" "$lock_read_errors"
+printf '%s source read errors, %s manifest read errors)\n' \
+    "$source_read_errors" "$manifest_read_errors"

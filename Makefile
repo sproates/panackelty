@@ -235,6 +235,11 @@ unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-sha
 functional: native package-tool
 	@$(TIMED) functional $(FUNCTIONAL_BUDGET_SECONDS) $(MAKE) --no-print-directory functional-impl
 
+.PHONY: functional-groups
+functional-groups: native-module-build package-tool $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/test_html_handles
+	@$(PROFILE) functional/validation-cache sh tests/validation_cache_test.sh
+	@$(PROFILE) functional/parallel-groups sh tests/run_validation_groups.sh all
+
 $(BUILD_DIR)/vm/tcp_server: tests/tcp_server.c
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) $< -o $@
@@ -259,7 +264,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/json sh tests/json.sh
 	@$(PROFILE) functional/html-tokenizer sh tests/html_tokenizer.sh
 	@$(PROFILE) functional/html-references sh tests/html_references.sh
-	@$(PROFILE) functional/html-document sh tests/html_document.sh
+	+@$(MAKE) --no-print-directory functional-groups
 	@$(PROFILE) functional/html-text sh tests/html_text.sh
 	@$(PROFILE) functional/html-script sh tests/html_script.sh
 	@$(PROFILE) functional/html-open sh tests/html_open.sh
@@ -267,7 +272,6 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/html-topology sh tests/html_topology.sh
 	@$(PROFILE) functional/html-attributes sh tests/html_attributes.sh
 	@$(PROFILE) functional/html-page-structure sh tests/html_page_structure.sh
-	@$(PROFILE) functional/html-end-tags sh tests/html_end_tags.sh
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
 	@$(PROFILE) functional/application-install sh tests/application_install.sh
 	@$(PROFILE) functional/application-https sh tests/application_https.sh
@@ -291,7 +295,6 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/named-arguments sh tests/named_arguments.sh
 	@$(PROFILE) functional/http-state-examples node tests/http_state_examples.cjs
 	@$(PROFILE) functional/ergonomic-examples node tests/ergonomic_examples.cjs
-	@$(PROFILE) functional/worker-dispatch sh tests/worker_dispatch.sh
 	@$(PROFILE) functional/worker-endpoints sh tests/worker_endpoints.sh
 	@$(PROFILE) functional/async-stdlib sh tests/async_stdlib.sh
 	@$(PROFILE) functional/console sh tests/console.sh
@@ -672,14 +675,14 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc $(BU
 	  install -d "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib/$$(dirname "$$relative")"; \
 	  install -m 644 "$$source" "$(DESTDIR)$(PREFIX)/share/panackelty/stdlib/$$relative"; \
 	done
-	@for package in http static_http html; do \
+	@for package in http static_http static_http/tests html; do \
 	  test ! -e "packages/$$package/.panack-project-transaction" && test ! -L "packages/$$package/.panack-project-transaction" || \
 	    { echo "Recover the interrupted packages/$$package project before installation" >&2; exit 1; }; \
 	done
 	cp -R packages/http/. "$(DESTDIR)$(PREFIX)/packages/http/"
 	cp -R packages/static_http/. "$(DESTDIR)$(PREFIX)/packages/static_http/"
 	cp -R packages/html/. "$(DESTDIR)$(PREFIX)/packages/html/"
-	rm -f "$(DESTDIR)$(PREFIX)/packages/http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/static_http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/html/.panack-project.lock"
+	rm -f "$(DESTDIR)$(PREFIX)/packages/http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/static_http/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/static_http/tests/.panack-project.lock" "$(DESTDIR)$(PREFIX)/packages/html/.panack-project.lock"
 	install -m 644 docs/reference/html.md "$(DESTDIR)$(PREFIX)/packages/html/API.md"
 	install -m 644 tools/http-server/panack.json tools/http-server/panack.lock.json tools/http-server/README.md "$(DESTDIR)$(PREFIX)/tools/http-server/"
 	install -m 644 tools/http-server/src/*.panack "$(DESTDIR)$(PREFIX)/tools/http-server/src/"
@@ -774,6 +777,9 @@ ci-runtime: package-tool
 	@sh tests/check.sh $(MAKE) --no-print-directory ci-runtime-phases
 
 ci-runtime-phases: unit-runtime functional
+
+.PHONY: ci-runtime-groups
+ci-runtime-groups: functional-groups
 
 # One bounded Linux gate for next PRs; the full compiler/runtime suites and
 # cross-platform matrix run in nightly validation.

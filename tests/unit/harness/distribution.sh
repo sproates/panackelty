@@ -35,7 +35,11 @@ prepare_tools() {
 }
 prepare_tools build
 # Includes source/saved HTML consumers compiled against the relocated package.
-capture 0 480 make quick-start
+# Alpha.17 smoke takes 353s on hosted Linux in its independent package lane;
+# this harness also shares the runner with compiler probes. Keep a finite hang
+# watchdog with contention headroom, separate from the reported phase budgets.
+capture 0 900 make quick-start
+sed -n '/^timing:/p' "$work/stdout"
 set -- "$checkout"/build/panackelty-*.tar.gz
 test "$#" = 1 && test -f "$1" || fail 'expected exactly one archive'
 archive=$1

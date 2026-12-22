@@ -2,11 +2,13 @@
 
 ## Current alpha.17 completion checklist
 
-Updated 20 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)
+Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)
 for the agreed scope, completed guides/examples, acceptance decisions and release order.
 Ergonomics, native-owned cooperative concurrency and the first parser/crawler
 version retain their accepted implementation status. Installation is functionally
-integrated; managed startup and signed/public-release acceptance remain open.
+integrated; the owner accepted managed startup as a known alpha.17 limitation.
+Signing provisioning and the clean-Mac rehearsal passed. Final-artifact and
+published-version acceptance remain open.
 Repository HTML/crawl docs are merged through PR #934; the refreshed website
 snapshot is prepared in [draft website PR #92](https://github.com/sproates/panackelty-website/pull/92).
 Owner preview review and production integration remain. Nothing is published for
@@ -18,6 +20,26 @@ delivers configurable discovery, subprocess handling and a tiny build loop with
 source/saved and package-relocation acceptance. The [typed HTTP batch](roadmap/records/typed-http-exchange.md)
 completes GI#166; the [language guides](roadmap/records/alpha17-language-guides.md)
 complete the repository ergonomics/concurrency guide gap.
+
+**Release candidate preparation:** `VERSION`, bundled project manifests and
+regenerated locks now select `0.1.0-alpha.17`. The changelog and v10 migration
+guidance are prepared. This is an unpublished candidate; advertised downloads
+and installer defaults still select verified alpha.16. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
+records source promotion through [PR #945](https://github.com/sproates/panackelty/pull/945),
+whose final validation passed on 21 December at 22:56 CET. Remaining work:
+publish/verify native archives, signed macOS package and
+browser runtime bundle; promote installer defaults and test public acquisition;
+publish the matching browser playground; assemble and review the full website
+candidate; publish the website last and verify live behaviour.
+
+**Validation efficiency:** the owner requested measurement and improvement of the
+three largest runtime groups after the release checks took over two hours.
+The [runtime-validation record](history/performance/RUNTIME_VALIDATION_REUSE.md)
+records all 34 units passing locally and on both hosted platforms, with group
+elapsed time reduced by 48.2% on Linux and 40.4% on macOS. PR #946 also corrects
+a source-startup wait and the profiling job's backstop; the record distinguishes
+macOS's complete successful tests from its subsequent job-boundary cancellation.
+This work does not reopen parser/crawler functionality or publish alpha.17.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

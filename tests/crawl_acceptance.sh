@@ -100,9 +100,27 @@ for mode in source saved; do
     grep -Fx "page 2 failed: $base/$endpoint: $reason" "$work/failure.err" > /dev/null
     grep -qx 'page 2 stop: handler failure' "$work/failure.err"
   done
-  phase=partial-output
+  phase=partial-startup
+  curl --silent --fail "$base/prepare-partial" > /dev/null
+  curl --silent --fail "$base/partial-started" > "$work/started"
+  grep -qx waiting "$work/started"
   "$panack" "$@" "--$format" "$base/partial" > "$work/partial.csv" 2> "$work/partial.err" &
   client=$!
+  # Source mode must load/compile the project before it can issue a request.
+  # Keep that bounded startup separate from the unchanged output assertion.
+  # Three minutes allows contention on hosted runners; this is a hang backstop,
+  # not a compiler performance target. Saved mode needs no compiler allowance.
+  startup_seconds=60
+  if [ "$mode" = source ]; then startup_seconds=180; fi
+  deadline=$(($(date +%s)+startup_seconds))
+  started=false
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    if curl --silent --fail --max-time 1 "$base/partial-started" > "$work/started" && grep -qx started "$work/started"; then started=true; break; fi
+    kill -0 "$client" 2>/dev/null || break
+    sleep 0.05
+  done
+  [ "$started" = true ] || { echo 'Partial crawl did not start within its startup bound' >&2; cat "$work/partial.err" >&2; exit 1; }
+  phase=partial-output
   if [ "$format" = csv ]; then row='"catalogue","Milk & cream","£2.50"'; else row='{"category":"catalogue","name":"Milk & cream","price":"£2.50"}'; fi
   observed=false
   # Wait for an acknowledged row, not a guessed HTTP completion delay.
@@ -113,7 +131,6 @@ for mode in source saved; do
     attempts=$((attempts+1))
     sleep 0.05
   done
-  phase=usage
   [ "$observed" = true ] || { cat "$work/partial.err" >&2; exit 1; }
   curl --silent --fail "$base/release-failure" > /dev/null
   if wait "$client"; then echo 'Partial crawl unexpectedly succeeded' >&2; exit 1; fi
@@ -124,6 +141,7 @@ for mode in source saved; do
   grep -qx 'crawl incomplete; printed products remain written' "$work/partial.err"
   grep -F "failed: $base/broken: product lacks a name or price" "$work/partial.err" > /dev/null
   done
+  phase=usage
   if "$panack" "$@" --csv > "$work/usage.out" 2> "$work/usage.err"; then exit 1; fi
   test ! -s "$work/usage.out"
   grep -qx 'Usage: crawl_catalogue \[--csv|--jsonl\] URL \[ALLOWED_ORIGIN ...\]' "$work/usage.err"

@@ -1,0 +1,141 @@
+# Runtime validation reuse and scheduling
+
+22 December 2026. GI#106, under the standing performance work RM#123.
+The owner requested measurement of the three largest groups in alpha.17 release
+validation, followed by compilation reuse and parallel scheduling without losing
+coverage. This is a validation-harness improvement; compiler, VM, parser and
+crawler implementations are unchanged.
+
+## Hosted baseline
+
+[Run 50880533106](https://github.com/sproates/panackelty/actions/runs/50880533106)
+passed on candidate `564bb5b7eae932053ae87109084b3c610f24bd06`, subsequently
+promoted through PR #945. Its archived `validation-profile.tsv` files record:
+
+| Phase | macOS arm64 seconds | Linux x86_64 seconds |
+| --- | ---: | ---: |
+| Complete restricted runtime suite | 8,843 | 7,391 |
+| Functional phase | 7,954 | 6,769 |
+| HTML document group | 2,734 | 2,394 |
+| Worker/crawler group | 1,943 | 1,649 |
+| End-tag/recovery group | 1,244 | 1,083 |
+
+The three groups account for 5,921 seconds, or 74% of the macOS functional
+phase. Parent and child profile rows overlap; nested crawl rows are not added
+again. These figures are validation timings, not application benchmarks.
+
+## Measurement and changes
+
+The local diagnosis retains the validated native toolchain and measures the
+three original groups with per-invocation timing. Source calls include compilation
+and execution. Explicit compile calls and saved-bytecode calls expose how much
+work remains after compilation. Timing preserves program streams, input, arguments
+and status; expected failures remain assertions in their owning suite. Long-lived
+HTTP peers terminated by cleanup are excluded from completed-call totals.
+
+Two existing behaviours prevent useful reuse. The whole-program cache has one
+slot, so switching programs evicts the previous artifact. Several crawler and
+public-HTML tests put caches inside `build/`, where the compiler correctly refuses
+reuse because that directory is inside the source root. Child suites also create
+new caches and discard opportunities to reuse common example/server entry points.
+
+The new test launcher selects a separate cache directory for each source/project
+entry under one private temporary directory outside the checkout. The existing
+compiler still validates content, imports, project descriptors and toolchain
+identity and verifies reused bytecode. It caches no program results and introduces
+no persisted or downloaded CI cache. Concurrent writes use the existing atomic
+compiler cache protocol; invalid or mismatched data falls back to compilation.
+
+A Make pool schedules the same assertions in 34 independent units, with two
+workers by default and an explicit limit of one to four. It waits for all scheduled
+groups and fails if any fails. The recovery script's 16 independent assertion
+blocks are selected
+separately rather than leaving one long serial task. Existing source/saved
+execution, pinned corpora, oracle mutations, negative cases and native ownership
+checks remain. Other functional groups retain
+their serial recipe. Existing focused parent commands remain available.
+
+## Acceptance evidence
+
+The local diagnostic pass used an Apple M5 Pro with 18 cores and 48 GiB RAM.
+Completed original-path measurements include 141 seconds for crawl HTTP, 75 for
+the frontier, 215 for concurrent crawl, 438 for catalogue acceptance and 125 for
+lifetime acceptance. These are separate group observations, not one uninterrupted
+baseline. Many catalogue source invocations took about 30 seconds, while many
+saved invocations recorded zero or one second at the timer's one-second resolution.
+
+The initial editable timing launcher was changed while running, invalidating
+three diagnostic jobs. Successful observations were retained, unfinished portions
+were resumed with a frozen launcher, and remaining repeated document measurements
+were stopped once the cost was established. Invocation-level supervision also
+changed the PID hierarchy expected by the lifetime test. Its successful replay
+uses suite-level timing with the original process tree. None of those interrupted
+or failed diagnostic runs is counted as a complete acceptance pass.
+
+Project reuse has a remaining limit: a traced cold catalogue compilation reports
+`miss` and `stored`, and the next project check reports `hit`, but project source
+loading/parsing still runs before that lookup. Standalone programs have an earlier
+validated-input path. This batch does not add a project fast path or replace source
+invocations with saved-bytecode invocations to hide that cost. Further improvement
+would require a separately reviewed compiler change preserving package confinement
+and dependency invalidation.
+
+Complete local execution on `f4a5fc0f` passed all 34 units with three workers in
+1,066 seconds (17m46s), or 1,073 seconds including refreshed prerequisites and the
+real-cache regression. The individual unit durations sum to 3,080 seconds; that
+sum includes concurrent work and is not elapsed time. Catalogue acceptance took
+437 seconds, compared with 438 seconds in its earlier local observation, so it
+does not demonstrate a per-suite improvement. The local observations are not a
+controlled before/after benchmark or a substitute for hosted evidence.
+
+The [first hosted measurement](https://github.com/sproates/panackelty/actions/runs/50927069618)
+uses the same executable head with the default two workers. Its Linux catalogue
+case exposed a pre-existing wait that charged source compilation against the
+partial-output wait: completed project calls took 72–75 seconds, longer than the
+nominal 60-second wait. The catalogue suite passed on macOS in that run. The
+superseded run was stopped after preserving its invocation evidence.
+
+The fixture now signals receipt of the partial crawl request;
+the test allows bounded source startup separately, then retains the original row
+assertion and release handshake. The fixture's runtime response deadline is
+unchanged. A failed run is not counted as complete acceptance or a speedup.
+The corrected catalogue suite passed its complete local source/saved replay in
+455 seconds; this is acceptance evidence, not a matched speed comparison.
+The [corrected hosted measurement](https://github.com/sproates/panackelty/actions/runs/50931578459)
+executed all affected groups on `183886eb` with two workers and the release jobs'
+restricted native-tool PATH. Every unit and the parent target recorded status 0
+on both platforms:
+
+| Platform | Serial reference | Two-worker elapsed time | Reduction | Successful units |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x86_64 | 5,126s (85m26s) | 2,653s (44m13s) | 48.2% | 34/34 |
+| macOS arm64 | 5,921s (98m41s) | 3,529s (58m49s) | 40.4% | 34/34 |
+
+These are elapsed times for the three groups, excluding native preparation and
+the real-cache regression, which add 30 seconds on Linux and 38 on macOS. The
+individual unit durations sum to 5,258 seconds and 6,997 seconds respectively.
+The demonstrated gain comes from overlapping execution; neither platform shows
+a reduction in summed unit duration. These single observations use different
+hosted instances from the reference, not controlled repeated cohorts. No compiler
+or whole-release-pipeline speedup is inferred.
+
+The macOS job reached its original 60-minute backstop just after completing the
+tests. Its log contains all 34 successful completion lines and the restricted
+target's final success message at 01:05:56 UTC, followed by cancellation at the
+job boundary. Both archived parent profile rows have status 0. The job itself is
+therefore **cancelled**, not green; its complete test results are retained as
+evidence rather than discarded or described as a successful workflow run.
+
+The manual workflow now allows 150 minutes for a serial measurement and 90 for
+two to four workers. The earlier 60-minute bound could not accommodate even the
+known serial reference. Configuration contracts check the revised backstops;
+they change no test assertion, runner command or measurement threshold. This
+configuration correction and final documentation reuse the complete target
+execution on `183886eb`, with normal exact-head integration checks still required.
+
+Scheduling, real-compiler reuse/invalidation, routing/partition, workflow and
+documentation contracts pass locally. The preliminary hosted run 50925615348
+was cancelled when recovery scheduling changed; it is not acceptance evidence.
+The historical whole-project budgets and wider GI#106 acceptance remain separate.
+
+No installed API, release asset or website content changes are required.

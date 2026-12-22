@@ -6,6 +6,31 @@ trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$work/out" "$work/error" >&2 
 for artifact in panack-vm build/tools/panack-packages.bc build/explain/terminal build/explain/explorer.bc build/tools/http-server.bc; do
     test -f "$artifact" || fail "build required artifact first: $artifact"
 done
+case_name=application-installed-nested-project-metadata
+# Use a private source fixture: never create interrupted edits in the checkout.
+mkdir "$work/source"
+for entry in Makefile VERSION LICENSE CHANGELOG.md SECURITY.md bin bootstrap build docs scripts src tools panack-vm; do
+    ln -s "$root/$entry" "$work/source/$entry"
+done
+cp -R packages "$work/source/packages"
+printf 'local coordination only\n' > "$work/source/packages/static_http/tests/.panack-project.lock"
+install_fixture() {
+    make -C "$work/source" -o panack-vm -o package-tool -o explain-tool \
+        -o build/tools/http-server.bc -o build/tools/command-driver.sh \
+        install DESTDIR="$work/metadata-stage" PREFIX=/runtime > "$work/out" 2> "$work/error"
+}
+install_fixture
+test ! -e "$work/metadata-stage/runtime/packages/static_http/tests/.panack-project.lock" || fail 'nested coordinator was distributed'
+test -f "$work/source/packages/static_http/tests/.panack-project.lock" || fail 'source coordinator was removed'
+mkdir "$work/source/packages/static_http/tests/.panack-project-transaction"
+if install_fixture; then fail 'nested interrupted edit was distributed'; fi
+contains "$work/error" 'Recover the interrupted packages/static_http/tests project'
+rmdir "$work/source/packages/static_http/tests/.panack-project-transaction"
+ln -s missing "$work/source/packages/static_http/tests/.panack-project-transaction"
+if install_fixture; then fail 'nested transaction symlink was ignored'; fi
+contains "$work/error" 'Recover the interrupted packages/static_http/tests project'
+rm "$work/source/packages/static_http/tests/.panack-project-transaction"
+pass
 make -o panack-vm -o explain-tool -o build/tools/http-server.bc install DESTDIR="$work/stage" PREFIX=/runtime > "$work/install.log"
 (cd "$work/stage/runtime" && find . -type f | sed 's|^./||' | sort) > "$work/files"
 sort tests/unit/harness/installed-files.txt > "$work/expected"

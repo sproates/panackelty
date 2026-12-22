@@ -287,6 +287,10 @@ Recovery cases retain their original assertion blocks, selected individually so
 the pool can schedule their compilation and execution independently.
 Every scheduled suite runs even if another fails; any failure fails the group.
 Each suite retains its own fixture workspace, HTTP peers and output assertions.
+The catalogue partial-output case waits for an explicit server acknowledgement
+of startup before its row assertion. Source compilation has a separate finite
+startup allowance; the row/failure handshake and fixture response deadline stay
+unchanged when compilation competes with other suites.
 
 A private cache outside the checkout survives for the duration of the group run.
 Each source/project entry has its own cache directory, avoiding eviction when
@@ -303,8 +307,8 @@ status and source/artifact path in one file per invocation. Source/run timings
 include compilation and execution; explicit compile and saved-bytecode calls
 help distinguish those costs. Long-lived peers terminated during cleanup do not
 produce completed-call records. The lifetime suite is timed only as a whole,
-preserving the VM process tree used by its memory assertions. Nested suite durations overlap their parents
-and must not be summed twice. Non-zero invocation statuses can be expected
+preserving the VM process tree used by its memory assertions. Nested suite
+durations overlap their parents and must not be summed twice. Non-zero invocation statuses can be expected
 negative cases; the enclosing suite determines whether their assertions passed.
 
 `sh tests/validation_groups_test.sh` checks exact scheduling, concurrency bounds,
@@ -317,6 +321,9 @@ The manual **Validation profile** workflow accepts `runtime_groups_trial=true`
 to run only these groups on Linux and macOS. `runtime_workers` and `runtime_reuse`
 control the comparison. It uses the release jobs' restricted native-tool PATH;
 suite timings distinguish the assertion workload from clean native preparation.
+The job has a 150-minute hang backstop with one worker and 90 minutes with two to
+four, allowing the measured serial workload to finish. These are not performance
+acceptance thresholds.
 Command timings and runner identity are archived even on failure. Ordinary
 pushes and pull requests do not start this measurement workflow.
 

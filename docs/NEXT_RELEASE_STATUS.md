@@ -35,8 +35,11 @@ candidate; publish the website last and verify live behaviour.
 **Validation efficiency:** the owner requested measurement and improvement of the
 three largest runtime groups after the release checks took over two hours.
 The [runtime-validation record](history/performance/RUNTIME_VALIDATION_REUSE.md)
-tracks compilation reuse, bounded scheduling and retained coverage. This work
-does not reopen parser/crawler functionality or publish alpha.17.
+records all 34 units passing locally and on both hosted platforms, with group
+elapsed time reduced by 48.2% on Linux and 40.4% on macOS. PR #946 also corrects
+a source-startup wait and the profiling job's backstop; the record distinguishes
+macOS's complete successful tests from its subsequent job-boundary cancellation.
+This work does not reopen parser/crawler functionality or publish alpha.17.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

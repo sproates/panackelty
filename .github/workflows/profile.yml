@@ -283,7 +283,9 @@ jobs:
           - target: macos-arm64
             runner: macos-15
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # The serial reference already takes about 99 minutes on macOS. These are
+    # hang backstops; reported suite timings remain the performance evidence.
+    timeout-minutes: ${{ inputs.runtime_workers == '1' && 150 || 90 }}
     env:
       RUNTIME_VALIDATION_JOBS: ${{ inputs.runtime_workers }}
       RUNTIME_VALIDATION_REUSE: ${{ inputs.runtime_reuse && '1' || '0' }}

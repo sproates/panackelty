@@ -939,8 +939,11 @@ the wider GI#106 issue is not closed. No tests or validation cadence were remove
 
 GI#106 / RM#123, 22 December: the [runtime-validation batch](docs/history/performance/RUNTIME_VALIDATION_REUSE.md)
 measures the three largest alpha.17 validation groups and improves compilation
-reuse and bounded scheduling while retaining every assertion. Measurement and
-complete affected-group acceptance are in progress; no hosted speedup is claimed.
+reuse and bounded scheduling while retaining every assertion. All 34 units passed
+locally and on both hosted platforms. Group elapsed time fell 48.2% on Linux and
+40.4% on macOS with two workers. The record retains the macOS job-boundary
+cancellation after successful tests and the corrected profiling backstop.
+Delivery is through PR #946; wider GI#106 acceptance remains separate.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

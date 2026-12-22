@@ -47,8 +47,9 @@ no persisted or downloaded CI cache. Concurrent writes use the existing atomic
 compiler cache protocol; invalid or mismatched data falls back to compilation.
 
 A Make pool schedules the same assertions in 34 independent units, with two
-workers by default and an explicit limit of one to four. It waits for all scheduled groups and fails
-if any fails. The recovery script's 16 independent assertion blocks are selected
+workers by default and an explicit limit of one to four. It waits for all scheduled
+groups and fails if any fails. The recovery script's 16 independent assertion
+blocks are selected
 separately rather than leaving one long serial task. Existing source/saved
 execution, pinned corpora, oracle mutations, negative cases and native ownership
 checks remain. Other functional groups retain
@@ -60,8 +61,8 @@ The local diagnostic pass used an Apple M5 Pro with 18 cores and 48 GiB RAM.
 Completed original-path measurements include 141 seconds for crawl HTTP, 75 for
 the frontier, 215 for concurrent crawl, 438 for catalogue acceptance and 125 for
 lifetime acceptance. These are separate group observations, not one uninterrupted
-baseline. Many catalogue source invocations took about 30 seconds while saved
-invocations took less than the whole-second timing resolution.
+baseline. Many catalogue source invocations took about 30 seconds, while many
+saved invocations recorded zero or one second at the timer's one-second resolution.
 
 The initial editable timing launcher was changed while running, invalidating
 three diagnostic jobs. Successful observations were retained, unfinished portions
@@ -87,18 +88,54 @@ sum includes concurrent work and is not elapsed time. Catalogue acceptance took
 does not demonstrate a per-suite improvement. The local observations are not a
 controlled before/after benchmark or a substitute for hosted evidence.
 
-The [first complete hosted measurement](https://github.com/sproates/panackelty/actions/runs/50927069618)
+The [first hosted measurement](https://github.com/sproates/panackelty/actions/runs/50927069618)
 uses the same executable head with the default two workers. Its Linux catalogue
 case exposed a pre-existing wait that charged source compilation against the
-partial-output wait. The fixture now signals receipt of the partial crawl request;
+partial-output wait: completed project calls took 72–75 seconds, longer than the
+nominal 60-second wait. The catalogue suite passed on macOS in that run. The
+superseded run was stopped after preserving its invocation evidence.
+
+The fixture now signals receipt of the partial crawl request;
 the test allows bounded source startup separately, then retains the original row
 assertion and release handshake. The fixture's runtime response deadline is
 unchanged. A failed run is not counted as complete acceptance or a speedup.
-Hosted execution uses the same restricted native-tool
-PATH as release validation. The preliminary hosted run 50925615348 was cancelled
-when the long recovery script was split further; it is not final acceptance.
-Scheduling, real-compiler reuse/invalidation, routing/partition and workflow
-contracts pass locally. No hosted speedup is claimed until the final run completes.
+The corrected catalogue suite passed its complete local source/saved replay in
+455 seconds; this is acceptance evidence, not a matched speed comparison.
+The [corrected hosted measurement](https://github.com/sproates/panackelty/actions/runs/50931578459)
+executed all affected groups on `183886eb` with two workers and the release jobs'
+restricted native-tool PATH. Every unit and the parent target recorded status 0
+on both platforms:
+
+| Platform | Serial reference | Two-worker elapsed time | Reduction | Successful units |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x86_64 | 5,126s (85m26s) | 2,653s (44m13s) | 48.2% | 34/34 |
+| macOS arm64 | 5,921s (98m41s) | 3,529s (58m49s) | 40.4% | 34/34 |
+
+These are elapsed times for the three groups, excluding native preparation and
+the real-cache regression, which add 30 seconds on Linux and 38 on macOS. The
+individual unit durations sum to 5,258 seconds and 6,997 seconds respectively.
+The demonstrated gain comes from overlapping execution; neither platform shows
+a reduction in summed unit duration. These single observations use different
+hosted instances from the reference, not controlled repeated cohorts. No compiler
+or whole-release-pipeline speedup is inferred.
+
+The macOS job reached its original 60-minute backstop just after completing the
+tests. Its log contains all 34 successful completion lines and the restricted
+target's final success message at 01:05:56 UTC, followed by cancellation at the
+job boundary. Both archived parent profile rows have status 0. The job itself is
+therefore **cancelled**, not green; its complete test results are retained as
+evidence rather than discarded or described as a successful workflow run.
+
+The manual workflow now allows 150 minutes for a serial measurement and 90 for
+two to four workers. The earlier 60-minute bound could not accommodate even the
+known serial reference. Configuration contracts check the revised backstops;
+they change no test assertion, runner command or measurement threshold. This
+configuration correction and final documentation reuse the complete target
+execution on `183886eb`, with normal exact-head integration checks still required.
+
+Scheduling, real-compiler reuse/invalidation, routing/partition, workflow and
+documentation contracts pass locally. The preliminary hosted run 50925615348
+was cancelled when recovery scheduling changed; it is not acceptance evidence.
 The historical whole-project budgets and wider GI#106 acceptance remain separate.
 
 No installed API, release asset or website content changes are required.

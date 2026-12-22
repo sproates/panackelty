@@ -10,8 +10,12 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 GI#106 now includes the owner's selected [runtime-validation batch](../../history/performance/RUNTIME_VALIDATION_REUSE.md):
 measure the three largest release-validation groups, reuse compilation and bound
 parallel execution without removing assertions. The core development work keeps
-the same compiler/VM and parser/crawler implementations. Complete local and
-focused Linux/macOS acceptance are in progress.
+the same compiler/VM and parser/crawler implementations. All 34 units passed
+locally and on both hosted platforms. Two-worker group time fell from 85m26s to
+44m13s on Linux and from 98m41s to 58m49s on macOS. The latter job hit its old
+backstop immediately after the complete target succeeded; its cancelled workflow
+status and successful test evidence are both retained. The manual backstop is
+corrected, and ordinary exact-head integration checks remain required for PR #946.
 
 Project-source loading remains a measured limitation: cache hits occur after the
 loader, unlike the earlier standalone-input cache path. The next investigation,

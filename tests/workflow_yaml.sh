@@ -102,6 +102,7 @@ abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').
 jobs = profile.fetch('jobs')
 job = jobs.fetch('runtime_groups')
 abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ inputs.runtime_groups_trial }}'
+abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
 end

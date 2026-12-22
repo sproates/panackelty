@@ -3,7 +3,7 @@
 Version: `0.1.0-alpha.17`. Prepared 21 December; candidate refreshed 22 December 2026.
 Status: native packages, installer-default promotion and browser v0.5.0 are
 published. Final macOS package graphical/lifecycle checks passed on 22 December;
-website publication remains open. Cross-version managed update/rollback cannot
+website publication and live verification passed. Cross-version managed update/rollback cannot
 yet be tested against a second compatible published version. Source was promoted through owner-approved
 [PR #949](https://github.com/sproates/panackelty/pull/949). All 33 checks passed
 on head `d87a3e9532814c4ec9d2179071e460a1b82535b3`, including
@@ -70,6 +70,30 @@ Mac; the separate graphical Installer results are recorded below.
 
 This establishes native publication and artifact identity. Subsequent installer
 and browser acceptance is recorded below; website rollout remains open.
+
+## Website publication, 22 December 2026
+
+Owner-approved website PR #92 merged as `1ddbe190668df87acc3eababe6b84ddc90182477`.
+Its tree exactly matches validated PR head `5c86b75306762a7b99858dc65582fe60ee99b365`.
+[PR run 51163756449](https://github.com/sproates/panackelty-website/actions/runs/51163756449)
+passed assembly, published-release integrity, all 33 browser execution tests and
+all 15 editorial/mobile tests. The browser job allowance was raised from five
+to ten minutes after the old cap interrupted the additional editorial suite;
+test coverage and individual test timeouts were unchanged.
+
+[Publication run 51165259056](https://github.com/sproates/panackelty-website/actions/runs/51165259056)
+reused that exact validated artifact. Deployment and live byte/provenance checks
+passed for the site pages and every playground asset, including Wasm MIME type.
+The live `publication.json` identifies the merged website revision, PR check run
+and publication run above. Independent live checks confirmed the installation
+page's alpha.17 package and automatic PATH instructions, both approved article
+release notes, ergonomics/concurrency/HTTP guides, and successful interactive
+playground execution producing `Hello, browser!`.
+
+Native alpha.17, browser v0.5.0 and website publication are complete. The known
+installation startup cost and unavailable second-compatible-release transitions
+remain explicitly bounded as above. Validation-speed improvement remains the
+owner's first post-release engineering priority.
 
 ## Candidate refresh, 22 December 2026
 

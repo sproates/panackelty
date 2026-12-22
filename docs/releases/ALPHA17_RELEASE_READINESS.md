@@ -46,6 +46,13 @@ to reopen accepted parser implementation.
   distinguishes preparation from exact-source validation and release approval.
   Advertised downloads and installer defaults retain verified alpha.16.
 
+The 22 December [candidate refresh](ALPHA17_RELEASE_ACCEPTANCE.md#candidate-refresh-22-december-2026)
+promotes the completed validation-efficiency and project-input cache batches,
+PRs #946–#948, from integration baseline `6754982e`. It retains the agreed scope
+and final publication gates. The earlier PR #945 validation is recorded as
+historical acceptance; the refreshed main-targeting candidate has its own checks
+and requires owner review before promotion.
+
 The retained useful-program demonstrations are complete on validated integration.
 The ergonomics and supported-concurrency repository guides are complete;
 installation acceptance and release delivery remain separate gates.

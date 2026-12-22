@@ -26,7 +26,11 @@ regenerated locks now select `0.1.0-alpha.17`. The changelog and v10 migration
 guidance are prepared. This is an unpublished candidate; advertised downloads
 and installer defaults still select verified alpha.16. The [acceptance record](releases/ALPHA17_RELEASE_ACCEPTANCE.md)
 records source promotion through [PR #945](https://github.com/sproates/panackelty/pull/945),
-whose final validation passed on 21 December at 22:56 CET. Remaining work:
+whose original candidate validation passed on 21 December. The current promotion
+refresh incorporates PRs #946–#948 from integration baseline `6754982e`, including
+the validated project-input cache improvement and refreshed compiler seed.
+The acceptance record separates retained evidence from the new main-targeting
+candidate checks and owner review. Remaining work:
 publish/verify native archives, signed macOS package and
 browser runtime bundle; promote installer defaults and test public acquisition;
 publish the matching browser playground; assemble and review the full website

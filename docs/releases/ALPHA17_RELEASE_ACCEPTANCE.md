@@ -189,6 +189,12 @@ artifact identity. The host's stable installation remains on a published release
 
 ### Public installer promotion, 22 December 2026
 
+Installer promotion PR #953 merged as `e8dc6010` with owner approval using the
+focused public-release evidence below. Browser PR #21 merged as `810e563b`;
+publication run 51137691205 passed and published browser v0.5.0. Its public archive
+checksum is `2fc973f3c8aeb22dcc02543dfd80355b91ce2dadf53ab49c43a4cab39d7f5b26`,
+verified against the published checksum file. Website promotion remains separate.
+
 The installer promotion changes its default to the published alpha.17 archive
 and updates installation instructions, including the signed macOS package route.
 On macOS arm64, the public-release installer acceptance passed first installation,
@@ -214,6 +220,14 @@ changed in this promotion.
 The installed-toolchain workflow has an explicit published-release mode that
 runs these network acceptance journeys on Ubuntu 22.04, Ubuntu 24.04 and macOS 15
 without rebuilding the already validated compiler or native packages.
+
+The final guide refresh replaces HTTP examples' distribution-relative setup
+with `panack init --http`, current-directory execution and named static serving.
+Using the published alpha.17 archive in an isolated managed home, the generated
+starter, all three complete HTTP guide programs and static serving passed.
+The developer-tools guide's pinned Git installation and named `dev-tools --help`
+also passed. JSON, sharing and toolchain descriptions now identify the released
+alpha.17 features rather than their earlier development status.
 
 Official discovery/acquisition, retained runtimes and migration require public
 artifacts. Alpha.16 predates the manager protocol, and no second compatible

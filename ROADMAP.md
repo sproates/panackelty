@@ -976,30 +976,38 @@ GI#106 test-speed milestone.
 - [All roadmap records](docs/roadmap/README.md)
 - [Decision and completion process](docs/roadmap/ROADMAP_PROCESS.md)
 
-## Release direction: alpha.16 through alpha.20
+<a id="release-direction-alpha16-through-alpha20"></a>
 
-Owner-approved release boundary, reconciled with the 18 December scope. Alpha.14 and alpha.15 are
-released. See the [current allocation and boundaries](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#alpha17-purpose-and-scope-18-december-2026).
+## Released baseline and future alpha releases
 
-- **alpha.16:** delivered VM/compiler optimisations and incremental compilation;
-  redesigned ordinary/async stdlib; anonymous functions, closures and State;
-  tested combined examples and API/concept/cookbook documentation. Published and verified.
-- **alpha.17:** accepted ergonomics, native-owned cooperative concurrency and the
-  first parser/crawler; completed HTTP/discovery/subprocess/build demonstrations
-  and repository guides; [RM#163 installation and running tools](#rm-163), with
-  startup cost accepted and final signed-package/release acceptance open. Website publication
-  follows release. Necessary delivery fixes remain in scope.
-- **alpha.18:** everyday development: GI#139 editor support, GI#136 source-aware
-  runtime errors and GI#147 Homebrew installation; the deferred GI#170 assessment
-  and unfinished broad performance/engineering reviews, for prioritisation.
-- **alpha.19:** interactive/connected applications: GI#165 browser event handlers
-  and GI#142 service contract testing; Docker images/Linux ARM64 remain optional.
-- **alpha.20:** further GI#435 guard families and future ergonomics beyond the delivered ER01–ER14 scope, subject to design/evidence.
+Alpha.16 and alpha.17 are published and verified. Alpha.16 delivered VM/compiler
+optimisations, incremental compilation, the redesigned ordinary/async stdlib,
+anonymous functions, closures and State. Alpha.17 delivered the accepted
+ergonomics, native-owned cooperative concurrency, the first HTML parser/crawler,
+practical programs and guides, and [RM#163 installation and running tools](#rm-163).
+Completed work stays credited to its release.
 
-Earlier release renumbering remains historical. Broader GI#552 expansion and
-GI#553 load profiling are not additional alpha.17 gates;
-GI#555 coloured diagnostics remains a candidate in alpha.18. No additional
-implementation scope is created. Completed work stays credited to its release.
+Owner decision, 22 December 2026: the former alpha.18, alpha.19 and alpha.20
+allocations are grouped as **Future alpha releases**, without specifying which
+individual release will contain each item. The retained themes are:
+
+- **Everyday development:** GI#139 one-editor support, GI#136 source-aware runtime
+  errors and GI#147 Homebrew installation; GI#555 coloured diagnostics remains a candidate.
+- **Interactive and connected applications:** GI#165 browser event handlers and
+  GI#142 bounded service/library contract testing; Docker images and Linux ARM64
+  releases remain optional.
+- **Language ergonomics:** further GI#435 guard families and future ergonomics
+  beyond the delivered ER01–ER14 scope, subject to design and evidence. Targeted
+  inference and library discoverability remain supporting candidates.
+- **Deferred assessments and engineering:** GI#170 inference/diagnostics and
+  unfinished broad performance, compiler/native decoupling and coverage reviews,
+  for prioritisation.
+
+See the [retained scope and boundaries](docs/roadmap/records/next-release--agreed-scope-2026-10-06.md#future-alpha-releases).
+Release scope will be selected explicitly. New priorities do not automatically
+move every other item back one release, and this regrouping starts no implementation.
+Earlier numbered allocations remain historical. Broader GI#552 expansion and
+GI#553 load profiling remain candidates, not additional alpha.17 gates.
 
 <a id="rm-44"></a>
 

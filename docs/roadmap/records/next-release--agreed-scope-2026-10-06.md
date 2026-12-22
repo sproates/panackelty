@@ -4,11 +4,26 @@
 
 ## Release plans and decisions
 
-**Current alpha.17 direction, reconciled 20 December 2026:** the owner selected
-useful tools, accepted ergonomics/concurrency/HTML-crawl, practical demonstrations,
-guides and installation/running usability. See the [current readiness checklist](../../releases/ALPHA17_RELEASE_READINESS.md).
-The older allocation below is retained history; separate inference/diagnostics,
-further language work and unfinished broad reviews are deferred. The preserved scope below supersedes those older allocations.
+## Future alpha releases
+
+Owner decision, 22 December 2026: combine the former alpha.18, alpha.19 and
+alpha.20 allocations into **Future alpha releases**. Keep the work and its
+acceptance boundaries, but do not assign features to individual release numbers
+or imply an order between these themes. Select the scope of each release
+explicitly; choosing new work does not automatically shift the other work back
+one release. No new implementation is selected by this planning change.
+
+| Theme | Retained work and boundaries |
+| --- | --- |
+| Everyday development | GI#139 support for one editor, GI#136 source-aware runtime errors and GI#147 Homebrew installation. No full language server or debugger commitment. GI#555 coloured diagnostics remains a candidate. |
+| Interactive and connected applications | GI#165 browser event handlers and GI#142 bounded service/library contract testing, with contracts driven by concrete use cases. No general DOM/UI framework. GI#146 Docker images and GI#145 Linux ARM64 releases remain optional. |
+| Language ergonomics | Further GI#435 guard families and ergonomics beyond the delivered ER01–ER14 scope, subject to design and evidence. Targeted inference and remaining library discoverability remain supporting candidates, not automatic gates. |
+| Deferred assessments and engineering | GI#170 inference/diagnostics assessment and unfinished broad performance, compiler/native decoupling and coverage reviews remain available for prioritisation. Completed engineering work stays credited to its release. |
+
+Alpha.17 is published. Delivered error propagation and recovery remain credited
+to alpha.17, not scheduled again. The first non-alpha target and far-off research
+retain their separate boundaries. The dated allocations below are history,
+superseded by this decision wherever they assign future work to alpha.18–alpha.20.
 
 ## Preserved owner scope decisions
 
@@ -40,12 +55,10 @@ does not turn it into a release blocker or a claim of competitive speed.
 
 Further language expansion, the separate GI#170 inference/diagnostics assessment,
 and unfinished broad performance, compiler/native decoupling and coverage reviews
-are outside alpha.17. Under the normal following-release deferral rule, the
-unfinished assessments/reviews move to alpha.18 for prioritisation; no new review
-is started here. Further guard families and unselected future ergonomics retain
-their existing alpha.20 allocation. Completed native-interface contracts and
-engineering assurance remain credited, not deferred or undone. No other previously
-agreed alpha.18/alpha.19 work is silently removed.
+are outside alpha.17. They now belong to [Future alpha releases](#future-alpha-releases),
+without a numbered release allocation. No new review starts here. Completed
+native-interface contracts and engineering assurance remain credited, not deferred
+or undone; all other previously agreed future work is retained.
 
 Owner correction, 19 December: RM#163 centres on application distribution and
 invocation, not requiring users to initialise projects. The installer handles

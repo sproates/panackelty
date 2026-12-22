@@ -118,7 +118,7 @@ syntax is imposed by this scope record.
 
 Build on the existing installer and package manager. This does not automatically
 add a package registry, a sandbox, new platforms, Homebrew or a package-manager
-rewrite. GI#147: Homebrew installation retains its alpha.18 allocation. Respect
+rewrite. GI#147: Homebrew installation remains in [Future alpha releases](next-release--agreed-scope-2026-10-06.md#future-alpha-releases), without an individual release allocation. Respect
 existing installation ownership and explain conflicts rather than replacing an
 unrelated installation silently.
 

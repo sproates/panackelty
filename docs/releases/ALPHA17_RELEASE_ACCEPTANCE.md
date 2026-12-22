@@ -1,9 +1,10 @@
 # Alpha.17 release candidate and acceptance
 
 Version: `0.1.0-alpha.17`. Prepared 21 December; candidate refreshed 22 December 2026.
-Status: native packages published on 22 December 2026; installer-default,
-clean-Mac final-package, public-version interoperability, browser playground and
-website acceptance remain open. Source was promoted through owner-approved
+Status: native packages, installer-default promotion and browser v0.5.0 are
+published. Final macOS package graphical/lifecycle checks passed on 22 December;
+website publication remains open. Cross-version managed update/rollback cannot
+yet be tested against a second compatible published version. Source was promoted through owner-approved
 [PR #949](https://github.com/sproates/panackelty/pull/949). All 33 checks passed
 on head `d87a3e9532814c4ec9d2179071e460a1b82535b3`, including
 [run 51022352545](https://github.com/sproates/panackelty/actions/runs/51022352545).
@@ -32,7 +33,7 @@ passed on its exact head `564bb5b7eae932053ae87109084b3c610f24bd06`.
 The refreshed implementation baseline is integration commit
 `6754982e6e68786705c031bcac0291b749be48f1`, containing PRs #946–#948.
 The subsequent publication and artifact identity are recorded below. The public
-installer default still selects alpha.16 until its follow-up acceptance passes.
+installer default now selects alpha.17 through PR #953.
 
 ## Native publication, 22 December 2026
 
@@ -58,7 +59,7 @@ consumers. The owner's stable installation was updated through its existing
 `current` link to published alpha.17/v10, preserving alpha.16 for rollback.
 Installed compiler, source execution, saved-bytecode execution, named HTTP dispatch
 and the existing HTTP launcher passed. This is archive acceptance on the owner's
-Mac, not the outstanding graphical Installer test in the disposable VM.
+Mac; the separate graphical Installer results are recorded below.
 
 | Public artifact | SHA-256 |
 | --- | --- |
@@ -67,9 +68,8 @@ Mac, not the outstanding graphical Installer test in the disposable VM.
 | Signed macOS Installer package | `64da1c9b700656e5f5038a78c381847338d55f2d68e6ebbb0a45ebc6ccb06b71` |
 | Browser-runtime dependency bundle | `01967b4dd890ff9f15a35063c05aa03a67da6d2c3610bc590c7e398694ade970` |
 
-This establishes native publication and artifact identity. It does not complete
-the graphical clean-Mac acceptance, published-version transitions, installer
-default promotion, browser playground or website rollout.
+This establishes native publication and artifact identity. Subsequent installer
+and browser acceptance is recorded below; website rollout remains open.
 
 ## Candidate refresh, 22 December 2026
 
@@ -215,7 +215,7 @@ Hosted run [51132587077](https://github.com/sproates/panackelty/actions/runs/511
 passed both documented archive installation and the public-installer journey on
 Ubuntu 22.04, Ubuntu 24.04 and macOS 15 at `00470e57`. Subsequent edits only record
 that result; installer, acceptance scripts and workflow bytes are unchanged.
-Final graphical package acceptance remains open. No compiler or VM implementation
+Final graphical package acceptance subsequently passed as recorded below. No compiler or VM implementation
 changed in this promotion.
 The installed-toolchain workflow has an explicit published-release mode that
 runs these network acceptance journeys on Ubuntu 22.04, Ubuntu 24.04 and macOS 15
@@ -228,6 +228,20 @@ starter, all three complete HTTP guide programs and static serving passed.
 The developer-tools guide's pinned Git installation and named `dev-tools --help`
 also passed. JSON, sharing and toolchain descriptions now identify the released
 alpha.17 features rather than their earlier development status.
+
+### Final macOS package verification, 22 December 2026
+
+The published package passed graphical installation, administrator authentication,
+Gatekeeper, automatic command discovery in a fresh login shell, source and saved
+bytecode execution, and named HTTP-tool dispatch. Two distinct macOS users passed
+independently. Repeat installation, system-only removal and reinstallation
+preserved user files and selections; execution also passed after reboot.
+
+The [macOS delivery record](../internals/MACOS_RELEASE_DELIVERY.md#published-alpha17-package-acceptance-22-december-2026)
+records the exact package digest and test provenance. Final-byte testing used the
+successful rehearsal VM with active Panackelty state cleared and backed up;
+it was not a new OS restore. The earlier pristine-OS rehearsal remains separately
+attributed. No compiler/runtime rebuild was needed to verify these published bytes.
 
 Official discovery/acquisition, retained runtimes and migration require public
 artifacts. Alpha.16 predates the manager protocol, and no second compatible

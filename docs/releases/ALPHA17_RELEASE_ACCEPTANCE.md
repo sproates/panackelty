@@ -1,13 +1,60 @@
 # Alpha.17 release candidate and acceptance
 
-Version: `0.1.0-alpha.17`. Prepared 21 December 2026.
-Status: unpublished candidate; release approval and final validation pending.
+Version: `0.1.0-alpha.17`. Prepared 21 December; candidate refreshed 22 December 2026.
+Status: unpublished candidate. The original promotion passed validation; the
+updated candidate below is prepared for owner review. Its main-targeting checks
+are reported on the promotion PR and must pass before merge.
 
 Preparation starts from integration commit
-`f40453c446338b2a8614b7ecc71008018dee4142`. The final release source, promotion PR,
-workflow IDs and artifact hashes must be recorded after they exist. The current
-candidate is not an approved or published release. Alpha.16 remains the latest
-verified native release and installer default.
+`f40453c446338b2a8614b7ecc71008018dee4142`. The original candidate was promoted by
+[PR #945](https://github.com/sproates/panackelty/pull/945) to main commit
+`08fff68f96d5dab06fc5064e07fe1a3fc80ca5a4` after
+[run 50880533106](https://github.com/sproates/panackelty/actions/runs/50880533106)
+passed on its exact head `564bb5b7eae932053ae87109084b3c610f24bd06`.
+The refreshed implementation baseline is integration commit
+`6754982e6e68786705c031bcac0291b749be48f1`, containing PRs #946–#948.
+This record update does not approve publication. Alpha.16 remains the latest
+verified native release and installer default. Final public artifact hashes and
+release-workflow identity must be recorded when those artifacts exist.
+
+## Candidate refresh, 22 December 2026
+
+The promotion carries three completed batches onto the already prepared alpha.17
+candidate. Main is an ancestor of the selected integration baseline; no conflict
+resolution or product changes are needed to reconcile their histories.
+
+| Batch | Change | Retained evidence |
+| --- | --- | --- |
+| PR #946 | Private per-entry compilation reuse and two-worker scheduling for 34 validation units; source-startup handshake correction | Complete local and hosted group evidence in the [performance record](../history/performance/RUNTIME_VALIDATION_REUSE.md) |
+| PR #947 | One compilation for 36 HTML test modules and prepared application matrices, retaining source integration and behavioural assertions | [Run 50948184794](https://github.com/sproates/panackelty/actions/runs/50948184794), both platforms passed; failed four-worker experiment reverted |
+| PR #948 | Validate unchanged project inputs before parsing, preserving descriptor/content/root checks; refreshed compiler seed | [Run 51010578282](https://github.com/sproates/panackelty/actions/runs/51010578282), all 34 units and cache regressions passed on both platforms; local compiler fixed point, 41 driver tests and 48 cache tests passed |
+
+The final two-worker group observations are 10m14s on Linux and 14m09s on macOS.
+They meet the investigation target for those groups, not a whole-release timing
+budget or closure of GI#106. The measured warm catalogue compilation median falls
+from 27.73s to 0.26s with identical bytecode. Cold compilation remains necessary.
+No accepted language, concurrency, HTML/crawl, installation or compatibility
+scope is reopened. The bytecode version remains 10; version and lock pins remain
+alpha.17. The current changelog includes the project-input reuse improvement.
+
+This promotion's implementation, seed, fixtures and workflow files are identical
+to the selected integration baseline. Its new changes reconcile acceptance and
+release-status documentation. The main-targeting PR will run the existing full
+hosted compiler/runtime, bootstrap, sanitizer, conformance and package matrix
+once on the settled candidate. That wider gate checks the refreshed seed and
+validation machinery in their release context; no duplicate local full run is
+needed. Prior evidence remains attributable to its recorded revision, rather
+than being relabelled as a pass for the new head.
+
+Focused promotion preflight checks documentation/local links, repository policy,
+the release-note extractor, alpha.17/v10 identity and the seed checksum. Version
+and project-lock files are unchanged from the original candidate. Hosted check
+results and the final tested head belong to the promotion PR's live check record;
+they must be verified before main merge and again when selecting publication.
+
+Publication, installer-default changes, final signed-package acceptance, public
+acquisition, matching browser promotion and the complete website review remain
+separate release steps. A green promotion PR does not complete those gates.
 
 ## Scope and compatibility
 
@@ -47,7 +94,7 @@ evidence while preparing the candidate; perform the full release gate once the
 candidate is ready, rather than once per documentation edit. A changed source
 after validation requires an explicit assessment of invalidated evidence.
 
-Reconciliation with published `main` at `d9ec8ebe` resolves 26 conflicting files.
+The original preparation reconciled `main` at `d9ec8ebe`, resolving 26 conflicting files.
 The executable conflicts retain the current integration versions: bounded
 artifact-download retries, signing-gated release publication, focused CI routing
 and nightly source/failure diagnostics. Main's corresponding earlier fixes are
@@ -92,7 +139,7 @@ separately before changing them.
 - After reconciliation, workflow YAML/action-pin contracts, nightly source and
   failure-reporting contracts, repository layout checks and documentation checks
   passed. Self-review compared every conflict with its main-branch change;
-  executable files are identical to preparation commit `3a8e787c`.
+executable files are identical to preparation commit `3a8e787c`.
 - `make package-checksum` passed on macOS arm64. Its relocated archive smoke
   passed in 194 seconds, including source/saved execution, diagnostics, coverage
   commands and independent HTTP client checks. The historical 15-second warning
@@ -104,6 +151,9 @@ No final release artifact, publication or cross-version acceptance is claimed
 by this preparation record.
 
 ### Validation corrections, 21 December 2026
+
+The following chronology records failures corrected before PR #945's successful
+validation and promotion. These are resolved findings, not current blockers.
 
 The first hosted run on `a4f7525b` exposed a stale release-gate assertion,
 a synthetic manager fixture whose second version collided with alpha.17, and
@@ -151,19 +201,20 @@ restricted PATH. No application or installer implementation changed in these fix
 
 ## Governing checklist
 
-The checklist below is copied from the governing release checklist. All boxes
-remain pending until their complete evidence exists, including owner review.
+The checklist below follows the governing release checklist. Preparation boxes
+are marked only for the work recorded above; candidate approval, publication and
+final-artifact acceptance remain separate.
 ## 1. Confirm scope and prepare the release
 
-- [ ] Reconcile the agreed scope with delivered work, issues and acceptance
+- [x] Reconcile the agreed scope with delivered work, issues and acceptance
       records. Identify every remaining blocker before starting publication.
-- [ ] Confirm supported platforms, runtime dependencies, compatibility changes,
+- [x] Confirm supported platforms, runtime dependencies, compatibility changes,
       migration instructions and the intended browser capabilities.
 - [ ] Prepare and review the version, changelog and release notes. Distinguish
       current features from historical releases and future work.
-- [ ] Identify the core, browser and website changes needed for this release.
+- [x] Identify the core, browser and website changes needed for this release.
       Include installer defaults, documentation, examples and all version pins.
-- [ ] Record the full remaining sequence in `docs/NEXT_RELEASE_STATUS.md` on the
+- [x] Record the full remaining sequence in `docs/NEXT_RELEASE_STATUS.md` on the
       integration branch. Do not describe browser promotion as optional follow-up
       while calling the overall release complete.
 

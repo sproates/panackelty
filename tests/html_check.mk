@@ -19,10 +19,10 @@ orchestration: | prepare
 	sh tests/html_check_runner.sh
 
 documents: | prepare
-	sh tests/html_document.sh
+	RUNTIME_VALIDATION_JOBS=1 sh tests/html_document.sh
 
 recovery: | prepare
-	sh tests/html_end_tags.sh
+	RUNTIME_VALIDATION_JOBS=1 sh tests/html_end_tags.sh
 
 core: | prepare
 	@set -e; for suite in tokenizer references text script open attributes page_structure topology tree; do \

@@ -31,7 +31,7 @@ run() {
     result=0
     (cd "$work/tree"; PATH="$work/bin:$PATH" sh tests/without_interpreter.sh "$@") > "$work/output" 2>&1 || result=$?
 }
-for suite in compiler runtime bootstrap conformance-source conformance-bytecode; do
+for suite in compiler runtime runtime-groups bootstrap conformance-source conformance-bytecode; do
     run "$suite"
     [ "$result" = 0 ] || fail "dispatch failed: $suite"
     printf 'clean\nci-%s\n' "$suite" > "$work/expected"
@@ -186,4 +186,6 @@ grep -F 'run: sh tests/profile_command.sh ci/${{ matrix.suite }} make ci-${{ mat
 grep -F 'run: make check-no-interpreter CI_SUITE=next-smoke' .github/workflows/check.yml >/dev/null || fail 'next PR does not use the bounded smoke'
 grep -E '^for utility in .*curl-config' tests/without_interpreter.sh >/dev/null || fail 'isolated native build cannot discover libcurl linker flags'
 grep -F "needs.changes.outputs.next_integration != 'true' && !cancelled()" .github/workflows/check.yml >/dev/null || fail 'next runs full verification'
+sh tests/validation_groups_test.sh
+sh tests/html_validation_test.sh
 echo 'CI partition dispatch, failure propagation and shared coverage passed.'

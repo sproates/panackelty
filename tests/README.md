@@ -272,6 +272,91 @@ final worker tail. Make-driven validation uses four workers by default; set
 and fixture mutation remain serial. The worker pool buffers stdout/stderr and prints
 results in the requested order, waits for every probe, and propagates failures.
 
+### HTML and crawler validation scheduling
+
+`make functional-groups` prepares the native fixtures and runs the document,
+end-tag recovery and worker/crawler groups. Full `make functional` includes this
+target once. The original `sh tests/html_document.sh`, `sh tests/html_end_tags.sh`
+and `sh tests/worker_dispatch.sh` commands still run their complete groups.
+
+These groups schedule 34 independent suites/cases through one bounded Make pool.
+`RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
+comparison.
+
+The four-worker hosted experiment failed at the lifetime fixture's first source
+checkpoint on Linux and did not reduce its elapsed time. Keep the default two
+workers for hosted acceptance; larger settings remain available for explicit
+diagnostic/local runs, not a claim of accepted higher-concurrency timing.
+The focused `tests/html_check.mk` keeps its existing outer worker
+pool and runs each nested group with one worker to avoid multiplying concurrency.
+Recovery cases retain their original assertion blocks, selected individually so
+the pool can schedule their compilation and execution independently.
+Every scheduled suite runs even if another fails; any failure fails the group.
+Each suite retains its own fixture workspace, HTTP peers and output assertions.
+The catalogue partial-output case waits for an explicit server acknowledgement
+of startup before its row assertion. It uses prepared bytecode; the row/failure
+handshake and fixture response deadline remain unchanged.
+
+Before scheduling HTML suites, the runner compiles `html_validation.panack` once.
+This entry point imports 36 existing assertion/corpus/profile modules and selects
+one per invocation. Each suite still compares source execution with verified
+saved bytecode and checks its original counts, golden output and oracle failures.
+The bundle shares compilation, not test results or runtime state. Its artifact
+exists only inside the current run's private directory. Corpus/profile modules
+expose their existing runner with explicit arguments; their standalone `main`
+passes the same host arguments. `html_validation_test.sh` checks selection,
+argument forwarding, standalone fallback and error propagation.
+
+Direct leaf-script invocations retain their standalone source entry points.
+Set `RUNTIME_VALIDATION_PREPARED=0` on a group run when investigating standalone
+entry-point compilation. This is useful for relevant compiler/import changes;
+ordinary parser assertion changes use the shared compilation by default. Files
+mutated by negative compiler tests are never taken from the prepared bundle.
+
+The catalogue, product and identifier applications each retain real project
+source execution for a successful case and an application failure. Their complete
+behavioural matrices use freshly compiled, verified bytecode. Every input,
+golden output, error, streaming handshake and server-statistics assertion remains;
+the matrices no longer repeat project loading for every case. The nested-section
+application already uses this arrangement. This is deliberate source integration
+coverage plus complete behavioural coverage, not a claim that every matrix cell
+still runs through both launch modes.
+
+A private cache outside the checkout survives for the duration of the group run.
+Each source/project entry has its own cache directory, avoiding eviction when
+tests alternate between programs. The compiler still checks source/import,
+descriptor and toolchain identity and verifies artifacts. Runtime arguments,
+fixture files, execution and assertions are never cached. The runner removes the
+cache at completion; there is no persistent CI cache or download. Set
+`RUNTIME_VALIDATION_REUSE=0` to measure the previous suite-local cache behaviour.
+
+For measurements, set `VALIDATION_PROFILE_FILE` to an absolute TSV path and
+`PANACK_VALIDATION_CALLS` to an existing absolute directory. The former contains
+suite wall times; the latter records command kind, elapsed whole seconds, exit
+status and source/artifact path in one file per invocation. Source/run timings
+include compilation and execution; explicit compile and saved-bytecode calls
+help distinguish those costs. Long-lived peers terminated during cleanup do not
+produce completed-call records. The lifetime suite is timed only as a whole,
+preserving the VM process tree used by its memory assertions. Nested suite
+durations overlap their parents and must not be summed twice. Non-zero invocation statuses can be expected
+negative cases; the enclosing suite determines whether their assertions passed.
+
+`sh tests/validation_groups_test.sh` checks exact scheduling, concurrency bounds,
+failure propagation, cleanup, command streams and cache routing with fixtures.
+`sh tests/validation_cache_test.sh` checks reuse and dependency invalidation
+through the real compiler. Neither substitutes for executing the full affected
+groups after changing their harness.
+
+The manual **Validation profile** workflow accepts `runtime_groups_trial=true`
+to run only these groups on Linux and macOS. `runtime_workers` and `runtime_reuse`
+control the comparison. It uses the release jobs' restricted native-tool PATH;
+suite timings distinguish the assertion workload from clean native preparation.
+The job has a 150-minute hang backstop with one worker and 90 minutes with two to
+four, allowing the measured serial workload to finish. These are not performance
+acceptance thresholds.
+Command timings and runner identity are archived even on failure. Ordinary
+pushes and pull requests do not start this measurement workflow.
+
 The complete workflow builds the stage-2 self-hosted compiler once, before the
 native oracle corpus. Oracle and functional compiler-driver checks and the
 compiler program's compiled-output case reuse

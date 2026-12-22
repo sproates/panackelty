@@ -5,6 +5,19 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
+      runtime_groups_trial:
+        description: Measure only complete HTML document, recovery and worker/crawl suites
+        type: boolean
+        default: false
+      runtime_workers:
+        description: Maximum concurrent runtime suites
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '2'
+      runtime_reuse:
+        description: Reuse validated compilation by entry point
+        type: boolean
+        default: true
       crawl_regression_trial:
         description: Check crawl prerequisites, project stdin and lifetime on all nightly platforms
         type: boolean
@@ -23,7 +36,7 @@ permissions:
 
 jobs:
   focused:
-    if: ${{ !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -85,7 +98,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -127,7 +140,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -171,7 +184,7 @@ jobs:
           if-no-files-found: warn
 
   process_launch:
-    if: ${{ inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Process launch diagnosis (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -221,7 +234,7 @@ jobs:
           if-no-files-found: warn
 
   crawl_regression:
-    if: ${{ inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
     name: Crawl regression (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -257,3 +270,61 @@ jobs:
             build/crawl-lifetime.*/memory.csv
             build/crawl-lifetime.*/environment.txt
           if-no-files-found: warn
+
+  runtime_groups:
+    if: ${{ inputs.runtime_groups_trial }}
+    name: Runtime groups (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            runner: ubuntu-22.04
+          - target: macos-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    # The serial reference already takes about 99 minutes on macOS. These are
+    # hang backstops; reported suite timings remain the performance evidence.
+    timeout-minutes: ${{ inputs.runtime_workers == '1' && 150 || 90 }}
+    env:
+      RUNTIME_VALIDATION_JOBS: ${{ inputs.runtime_workers }}
+      RUNTIME_VALIDATION_REUSE: ${{ inputs.runtime_reuse && '1' || '0' }}
+      VALIDATION_PROFILE_FILE: ${{ github.workspace }}/runtime-validation/profile.tsv
+      PANACK_VALIDATION_CALLS: ${{ github.workspace }}/runtime-validation/calls
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Prepare timing directory
+        run: |
+          mkdir -p runtime-validation/calls
+      - name: Check scheduling contracts
+        run: |
+          sh tests/validation_groups_test.sh
+          sh tests/html_validation_test.sh
+      - name: Measure complete affected groups
+        run: make check-no-interpreter CI_SUITE=runtime-groups
+      - name: Check compilation reuse and invalidation
+        run: sh tests/harness.sh compilation-cache
+      - name: Record environment
+        if: always()
+        run: |
+          mkdir -p runtime-validation
+          {
+            echo "source_commit=$GITHUB_SHA"
+            echo "runner=$RUNNER_OS-$RUNNER_ARCH"
+            echo "runner_image=${ImageOS:-unknown}"
+            echo "runner_image_version=${ImageVersion:-unknown}"
+            echo "workers=$RUNTIME_VALIDATION_JOBS"
+            echo "reuse=$RUNTIME_VALIDATION_REUSE"
+            cc --version
+          } > runtime-validation/environment.txt
+      - name: Archive invocation and suite timings
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: runtime-validation-${{ matrix.target }}-${{ github.run_id }}
+          path: runtime-validation/
+          if-no-files-found: error

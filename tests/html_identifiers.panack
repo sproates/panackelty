@@ -229,9 +229,11 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("tiny cap rejects a large Unicode input", prefix_bound(), "prefix bound"),
    testing.expect("caller selected output caps round trip", large_output(), "large output")]
 }
-main(): Unit {
-  if host.arguments().first() == Some("wrong-oracle") {
+pub run_tests(validation_arguments: [Str]): Unit {
+  if validation_arguments.first() == Some("wrong-oracle") {
     if testing.report([testing.expect("deliberately wrong literal oracle", golden("a,b", "a,b"), "comma must be escaped")]) > 0 { host.exit(1) }
   } else if testing.report(cases()) > 0 { host.exit(1) }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

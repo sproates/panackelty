@@ -43,4 +43,6 @@ run(wrong: Bool): Result[Unit, Str] {
   }
   Ok(())
 }
-main(): Unit { run(host.arguments().len() > 0) or problem { host.stderr(problem); host.exit(1) }; () }
+pub run_tests(validation_arguments: [Str]): Unit { run(validation_arguments.len() > 0) or problem { host.stderr(problem); host.exit(1) }; () }
+
+main(): Unit { run_tests(host.arguments()) }

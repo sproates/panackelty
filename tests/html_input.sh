@@ -11,11 +11,12 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
 export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
+. tests/html_validation.sh
 for entry in html_input; do
-  "$panack" "tests/$entry.panack" > "$work/source.out" || { cat "$work/source.out"; exit 1; }
-  "$panack" compile "tests/$entry.panack" -o "$work/$entry.bc" > /dev/null
+  html_test_source "$entry" > "$work/source.out" || { cat "$work/source.out"; exit 1; }
+  html_test_compile "$entry" "$work/$entry.bc" > /dev/null
   "$vm" check "$work/$entry.bc" > /dev/null
-  "$panack" run "$work/$entry.bc" > "$work/bytecode.out"
+  html_test_saved "$entry" "$work/$entry.bc" > "$work/bytecode.out"
   cmp "$work/source.out" "$work/bytecode.out"
   case "$entry" in
     html_input) grep -qx 'tests: 11, failures: 0' "$work/source.out" ;;

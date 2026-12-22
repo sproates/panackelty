@@ -10,11 +10,12 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
 export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
-"$panack" tests/html_queries.panack > "$work/source.out" || { cat "$work/source.out"; exit 1; }
+. tests/html_validation.sh
+html_test_source html_queries > "$work/source.out" || { cat "$work/source.out"; exit 1; }
 grep -qx 'tests: 19, failures: 0' "$work/source.out"
-"$panack" compile tests/html_queries.panack -o "$work/tests.bc" > /dev/null
+html_test_compile html_queries "$work/tests.bc" > /dev/null
 "$vm" check "$work/tests.bc" > /dev/null
-"$panack" run "$work/tests.bc" > "$work/bytecode.out"
+html_test_saved html_queries "$work/tests.bc" > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
 example=examples/html/query_saved_page/main.panack
 selector='nav > a[href], .notice'

@@ -89,3 +89,28 @@ abort 'publication bypasses installer' unless jobs.fetch('publish').fetch('needs
 abort 'unsigned package in release job' if File.read(ARGV[0]).include?('--unsigned-test-package')
 puts 'Release signing, provenance and publication dependency contracts passed.'
 RUBY
+
+ruby - ".github/workflows/profile.yml" <<'RUBY'
+require 'yaml'
+profile = YAML.load_file(ARGV[0])
+# YAML 1.1 treats the unquoted GitHub key 'on' as true.
+events = profile.fetch('on', profile[true])
+abort 'profile workload has automatic triggers' unless events.keys == ['workflow_dispatch']
+inputs = events.fetch('workflow_dispatch').fetch('inputs')
+abort 'runtime measurement is not opt-in' unless inputs.fetch('runtime_groups_trial').fetch('default') == false
+abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').fetch('options') == %w[1 2 3 4]
+abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
+jobs = profile.fetch('jobs')
+job = jobs.fetch('runtime_groups')
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ inputs.runtime_groups_trial }}'
+abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
+(jobs.keys - ['runtime_groups']).each do |name|
+  abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
+end
+steps = job.fetch('steps')
+measure = steps.find { |step| step.fetch('run', '') == 'make check-no-interpreter CI_SUITE=runtime-groups' }
+abort 'runtime measurement omits or masks assertions' unless measure && !measure['continue-on-error'] && !measure['if']
+archive = steps.find { |step| step['uses'].to_s.start_with?('actions/upload-artifact@') }
+abort 'runtime timing evidence missing on failure' unless archive && archive['if'] == 'always()'
+puts 'Runtime profile selection and evidence contracts passed.'
+RUBY

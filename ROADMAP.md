@@ -937,6 +937,30 @@ hosted initial compiler checks 24.9%/36.8% faster. Regression guards passed,
 including the ordinary four-worker setting. The bounded alpha.15 milestone is accepted;
 the wider GI#106 issue is not closed. No tests or validation cadence were removed.
 
+GI#106 / RM#123, 22 December: the [runtime-validation batch](docs/history/performance/RUNTIME_VALIDATION_REUSE.md)
+measures the three largest alpha.17 validation groups and improves compilation
+reuse and bounded scheduling while retaining every assertion. All 34 units passed
+locally and on both hosted platforms. Group elapsed time fell 48.2% on Linux and
+40.4% on macOS with two workers. The record retains the macOS job-boundary
+cancellation after successful tests and the corrected profiling backstop.
+Delivery is through PR #946; wider GI#106 acceptance remains separate.
+The owner requested a further reduction because 44–59 minutes remains too long.
+The follow-up shares compilation across 36 compatible HTML test modules and uses
+prepared applications for repeated behavioural cases, retaining explicit source
+success/failure coverage. All 34 scheduling units pass on both hosted platforms:
+25m34s on Linux and 23m29s on macOS, including shared preparation. The four-worker
+experiment failed Linux's first source lifetime checkpoint and was slower there;
+its scheduling changes are reverted. The proven two-worker configuration remains
+the default, with no relaxed lifetime checks. That PR #947 batch leaves compiler
+and runtime implementations unchanged.
+PR #948 subsequently moves validated project-input reuse ahead of parsing. All
+34 units and the cache regressions pass on both hosted platforms: 10m14s on Linux
+and 14m09s on macOS, meeting the under-15-minute target for these groups. The
+matched local warm-project median falls from 27.73s to 0.26s with identical
+bytecode. Descriptor, dependency-content and physical-root checks remain.
+Wider GI#106 acceptance remains the owner's decision; delivery takes effect on
+validated integration into `next`.
+
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 
 For the current release summary, read [Next release status](https://github.com/sproates/panackelty/blob/next/docs/NEXT_RELEASE_STATUS.md).

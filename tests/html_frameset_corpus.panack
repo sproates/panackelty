@@ -77,13 +77,15 @@ run(file: Str, count: Nat, wrong: Bool): Result[Nat, Str] {
   Ok(selected)
 }
 
-main(): Unit {
+pub run_tests(validation_arguments: [Str]): Unit {
   mut total: Nat = 0
   for file in ["tests1", "tests2", "tests6", "tests9", "tests10", "tests15", "tests18", "tests19", "template", "webkit01"] {
     count = if file == "tests1" || file == "template" { 112 } else if file == "tests2" { 63 } else if file == "tests6" || file == "webkit01" { 52 } else if file == "tests9" { 27 } else if file == "tests10" { 54 } else if file == "tests15" { 14 } else if file == "tests18" { 36 } else { 103 }
-    result <- run(file, count, host.arguments().len() > 0 && file == "tests19") or problem { host.stderr(file + ": " + problem); host.exit(1); return () }
+    result <- run(file, count, validation_arguments.len() > 0 && file == "tests19") or problem { host.stderr(file + ": " + problem); host.exit(1); return () }
     total += result
   }
   print("HTML frameset trees: ${total} selected")
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

@@ -383,6 +383,14 @@ The initial planning change used `make docs`, link checks and diff review only.
 The implementation batch adds focused policy, workflow and application checks.
 Neither changes release protections nor authorises production publication.
 
+The [official HTTP publication integration](../../internals/HTTP_TOOL_PUBLICATION.md)
+now separates application source assembly and Linux/macOS acceptance from language
+release validation. It pins one source archive across jobs, verifies all uploaded
+asset digests and refuses existing tags/releases. Manual dispatch defaults to an
+unpublished rehearsal. The integration's focused fixtures use candidate tooling;
+live acceptance still needs a published ownership-capable toolchain. Alpha.17 is
+not sufficient, and this batch does not allocate or publish an HTTP version.
+
 For implementation, use focused workflow/selection tests and small fixture
 artifacts while developing reuse. Preserve the full coverage obligation for new
 language/runtime inputs, but fulfil it once with qualifying recorded evidence.

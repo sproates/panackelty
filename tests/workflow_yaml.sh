@@ -235,3 +235,44 @@ abort 'rehearsal input checks can be skipped' if preflight['if'] || preflight['c
 abort 'rehearsal does not require every producer' unless preflight.fetch('run').include?('for target in VALIDATION LINUX MACOS') && preflight.fetch('run').include?('test "${REHEARSAL:-false}" != true')
 puts 'Unpublished rehearsal requires reuse, preserves verification and cannot publish.'
 RUBY
+
+ruby - '.github/workflows/http-tool-release.yml' <<'RUBY'
+require 'yaml'
+yaml = YAML.load_file(ARGV[0])
+jobs = yaml.fetch('jobs')
+abort 'HTTP default token can write' unless yaml.fetch('permissions') == {'contents'=>'read'}
+events = yaml['on'] || yaml[true]
+abort 'HTTP workflow has an automatic release trigger' if events.key?('push') || events.key?('release')
+abort 'HTTP rehearsal is not the default' unless events.fetch('workflow_dispatch').fetch('inputs').fetch('publish').fetch('default') == false
+abort 'HTTP publication can cancel an earlier transaction' unless yaml.fetch('concurrency').fetch('cancel-in-progress') == false
+prepare = jobs.fetch('prepare')
+abort 'HTTP source publication is not main-only manual work' unless prepare.fetch('if') == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+accept = jobs.fetch('accept')
+abort 'HTTP acceptance does not follow preparation' unless accept.fetch('needs') == 'prepare'
+abort 'HTTP platform acceptance incomplete' unless accept.fetch('strategy').fetch('matrix').fetch('runner').sort == %w[macos-15 ubuntu-22.04]
+publish = jobs.fetch('publish')
+abort 'HTTP publication bypasses acceptance' unless publish.fetch('needs').sort == %w[accept prepare]
+abort 'HTTP publication needs explicit opt-in' unless publish.fetch('if') == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish"
+abort 'HTTP publisher lacks scoped write access' unless publish.fetch('permissions') == {'contents'=>'write'}
+%w[prepare accept publish].each do |name|
+  job = jobs.fetch(name)
+  abort 'HTTP release can ignore a failure' if job['continue-on-error']
+  job.fetch('steps').each do |step|
+    abort 'HTTP step can ignore a failure' if step['continue-on-error']
+    run = step.fetch('run', '')
+    abort 'HTTP release rebuilds core or runs full validation' if run.match?(/\bmake\b|regenerate-seed|release_macos/)
+    if step.fetch('uses', '').include?('actions/checkout@')
+      abort 'HTTP release checkout is mutable' unless step.fetch('with').fetch('ref') == '${{ github.sha }}'
+    end
+    if step.fetch('uses', '').include?('artifact@')
+      abort 'HTTP artifact is not attempt-bound' unless step.fetch('with').fetch('name') == 'http-source-${{ github.run_id }}-${{ github.run_attempt }}'
+    end
+  end
+end
+%w[accept publish].each do |name|
+  gate = jobs.fetch(name).fetch('steps').find { |step| step.fetch('run', '').include?('http_tool_release.sh') }
+  abort 'HTTP artifact digest is not producer-bound' unless gate.fetch('env').fetch('EXPECTED_DIGEST') == '${{ needs.prepare.outputs.digest }}'
+  abort 'HTTP artifact digest gate missing' unless gate.fetch('run').include?('test "${actual%% *}" = "$EXPECTED_DIGEST"')
+end
+puts 'Independent HTTP publication gates passed.'
+RUBY

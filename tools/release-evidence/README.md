@@ -1,87 +1,133 @@
 # Release validation evidence
 
-This is an eligibility checker for a proposed validation-reuse contract. It does
-not fetch GitHub records, issue trusted receipts, verify release artifacts, or
-skip any existing release checks. The release workflow is unchanged. A matching
-local JSON file is not permission to publish.
+The release tools capture validation inputs and retrieve evidence from authenticated
+GitHub metadata. They do **not** yet replace release checks or promote binaries.
+A local receipt file on its own is never permission to publish.
 
-Use a published alpha.17 toolchain:
+The policy and metadata interpretation are written in Panackelty. Shell adapters
+handle Git, operating-system inventory, the GitHub CLI and archive operations.
+Use a trusted installed alpha.17 toolchain for acquisition and focused tests.
+
+## Capture
+
+For a manual release on `main`, the release workflow uses
+`scripts/release_evidence_capture.sh` around its existing complete `make check`.
+It requires a pristine checkout matching the workflow commit, on Ubuntu 22.04
+x86_64. The browser-bundle preflight removes its generated bundle first.
+
+The wrapper records a canonical environment manifest and inventory: runner image
+version, OS package versions/architectures, selected executable paths and digests,
+compiler/tool versions, bootstrap seed, command and worker settings. Validation
+runs with an explicitly constructed environment, an empty temporary home and
+`VALIDATION_JOBS=2`; inherited compiler flags, Make overrides and credentials are
+not passed through. The same isolation applies to the record serializer.
+
+After success, the wrapper verifies that tracked source and the environment did
+not change. It emits `capture.json`, `environment.txt` and `inventory.txt`. The
+workflow uploads them as `release-validation-RUN-ATTEMPT`, retained for seven days.
+A failed validation or capture cannot upload evidence. Tag-triggered releases
+retain their existing validation path and do not produce this v1 evidence.
+
+To inspect the intended environment without executing validation, the coordinator
+can use `--snapshot` on the intended clean runner. This produces the environment
+and inventory only, with no success claim or capture record.
+
+## Acquire
+
+On the intended clean Ubuntu GitHub runner, before deciding whether validation
+can be reused:
 
 ```sh
-panack run tools/release-evidence/src/main.panack REQUEST.json RECEIPT.json
-PANACK_RELEASE_PANACK=/absolute/path/to/panack sh tests/release_evidence.sh
+sh scripts/release_evidence_capture.sh --snapshot "$RUNNER_TEMP/intended"
+PANACK_RELEASE_PANACK=/absolute/path/to/trusted/panack \
+  sh scripts/release_evidence_fetch.sh RUN ATTEMPT \
+  "$RUNNER_TEMP/intended/environment.txt" "$RUNNER_TEMP/verified-evidence"
 ```
 
-The [request](../../tests/fixtures/release_evidence/request.json) and
-[receipt](../../tests/fixtures/release_evidence/receipt.json) fixtures show the
-complete schema. Their identities and timestamps are deliberately fictitious.
-Inputs are bounded to 64 KiB, must be UTF-8 JSON, and reject duplicate keys,
-unknown fields, wrong types and missing fields. Decimal identifiers/times are
-canonical strings of at most 16 digits; times are Unix seconds.
+Replace `RUN` and `ATTEMPT` with positive decimal identifiers. The output directory
+must not exist. The GitHub CLI must already have read access to the repository.
+The script fixes the GitHub host and repository; it neither changes accounts nor
+uses receipt-supplied URLs. Local operators must use their workspace's approved
+authentication mechanism. Tokens are never copied into the evidence.
+
+The **expected** environment must come from the intended runner/configuration,
+not from the downloaded artifact being judged. It must have the supported format
+and match the current checkout's seed. A changed image, package, executable,
+command, source revision or validation option prevents reuse.
+
+Acquisition checks the exact run attempt, repository and source repository,
+workflow path, manual event and `main` branch, source commit, named `validate` job,
+runner labels, ordered successful steps, and a unique unexpired artifact bound
+to that run and commit. V1 accepts a single bounded page of at most 100 jobs and
+100 artifacts; declared totals must match the complete returned lists. Larger or
+incomplete lists are refused rather than fetched without a limit. A later
+packaging/publication failure is allowed only when the validation job itself
+completed successfully; cancelled/running workflows and unsuccessful validation
+are rejected.
+
+Downloaded bytes must match GitHub's artifact digest. Only the three expected
+root entries are read; unexpected/duplicate names fail, paths are not extracted,
+and archive/expanded sizes are bounded. The inventory digest, expected environment,
+producer record and eligibility rules must all agree. GitHub metadata is refreshed
+after download to catch deletion or expiry races. Output is created only after
+verification, with the receipt made visible last; a failed write removes the
+output owned by that invocation. No check failure becomes a successful fallback.
+
+The resulting directory retains the request, receipt, environment, inventory and
+API responses for audit. It is evidence for a later coordinator, not a signed
+standalone certificate. A consumer must use this authenticated acquisition path,
+not accept arbitrary copies of those JSON files.
 
 ## Version 1 rules
 
-The request identifies the evidence the release coordinator needs. The receipt
-records what a trusted producer actually ran. Both must agree on every identity:
+The [request](../../tests/fixtures/release_evidence/request.json) and
+[receipt](../../tests/fixtures/release_evidence/receipt.json) fixtures show the
+schema with deliberately fictitious identities and times. Standalone policy:
 
-| Field | Meaning |
+```sh
+panack run tools/release-evidence/src/main.panack REQUEST.json RECEIPT.json
+```
+
+Both sides must match `release-evidence-v1`, `sproates/panackelty`, the full Git
+commit and tree, `.github/workflows/release.yml`, `complete-native-linux-v1`,
+`ubuntu-22.04`, the environment digest and run/attempt identifiers. The request
+supplies the coordinator's trusted Unix time. The receipt's completion time comes
+from the successful validation job and must be no later than now or more than
+seven days old. Decimal identifiers/times are canonical strings of at most 16
+digits. The three receipt checks are `release-identity`, `browser-inventory` and
+`make-check`; each must be present exactly once and successful.
+
+The policy rejects unknown fields, missing fields, wrong types, duplicate JSON
+keys, invalid UTF-8 and oversized inputs. API metadata has separate bounded
+parsing. PR refs, smoke/split suites, tags, different commits with equal trees and
+documentation-only revision differences remain unsupported. Any relaxation needs
+its own coverage/input proof, not a renamed profile.
+
+## Retained coverage and limits
+
+| Existing work | Treatment |
 | --- | --- |
-| `schema` | Exactly `release-evidence-v1` |
-| `repository` | Exactly `sproates/panackelty` |
-| `source_commit`, `source_tree` | Full lowercase Git object identities; both must match |
-| `workflow` | Exactly `.github/workflows/release.yml`; workflow bytes are part of the source tree |
-| `profile` | Exactly `complete-native-linux-v1` |
-| `runner` | Exactly `ubuntu-22.04` |
-| `environment` | SHA-256 identity of the validation environment manifest described below |
-| `run_id`, `attempt` | Positive GitHub run and attempt identifiers, verified externally |
+| Release identity and browser preflight | Required successful steps; retain current cheap publication preflight |
+| Complete `make check` | Required successful job step on the exact source/environment |
+| Promotion compiler/runtime/bootstrap/conformance suites | Keep platform/profile obligations; no substitution through v1 |
+| Sanitizers, coverage, source-policy and workflow contracts | Keep applicable integration checks |
+| Platform archive builds and smoke tests | Still run; archive promotion is a later batch |
+| Signing, notarisation, provenance and asset verification | Still run; validation evidence proves none of these |
+| Installed-tool, browser and site acceptance | Still apply to their respective inputs |
 
-The request also supplies the coordinator's trusted `now`. The receipt supplies
-`completed_at`, `conclusion`, `event`, `ref` and `checks`. It must be successful,
-completed no later than now and no more than seven days ago, from a manual run on
-`refs/heads/main`. Each of `release-identity`, `browser-inventory` and `make-check`
-must be present exactly once and have status `success`. Skipped, pending,
-cancelled, neutral and failed checks cannot stand in for successful execution.
+Focused tests replace only the GitHub network boundary and the producer's actual
+`make check`/platform-inventory boundary. Git identities, JSON policy, archives,
+digests, expiry and isolated execution are real. They assert that fake validation
+is never uploaded. Run:
 
-This first contract deliberately accepts neither PR merge refs nor `next-smoke`,
-split CI suites, tag runs or documentation-only source differences. Their
-coverage and provenance are not interchangeable. Equal Git trees on different
-commits are also rejected initially. A future relaxation needs its own input and
-coverage proof; do not broaden version 1 by changing the supplied profile name.
+```sh
+PANACK_RELEASE_PANACK=/absolute/path/to/panack sh tests/release_evidence.sh
+PANACK_RELEASE_PANACK=/absolute/path/to/panack sh tests/release_evidence_transport.sh
+```
 
-## Trusted acquisition remains a separate gate
-
-Before using this result in production, a coordinator must acquire run/attempt,
-repository, event/ref, checkout identities, job/step conclusions and completion
-time from authenticated GitHub metadata, not from user-provided JSON claims.
-The producer must record the actual clean checkout and environment after all
-required steps complete. Fork artifacts, expired or unavailable records, omitted
-steps and mismatches must fail closed. Receipt files must be bound to that run
-and attempt through the artifact service. The checker alone cannot establish
-these facts; the acquisition/producer adapter is not implemented in this batch.
-
-The environment manifest must record the runner image and version/architecture,
-OS packages and compiler/tool versions, bootstrap seed and validation tool
-identities, dependency resolutions, the exact command, and all effective build
-and validation options (including worker settings and feature flags). Use a
-versioned canonical encoding and compare its digest. Unknown options or missing
-inventory prevent reuse. Do not record credential values. Defining and testing
-that producer encoding is a prerequisite to issuing real receipts; the current
-fixtures test identity comparison, not environment capture.
-
-## Coverage map and retained obligations
-
-| Existing work | Rule in this batch |
-| --- | --- |
-| Release identity and browser-bundle preflight | Individually required receipt checks; retain a current cheap identity/preflight check at publication |
-| Release `make check` | Require the complete command's successful outcome, with unchanged source/environment; never infer it from a smaller suite |
-| Promotion Linux/macOS compiler, runtime, bootstrap and both conformance suites | Retain their platform/profile evidence separately; not substitutes for the v1 complete-check receipt |
-| Sanitizers, coverage, source-policy and workflow contracts | Retain applicable integration obligations; no waiver through this checker |
-| `make package` / archive smoke on Linux and macOS | Still required; artifact promotion is a later batch |
-| Installer signing, notarisation, provenance and complete asset verification | Still required; a validation receipt proves none of these |
-| Installed-tool/browser/site acceptance | Still required where applicable, with their own source/artifact identities |
-
-See the [release plan](../../docs/roadmap/records/release-boundaries-and-validation-reuse.md)
-for timings and the order of work. The next delivery must implement trusted
-capture/acquisition and prove artifact identity before release promotion can
-consume receipts. Missing evidence runs the applicable checks or stops the
-release; it must never silently convert to a pass.
+The focused CI route runs these contracts on published alpha.17. No full run was
+started to implement this tooling. **Live positive acceptance remains pending**
+until an ordinary required release-validation job emits its first real record.
+Historical runs without a capture artifact cannot be retroactively certified.
+Production reuse and archive promotion remain separate work in the
+[release plan](../../docs/roadmap/records/release-boundaries-and-validation-reuse.md).

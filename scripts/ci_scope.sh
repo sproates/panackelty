@@ -22,7 +22,8 @@ ci_static_validation_path() {
         tests/ci_scope.sh|tests/ci_partition.sh|tests/ci_conformance.sh|\
         tests/source_coverage/route.test.cjs|tests/source_coverage/release_gate.test.cjs|tests/unit/harness/layout.sh|tests/unit/harness/release.sh|tests/workflow_yaml.sh|\
         tools/README.md|tools/release-evidence/*|tools/http-server/pilot/*|\
-        scripts/http_tool_pilot.sh|tests/http_tool_pilot.sh|tests/release_evidence.sh|tests/fixtures/release_evidence/*)
+        scripts/http_tool_pilot.sh|tests/http_tool_pilot.sh|tests/release_evidence.sh|tests/fixtures/release_evidence/*|\
+        scripts/release_evidence_capture.sh|scripts/release_evidence_fetch.sh|tests/release_evidence_transport.sh)
             return 0 ;;
         *) return 1 ;;
     esac

@@ -47,6 +47,9 @@ and this application test on Linux x86_64 and macOS arm64, and retains timing
 and diagnostic artifacts. Its 15-minute backstop is a pilot budget, not a claim
 about a future release pipeline. The normal installation suites are excluded
 from that mode. Selecting both manual modes is an error.
+Focused release-tool PRs also select this pilot instead of the ordinary installed
+toolchain suites; changes to existing HTTP implementation or shared runtime inputs
+keep their normal product route.
 
 ## Moving from pilot to supported tool
 

@@ -142,3 +142,22 @@ abort 'pilot accepts conflicting modes' unless commands.include?('test "$PUBLISH
 abort 'pilot does not pin published alpha.17' unless commands.include?('scripts/install.sh --version 0.1.0-alpha.17')
 puts 'Independent HTTP pilot selection and isolation contracts passed.'
 RUBY
+
+ruby - '.github/workflows/release.yml' <<'RUBY'
+require 'yaml'
+jobs = YAML.load_file(ARGV[0]).fetch('jobs')
+steps = jobs.fetch('validate').fetch('steps')
+validation = steps.index { |step| step['name'] == 'Run the complete project validation' }
+record = steps.index { |step| step['name'] == 'Retain validation evidence' }
+abort 'evidence precedes validation' unless validation && record && record > validation
+command = steps.fetch(validation).fetch('run')
+abort 'capture wrapper not selected' unless command.include?('sh scripts/release_evidence_capture.sh "$RUNNER_TEMP/release-evidence"')
+abort 'tag validation fallback missing' unless command.include?('make check') && command.include?('workflow_dispatch') && command.include?('refs/heads/main')
+upload = steps.fetch(record)
+abort 'evidence must not upload on failure or tags' unless upload.fetch('if') == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+abort 'evidence attempt identity missing' unless upload.fetch('with').fetch('name') == 'release-validation-${{ github.run_id }}-${{ github.run_attempt }}'
+abort 'evidence retention changed' unless upload.fetch('with').fetch('retention-days') == 7
+abort 'missing evidence must fail' unless upload.fetch('with').fetch('if-no-files-found') == 'error'
+abort 'capture masks errors' if steps.fetch(validation)['continue-on-error'] || upload['continue-on-error']
+puts 'Validation evidence capture ordering and failure contracts passed.'
+RUBY

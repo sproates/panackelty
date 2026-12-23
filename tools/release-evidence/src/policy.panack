@@ -28,7 +28,7 @@ pure text(members: [json.Member], key: Str): Result[Str,Str] {
   Error("expected string: " + key)
 }
 
-pure decimal(value: Str): Bool {
+pub pure decimal(value: Str): Bool {
   bytes = value.encode_utf8()
   if bytes.length() == 0 || bytes.length() > 16 { return false }
   if bytes.length() > 1 && bytes.at(0) == 48 { return false }
@@ -38,7 +38,7 @@ pure decimal(value: Str): Bool {
   true
 }
 
-pure hexadecimal(value: Str, length: Nat): Bool {
+pub pure hexadecimal(value: Str, length: Nat): Bool {
   bytes = value.encode_utf8()
   if bytes.length() != length { return false }
   for index in 0..bytes.length() {

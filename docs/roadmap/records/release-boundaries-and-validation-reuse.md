@@ -210,14 +210,55 @@ passed both platforms at `a5579f7fd5b590893194317a81639cd5d48b4717` in 54 second
 overall. Both normal installation jobs remained skipped. Subsequent changes only
 record this evidence and coverage; tool, fixture, script and workflow inputs are
 unchanged. [PR #959](https://github.com/sproates/panackelty/pull/959) carries the
-implementation and incorporates the planning-only PR #958. Integration remains
-pending; neither full validation nor production publication has run.
+implementation and incorporates the planning-only PR #958. It merged into `next`
+as `039127d7` after focused required checks. Full validation, core smoke and package
+builds were not selected; production publication has not run.
 
 This batch uses the distinct `http-server-pilot` command. The proposed ownership
 migration requires a compatible manager release before independent updates can
 replace the reserved bundled command. Public application publication and native
 artifact promotion remain unimplemented. No website change is needed until a
 supported application is available; the current public commands remain accurate.
+
+### Trusted capture and acquisition, 23 December 2026
+
+The follow-up supplies the [capture and retrieval adapters](../../../tools/release-evidence/README.md).
+Manual release validation on `main` records a pristine source identity and a
+canonical environment inventory, runs the unchanged `make check` command with
+explicit settings in an isolated environment, and captures inputs only after
+success. The existing browser-bundle preflight removes its generated output
+before this pristine-checkout check. Snapshot-only mode records the intended
+environment without running validation or issuing a capture.
+
+Acquisition reads the exact GitHub run attempt, validation job and artifact through
+the authenticated GitHub CLI. It checks repository/source/workflow identities,
+ordered successful steps and runner labels, complete pagination, artifact lifetime
+and digest, archive inventory, source/environment bindings and expiry, then
+refreshes metadata. Successful validation may supply evidence after downstream
+packaging fails; a cancelled run or failed validation cannot. Receipt `conclusion`
+represents validation success, not unrelated later publication jobs.
+
+Focused fixtures replace the GitHub network and actual full-validation/platform
+inventory boundaries. Git identities, parsing, archives, hashes and eligibility
+checks are real. They cover malformed data, wrong attempts/inputs, missing pages,
+failed/skipped checks, expired or changed artifacts, wrong archive contents,
+inventory corruption, network failures and producer isolation. Routing regressions
+retain product validation for mixed compiler/runtime or HTTP implementation changes.
+
+No full suite or real release is started for this delivery. Live positive acceptance
+awaits the first real capture from an ordinary required release-validation job;
+historical runs cannot be retroactively certified. Production reuse, artifact
+promotion and HTTP command migration remain separate. Capture adds bounded
+inventory/hash/serialization work; acquisition adds API and archive work. Fixture
+timing is not an estimate of complete release savings. There is no website-facing
+behaviour change or new release allocation.
+
+[PR #960](https://github.com/sproates/panackelty/pull/960) carries this implementation.
+Local eligibility, transport/capture, workflow/layout, routing, shell syntax and
+documentation checks pass. Hosted integration uses the focused route introduced
+by #959; the PR retains the exact-head results. No broader acceptance is inferred
+from those checks. V1 metadata acquisition is bounded to complete lists of at most
+100 jobs and 100 artifacts, with byte limits and refusal of incomplete responses.
 
 The initial planning change used `make docs`, link checks and diff review only.
 The implementation batch adds focused policy, workflow and application checks.

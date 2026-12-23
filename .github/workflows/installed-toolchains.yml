@@ -161,7 +161,9 @@ jobs:
           echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
           printf 'acquisition_seconds=%s\n' "$(($(date +%s)-start))" > "$RUNNER_TEMP/http-pilot-acquisition.txt"
       - name: Check validation reuse rules
-        run: sh tests/release_evidence.sh
+        run: |
+          sh tests/release_evidence.sh
+          sh tests/release_evidence_transport.sh
       - name: Exercise independent HTTP application lifecycle
         run: sh tests/http_tool_pilot.sh "$RUNNER_TEMP/http-pilot-results"
       - name: Retain pilot timings and diagnostic logs

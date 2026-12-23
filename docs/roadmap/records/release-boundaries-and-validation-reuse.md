@@ -1,0 +1,176 @@
+[Roadmap index](../README.md) · [Performance programme](standing-performance-engineering--ongoing.md)
+
+# Independent tool releases and validation reuse
+
+23 December 2026. Proposed delivery plan under GI#106 / RM#123. No release
+allocation is made. This analysis changes documentation only; no full
+verification, packaging, publication or implementation is requested by it.
+
+The aim is to let an application update reach users without releasing the
+language again, and to stop rebuilding evidence already available for the same
+release inputs. These are separate improvements. Independent applications alone
+will not remove the long validation step from a language release.
+
+## Measured release path
+
+The [successful alpha.17 native release](https://github.com/sproates/panackelty/actions/runs/51101352685)
+ran from 15:51:48 to 17:50:04 UTC on 22 December: **1h58m16s**. Job and step
+timestamps below come from that run, not from an estimate or a new benchmark.
+
+| Stage | Dependency | Observed elapsed time |
+| --- | --- | --- |
+| Signing prerequisites | Dispatch and exact source identity | 3s |
+| Validate | Prerequisites | 97m28s, including 96m58s for `make check` |
+| Linux archive | Validate | 17m11s, including 16m33s for `make package` |
+| macOS archive | Validate, parallel with Linux | 18m33s, including 18m22s for `make package` |
+| Signed macOS installer | Both archive jobs | 52s, including 38s signing, notarisation and verification |
+| Publish complete asset set | Validate, archives and installer | 18s |
+
+Queueing, runner setup and hand-offs account for the remaining elapsed time.
+Parallel archive durations must not be added to calculate wall time. Signing was
+not the bottleneck in this observation; future notarisation latency can vary.
+
+The preceding [failed attempt](https://github.com/sproates/panackelty/actions/runs/51064924763)
+took 1h58m20s. Its 94m22s complete check and Linux archive build succeeded before
+the browser dependency bundle failed its source inventory. Nothing was published.
+The successful retry followed a fix. Together the two workflows consumed
+3h56m36s of elapsed run time, excluding the interval between them. A cheap bundle
+inventory preflight now runs before complete validation; retain it.
+
+Before either release attempt, the [promotion checks](https://github.com/sproates/panackelty/actions/runs/51022352545)
+had already taken 1h02m12s (09:28:23 to 10:30:35 UTC). This is a different source
+revision, not automatically reusable proof for the eventual release revision.
+The [acceptance record](../../releases/ALPHA17_RELEASE_ACCEPTANCE.md) tracks the
+source changes, browser release, installed-tool checks, website publication and
+clean-Mac acceptance separately. The 1h58m16s figure is the native workflow, not
+the complete release rollout or time spent by the owner.
+
+## Dependency and delivery map
+
+The current [release workflow](../../../.github/workflows/release.yml) runs
+`make check` before both platform jobs run `make package`. In the
+[Makefile](../../../Makefile), `package` depends on `native-check`, which depends
+on `bootstrap-check` and `package-tool`. Packaging therefore carries validation
+and compilation costs of its own; it is not merely archiving existing files.
+
+| Component | Actual coupling | Proposed boundary |
+| --- | --- | --- |
+| Compiler, VM, bytecode verifier and required stdlib | Bootstrap seed, bytecode format, native operations and compiler/runtime contracts | One coordinated language/toolchain release initially |
+| `panack` launcher, package manager and application runner | Manager bytecode, native runner, invocation leases, recovery records, management and toolchain protocols | Keep with the toolchain initially; separate only after a versioned compatibility contract and upgrade/recovery tests |
+| HTTP server | Application source → `static_http` → `http` → released compiler/stdlib/VM; currently compiled and bundled by core packaging | First independent application release candidate, with a pinned released toolchain and complete dependency closure |
+| Other command-line applications and examples | Their manifest, source, assets and locked dependencies → released toolchain | Independent application releases when the author elects to publish a supported tool; examples do not all need release pipelines |
+| HTML library | Panackelty parser/query modules and stdlib; its manifest already has a package version and toolchain pin | Independently versioned source library candidate; test its public API on each declared toolchain |
+| Crawl library | Public source facade → internal native crawl operations and typed workers, plus HTTP dependency | Source-only changes can release against a compatible existing runtime; native scheduler/contract changes require a toolchain release first |
+| Compiler explanations | Direct imports from compiler checker, loader, emitter, source maps and other internal modules; native terminal helper | Keep aligned with the compiler until those interfaces are stable or compiler sources are explicitly bundled and tested |
+| Browser runtime | Separate repository, native/stdlib dependency bundle and browser-specific build/acceptance | Already separately published; retain explicit compatibility and asset identity, do not rebuild for unrelated application changes |
+| Website and guides | Documentation/build inputs, published release links and assets | Separate publication; release-facing instructions follow availability of their referenced artifacts |
+| macOS installer | Exact native runtime archive, installer scripts and signing identity | Publish with a new toolchain, or as an installer-only revision using an unchanged verified archive; ordinary application updates need no new pkg |
+
+Evidence for the less obvious boundaries includes
+[compiler-explanation imports](../../../tools/explain/main.panack), its
+[build rules](../../../tools/explain/build.mk), the
+[crawl runtime facade](../../../packages/crawl/src/run.panack), and the
+[HTML facade](../../../packages/html/src/html.panack).
+
+Application publishing and installation already exist in alpha.17. Use that
+[application model](../../guides/APPLICATIONS.md), including exact toolchain
+selection, a dependency lock, archive inventory and installation checks. Do not
+invent a second package manager or assume arbitrary newer runtimes are compatible.
+Current repository-relative dependencies must be included in the published
+archive or converted to supported immutable dependency references.
+
+The bundled `http-server` name is reserved by the application manifest rules.
+An independent HTTP release therefore needs an explicit dispatch/migration
+decision before it can replace that command. Preserve `panack http-server` and
+the existing compatibility launcher, define which installed version wins, and
+test update, rollback and offline use. A differently named experimental package
+can measure the pipeline first, but does not complete this user-facing migration.
+
+Separate release versions and workflows do not require separate repositories.
+Begin in the existing repository with component-specific inputs and artifacts.
+
+## What time could this save?
+
+| Change | Quantifiable opportunity | Remaining uncertainty |
+| --- | --- | --- |
+| Release a tool against an existing toolchain | Avoid the observed 1h58m16s native release workflow entirely | Replace it with application build/test/install time, which has not yet been measured |
+| Reuse qualifying complete-validation evidence | Remove up to the observed 96m58s `make check` step from the publication path | Eligibility checks, missing platform evidence and changed inputs may require fresh work |
+| Reuse validated platform archives | Avoid rebuilding the observed 16m33s Linux / 18m22s macOS package steps | Requires exact packaging inputs and retained, verified artifacts; these parallel savings are not additive |
+| Remove application-specific tests from unrelated core changes | Potentially shorten core checks | No isolated timing establishes the saving yet; shared runtime coverage must remain |
+
+With only the complete-check step removed, the successful native run's arithmetic
+remainder is **21m18s**. That is a scenario, not a measured new workflow or a
+promise: it retains the observed packaging and hand-off costs. Reusing archives
+could reduce it further, but must not be counted twice with build reuse inside
+validation. Work may move earlier into integration rather than disappear; report
+both publication latency and total runner minutes.
+
+For an independent tool, net saving against that native baseline is
+`118m16s minus the new tool pipeline duration`. A 10-minute tool pipeline would
+save 108m16s (about 92%); a 20-minute one would save 98m16s (about 83%). These are
+illustrations, not measured targets met. The first pilot must supply the real
+number, including source compilation during consumer installation. Neither
+scenario claims that a compiler change needs only application tests.
+
+## Delivery plan
+
+1. **Record validation and artifact identities, then design promotion reuse.**
+   Inventory each required check, its input files, platform, compiler/seed,
+   dependency and runner/tool versions, options and resulting artifacts. Map every
+   current assertion to a retained check. Prefer exact revision/artifact reuse;
+   permit documentation-only differences only through a reviewed input allowlist.
+   Missing, expired, mismatched or unverifiable evidence must run the applicable
+   checks or stop publication. A workflow change invalidates its own prior proof.
+   Deliver the evidence manifest and focused eligibility tests as one bounded PR.
+
+2. **Pilot an independently published HTTP application.**
+   Package against the published alpha.17 toolchain using existing application
+   facilities. Include dependencies/assets and test Linux and macOS installation,
+   serving behaviour, errors, update, rollback and offline installation. Measure
+   build, checks, packaging and consumer preparation separately. Resolve reserved
+   command ownership and the bundled-to-installed migration before making it the
+   default. Deliver the pilot and migration proposal together; publish only after
+   approval. Aim for a hosted pipeline under 15 minutes, then accept or revise that
+   budget using evidence rather than weakening coverage.
+
+3. **Promote validated native archives rather than rebuild them.**
+   Use the qualified evidence from step 1 to assemble and verify the release asset
+   set, sign/notarise the exact macOS artifact and publish. Preserve tag/source
+   identity, checksums, provenance, permissions and failure-before-publication
+   behaviour. Test mismatches, stale/missing artifacts and interrupted retries with
+   fixtures, then perform one explicitly scheduled unpublished rehearsal. Report
+   critical-path time and total runner work against the recorded baseline. The
+   existing under-30-minute release-validation ambition remains an unproven target,
+   not an acceptance claim made by this plan.
+
+4. **Extend only where the pilot proves worthwhile.**
+   Give useful applications their own versions and release notes. Prepare source
+   library releases for HTML/crawl with explicit supported toolchains, keeping
+   native changes in the core lane. Leave compiler explanations and the management
+   stack coordinated until their compatibility work is justified. Do not split
+   every example into a maintained product.
+
+Start with steps 1 and 2 as two bounded implementation batches, followed by a
+decision checkpoint using their measurements. They may progress independently;
+step 3 depends on step 1. Do not start an open-ended optimisation programme while
+the pilot is incomplete. Stop each batch at a reviewable PR and report remaining
+unknowns rather than extending it with unrelated performance experiments.
+
+## Validation and acceptance
+
+This planning change uses `make docs`, link checks and diff review only. It does
+not dispatch hosted checks or change release protections.
+
+For implementation, use focused workflow/selection tests and small fixture
+artifacts while developing reuse. Preserve the full coverage obligation for new
+language/runtime inputs, but fulfil it once with qualifying recorded evidence.
+An application-only release must not trigger core rebuilds, compiler conformance
+or macOS installer signing. Shared/native dependency changes must select the core
+lane. Reuse must fail closed on deliberately altered inputs and artifacts.
+
+Accept the first delivery only when a user can install, invoke, update and roll
+back an independently versioned HTTP tool on a published toolchain, the retained
+coverage mapping has no gaps, and actual workflow/installation timings are
+recorded. Accept native promotion reuse separately after the unpublished rehearsal.
+No user-visible command change, runtime compatibility range or publication is
+authorised merely by accepting this document.

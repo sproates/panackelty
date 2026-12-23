@@ -45,13 +45,16 @@ checked_output() {
 checked_output "$work/expected-inventory" environment "$expected"
 grep -Fx "seed_sha256=$(digest "$root/bootstrap/compiler-v10.bc")" "$expected" >/dev/null || fail 'expected seed mismatch'
 transport request "$commit" "$tree" "$(digest "$expected")" "$run" "$attempt" "$(date +%s)" > "$work/request.json"
-# Fix the host/repository. Attempts and paginated lists are fetched independently;
+# Fix the host/repository. Attempts and bounded lists are fetched independently;
 # HTTP/authentication failures propagate. Never read local gh caches as evidence.
 export GH_HOST=github.com GH_PAGER=cat
 base=repos/sproates/panackelty/actions
- gh api "$base/runs/$run/attempts/$attempt" > "$work/run.json"
- gh api --paginate --slurp "$base/runs/$run/attempts/$attempt/jobs?per_page=100" > "$work/jobs.json"
- gh api --paginate --slurp "$base/runs/$run/artifacts?per_page=100" > "$work/artifacts.json"
+metadata_api() { (ulimit -f 2048; gh api "$@"); }
+# The total_count checks reject incomplete lists. A single bounded page is ample
+# for this release profile; larger runs fail rather than paginate without a limit.
+metadata_api "$base/runs/$run/attempts/$attempt" > "$work/run.json"
+metadata_api "$base/runs/$run/attempts/$attempt/jobs?per_page=100" --jq '[.]' > "$work/jobs.json"
+metadata_api "$base/runs/$run/artifacts?per_page=100" --jq '[.]' > "$work/artifacts.json"
 checked_output "$work/selection" select "$work/request.json" "$work/run.json" "$work/jobs.json" "$work/artifacts.json"
 artifact=$(sed -n '1p' "$work/selection")
 archive_digest=$(sed -n '2p' "$work/selection")
@@ -82,9 +85,9 @@ grep -Fx "inventory_sha256=$inventory_digest" "$work/environment.txt" >/dev/null
 checked_output "$work/receipt.json" finish "$work/request.json" "$work/run.json" "$work/jobs.json" "$work/artifacts.json" \
     "$work/capture.json" "$completion_epoch"
 # Refresh metadata after the download to catch deletion/expiry races.
- gh api "$base/runs/$run/attempts/$attempt" > "$work/run-again.json"
- gh api --paginate --slurp "$base/runs/$run/attempts/$attempt/jobs?per_page=100" > "$work/jobs-again.json"
- gh api --paginate --slurp "$base/runs/$run/artifacts?per_page=100" > "$work/artifacts-again.json"
+metadata_api "$base/runs/$run/attempts/$attempt" > "$work/run-again.json"
+metadata_api "$base/runs/$run/attempts/$attempt/jobs?per_page=100" --jq '[.]' > "$work/jobs-again.json"
+metadata_api "$base/runs/$run/artifacts?per_page=100" --jq '[.]' > "$work/artifacts-again.json"
 checked_output "$work/selection-again" select "$work/request.json" "$work/run-again.json" "$work/jobs-again.json" "$work/artifacts-again.json"
 cmp "$work/selection" "$work/selection-again" || fail 'producer metadata changed'
 mkdir "$output"

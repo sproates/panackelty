@@ -58,7 +58,9 @@ command, source revision or validation option prevents reuse.
 Acquisition checks the exact run attempt, repository and source repository,
 workflow path, manual event and `main` branch, source commit, named `validate` job,
 runner labels, ordered successful steps, and a unique unexpired artifact bound
-to that run and commit. Pagination must be complete and consistent. A later
+to that run and commit. V1 accepts a single bounded page of at most 100 jobs and
+100 artifacts; declared totals must match the complete returned lists. Larger or
+incomplete lists are refused rather than fetched without a limit. A later
 packaging/publication failure is allowed only when the validation job itself
 completed successfully; cancelled/running workflows and unsuccessful validation
 are rejected.

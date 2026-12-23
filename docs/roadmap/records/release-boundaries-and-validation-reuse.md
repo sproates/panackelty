@@ -253,6 +253,13 @@ inventory/hash/serialization work; acquisition adds API and archive work. Fixtur
 timing is not an estimate of complete release savings. There is no website-facing
 behaviour change or new release allocation.
 
+[PR #960](https://github.com/sproates/panackelty/pull/960) carries this implementation.
+Local eligibility, transport/capture, workflow/layout, routing, shell syntax and
+documentation checks pass. Hosted integration uses the focused route introduced
+by #959; the PR retains the exact-head results. No broader acceptance is inferred
+from those checks. V1 metadata acquisition is bounded to complete lists of at most
+100 jobs and 100 artifacts, with byte limits and refusal of incomplete responses.
+
 The initial planning change used `make docs`, link checks and diff review only.
 The implementation batch adds focused policy, workflow and application checks.
 Neither changes release protections nor authorises production publication.

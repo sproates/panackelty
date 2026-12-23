@@ -55,8 +55,8 @@ set -eu
 [ "${NETWORK_FAILURE:-0}" != 1 ] || exit 92
 case "$*" in
  'api repos/sproates/panackelty/actions/runs/123/attempts/1') cat "$FIXTURE_API/run.json" ;;
- 'api --paginate --slurp repos/sproates/panackelty/actions/runs/123/attempts/1/jobs?per_page=100') cat "$FIXTURE_API/jobs.json" ;;
- 'api --paginate --slurp repos/sproates/panackelty/actions/runs/123/artifacts?per_page=100') cat "$FIXTURE_API/artifacts.json" ;;
+ 'api repos/sproates/panackelty/actions/runs/123/attempts/1/jobs?per_page=100 --jq [.]') cat "$FIXTURE_API/jobs.json" ;;
+ 'api repos/sproates/panackelty/actions/runs/123/artifacts?per_page=100 --jq [.]') cat "$FIXTURE_API/artifacts.json" ;;
  'api repos/sproates/panackelty/actions/artifacts/456/zip')
    cat "$FIXTURE_API/evidence.zip"
    if [ "${EXPIRE_AFTER_DOWNLOAD:-0}" = 1 ]; then

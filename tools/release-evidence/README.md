@@ -1,8 +1,8 @@
 # Release validation evidence
 
 The release tools capture validation inputs and retrieve evidence from authenticated
-GitHub metadata. Manual releases can reuse matching complete-validation evidence;
-platform archives are still built and verified afresh.
+GitHub metadata. Manual releases can reuse matching complete-validation evidence
+and original native archives. Fresh validation and builds remain the defaults.
 A local receipt file on its own is never permission to publish.
 
 The policy and metadata interpretation are written in Panackelty. Shell adapters
@@ -108,6 +108,62 @@ release-validation capture. It does not authorise a release, and historical runs
 without the capture artifact remain unusable. No production release is dispatched
 merely to test this option.
 
+## Reuse original native archives
+
+Manual Release dispatch has independent `linux_package_run` /
+`linux_package_attempt` and `macos_package_run` / `macos_package_attempt` pairs.
+Leave a pair blank to build that platform afresh. Supply both to reuse an original
+successful package job on the **same source commit**, including the workflow and
+all packaging inputs. A successful Linux build can therefore be retained while
+macOS is rebuilt, or vice versa. Input shape is checked before complete validation;
+authenticated archive acquisition happens after the validation gate.
+
+The package adapter checks the exact run attempt, repository, manual `main` event,
+source, hosted runner, successful original build/provenance/verification/upload
+steps, and Linux browser-bundle build. A completed workflow may have failed later,
+but a failed, skipped or cancelled package job cannot supply evidence. Artifact
+names include target, run and attempt. The original successful job must be no more
+than seven days old. A changed workflow or documentation-only commit still requires
+fresh builds under this first contract.
+
+Acquisition verifies the service artifact digest before reading the exact flat
+asset set. Linux contains the native archive, checksum and provenance plus the
+browser bundle and checksum; macOS contains its native archive, checksum and
+provenance. Unexpected or duplicate ZIP entries fail. Each archive and its ZIP
+download is bounded to 1 GiB; metadata/checksum/provenance files have smaller
+limits. Native source provenance and all checksums are checked, then GitHub metadata
+is refreshed before assets become available. Failed acquisition produces no
+successful selection and removes any output owned by the invocation.
+
+```sh
+PANACK_RELEASE_PANACK=/absolute/path/to/trusted/panack \
+  sh scripts/release_package_acquire.sh RUN ATTEMPT linux-x86_64 \
+  NEW_ASSETS_DIRECTORY NEW_AUDIT_DIRECTORY
+```
+
+This command requires the intended pristine checkout and manual-release GitHub
+context. Like validation acquisition, it uses authenticated GitHub CLI access and
+never trusts an arbitrary local receipt. It emits `mode=reused` only after every
+check succeeds. The audit retains producer metadata and artifact identity.
+
+Reused bytes keep their original build provenance, including its runner details.
+The consumer's runner need not reproduce the build environment because it does
+not rebuild the archive. It does independently verify the retained bytes and
+source identity. Reuse skips the original build steps, so a copied archive cannot
+qualify as a new producer or extend the original expiry.
+
+Signing/notarisation and complete-asset verification still run. Downloads for
+signing and publication select only the current run and attempt, preventing
+artifacts from different attempts being combined. Use a **new manual dispatch**
+with explicit original producer inputs for a partial retry. GitHub's “re-run
+failed jobs” may leave successful jobs in the earlier attempt; those assets are
+deliberately not selected implicitly.
+
+Live acceptance still needs an ordinary real producer followed by an authorised
+unpublished rehearsal. Fixture checks do not establish real archive promotion,
+signing acceptance or release timings. No such build or publication is started
+as part of developing this integration.
+
 ## Version 1 rules
 
 The [request](../../tests/fixtures/release_evidence/request.json) and
@@ -141,7 +197,7 @@ its own coverage/input proof, not a renamed profile.
 | Complete `make check` | Run fresh by default, or require the original successful job step on the exact source/environment |
 | Promotion compiler/runtime/bootstrap/conformance suites | Keep platform/profile obligations; no substitution through v1 |
 | Sanitizers, coverage, source-policy and workflow contracts | Keep applicable integration checks |
-| Platform archive builds and smoke tests | Still run; archive promotion is a later batch |
+| Platform archive builds and smoke tests | Fresh by default, or retain the original successful package job and exact archive bytes |
 | Signing, notarisation, provenance and asset verification | Still run; validation evidence proves none of these |
 | Installed-tool, browser and site acceptance | Still apply to their respective inputs |
 
@@ -153,11 +209,12 @@ is never uploaded. Run:
 ```sh
 PANACK_RELEASE_PANACK=/absolute/path/to/panack sh tests/release_evidence.sh
 PANACK_RELEASE_PANACK=/absolute/path/to/panack sh tests/release_evidence_transport.sh
+PANACK_RELEASE_PANACK=/absolute/path/to/panack sh tests/release_package_acquire.sh
 ```
 
 The focused CI route runs these contracts on published alpha.17. No full run was
 started to implement this tooling. **Live positive acceptance remains pending**
 until an ordinary required release-validation job emits its first real record.
 Historical runs without a capture artifact cannot be retroactively certified.
-Live reuse acceptance and archive promotion remain separate work in the
+Live validation and archive reuse acceptance remain open in the
 [release plan](../../docs/roadmap/records/release-boundaries-and-validation-reuse.md).

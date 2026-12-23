@@ -15,6 +15,13 @@ evidence selects reuse; partial identifiers, wrong refs, network failure, skippe
 producer checks and changed environments produce no successful selection. Reuse
 does not execute `make check` or create a new capture. Workflow contracts preserve
 the publication dependencies and keep reuse audits separate from producer records.
+`tests/release_package_acquire.sh` exercises both platform archive paths with a
+mocked GitHub boundary: exact bytes, original-build and attempt identities,
+source/provenance/checksum checks, skipped checks, expiry, inventory bounds,
+network/write failures and preservation of existing outputs. Workflow contracts
+and `tests/release_delivery.sh` exercise independent platform inputs, exact asset
+staging and attempt-isolated signing/publication downloads. No native build or
+signing is performed by those fixtures; live archive acceptance remains pending.
 `tests/http_tool_pilot.sh`
 uses published alpha.17 and an isolated home to cover independently packaged HTTP
 installation, serving, errors, relocation, update, rejected-update preservation,

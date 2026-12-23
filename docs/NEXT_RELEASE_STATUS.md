@@ -32,13 +32,19 @@ The merged tree matches that checked revision. The [release plan](roadmap/record
 links the hosted evidence. Full validation, core smoke and package builds were
 not selected; the post-merge push reused the validated tree.
 Live positive acceptance awaits the first ordinary required release-validation job
-producing a real capture. The next slice implements optional manual-release reuse:
+producing a real capture. PR #962 implements optional manual-release reuse,
+merged into `next` as `62a3c249` after focused checks on `ea89fc26`:
 blank evidence inputs run fresh checks, while an explicit run/attempt must pass
 authenticated acquisition before complete validation can be skipped. Invalid
 evidence stops the release. Reuse audits cannot become fresh producer records.
-Focused selector and workflow contracts cover this route; live reuse acceptance,
-artifact promotion and migration of the reserved `http-server` command remain
-open. No language release or release allocation is made.
+Focused selector and workflow contracts cover this route; live reuse acceptance
+and migration of the reserved `http-server` command remain open. The native
+archive slice now implements independent per-platform reuse from original
+successful package jobs, with exact source/digest/inventory checks, attempt-bound
+artifacts and preserved build provenance. Fresh builds remain the default;
+signing and final publication gates still run. Live archive acceptance requires
+a real producer and an authorised unpublished rehearsal. No language release or
+release allocation is made.
 
 ## Current alpha.17 completion checklist
 

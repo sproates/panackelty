@@ -1,5 +1,6 @@
 import "metadata.panack" as metadata
 import "policy.panack" as policy
+import "packages.panack" as packages
 import stdlib/json as json
 import stdlib/filesystem as files
 import stdlib/path as paths
@@ -33,6 +34,17 @@ emit(value: json.Value): Result[Unit,Str] {
 }
 
 run(arguments: [Str]): Result[Unit,Str] {
+  if arguments.len() == 8 && arguments[0] == "package-select" {
+    run_info <- read_json(arguments[5])
+    jobs <- read_json(arguments[6])
+    artifacts <- read_json(arguments[7])
+    selected <- packages.select(arguments[1], arguments[2], arguments[3], arguments[4],
+      run_info, jobs, artifacts)
+    print(selected.artifact)
+    print(selected.digest)
+    print(selected.completed)
+    return Ok(())
+  }
   if arguments.len() == 2 && arguments[0] == "environment" {
     path <- paths.from_text(arguments[1]) or problem { return Error("invalid environment path") }
     bytes <- files.read(path,4096) or problem { return Error(problem.render()) }
@@ -70,7 +82,7 @@ run(arguments: [Str]): Result[Unit,Str] {
     }
     return Ok(())
   }
-  Error("Usage: transport capture|request|select|finish (see release-evidence README)")
+  Error("Usage: transport capture|request|select|finish|environment|package-select (see release-evidence README)")
 }
 
 main(): Void {

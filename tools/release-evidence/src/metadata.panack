@@ -25,7 +25,7 @@ pub pure text(value: json.Value, key: Str): Result[Str,Str] {
   Error("expected metadata string: " + key)
 }
 
-pure expect(value: json.Value, key: Str, wanted: Str): Result[Unit,Str] {
+pub pure expect(value: json.Value, key: Str, wanted: Str): Result[Unit,Str] {
   actual <- text(value,key)
   if actual == wanted { Ok(()) } else { Error("metadata mismatch: " + key) }
 }
@@ -39,12 +39,12 @@ pub pure identifier(value: json.Value, key: Str): Result[Str,Str] {
   Error("invalid metadata identifier: " + key)
 }
 
-pure same_id(value: json.Value, key: Str, wanted: Str): Result[Unit,Str] {
+pub pure same_id(value: json.Value, key: Str, wanted: Str): Result[Unit,Str] {
   actual <- identifier(value,key)
   if actual == wanted { Ok(()) } else { Error("metadata identifier mismatch: " + key) }
 }
 
-pure pages(value: json.Value, key: Str): Result[[json.Value],Str] {
+pub pure pages(value: json.Value, key: Str): Result[[json.Value],Str] {
   documents <- array(value)
   mut items: [json.Value] = []
   mut expected: Nat = 0
@@ -69,7 +69,7 @@ pure pages(value: json.Value, key: Str): Result[[json.Value],Str] {
   Ok(items)
 }
 
-pure named(values: [json.Value], name: Str): Result[json.Value,Str] {
+pub pure named(values: [json.Value], name: Str): Result[json.Value,Str] {
   mut found: Option[json.Value] = None()
   for value in values {
     label <- text(value,"name")

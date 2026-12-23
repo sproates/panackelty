@@ -66,6 +66,14 @@ stops reconstruction. Publication, live released-version acceptance and the
 documented performance work remain pending. Focused checks replace full verification
 for this batch; the release-evidence live rehearsal remains separately blocked.
 
+The [independent HTTP publication integration](internals/HTTP_TOOL_PUBLICATION.md)
+adds manual main-only rehearsal/publication, exact source/runtime pins, one archive
+checked on Linux and macOS, and create-only tag/draft/asset verification. Release
+jobs use published runtimes and do not rebuild core or sign installers. Live
+rehearsal and publication await promotion to main, a published ownership-capable
+toolchain and explicit owner approval; alpha.17 does not supply that capability.
+No HTTP version is allocated by this batch.
+
 ## Current alpha.17 completion checklist
 
 Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)

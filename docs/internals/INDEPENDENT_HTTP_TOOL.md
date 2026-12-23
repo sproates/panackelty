@@ -137,5 +137,8 @@ Existing application, relocation, project creation, HTTPS and recovery checks co
 the unchanged generic paths and lease machinery. This is focused evidence, not
 whole-project validation or a live independent release rehearsal. Official
 publication, actual released-version interoperability, macOS package acceptance,
-and matched startup measurements remain open.
+and matched startup measurements remain open. The
+[publication integration](HTTP_TOOL_PUBLICATION.md) now assembles a pinned source
+archive, checks it on Linux/macOS and supplies create-only publication gates;
+live use requires a compatible published toolchain and explicit release approval.
 No website publication or release allocation follows from this implementation.

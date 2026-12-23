@@ -152,6 +152,13 @@ fixture; production has no publisher-override switch.
 path without granting ownership to a local URL. The metadata unit fixture rejects
 drafts, other publishers, mismatched versions/assets and malformed identities.
 See [acceptance limits](../docs/internals/INDEPENDENT_HTTP_TOOL.md).
+The [HTTP publication fixture](http_tool_release.sh) assembles tracked source,
+locks the vendor closure and tests extracted saved-bytecode serving. Mocked GitHub
+writes cover create-only publication, existing tags/releases, API ambiguity,
+changed uploaded digests/targets and invalid invocation context. Workflow contracts
+require both platform checks, producer-bound digests, attempt-specific artifacts,
+main-only explicit publication and no core rebuild in release jobs. These tests
+do not claim real GitHub publication or published-runtime interoperability.
 The [recovery suite](application_recovery.sh), also run through relocated installed
 artifacts, covers offline exact repair, repeated rollback, complete command sets,
 damaged/missing originals and recovery copies, legacy no-op, collisions, failed

@@ -1,5 +1,15 @@
 # Next release status
 
+## Alpha.18 native maintenance release published
+
+[Alpha.18](releases/ALPHA18_RELEASE_ACCEPTANCE.md) was published on 23 December 2026
+from `e119656f` after owner-approved PR #969. It supplies the toolchain support
+needed for independent HTTP releases. The focused release workflow passed using
+recorded core evidence and fresh archive/installer acceptance; no full verification
+ran. Public-download and isolated alpha.17-to-alpha.18 upgrade checks passed.
+The independent HTTP rehearsal and remaining publication follow-ups are recorded
+in the acceptance document. Future language scope remains unallocated.
+
 ## Future alpha release planning
 
 Owner decision, 22 December 2026: alpha.17 is released; the former alpha.18,
@@ -69,10 +79,11 @@ for this batch; the release-evidence live rehearsal remains separately blocked.
 The [independent HTTP publication integration](internals/HTTP_TOOL_PUBLICATION.md)
 adds manual main-only rehearsal/publication, exact source/runtime pins, one archive
 checked on Linux and macOS, and create-only tag/draft/asset verification. Release
-jobs use published runtimes and do not rebuild core or sign installers. Live
-rehearsal and publication await promotion to main, a published ownership-capable
-toolchain and explicit owner approval; alpha.17 does not supply that capability.
-No HTTP version is allocated by this batch.
+jobs use published runtimes and do not rebuild core or sign installers. Alpha.18 now supplies the published ownership-capable toolchain and the workflow
+is on main. The live rehearsal passed on Linux and macOS using the published
+alpha.18 runtime, with publication disabled. Independent HTTP publication is
+technically unblocked; its version and notes still need an explicit publication
+decision. See the alpha.18 acceptance record above.
 
 ## Current alpha.17 completion checklist
 

@@ -200,7 +200,7 @@ done
 for text in build/coverage/summary.txt build/coverage/html/ 'VALIDATION_TIMINGS_FILE: ${{ github.workspace }}/validation-timings.tsv' \
     'suite: [compiler, runtime, bootstrap, sanitize-vm, sanitize-oracle, sanitize-runner, coverage]' \
     "if: startsWith(matrix.suite, 'sanitize-')" "if: matrix.suite == 'coverage'"; do contains "$work/test-job" "$text"; done
-test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 4 || fail 'release checkout credential policy'
+test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 5 || fail 'release checkout credential policy'
 test "$(grep -c 'contents: write' .github/workflows/release.yml)" = 1 || fail 'release permission policy'
 pass
 case_name=required-bug-report-fields

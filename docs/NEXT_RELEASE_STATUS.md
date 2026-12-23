@@ -43,8 +43,14 @@ archive slice now implements independent per-platform reuse from original
 successful package jobs, with exact source/digest/inventory checks, attempt-bound
 artifacts and preserved build provenance. Fresh builds remain the default;
 signing and final publication gates still run. Live archive acceptance requires
-a real producer and an authorised unpublished rehearsal. No language release or
-release allocation is made.
+a real producer and an authorised unpublished rehearsal. PR #963 merged as
+`4d90daf3` after focused checks on `c2500169`. An explicit `rehearsal=true` route
+now requires all producer identities, forbids fresh validation/native builds and
+excludes publication while retaining signing and complete asset verification.
+Live acceptance is blocked: the latest real release is still the older alpha.17
+producer, which lacks the new evidence. Wait for normal promotion to `main` and
+an ordinary required producer; no full run is started solely for this acceptance.
+No language release or release allocation is made.
 
 ## Current alpha.17 completion checklist
 

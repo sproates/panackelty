@@ -22,6 +22,11 @@ network/write failures and preservation of existing outputs. Workflow contracts
 and `tests/release_delivery.sh` exercise independent platform inputs, exact asset
 staging and attempt-isolated signing/publication downloads. No native build or
 signing is performed by those fixtures; live archive acceptance remains pending.
+Unpublished-rehearsal fixtures require all producer identities, reject fresh
+validation/package modes, and verify that corrupt assets cannot produce a success
+summary. Workflow contracts check the read-only rehearsal job, publication
+exclusion and disabled fresh-work steps. Real signing and live producer reuse
+remain outside fixture acceptance.
 `tests/http_tool_pilot.sh`
 uses published alpha.17 and an isolated home to cover independently packaged HTTP
 installation, serving, errors, relocation, update, rejected-update preservation,

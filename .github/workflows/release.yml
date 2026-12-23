@@ -35,6 +35,11 @@ on:
         description: "Exact attempt of macos_package_run"
         required: false
         type: string
+      rehearsal:
+        description: "Verify reused artifacts and signing without publication; requires all three producer run/attempt pairs"
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -78,17 +83,24 @@ jobs:
       - name: Check archive reuse inputs before validation
         shell: bash
         env:
+          REHEARSAL: ${{ inputs.rehearsal }}
+          VALIDATION_RUN: ${{ inputs.validation_run }}
+          VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
           LINUX_RUN: ${{ inputs.linux_package_run }}
           LINUX_ATTEMPT: ${{ inputs.linux_package_attempt }}
           MACOS_RUN: ${{ inputs.macos_package_run }}
           MACOS_ATTEMPT: ${{ inputs.macos_package_attempt }}
         run: |
-          for target in LINUX MACOS; do
+          case "${REHEARSAL:-false}" in true|false) ;; *) exit 1 ;; esac
+          for target in VALIDATION LINUX MACOS; do
             run_name=${target}_RUN
             attempt_name=${target}_ATTEMPT
             run=${!run_name}
             attempt=${!attempt_name}
-            if [ -z "$run" ] && [ -z "$attempt" ]; then continue; fi
+            if [ -z "$run" ] && [ -z "$attempt" ]; then
+              test "${REHEARSAL:-false}" != true || { echo 'Rehearsal requires validation, Linux and macOS producer identities; fresh work is disabled' >&2; exit 1; }
+              continue
+            fi
             [[ "$run" =~ ^[1-9][0-9]{0,15}$ ]] && [[ "$attempt" =~ ^[1-9][0-9]{0,15}$ ]] || { echo 'Supply both positive package run and attempt identifiers' >&2; exit 1; }
           done
 
@@ -147,7 +159,7 @@ jobs:
           printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
 
       - name: Run the complete project validation
-        if: steps.validation.outputs.mode == 'fresh'
+        if: steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then
@@ -157,7 +169,7 @@ jobs:
           fi
 
       - name: Retain validation evidence
-        if: steps.validation.outputs.mode == 'fresh' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-validation-${{ github.run_id }}-${{ github.run_attempt }}
@@ -180,7 +192,9 @@ jobs:
       - name: Require a completed validation route
         env:
           VALIDATION_MODE: ${{ steps.validation.outputs.mode }}
+          REHEARSAL: ${{ inputs.rehearsal }}
         run: |
+          if [ "${REHEARSAL:-false}" = true ]; then test "$VALIDATION_MODE" = reused; fi
           case "$VALIDATION_MODE" in fresh|reused) ;; *) exit 1 ;; esac
 
   package:
@@ -237,11 +251,11 @@ jobs:
           printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
 
       - name: Build and verify the native release package
-        if: steps.native.outputs.mode == 'fresh'
+        if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal
         run: make package
 
       - name: Record build provenance
-        if: steps.native.outputs.mode == 'fresh'
+        if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal
         shell: bash
         run: |
           archive=$(find build -maxdepth 1 -name 'panackelty-*.tar.gz' -print -quit)
@@ -256,7 +270,7 @@ jobs:
           } >"${archive}.provenance"
 
       - name: Build versioned browser-runtime dependency bundle
-        if: steps.native.outputs.mode == 'fresh' && matrix.target == 'linux-x86_64'
+        if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal && matrix.target == 'linux-x86_64'
         run: |
           make browser-runtime-bundle
           version=$(cat VERSION)
@@ -268,7 +282,9 @@ jobs:
         env:
           PACKAGE_TARGET: ${{ matrix.target }}
           PACKAGE_MODE: ${{ steps.native.outputs.mode }}
+          REHEARSAL: ${{ inputs.rehearsal }}
         run: |
+          if [ "${REHEARSAL:-false}" = true ]; then test "$PACKAGE_MODE" = reused; fi
           case "$PACKAGE_MODE" in fresh|reused) ;; *) exit 1 ;; esac
           case "$PACKAGE_TARGET" in linux-x86_64) mode=native-linux ;; macos-arm64) mode=native-macos ;; *) exit 1 ;; esac
           version=$(cat VERSION)
@@ -393,7 +409,35 @@ jobs:
             build/panackelty-*.pkg.provenance
           if-no-files-found: error
 
+  rehearsal:
+    name: Verify unpublished rehearsal
+    if: github.event_name == 'workflow_dispatch' && inputs.rehearsal
+    needs: [validate, package, macos_installer]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact release source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Download this attempt's verified assets
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: release-package-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: rehearsal-assets
+          merge-multiple: true
+
+      - name: Verify the unpublished asset set
+        shell: bash
+        run: |
+          sh scripts/release_assets.sh rehearsal-assets "$(cat VERSION)" "$GITHUB_SHA" complete
+          printf 'Verified unpublished release assets for %s at %s. No tag or release was created by this rehearsal.\n' "$(cat VERSION)" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
   publish:
+    if: github.event_name != 'workflow_dispatch' || !inputs.rehearsal
     needs: [validate, package, macos_installer]
     runs-on: ubuntu-22.04
     permissions:

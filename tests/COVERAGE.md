@@ -9,7 +9,13 @@ replaced: exact source/run/attempt, ordered job steps, pagination, producer labe
 expired/changed artifacts, digest and inventory checks, metadata refresh and failure
 preservation. Producer fixtures check pristine inputs, snapshot-only operation
 and a cleared validation environment; the actual `make check` boundary is replaced
-and no fixture capture is uploaded. `tests/http_tool_pilot.sh`
+and no fixture capture is uploaded. The same suite exercises the production
+release selector: blank/tag inputs select fresh validation; authenticated matching
+evidence selects reuse; partial identifiers, wrong refs, network failure, skipped
+producer checks and changed environments produce no successful selection. Reuse
+does not execute `make check` or create a new capture. Workflow contracts preserve
+the publication dependencies and keep reuse audits separate from producer records.
+`tests/http_tool_pilot.sh`
 uses published alpha.17 and an isolated home to cover independently packaged HTTP
 installation, serving, errors, relocation, update, rejected-update preservation,
 rollback and uninstall. The manual Installed toolchain checks `release_pilot`

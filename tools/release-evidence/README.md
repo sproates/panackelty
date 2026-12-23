@@ -1,7 +1,8 @@
 # Release validation evidence
 
 The release tools capture validation inputs and retrieve evidence from authenticated
-GitHub metadata. They do **not** yet replace release checks or promote binaries.
+GitHub metadata. Manual releases can reuse matching complete-validation evidence;
+platform archives are still built and verified afresh.
 A local receipt file on its own is never permission to publish.
 
 The policy and metadata interpretation are written in Panackelty. Shell adapters
@@ -78,6 +79,35 @@ API responses for audit. It is evidence for a later coordinator, not a signed
 standalone certificate. A consumer must use this authenticated acquisition path,
 not accept arbitrary copies of those JSON files.
 
+## Reuse on a release retry
+
+The manual Release workflow accepts optional `validation_run` and
+`validation_attempt` strings. Leave both blank to run fresh complete validation.
+For an unchanged release retry, supply the exact completed producer run and
+attempt. The workflow acquires the published alpha.17 evidence reader outside the
+checkout without changing PATH, snapshots the intended runner after dependency
+installation, and uses the authenticated acquisition above. Release identity and
+the cheap browser-bundle preflight still run on every attempt.
+
+Only successful acquisition skips the complete-check step. An incomplete request,
+network failure, changed source/environment, expired artifact or unsuccessful
+producer stops the release before packaging. There is no automatic expensive
+fallback: retry with both evidence inputs blank if fresh checks are required.
+Tag-triggered releases continue to run fresh checks.
+
+The reused receipt and supporting metadata are retained as
+`validation-reuse-audit-RUN-ATTEMPT`. This is deliberately not a new producer
+artifact. The complete-check and capture-upload steps are skipped on reuse, so
+such a run cannot itself qualify as a producer or renew the original seven-day
+expiry. Continue to reference the original successful validation run and attempt.
+The final route gate rejects an absent or unknown selection; package, signing,
+asset verification and publication dependencies are unchanged.
+
+This implementation awaits live acceptance with the first ordinary required
+release-validation capture. It does not authorise a release, and historical runs
+without the capture artifact remain unusable. No production release is dispatched
+merely to test this option.
+
 ## Version 1 rules
 
 The [request](../../tests/fixtures/release_evidence/request.json) and
@@ -108,7 +138,7 @@ its own coverage/input proof, not a renamed profile.
 | Existing work | Treatment |
 | --- | --- |
 | Release identity and browser preflight | Required successful steps; retain current cheap publication preflight |
-| Complete `make check` | Required successful job step on the exact source/environment |
+| Complete `make check` | Run fresh by default, or require the original successful job step on the exact source/environment |
 | Promotion compiler/runtime/bootstrap/conformance suites | Keep platform/profile obligations; no substitution through v1 |
 | Sanitizers, coverage, source-policy and workflow contracts | Keep applicable integration checks |
 | Platform archive builds and smoke tests | Still run; archive promotion is a later batch |
@@ -129,5 +159,5 @@ The focused CI route runs these contracts on published alpha.17. No full run was
 started to implement this tooling. **Live positive acceptance remains pending**
 until an ordinary required release-validation job emits its first real record.
 Historical runs without a capture artifact cannot be retroactively certified.
-Production reuse and archive promotion remain separate work in the
+Live reuse acceptance and archive promotion remain separate work in the
 [release plan](../../docs/roadmap/records/release-boundaries-and-validation-reuse.md).

@@ -11,6 +11,14 @@ on:
         description: "Confirm the full 40-character main commit to release"
         required: true
         type: string
+      validation_run:
+        description: "Optional completed release run with matching validation; leave both evidence inputs blank for fresh checks"
+        required: false
+        type: string
+      validation_attempt:
+        description: "Exact attempt of validation_run; invalid or unavailable evidence stops this release"
+        required: false
+        type: string
   push:
     tags:
       - "v*"
@@ -54,6 +62,9 @@ jobs:
   validate:
     needs: prerequisites
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Check out exact release source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -82,7 +93,28 @@ jobs:
         run: |
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
+      - name: Acquire published evidence reader
+        if: inputs.validation_run != '' || inputs.validation_attempt != ''
+        shell: bash
+        run: |
+          runtime_home="$RUNNER_TEMP/release-evidence-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
+
+      - name: Select fresh or verified validation
+        id: validation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION_RUN: ${{ inputs.validation_run }}
+          VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
+        run: |
+          selection=$(sh scripts/release_validation_select.sh "$VALIDATION_RUN" "$VALIDATION_ATTEMPT" "$RUNNER_TEMP/reused-validation")
+          printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
+
       - name: Run the complete project validation
+        if: steps.validation.outputs.mode == 'fresh'
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then
@@ -92,7 +124,7 @@ jobs:
           fi
 
       - name: Retain validation evidence
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: steps.validation.outputs.mode == 'fresh' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-validation-${{ github.run_id }}-${{ github.run_attempt }}
@@ -102,6 +134,21 @@ jobs:
             ${{ runner.temp }}/release-evidence/inventory.txt
           if-no-files-found: error
           retention-days: 7
+
+      - name: Retain validation reuse audit
+        if: steps.validation.outputs.mode == 'reused'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: validation-reuse-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reused-validation/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require a completed validation route
+        env:
+          VALIDATION_MODE: ${{ steps.validation.outputs.mode }}
+        run: |
+          case "$VALIDATION_MODE" in fresh|reused) ;; *) exit 1 ;; esac
 
   package:
     needs: validate

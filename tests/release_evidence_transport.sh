@@ -10,6 +10,7 @@ trap 'exit 1' HUP INT TERM
 mkdir -p "$work/repo/scripts" "$work/repo/tools/release-evidence/src" "$work/repo/bootstrap" "$work/api" "$work/bin" "$work/archive"
 cp "$root/scripts/release_evidence_fetch.sh" "$work/repo/scripts/"
 cp "$root/scripts/release_evidence_capture.sh" "$work/repo/scripts/"
+cp "$root/scripts/release_validation_select.sh" "$work/repo/scripts/"
 cp "$root/tools/release-evidence/src/"*.panack "$work/repo/tools/release-evidence/src/"
 printf 'fixture seed' > "$work/repo/bootstrap/compiler-v10.bc"
 git -C "$work/repo" init -q
@@ -166,6 +167,48 @@ test -f "$work/captured/capture.json"
 "$panack" run "$work/transport.bc" environment "$work/captured/environment.txt" >/dev/null
 if grep -F 'do-not-record' "$work/captured/"*; then echo 'secret captured' >&2; exit 1; fi
 rm "$work/bin/make-check-ran"
+# The production selector consumes the real snapshot and authenticated adapter.
+# Only network, platform inventory and make remain fixture boundaries.
+select_validation() {
+    env GITHUB_REPOSITORY=sproates/panackelty GITHUB_EVENT_NAME="${SELECT_EVENT:-workflow_dispatch}" \
+      GITHUB_REF="${SELECT_REF:-refs/heads/main}" GITHUB_SHA="$commit" GITHUB_RUN_ID=456 GITHUB_RUN_ATTEMPT=1 \
+      RUNNER_OS=Linux RUNNER_ARCH=X64 ImageOS=ubuntu22 ImageVersion=20261215.1.0 RUNNER_TEMP="$work" \
+      sh "$work/repo/scripts/release_validation_select.sh" "$@" > "$work/selection.out" 2> "$work/selection.err"
+}
+cp "$work/captured/"* "$work/archive/"
+repack
+select_validation 123 1 "$work/selected" || { cat "$work/selection.err" >&2; exit 1; }
+grep -Fx 'mode=reused' "$work/selection.out"
+test "$(wc -l < "$work/selection.out" | tr -d ' ')" = 1
+test -f "$work/selected/receipt.json"
+test ! -e "$work/selected/capture.json"
+test ! -e "$work/bin/make-check-ran"
+rm -r "$work/selected"
+select_validation '' '' "$work/selected"
+grep -Fx 'mode=fresh' "$work/selection.out"
+test ! -e "$work/selected"
+SELECT_EVENT=push SELECT_REF=refs/tags/v1 select_validation '' '' "$work/selected"
+grep -Fx 'mode=fresh' "$work/selection.out"
+reject_selection() {
+    if select_validation "$@" "$work/selected"; then echo 'invalid reuse selected' >&2; exit 1; fi
+    test ! -s "$work/selection.out"
+    test ! -e "$work/selected"
+    test ! -e "$work/bin/make-check-ran"
+}
+reject_selection 123 ''
+reject_selection '' 1
+reject_selection 0123 1
+reject_selection 123 10000000000000000
+SELECT_EVENT=push SELECT_REF=refs/tags/v1 reject_selection 123 1
+SELECT_REF=refs/heads/next reject_selection 123 1
+NETWORK_FAILURE=1 reject_selection 123 1
+sed 's/"number":6,"status":"completed","conclusion":"success"/"number":6,"status":"completed","conclusion":"skipped"/' "$work/jobs-original" > "$work/api/jobs.json"
+reject_selection 123 1
+cp "$work/jobs-original" "$work/api/jobs.json"
+sed 's/image_version=20261215.1.0/image_version=20261216.1.0/' "$work/captured/environment.txt" > "$work/archive/environment.txt"
+repack
+reject_selection 123 1
+printf 'PASS release selector fresh/tag/reuse routes, no evidence chaining and failure refusal\n'
 printf '\nchanged\n' >> "$work/repo/bootstrap/compiler-v10.bc"
 if capture "$work/dirty"; then echo 'dirty capture accepted' >&2; exit 1; fi
 test ! -e "$work/bin/make-check-ran"

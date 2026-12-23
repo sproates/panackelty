@@ -270,6 +270,37 @@ the post-merge push reused that evidence. No real release/capture was dispatched
 These results accept the implementation and its focused contracts, not live
 positive receipt acceptance or production artifact promotion.
 
+### Release retry integration, 23 December 2026
+
+Manual release dispatch now accepts optional `validation_run` and
+`validation_attempt` inputs. Both blank selects the unchanged complete-check
+path. Supplying them selects authenticated acquisition from that exact producer,
+using a fresh intended-environment snapshot. The published evidence reader is
+installed outside the checkout without modifying PATH. The workflow grants only
+read access to Actions metadata for this job.
+
+Release identity and browser preflight run on every retry. Matching evidence
+allows the complete-check step to be skipped; invalid or unavailable evidence
+stops before packaging, without silently starting another lengthy check. Tag
+releases always use fresh validation. Platform builds, signing, provenance,
+asset verification and publication retain their existing dependencies.
+
+A reuse audit has a distinct artifact name and cannot be consumed as a producer.
+Reuse skips both the complete-check and producer-upload steps, so retries cannot
+extend the original seven-day evidence lifetime. The final validation route gate
+rejects unknown or missing decisions. Fixture acceptance exercises the real
+selector, snapshot and acquisition path, including tags, partial/malformed inputs,
+network failure, skipped producer validation and environment mismatch. Workflow
+contracts check output propagation, conditional capture and publication gates.
+
+This is an implementation slice, with live acceptance pending the next ordinary
+required release-validation capture and an authorised retry. No full run or
+release is started for its development. The historical opportunity is still up
+to 96m58s removed from a matching retry; reader acquisition and receipt checking
+add work, and no real release saving is yet measured. Archive promotion and
+reserved HTTP command migration remain separate. No website change is needed
+because published tool behaviour and installation commands are unchanged.
+
 The initial planning change used `make docs`, link checks and diff review only.
 The implementation batch adds focused policy, workflow and application checks.
 Neither changes release protections nor authorises production publication.

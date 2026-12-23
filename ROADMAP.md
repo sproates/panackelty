@@ -966,13 +966,17 @@ validated integration into `next`.
 now has an implementation branch for strict validation-receipt eligibility and
 an independently packaged HTTP application pilot on published alpha.17. Focused
 local and Linux/macOS hosted acceptance pass; the hosted workflow took 37 seconds
-including runtime acquisition. Production evidence acquisition, artifact promotion
-and reserved-command migration remain open. PR #959 is merged into `next` as
+including runtime acquisition. Artifact promotion and reserved-command migration
+remain open. PR #959 is merged into `next` as
 `039127d7` after focused required checks, without full verification or core smoke.
 The follow-up implements canonical capture and authenticated acquisition with
 focused refusal/capture tests, merged through PR #960 as `4887869f` after required
 focused checks passed. Live positive acceptance awaits a real record from
-an ordinary required release-validation job. No next-release allocation is made.
+an ordinary required release-validation job. The follow-through adds optional
+manual-release reuse of that authenticated evidence, with fresh checks by default
+and failure before packaging when explicitly requested evidence is invalid.
+Reuse cannot renew producer evidence. Live reuse acceptance remains pending;
+no next-release allocation is made.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

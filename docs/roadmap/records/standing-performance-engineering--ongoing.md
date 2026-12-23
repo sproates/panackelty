@@ -18,8 +18,11 @@ application lifecycle times of 12s/14s. PR #959 merged as `039127d7`; its follow
 PR #960 adds canonical capture and authenticated acquisition, merged as `4887869f`.
 Required focused checks passed on both deliveries, with no full validation, core
 smoke or package builds selected. Live positive acceptance awaits the first real
-release-validation capture. Production reuse, archive promotion, command migration
-and publication remain separate work; wider GI#106 acceptance is still open.
+release-validation capture. The follow-through implements optional reuse on a
+manual release retry, keeping fresh checks as the default and refusing invalid
+evidence before packaging. The reused run cannot renew the producer's expiry.
+Live reuse acceptance, archive promotion, command migration and publication remain
+open; wider GI#106 acceptance is still the owner's decision.
 
 ### Runtime validation, 22 December 2026
 

@@ -32,9 +32,13 @@ The merged tree matches that checked revision. The [release plan](roadmap/record
 links the hosted evidence. Full validation, core smoke and package builds were
 not selected; the post-merge push reused the validated tree.
 Live positive acceptance awaits the first ordinary required release-validation job
-producing a real capture. Production reuse, artifact promotion and migration of
-the reserved `http-server` command remain open. No release checks are bypassed,
-and no language release or release allocation is made.
+producing a real capture. The next slice implements optional manual-release reuse:
+blank evidence inputs run fresh checks, while an explicit run/attempt must pass
+authenticated acquisition before complete validation can be skipped. Invalid
+evidence stops the release. Reuse audits cannot become fresh producer records.
+Focused selector and workflow contracts cover this route; live reuse acceptance,
+artifact promotion and migration of the reserved `http-server` command remain
+open. No language release or release allocation is made.
 
 ## Current alpha.17 completion checklist
 

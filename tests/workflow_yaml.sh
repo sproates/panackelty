@@ -154,10 +154,25 @@ command = steps.fetch(validation).fetch('run')
 abort 'capture wrapper not selected' unless command.include?('sh scripts/release_evidence_capture.sh "$RUNNER_TEMP/release-evidence"')
 abort 'tag validation fallback missing' unless command.include?('make check') && command.include?('workflow_dispatch') && command.include?('refs/heads/main')
 upload = steps.fetch(record)
-abort 'evidence must not upload on failure or tags' unless upload.fetch('if') == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+abort 'evidence must not upload on failure, reuse or tags' unless upload.fetch('if') == "steps.validation.outputs.mode == 'fresh' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
 abort 'evidence attempt identity missing' unless upload.fetch('with').fetch('name') == 'release-validation-${{ github.run_id }}-${{ github.run_attempt }}'
 abort 'evidence retention changed' unless upload.fetch('with').fetch('retention-days') == 7
 abort 'missing evidence must fail' unless upload.fetch('with').fetch('if-no-files-found') == 'error'
 abort 'capture masks errors' if steps.fetch(validation)['continue-on-error'] || upload['continue-on-error']
 puts 'Validation evidence capture ordering and failure contracts passed.'
+selector = steps.index { |step| step['id'] == 'validation' }
+abort 'reuse decision must precede complete validation' unless selector && selector < validation
+decision = steps.fetch(selector)
+abort 'decision failure can be hidden' if decision['continue-on-error'] || decision['if']
+abort 'untrusted inputs interpolated into shell' if decision.fetch('run').include?('${{')
+abort 'selection failure must prevent output' unless decision.fetch('run').include?('selection=$(sh scripts/release_validation_select.sh') && decision.fetch('run').include?('"$selection" >> "$GITHUB_OUTPUT"')
+abort 'fresh validation is not conditional' unless steps.fetch(validation).fetch('if') == "steps.validation.outputs.mode == 'fresh'"
+abort 'reuse needs read-only authenticated acquisition' unless jobs.fetch('validate').fetch('permissions') == {'contents' => 'read', 'actions' => 'read'}
+reader = steps.find { |step| step['name'] == 'Acquire published evidence reader' }
+abort 'reader must use pinned published toolchain without changing PATH' unless reader && reader.fetch('run').include?('scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path') && !reader.fetch('run').include?('GITHUB_PATH')
+audit = steps.find { |step| step['name'] == 'Retain validation reuse audit' }
+abort 'reuse audit missing or confused with a producer' unless audit && audit.fetch('if') == "steps.validation.outputs.mode == 'reused'" && audit.fetch('with').fetch('name').start_with?('validation-reuse-audit-') && audit.fetch('with').fetch('if-no-files-found') == 'error'
+abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused) ;; *) exit 1 ;; esac')
+abort 'validation gate is bypassed' unless jobs.fetch('package').fetch('needs') == 'validate' && jobs.fetch('publish').fetch('needs').include?('validate')
+puts 'Validation reuse selection, original-producer and publication-gate contracts passed.'
 RUBY

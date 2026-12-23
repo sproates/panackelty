@@ -1,0 +1,26 @@
+import "policy.panack" as policy
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+read_json(name: Str): Result[json.Value,Str] {
+  path <- paths.from_text(name) or problem { return Error("invalid input path") }
+  bytes <- files.read(path,65536) or problem { return Error(problem.render()) }
+  source <- utf8.decode(bytes) or problem { return Error("invalid UTF-8") }
+  value <- json.parse(source) or problem { return Error(problem.render()) }
+  Ok(value)
+}
+
+main(): Void {
+  arguments = host.arguments()
+  if arguments.len() != 2 {
+    print("Usage: release-evidence REQUEST.json RECEIPT.json")
+    host.exit(2)
+  }
+  request <- read_json(arguments[0]) or problem { print(problem); host.exit(1) }
+  receipt <- read_json(arguments[1]) or problem { print(problem); host.exit(1) }
+  policy.eligible(request,receipt) or problem { print(problem); host.exit(1) }
+  print("Eligible validation receipt; trusted acquisition and artifact checks remain required.")
+}

@@ -114,3 +114,31 @@ archive = steps.find { |step| step['uses'].to_s.start_with?('actions/upload-arti
 abort 'runtime timing evidence missing on failure' unless archive && archive['if'] == 'always()'
 puts 'Runtime profile selection and evidence contracts passed.'
 RUBY
+
+ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY'
+require 'yaml'
+jobs = YAML.load_file(ARGV[0]).fetch('jobs')
+pilot = jobs.fetch('release_pilot')
+abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
+abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))"
+abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
+%w[published installed].each do |name|
+  abort 'pilot also selects another installation suite' unless jobs.fetch(name).fetch('if').include?('!inputs.release_pilot')
+end
+steps = pilot.fetch('steps')
+checkout = steps.find { |step| step['uses'].to_s.start_with?('actions/checkout@') }
+abort 'pilot source is not pinned' unless checkout.fetch('with').fetch('ref') == '${{ github.sha }}'
+abort 'pilot retains credentials' unless checkout.fetch('with').fetch('persist-credentials') == false
+commands = steps.map { |step| step['run'] }.compact.join("\n")
+abort 'pilot rebuilds the toolchain' if commands.match?(/\bmake\b/)
+abort 'pilot can publish releases' if commands.match?(/gh release|git push/)
+%w[release_evidence.sh http_tool_pilot.sh].each do |test|
+  step = steps.find { |candidate| candidate.fetch('run', '').include?(test) }
+  abort "pilot omits or masks #{test}" unless step && !step['continue-on-error'] && !step['if']
+end
+abort 'pilot accepts conflicting modes' unless commands.include?('test "$PUBLISHED_RELEASE" != true')
+abort 'pilot does not pin published alpha.17' unless commands.include?('scripts/install.sh --version 0.1.0-alpha.17')
+puts 'Independent HTTP pilot selection and isolation contracts passed.'
+RUBY

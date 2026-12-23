@@ -55,6 +55,15 @@ jobs:
           dpkg-query -W libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Test artifact network diagnostics
         run: node --test .github/actions/artifact-network/index.test.cjs
+      - name: Check release tools with published alpha.17
+        shell: bash
+        run: |
+          runtime_home="$RUNNER_TEMP/release-tools-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          export PANACK_RELEASE_PANACK="$runtime_home/.local/opt/panackelty-installer/current/bin/panack"
+          sh tests/release_evidence.sh
+          sh tests/http_tool_pilot.sh "$RUNNER_TEMP/release-tools-results"
 
   changes:
     name: Classify and check documentation

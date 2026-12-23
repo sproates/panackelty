@@ -9,6 +9,23 @@ an automatic one-release shift when priorities change. The next release’s scop
 will be selected explicitly. See the [current planning record](roadmap/records/next-release--agreed-scope-2026-10-06.md#future-alpha-releases).
 The alpha.17 completion evidence and dated allocation history below remain intact.
 
+## Release efficiency work, 23 December 2026
+
+The owner selected the validation-reuse rules and independent HTTP application
+pilot from the [release boundary plan](roadmap/records/release-boundaries-and-validation-reuse.md).
+The implementation branch adds a Panackelty eligibility checker with strict
+identity/status/expiry rules and a source application packaged against published
+alpha.17. Local rejection contracts and the isolated HTTP install/serve/update/
+rollback lifecycle pass; the latter took 8 seconds on macOS, excluding runtime
+acquisition. [Focused hosted acceptance](https://github.com/sproates/panackelty/actions/runs/51292474910)
+passed on Linux and macOS in 37 seconds overall, including runtime acquisition;
+the application lifecycle took 12s/14s respectively. This is an unmerged pilot,
+not a published application. No full verification
+is selected, and no language release, tool publication or release allocation is
+made. Production receipt acquisition, artifact promotion and migration of the
+reserved `http-server` command remain separate work; the release workflow still
+runs its existing checks.
+
 ## Current alpha.17 completion checklist
 
 Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)

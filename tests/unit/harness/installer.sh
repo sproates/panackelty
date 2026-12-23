@@ -1,6 +1,8 @@
 #!/bin/sh
 . tests/unit/harness/common.sh
 script=$root/scripts/install.sh
+default_version=$(sed -n 's/^version=//p' "$script")
+test -n "$default_version" || fail 'installer default version is missing'
 mkdir -p "$work/bin" "$work/assets" "$work/package/panackelty/bin"
 cat > "$work/bin/curl" <<'STUB'
 #!/bin/sh
@@ -118,13 +120,15 @@ if [ "$fixture_system" = Darwin ]; then
     test "$(readlink "$prefix/current")" = "$first" || fail 'changed installed release on unsupported macOS'
     unset fixture_macos
 fi
+fixture "$default_version"
 install_ok
-test "$("$link" --version)" = 'panack 0.1.0-alpha.16 (bytecode 9)' || fail upgraded-command
+test "$("$link" --version)" = "panack $default_version (bytecode 9)" || fail upgraded-command
 test -d "$prefix/$first" || fail 'old release not retained'
 install_ok --version 0.1.0-alpha.14
 test "$(readlink "$prefix/current")" = "$first" || fail rollback-link
 pass
 case_name=installer-failures-preserve-existing-command
+fixture 0.1.0-alpha.16
 INSTALL_FAILURE=network; export INSTALL_FAILURE
 # Check transport failure status without depending on curl's platform-specific wording.
 if run_install --version 0.1.0-alpha.16; then fail network; fi
@@ -195,7 +199,7 @@ install_ok --uninstall
 test ! -L "$link" || fail 'dangling owned link remains'
 pass
 case_name=installer-managed-path-and-local-archive
-fixture 0.1.0-alpha.16
+fixture "$default_version"
 SHELL=/bin/bash; export SHELL
 printf '# user configuration\n' > "$home/.bashrc"
 chmod 640 "$home/.bashrc"

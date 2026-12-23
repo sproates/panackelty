@@ -20,7 +20,7 @@ reset_fixture
 good=$(commit)
 bash scripts/alpha18_release_scope.sh "$good"
 test "$(bash scripts/ci_scope.sh "$candidate" "$good")" = maintenance
-for path in src/compiler/new.panack src/vm/new.c scripts/applications.sh tools/http-server/src/main.panack tests/http_command_ownership.sh unexpected.txt; do
+for path in src/compiler/new.panack src/vm/new.c scripts/applications.sh tools/http-server/src/main.panack tests/http_command_ownership.sh packages/http/panack.json tools/http-server/panack.lock.json unexpected.txt new/panack.json; do
     reset_fixture; put 100644 "$path" changed; reject
     if bash scripts/ci_scope.sh "$candidate" "$revision" > "$work/out" 2>&1; then echo 'Invalid alpha.18 candidate silently chose another route' >&2; exit 1; fi
 done

@@ -20,7 +20,10 @@ cp "$root/tools/http-server/pilot/panack.json" "$output/project/panack.json"
 cp -R "$root/tools/http-server/src" "$output/project/src"
 for library in static_http http; do
     mkdir "$output/project/vendor/$library"
-    cp "$root/packages/$library/panack.json" "$output/project/vendor/$library/panack.json"
+    # This retained pilot deliberately runs on published alpha.17 even when
+    # the checkout's bundled projects target a later toolchain.
+    sed 's/"toolchain":"[^"]*"/"toolchain":"0.1.0-alpha.17"/' \
+        "$root/packages/$library/panack.json" > "$output/project/vendor/$library/panack.json"
     cp -R "$root/packages/$library/src" "$output/project/vendor/$library/src"
 done
 start=$(date +%s)

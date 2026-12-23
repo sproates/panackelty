@@ -11,8 +11,11 @@ integrated into `next`, and the independent HTTP publication workflow. The bundl
 HTTP server remains the default. There is no independent HTTP release yet.
 
 The compiler, VM, bytecode, runtime, standard library, package libraries and HTTP
-server implementation are identical to alpha.17. Existing bytecode v10 and source
-programs remain compatible. The browser remains on alpha.17; no browser code or
+server implementation are identical to alpha.17. Bundled project manifests target
+alpha.18 and their lockfiles are regenerated with `panack deps update`; these are
+version and manifest-digest changes only. Existing bytecode v10 and source programs
+remain compatible, while projects with an exact alpha.17 pin still require that
+toolchain until their pin is updated. The browser remains on alpha.17; no browser code or
 language change needs promotion. Existing download pins stay on the published
 release until new artifacts pass acceptance. Website changes follow publication.
 
@@ -31,7 +34,8 @@ validation receipt. No full verification is requested or represented as newly ru
 The tested integration tree is fixed at
 `2ee06c567cf9296a93495b16e3f6781c25ed2eab`. The maintenance selector compares the
 **entire candidate tree** with it. Only the explicit release notes, version,
-status records and validation wiring may change. Product changes, unknown paths,
+status records, validation wiring and exact manifest version/digest substitutions
+may change. Other product changes, unknown paths,
 file deletions and unexpected modes invalidate the exception. Core equivalence
 with the released baseline is also checked directly. Hosted checks authenticate
 the original run attempt, workflow, repository, source and successful conclusion.

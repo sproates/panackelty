@@ -1,1 +1,1 @@
-{"schema":1,"package":"panackelty.crawl","version":"0.1.0","language":"modules-v1","toolchain":"0.1.0-alpha.17","source":"src","exports":{"report":"report.panack","run":"run.panack","frontier":"frontier.panack"},"dependencies":{"http":{"path":"../http"}}}
+{"schema":1,"package":"panackelty.crawl","version":"0.1.0","language":"modules-v1","toolchain":"0.1.0-alpha.18","source":"src","exports":{"report":"report.panack","run":"run.panack","frontier":"frontier.panack"},"dependencies":{"http":{"path":"../http"}}}

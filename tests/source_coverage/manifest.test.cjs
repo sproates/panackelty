@@ -67,6 +67,7 @@ test('the reviewed manifest accounts for every tracked production source', () =>
     'src/packages/application_metadata.panack',
     'src/packages/applications.panack',
     'src/packages/toolchain_versions.panack',
+    'src/packages/http_release.panack',
     'src/packages/application_sources.panack',
     'src/packages/project_init.panack',
     'src/packages/project_commands.panack',

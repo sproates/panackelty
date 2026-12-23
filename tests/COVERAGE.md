@@ -1,5 +1,15 @@
 # Specification coverage
 
+Release-efficiency tooling has focused checks separate from language validation.
+`tests/release_evidence.sh` exercises receipt identity, producer/profile, exact
+check coverage, expiry, malformed types/JSON, UTF-8 and input bounds. It does not
+establish trusted receipt acquisition or permit publication. `tests/http_tool_pilot.sh`
+uses published alpha.17 and an isolated home to cover independently packaged HTTP
+installation, serving, errors, relocation, update, rejected-update preservation,
+rollback and uninstall. The manual Installed toolchain checks `release_pilot`
+mode runs these on Linux/macOS without core builds. See the
+[timing and acceptance record](../docs/roadmap/records/release-boundaries-and-validation-reuse.md#first-implementation-batch-23-december-2026).
+
 HTML document, end-tag recovery and worker/crawler validation now use the
 [bounded group runner](README.md#html-and-crawler-validation-scheduling).
 All behavioural assertions, corpora, error paths and oracle mutations are

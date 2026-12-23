@@ -203,6 +203,16 @@ workflow, the elapsed difference is 1h57m39s (about 99.5%), illustrating the cos
 avoided when no language release is needed. Production application publication,
 its provenance checks and reserved-name migration remain outside this measurement.
 
+Self-review added negative cases for matching-but-invalid identities, field types,
+UTF-8 and oversized inputs, and corrected indentation without changing policy
+behaviour. [Final focused run 51293047737](https://github.com/sproates/panackelty/actions/runs/51293047737)
+passed both platforms at `a5579f7fd5b590893194317a81639cd5d48b4717` in 54 seconds
+overall. Both normal installation jobs remained skipped. Subsequent changes only
+record this evidence and coverage; tool, fixture, script and workflow inputs are
+unchanged. [PR #959](https://github.com/sproates/panackelty/pull/959) carries the
+implementation and incorporates the planning-only PR #958. Integration remains
+pending; neither full validation nor production publication has run.
+
 This batch uses the distinct `http-server-pilot` command. The proposed ownership
 migration requires a compatible manager release before independent updates can
 replace the reserved bundled command. Public application publication and native

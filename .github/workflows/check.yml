@@ -25,7 +25,7 @@ jobs:
   workflow_validation:
     name: Workflow configuration validation (${{ matrix.runner }})
     needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.route == 'workflow' && !cancelled()
+    if: needs.changes.result == 'success' && (needs.changes.outputs.route == 'workflow' || needs.changes.outputs.route == 'maintenance') && !cancelled()
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +34,17 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Check maintenance scope and original evidence
+        if: needs.changes.outputs.route == 'maintenance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          bash tests/alpha18_release_scope.sh
+          sh scripts/alpha18_release_evidence.sh "$SOURCE"
+
       - name: Validate workflow YAML syntax and structure
         run: sh tests/workflow_yaml.sh
       - name: Run workflow and repository layout contracts
@@ -55,6 +66,17 @@ jobs:
           dpkg-query -W libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Test artifact network diagnostics
         run: node --test .github/actions/artifact-network/index.test.cjs
+      - name: Check release tools with published alpha.17
+        shell: bash
+        run: |
+          runtime_home="$RUNNER_TEMP/release-tools-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          export PANACK_RELEASE_PANACK="$runtime_home/.local/opt/panackelty-installer/current/bin/panack"
+          sh tests/release_evidence.sh
+          sh tests/release_evidence_transport.sh
+          sh tests/release_package_acquire.sh
+          sh tests/http_tool_pilot.sh "$RUNNER_TEMP/release-tools-results"
 
   changes:
     name: Classify and check documentation

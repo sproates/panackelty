@@ -26,6 +26,9 @@ instructions. The command does not acquire sources, resolve Git refs, fetch
 runtimes or compile. Both normal and explicit `--offline` repair use local bytes.
 If both copies are unavailable or altered, repair refuses and preserves the
 registration. There is no online reconstruction fallback in this version.
+The later [independent HTTP implementation](INDEPENDENT_HTTP_TOOL.md) on `next`
+adds a narrowly scoped online reconstruction route for the official `http-server`
+command. Generic application repair retains this local-only contract.
 An intact legacy revision can establish its first recovery copy; a damaged legacy
 revision without one cannot be repaired by this mechanism.
 

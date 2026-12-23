@@ -2,4 +2,4 @@
 # Installed next to panack; resolve the tool from this installation, not cwd.
 set -eu
 bin=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-exec "$bin/panack" --bundled-http "$@"
+exec "$bin/panack" http-server "$@"

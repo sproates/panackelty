@@ -141,6 +141,7 @@ Dated plans describe the decision at that time; they do not override published r
 - [Codebase-wide human readability and refactoring — candidate](records/codebase-wide-human-readability-and-refactoring--candidate.md)
 - [Native VM readability and test hardening](records/native-vm-readability-and-test-hardening.md)
 - [Historical validation timing record — NFRs under GI#106 reassessment](records/historical-validation-timing-record--nfrs-under-gi106-reassessment.md)
+- [Independent tool releases and validation reuse](records/release-boundaries-and-validation-reuse.md)
 - [Expand automation and host capabilities — foundation delivered; extensions unscheduled](records/expand-automation-and-host-capabilities--foundation-delivered-extensions-unscheduled.md)
 - [Language direction and differentiation — exploration](records/language-direction-and-differentiation--exploration.md)
 - [Interactive REPL — exploration; website learning use case identified](records/interactive-repl--exploration-website-learning-use-case-identified.md)

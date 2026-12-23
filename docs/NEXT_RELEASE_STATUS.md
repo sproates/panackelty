@@ -9,6 +9,80 @@ an automatic one-release shift when priorities change. The next release’s scop
 will be selected explicitly. See the [current planning record](roadmap/records/next-release--agreed-scope-2026-10-06.md#future-alpha-releases).
 The alpha.17 completion evidence and dated allocation history below remain intact.
 
+## Selected maintenance release: alpha.18
+
+The owner selected the smallest toolchain release needed to unblock independent
+HTTP publication. [Alpha.18 acceptance](releases/ALPHA18_RELEASE_ACCEPTANCE.md)
+records its narrow launcher/package-tool scope, reused alpha.17 and integration
+evidence, and focused release checks. Main promotion and publication are pending;
+future language work remains unallocated. No full verification is requested.
+
+## Release efficiency work, 23 December 2026
+
+The owner selected the validation-reuse rules and independent HTTP application
+pilot from the [release boundary plan](roadmap/records/release-boundaries-and-validation-reuse.md).
+The implementation branch adds a Panackelty eligibility checker with strict
+identity/status/expiry rules and a source application packaged against published
+alpha.17. Local rejection contracts and the isolated HTTP install/serve/update/
+rollback lifecycle pass; the latter took 8 seconds on macOS, excluding runtime
+acquisition. [Focused hosted acceptance](https://github.com/sproates/panackelty/actions/runs/51292474910)
+passed on Linux and macOS in 37 seconds overall, including runtime acquisition;
+the application lifecycle took 12s/14s respectively. PR #959 is merged into `next`
+as `039127d7`, after focused required checks. Full validation, core smoke and package
+builds were not selected. This is a pilot, not a published application.
+
+The follow-up implements canonical environment capture, isolated validation and
+authenticated GitHub evidence acquisition. Focused fixtures cover input/attempt
+binding, successful validation followed by failed packaging, archive integrity,
+expiry races, malformed metadata and failure preservation. PR #960 merged into
+`next` as `4887869f` after all required focused checks passed on `5436f943`.
+The merged tree matches that checked revision. The [release plan](roadmap/records/release-boundaries-and-validation-reuse.md)
+links the hosted evidence. Full validation, core smoke and package builds were
+not selected; the post-merge push reused the validated tree.
+Live positive acceptance awaits the first ordinary required release-validation job
+producing a real capture. PR #962 implements optional manual-release reuse,
+merged into `next` as `62a3c249` after focused checks on `ea89fc26`:
+blank evidence inputs run fresh checks, while an explicit run/attempt must pass
+authenticated acquisition before complete validation can be skipped. Invalid
+evidence stops the release. Reuse audits cannot become fresh producer records.
+Focused selector and workflow contracts cover this route; live reuse acceptance
+and migration of the reserved `http-server` command remain open. The native
+archive slice now implements independent per-platform reuse from original
+successful package jobs, with exact source/digest/inventory checks, attempt-bound
+artifacts and preserved build provenance. Fresh builds remain the default;
+signing and final publication gates still run. Live archive acceptance requires
+a real producer and an authorised unpublished rehearsal. PR #963 merged as
+`4d90daf3` after focused checks on `c2500169`. An explicit `rehearsal=true` route
+now requires all producer identities, forbids fresh validation/native builds and
+excludes publication while retaining signing and complete asset verification.
+The generic live reuse acceptance still needs an ordinary full-validation
+producer: alpha.17 lacks the new evidence, and the selected alpha.18 maintenance
+release deliberately does not manufacture it. No full run is started solely for
+this acceptance. The alpha.18 selection above supersedes this batch's earlier
+position of making no release allocation.
+
+The next selected task has an
+[independent HTTP command ownership and migration design](roadmap/records/independent-http-command-ownership.md).
+It retains `panack http-server`, makes independent updates explicit, and defines
+publisher authority, recovery, launcher migration and toolchain compatibility.
+The [first implementation](internals/INDEPENDENT_HTTP_TOOL.md) now provides
+official ownership, managed dispatch, retained-copy repair/rollback, explicit
+return to the bundle and capability-checked installer/toolchain transitions.
+Online repair now reconstructs missing or damaged HTTP payload pairs from recorded
+official bytes and the retained toolchain, with exact original-pin admission.
+Offline repair still requires an intact copy; a missing recovery record or runtime
+stops reconstruction. Publication, live released-version acceptance and the
+documented performance work remain pending. Focused checks replace full verification
+for this batch; the release-evidence live rehearsal remains separately blocked.
+
+The [independent HTTP publication integration](internals/HTTP_TOOL_PUBLICATION.md)
+adds manual main-only rehearsal/publication, exact source/runtime pins, one archive
+checked on Linux and macOS, and create-only tag/draft/asset verification. Release
+jobs use published runtimes and do not rebuild core or sign installers. Live
+rehearsal and publication await promotion to main, a published ownership-capable
+toolchain and explicit owner approval; alpha.17 does not supply that capability.
+No HTTP version is allocated by this batch.
+
 ## Current alpha.17 completion checklist
 
 Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)

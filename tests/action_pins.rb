@@ -56,7 +56,7 @@ class ActionPinsTest
       text = File.read(".github/workflows/#{name}.yml")
       assert_includes text, 'bash scripts/ci_scope.sh "$CI_BASE_SHA" "$CI_HEAD_SHA"'
       assert_includes text, "needs.changes.result == 'success' && needs.changes.outputs.route == 'full'"
-      assert_includes text, 'case "$route" in docs|workflow|full) ;; *) exit 1 ;; esac'
+      assert_includes text, 'case "$route" in docs|workflow|maintenance|full) ;; *) exit 1 ;; esac'
       assert_includes text, 'fetch-depth: 0'
     end
   end

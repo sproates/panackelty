@@ -5,6 +5,32 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+### Release boundaries, 23 December 2026
+
+The [independent tool releases and validation reuse plan](release-boundaries-and-validation-reuse.md)
+maps the alpha.17 release jobs and component dependencies. The successful native
+workflow took 1h58m16s, including 96m58s for complete validation. It proposes an
+independent HTTP application pilot and qualified reuse of validation/artifacts,
+with measured savings distinguished from scenarios. The owner subsequently
+selected the eligibility rules and HTTP pilot. Focused Linux/macOS acceptance
+passed in 37 seconds overall, including published runtime acquisition, with
+application lifecycle times of 12s/14s. PR #959 merged as `039127d7`; its follow-up
+PR #960 adds canonical capture and authenticated acquisition, merged as `4887869f`.
+Required focused checks passed on both deliveries, with no full validation, core
+smoke or package builds selected. Live positive acceptance awaits the first real
+release-validation capture. The follow-through implements optional reuse on a
+manual release retry, keeping fresh checks as the default and refusing invalid
+evidence before packaging. The reused run cannot renew the producer's expiry.
+The native archive slice implements independent Linux/macOS reuse from original
+successful package jobs, with exact source/artifact checks and attempt-bound
+downloads. Live validation/archive acceptance, command migration and publication
+remain open; wider GI#106 acceptance is still the owner's decision. The historical
+parallel package steps took 16m33s/18m22s; the saving after acquisition and transfer
+costs is not yet measured. The explicit unpublished rehearsal route now requires
+existing producer evidence and forbids fresh validation/builds or publication.
+Live acceptance is blocked until normal promotion and an ordinary required
+producer; the latest real alpha.17 release predates these evidence contracts.
+
 ### Runtime validation, 22 December 2026
 
 GI#106 now includes the owner's selected [runtime-validation batch](../../history/performance/RUNTIME_VALIDATION_REUSE.md):

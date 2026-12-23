@@ -1,5 +1,13 @@
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset. Credentials are provisioned. The unpublished package passed notarisation, clean-VM graphical installation, fresh-Terminal discovery, two-user execution and repeat/removal/reinstall preservation. Final release bytes and cross-version interoperability remain open. No release is published.
 
+23 December 2026: the owner selected a small alpha.18 maintenance release to
+unblock independent HTTP publication. [Scope and acceptance](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)
+reuse the unchanged alpha.17 core and focused HTTP integration evidence. New
+archives and the macOS installer still need release acceptance. Website follow-up:
+after publication, update native download/version guidance and document the
+independent HTTP update once that application is published; keep browser claims
+at alpha.17. Future language work remains unallocated.
+
 Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
 
 Alpha.17 repository ergonomics and concurrency guides are complete on validated integration: see the [delivery record](docs/roadmap/records/alpha17-language-guides.md). Complete source/saved examples, migration advice and the supported cooperative ownership model are covered. Website integration and installation/release acceptance remain.
@@ -944,6 +952,7 @@ locally and on both hosted platforms. Group elapsed time fell 48.2% on Linux and
 40.4% on macOS with two workers. The record retains the macOS job-boundary
 cancellation after successful tests and the corrected profiling backstop.
 Delivery is through PR #946; wider GI#106 acceptance remains separate.
+
 The owner requested a further reduction because 44–59 minutes remains too long.
 The follow-up shares compilation across 36 compatible HTML test modules and uses
 prepared applications for repeated behavioural cases, retaining explicit source
@@ -960,6 +969,43 @@ matched local warm-project median falls from 27.73s to 0.26s with identical
 bytecode. Descriptor, dependency-content and physical-root checks remain.
 Wider GI#106 acceptance remains the owner's decision; delivery takes effect on
 validated integration into `next`.
+
+23 December follow-through: the [release boundary plan](docs/roadmap/records/release-boundaries-and-validation-reuse.md)
+now has an implementation branch for strict validation-receipt eligibility and
+an independently packaged HTTP application pilot on published alpha.17. Focused
+local and Linux/macOS hosted acceptance pass; the hosted workflow took 37 seconds
+including runtime acquisition. Artifact promotion and reserved-command migration
+remain open. PR #959 is merged into `next` as
+`039127d7` after focused required checks, without full verification or core smoke.
+The follow-up implements canonical capture and authenticated acquisition with
+focused refusal/capture tests, merged through PR #960 as `4887869f` after required
+focused checks passed. Live positive acceptance awaits a real record from
+an ordinary required release-validation job. The follow-through adds optional
+manual-release reuse of that authenticated evidence, with fresh checks by default
+and failure before packaging when explicitly requested evidence is invalid.
+Reuse cannot renew producer evidence. The native archive slice adds independent
+Linux/macOS reuse from original successful package jobs, exact artifact/source
+verification and attempt-bound signing/publication inputs. Live validation and
+archive acceptance remain pending a real producer and authorised rehearsal.
+The explicit unpublished route requires all producer identities and cannot
+start fresh validation/native builds or publish. Live acceptance is blocked until
+normal promotion to `main` and an ordinary required producer supply matching
+evidence; the older alpha.17 artifacts do not qualify. No full run is started
+solely for acceptance, and no next-release allocation is made.
+The next selected independent-tool step has a recorded
+[HTTP ownership and migration design](docs/roadmap/records/independent-http-command-ownership.md):
+explicit official updates, unchanged public command, bundled recovery and
+capability-checked toolchain transitions. The
+[first implementation](docs/internals/INDEPENDENT_HTTP_TOOL.md) supplies managed
+ownership/dispatch, retained-copy lifecycle and migration checks. The recovery
+follow-up reconstructs lost HTTP payload copies from the exact official source
+and retained toolchain, requiring the original complete revision pin before
+activation. Publication, released-version acceptance and matched startup
+measurements remain open. Published alpha.17 is unchanged.
+The [publication integration](docs/internals/HTTP_TOOL_PUBLICATION.md) provides
+source assembly, Linux/macOS acceptance and create-only release publication using
+a published toolchain. Its live rehearsal still needs a compatible published
+toolchain and main promotion; actual publication requires separate approval.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

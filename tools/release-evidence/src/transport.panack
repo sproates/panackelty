@@ -1,0 +1,90 @@
+import "metadata.panack" as metadata
+import "policy.panack" as policy
+import "packages.panack" as packages
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+read_json(name: Str): Result[json.Value,Str] {
+  path <- paths.from_text(name) or problem { return Error("invalid input path") }
+  bytes <- files.read(path,1048576) or problem { return Error(problem.render()) }
+  source <- utf8.decode(bytes) or problem { return Error("invalid UTF-8") }
+  value <- json.parse(source) or problem { return Error(problem.render()) }
+  Ok(value)
+}
+
+pure member(key: Str, value: Str): json.Member { json.Member(key,json.Value.String(value)) }
+
+pure identity(arguments: [Str]): json.Value {
+  json.Value.Object([
+    member("schema","release-evidence-v1"), member("repository","sproates/panackelty"),
+    member("source_commit",arguments[1]), member("source_tree",arguments[2]),
+    member("workflow",".github/workflows/release.yml"), member("profile","complete-native-linux-v1"),
+    member("runner","ubuntu-22.04"), member("environment",arguments[3]),
+    member("run_id",arguments[4]), member("attempt",arguments[5])
+  ])
+}
+
+emit(value: json.Value): Result[Unit,Str] {
+  encoded <- json.encode(value) or problem { return Error(problem.render()) }
+  print(encoded)
+  Ok(())
+}
+
+run(arguments: [Str]): Result[Unit,Str] {
+  if arguments.len() == 8 && arguments[0] == "package-select" {
+    run_info <- read_json(arguments[5])
+    jobs <- read_json(arguments[6])
+    artifacts <- read_json(arguments[7])
+    selected <- packages.select(arguments[1], arguments[2], arguments[3], arguments[4],
+      run_info, jobs, artifacts)
+    print(selected.artifact)
+    print(selected.digest)
+    print(selected.completed)
+    return Ok(())
+  }
+  if arguments.len() == 2 && arguments[0] == "environment" {
+    path <- paths.from_text(arguments[1]) or problem { return Error("invalid environment path") }
+    bytes <- files.read(path,4096) or problem { return Error(problem.render()) }
+    source <- utf8.decode(bytes) or problem { return Error("invalid UTF-8") }
+    inventory <- metadata.environment(source)
+    print(inventory)
+    return Ok(())
+  }
+  if arguments.len() == 6 && arguments[0] == "capture" { return emit(identity(arguments)) }
+  if arguments.len() == 7 && arguments[0] == "request" {
+    fields <- metadata.members(identity(arguments))
+    return emit(json.Value.Object(fields.append(member("now",arguments[6]))))
+  }
+  if (arguments.len() == 5 && arguments[0] == "select")
+    || (arguments.len() == 7 && arguments[0] == "finish") {
+    request <- read_json(arguments[1])
+    run_info <- read_json(arguments[2])
+    jobs <- read_json(arguments[3])
+    artifacts <- read_json(arguments[4])
+    selected <- metadata.select(request,run_info,jobs,artifacts)
+    if arguments[0] == "select" {
+      print(selected.artifact)
+      print(selected.digest)
+      print(selected.completed)
+    } else {
+      producer <- read_json(arguments[5])
+      fields <- metadata.members(producer)
+      checks = json.Value.Object([member("release-identity","success"),
+        member("browser-inventory","success"), member("make-check","success")])
+      receipt = json.Value.Object(fields.append(member("completed_at",arguments[6]))
+        .append(member("conclusion","success")).append(member("event","workflow_dispatch"))
+        .append(member("ref","refs/heads/main")).append(json.Member("checks",checks)))
+      policy.eligible(request,receipt) or return
+      emit(receipt) or return
+    }
+    return Ok(())
+  }
+  Error("Usage: transport capture|request|select|finish|environment|package-select (see release-evidence README)")
+}
+
+main(): Void {
+  run(host.arguments()) or problem { print(problem); host.exit(1) }
+}

@@ -2,6 +2,7 @@
 activate_protected() {
     manager_root=$prefix
     . "$destination/libexec/panackelty/manager.sh"
+    . "$destination/libexec/panackelty/http-ownership.sh"
     app_store=$HOME/.local/share/panackelty/applications-v1
     protected_journal=$prefix/migration-v3
     protected_gate=false; protected_mutation=false; protected_legacy_gate=false
@@ -109,7 +110,9 @@ activate_protected() {
     else
         "$runtime_vm" run "$runtime_package_tool" app-reserved > "$stage/reserved"
         while read -r name revision digest || [ -n "$name" ]; do
-            ! grep -Fxq "$name" "$stage/reserved" || fail "application conflicts with core command: $name"
+            if [ "$name" = http-server ]; then
+                http_candidate_owns "$destination" && http_owned_revision "$runtime_vm" "$runtime_package_tool" "$app_store/versions/$revision" "$digest" || fail 'candidate cannot retain official HTTP ownership; restore bundled selection before switching'
+            elif grep -Fxq "$name" "$stage/reserved"; then fail "application conflicts with core command: $name"; fi
             "$runtime_vm" run "$runtime_package_tool" app-verify "$app_store/versions/$revision" "$digest" >/dev/null || fail 'application pin failed verification'
         done < "$source_registry"
         if "$protected_reselect"; then

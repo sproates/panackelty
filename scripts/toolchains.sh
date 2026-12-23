@@ -56,6 +56,7 @@ manager_root=$HOME/.local/opt/panackelty-installer
 [ -f "$manager_root/active" ] || fail 'use the supported installer to establish a managed installation first'
 . "$library/manager.sh"
 . "$library/runtime-records.sh"
+. "$library/http-ownership.sh"
 for directory in "$HOME" "$HOME/.local" "$HOME/.local/opt" "$manager_root"; do manager_owned_dir "$directory" || fail 'unsafe managed installation'; done
 manager_open || fail 'invalid committed generation'
 case $(uname -s)-$(uname -m) in Darwin-arm64) platform=macos-arm64 ;; Linux-x86_64) platform=linux-x86_64 ;; *) fail 'unsupported platform' ;; esac
@@ -213,7 +214,9 @@ grep -Fxq "panack $version (bytecode 10)" "$stage/version" || fail 'candidate ca
 "$candidate/libexec/panackelty/panack-vm" run "$candidate/share/panackelty/compiler-v10.bc" --help >/dev/null || fail 'candidate compiler smoke check failed'
 "$candidate/libexec/panackelty/panack-vm" run "$candidate/share/panackelty/panack-packages-v1.bc" app-reserved > "$stage/reserved"
 while read -r name revision digest || [ -n "$name" ]; do
-    if grep -Fxq "$name" "$stage/reserved"; then fail "application command conflicts with candidate: $name"; fi
+    if [ "$name" = http-server ]; then
+        http_candidate_owns "$candidate" && http_owned_revision "$runtime_vm" "$runtime_package_tool" "$store/versions/$revision" "$digest" || fail 'candidate cannot retain official HTTP ownership; uninstall http-server to restore the bundle before switching'
+    elif grep -Fxq "$name" "$stage/reserved"; then fail "application command conflicts with candidate: $name"; fi
 done < "$manager_generation/registry"
 if [ "$manager_runtime" != "releases/$slot" ]; then
     manager_publish "releases/$slot" "$manager_runtime" "$manager_generation/registry" || fail 'selection failed; inspect the committed generation before retrying'

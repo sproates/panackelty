@@ -1,0 +1,159 @@
+name: Independent HTTP release
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/http-tool-release.yml'
+      - 'scripts/http_tool_release.sh'
+      - 'tests/http_tool_release.sh'
+      - 'tools/http-server/src/**'
+      - 'packages/static_http/**'
+      - 'packages/http/**'
+      - 'src/packages/applications.panack'
+      - 'src/packages/http_release.panack'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Independent HTTP version (not the language version)
+        required: true
+        type: string
+      toolchain:
+        description: Published ownership-capable toolchain version
+        required: true
+        type: string
+      commit:
+        description: Confirm the full main commit selected for this run
+        required: true
+        type: string
+      publish:
+        description: Publish after acceptance; false retains rehearsal artifacts only
+        type: boolean
+        default: false
+      notes:
+        description: Reviewed release notes (required when publishing)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+concurrency:
+  group: independent-http-publication
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Prepare candidate tooling for integration tests only
+        run: make native package-tool application-runner explain-tool build/tools/http-server.bc
+      - name: Check assembly, execution and create-only publication contracts
+        run: sh tests/http_tool_release.sh
+
+  prepare:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.assemble.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Validate confirmed source and acquire published runtime
+        env:
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+          TOOLCHAIN: ${{ inputs.toolchain }}
+        run: |
+          test "$REQUESTED_COMMIT" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          runtime_home="$RUNNER_TEMP/http-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version "$TOOLCHAIN" --no-configure-path --bin-dir "$runtime_home/bin"
+          echo "HTTP_RUNTIME=$runtime_home/.local/opt/panackelty-installer/current" >> "$GITHUB_ENV"
+      - name: Assemble tracked source and publisher lock
+        id: assemble
+        env:
+          HTTP_VERSION: ${{ inputs.version }}
+          TOOLCHAIN: ${{ inputs.toolchain }}
+        run: |
+          digest=$(sh scripts/http_tool_release.sh prepare "$HTTP_RUNTIME" "$HTTP_VERSION" "$TOOLCHAIN" "$GITHUB_SHA" "$RUNNER_TEMP/http-assets")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: http-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/http-assets/
+          if-no-files-found: error
+
+  accept:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: http-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/http-assets
+      - name: Acquire published runtime and check the exact source archive
+        env:
+          HTTP_VERSION: ${{ inputs.version }}
+          TOOLCHAIN: ${{ inputs.toolchain }}
+          EXPECTED_DIGEST: ${{ needs.prepare.outputs.digest }}
+        run: |
+          runtime_home="$RUNNER_TEMP/http-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version "$TOOLCHAIN" --no-configure-path --bin-dir "$runtime_home/bin"
+          archive="$RUNNER_TEMP/http-assets/panack-http-server-$HTTP_VERSION.tar.gz"
+          actual=$(shasum -a 256 "$archive"); test "${actual%% *}" = "$EXPECTED_DIGEST"
+          sh scripts/http_tool_release.sh check "$runtime_home/.local/opt/panackelty-installer/current" "$HTTP_VERSION" "$TOOLCHAIN" "$GITHUB_SHA" "$RUNNER_TEMP/http-assets"
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    needs: [prepare, accept]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: http-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/http-assets
+      - name: Publish verified assets without overwriting a tag or release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HTTP_VERSION: ${{ inputs.version }}
+          TOOLCHAIN: ${{ inputs.toolchain }}
+          HTTP_RELEASE_NOTES: ${{ inputs.notes }}
+          EXPECTED_DIGEST: ${{ needs.prepare.outputs.digest }}
+        run: |
+          runtime_home="$RUNNER_TEMP/http-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version "$TOOLCHAIN" --no-configure-path --bin-dir "$runtime_home/bin"
+          archive="$RUNNER_TEMP/http-assets/panack-http-server-$HTTP_VERSION.tar.gz"
+          actual=$(shasum -a 256 "$archive"); test "${actual%% *}" = "$EXPECTED_DIGEST"
+          sh scripts/http_tool_release.sh publish "$runtime_home/.local/opt/panackelty-installer/current" "$HTTP_VERSION" "$TOOLCHAIN" "$GITHUB_SHA" "$RUNNER_TEMP/http-assets"

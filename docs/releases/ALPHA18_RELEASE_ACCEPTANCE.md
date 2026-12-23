@@ -1,0 +1,67 @@
+# Alpha.18: independent HTTP support
+
+## Scope and status
+
+Prepared on 23 December 2026 at the owner's request to unblock independent HTTP
+publication. This is a small native toolchain maintenance release, not a new
+allocation of the future language roadmap. Publication is pending approval.
+
+It promotes the launcher, package-tool ownership and recovery support already
+integrated into `next`, and the independent HTTP publication workflow. The bundled
+HTTP server remains the default. There is no independent HTTP release yet.
+
+The compiler, VM, bytecode, runtime, standard library, package libraries and HTTP
+server implementation are identical to alpha.17. Bundled project manifests target
+alpha.18 and their lockfiles are regenerated with `panack deps update`; these are
+version and manifest-digest changes only. Existing bytecode v10 and source programs
+remain compatible, while projects with an exact alpha.17 pin still require that
+toolchain until their pin is updated. The browser remains on alpha.17; no browser code or
+language change needs promotion. Existing download pins stay on the published
+release until new artifacts pass acceptance. Website changes follow publication.
+
+## Reused evidence
+
+This is explicit, bounded carry-forward of unchanged code, not an identical-tree
+validation receipt. No full verification is requested or represented as newly run.
+
+| Evidence | Exact source | Original successful run, attempt 1 |
+| --- | --- | --- |
+| Alpha.17 release and core validation | `03e7a0208a8f8343dc55307b12aeb79ad582e1cc` | [Release](https://github.com/sproates/panackelty/actions/runs/51101352685) |
+| HTTP command ownership and migration | `1ae3f884a98c2ffbd6a0cec79a6c1f5c3484212b` | [Installed toolchains](https://github.com/sproates/panackelty/actions/runs/51418955912) |
+| Lost-copy reconstruction | `6547711b408f6b202b41874fa2014dae0397f341` | [Installed toolchains](https://github.com/sproates/panackelty/actions/runs/51427506433) |
+| Publication integration | `2d9fdf7b2571bbeba3bce474732f184fa31d7bf6` | [Check](https://github.com/sproates/panackelty/actions/runs/51442949536), [Linux/macOS publication contracts](https://github.com/sproates/panackelty/actions/runs/51442949690) |
+
+The tested integration tree is fixed at
+`2ee06c567cf9296a93495b16e3f6781c25ed2eab`. The maintenance selector compares the
+**entire candidate tree** with it. Only the explicit release notes, version,
+status records, validation wiring and exact manifest version/digest substitutions
+may change. Other product changes, unknown paths,
+file deletions and unexpected modes invalidate the exception. Core equivalence
+with the released baseline is also checked directly. Hosted checks authenticate
+the original run attempt, workflow, repository, source and successful conclusion.
+An unavailable or changed receipt fails the focused gate, rather than launching
+full verification. Remove this one-release exception when alpha.18 is reconciled
+and later product work begins; it does not apply to alpha.19.
+
+## Fresh checks and remaining delivery
+
+The PR checks routing and rejection cases, workflow structure, release asset
+contracts, documentation, and the published-runtime HTTP pilot. Existing HTTP
+publication contracts also run on Linux and macOS. These results are not new
+native archive acceptance.
+
+After merge approval, the release workflow builds new Linux and macOS archives
+through `make quick-start`, retaining archive smoke and quick-start assertions
+without repeating `native-check` or `make check`. It exercises HTTP ownership,
+migration and reconstruction plus transport against that version on both targets.
+The normal browser dependency bundle remains in the native release asset set,
+but no browser deployment is required. macOS signing, notarisation, stapling,
+checksum/provenance checks and the complete publication gate remain unchanged.
+
+After toolchain publication: verify published installation and migration from
+alpha.17, update the local stable installation, then run the independent HTTP
+workflow with publication disabled against the published alpha.18 runtime.
+Allocate and publish the independent HTTP version only with reviewed notes and
+owner approval. Record final release/installer/rehearsal evidence here. The generic
+exact-tree validation-reuse live rehearsal remains separate: this maintenance
+release deliberately produces no fresh whole-project receipt. GI#106 remains open.

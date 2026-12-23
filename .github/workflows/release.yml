@@ -11,6 +11,35 @@ on:
         description: "Confirm the full 40-character main commit to release"
         required: true
         type: string
+      validation_run:
+        description: "Optional completed release run with matching validation; leave both evidence inputs blank for fresh checks"
+        required: false
+        type: string
+      validation_attempt:
+        description: "Exact attempt of validation_run; invalid or unavailable evidence stops this release"
+        required: false
+        type: string
+      linux_package_run:
+        description: "Optional original release run for Linux archives; leave blank to rebuild"
+        required: false
+        type: string
+      linux_package_attempt:
+        description: "Exact attempt of linux_package_run"
+        required: false
+        type: string
+      macos_package_run:
+        description: "Optional original release run for the macOS archive; leave blank to rebuild"
+        required: false
+        type: string
+      macos_package_attempt:
+        description: "Exact attempt of macos_package_run"
+        required: false
+        type: string
+      rehearsal:
+        description: "Verify reused artifacts and signing without publication; requires all three producer run/attempt pairs"
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -51,15 +80,45 @@ jobs:
             [[ "$identity" =~ ^[A-Fa-f0-9]{40}$ ]] || { echo 'Signing identities must be certificate fingerprints' >&2; exit 1; }
           done
 
+      - name: Check archive reuse inputs before validation
+        shell: bash
+        env:
+          REHEARSAL: ${{ inputs.rehearsal }}
+          VALIDATION_RUN: ${{ inputs.validation_run }}
+          VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
+          LINUX_RUN: ${{ inputs.linux_package_run }}
+          LINUX_ATTEMPT: ${{ inputs.linux_package_attempt }}
+          MACOS_RUN: ${{ inputs.macos_package_run }}
+          MACOS_ATTEMPT: ${{ inputs.macos_package_attempt }}
+        run: |
+          case "${REHEARSAL:-false}" in true|false) ;; *) exit 1 ;; esac
+          for target in VALIDATION LINUX MACOS; do
+            run_name=${target}_RUN
+            attempt_name=${target}_ATTEMPT
+            run=${!run_name}
+            attempt=${!attempt_name}
+            if [ -z "$run" ] && [ -z "$attempt" ]; then
+              test "${REHEARSAL:-false}" != true || { echo 'Rehearsal requires validation, Linux and macOS producer identities; fresh work is disabled' >&2; exit 1; }
+              continue
+            fi
+            [[ "$run" =~ ^[1-9][0-9]{0,15}$ ]] && [[ "$attempt" =~ ^[1-9][0-9]{0,15}$ ]] || { echo 'Supply both positive package run and attempt identifiers' >&2; exit 1; }
+          done
+
   validate:
+    outputs:
+      mode: ${{ steps.validation.outputs.mode }}
     needs: prerequisites
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Check out exact release source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Require confirmed release identity
         env:
@@ -71,7 +130,10 @@ jobs:
             "$GITHUB_SHA" "$REQUESTED_VERSION" "$REQUESTED_COMMIT" > "$RUNNER_TEMP/release-notes.md"
 
       - name: Check browser-runtime bundle before expensive validation
-        run: sh tests/browser_runtime_bundle.sh
+        run: |
+          sh tests/browser_runtime_bundle.sh
+          rm -r build/browser-runtime
+          rmdir build
 
       - name: Install native HTTP client dependency
         timeout-minutes: 5
@@ -79,20 +141,90 @@ jobs:
         run: |
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
+      - name: Acquire published evidence reader
+        if: inputs.validation_run != '' || inputs.validation_attempt != ''
+        shell: bash
+        run: |
+          runtime_home="$RUNNER_TEMP/release-evidence-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
+
+      - name: Select fresh or verified validation
+        id: validation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION_RUN: ${{ inputs.validation_run }}
+          VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
+        run: |
+          if [ "$(cat VERSION)" = 0.1.0-alpha.18 ]; then
+            test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"
+            sh scripts/alpha18_release_evidence.sh > "$RUNNER_TEMP/alpha18-evidence.txt"
+            cat "$RUNNER_TEMP/alpha18-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
+            selection=mode=maintenance
+          else
+            selection=$(sh scripts/release_validation_select.sh "$VALIDATION_RUN" "$VALIDATION_ATTEMPT" "$RUNNER_TEMP/reused-validation")
+          fi
+          printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
+
       - name: Run the complete project validation
-        run: make check
+        if: steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            sh scripts/release_evidence_capture.sh "$RUNNER_TEMP/release-evidence"
+          else
+            make check
+          fi
+
+      - name: Retain validation evidence
+        if: steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-evidence/capture.json
+            ${{ runner.temp }}/release-evidence/environment.txt
+            ${{ runner.temp }}/release-evidence/inventory.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Retain validation reuse audit
+        if: steps.validation.outputs.mode == 'reused'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: validation-reuse-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reused-validation/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require a completed validation route
+        env:
+          VALIDATION_MODE: ${{ steps.validation.outputs.mode }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+        run: |
+          if [ "${REHEARSAL:-false}" = true ]; then test "$VALIDATION_MODE" = reused; fi
+          case "$VALIDATION_MODE" in fresh|reused|maintenance) ;; *) exit 1 ;; esac
 
   package:
     needs: validate
     name: Package (${{ matrix.target }})
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: linux-x86_64
             runner: ubuntu-22.04
+            reuse_run: ${{ inputs.linux_package_run }}
+            reuse_attempt: ${{ inputs.linux_package_attempt }}
           - target: macos-arm64
             runner: macos-15
+            reuse_run: ${{ inputs.macos_package_run }}
+            reuse_attempt: ${{ inputs.macos_package_attempt }}
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Check out exact release source
@@ -100,6 +232,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Install native HTTP client dependency
         timeout-minutes: 5
@@ -107,10 +240,43 @@ jobs:
         run: |
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
+      - name: Acquire published package evidence reader
+        if: matrix.reuse_run != '' || matrix.reuse_attempt != ''
+        shell: bash
+        run: |
+          runtime_home="$RUNNER_TEMP/package-evidence-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
+
+      - name: Select fresh or verified native package
+        id: native
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN: ${{ matrix.reuse_run }}
+          PACKAGE_ATTEMPT: ${{ matrix.reuse_attempt }}
+          PACKAGE_TARGET: ${{ matrix.target }}
+        run: |
+          selection=$(sh scripts/release_package_acquire.sh "$PACKAGE_RUN" "$PACKAGE_ATTEMPT" "$PACKAGE_TARGET" "$RUNNER_TEMP/native-release-assets" "$RUNNER_TEMP/package-reuse-audit")
+          printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
+
       - name: Build and verify the native release package
-        run: make package
+        if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal
+        env:
+          VALIDATION_MODE: ${{ needs.validate.outputs.mode }}
+        run: |
+          if [ "$VALIDATION_MODE" = maintenance ]; then
+            bash scripts/alpha18_release_scope.sh
+            make quick-start
+            sh tests/http_command_ownership.sh
+            sh tests/http_release_transport.sh
+          else
+            make package
+          fi
 
       - name: Record build provenance
+        if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal
         shell: bash
         run: |
           archive=$(find build -maxdepth 1 -name 'panackelty-*.tar.gz' -print -quit)
@@ -125,7 +291,7 @@ jobs:
           } >"${archive}.provenance"
 
       - name: Build versioned browser-runtime dependency bundle
-        if: matrix.target == 'linux-x86_64'
+        if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal && matrix.target == 'linux-x86_64'
         run: |
           make browser-runtime-bundle
           version=$(cat VERSION)
@@ -133,17 +299,44 @@ jobs:
           cd build
           sha256sum "panackelty-browser-runtime-${version}.tar.gz" > "panackelty-browser-runtime-${version}.tar.gz.sha256"
 
+      - name: Verify native release asset set
+        env:
+          PACKAGE_TARGET: ${{ matrix.target }}
+          PACKAGE_MODE: ${{ steps.native.outputs.mode }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+        run: |
+          if [ "${REHEARSAL:-false}" = true ]; then test "$PACKAGE_MODE" = reused; fi
+          case "$PACKAGE_MODE" in fresh|reused) ;; *) exit 1 ;; esac
+          case "$PACKAGE_TARGET" in linux-x86_64) mode=native-linux ;; macos-arm64) mode=native-macos ;; *) exit 1 ;; esac
+          version=$(cat VERSION)
+          assets="$RUNNER_TEMP/native-release-assets"
+          if [ "$PACKAGE_MODE" = fresh ]; then
+            mkdir "$assets"
+            archive=panackelty-$version-$PACKAGE_TARGET.tar.gz
+            cp "build/$archive" "build/$archive.sha256" "build/$archive.provenance" "$assets/"
+            if [ "$PACKAGE_TARGET" = linux-x86_64 ]; then
+              bundle=panackelty-browser-runtime-$version.tar.gz
+              cp "build/$bundle" "build/$bundle.sha256" "$assets/"
+            fi
+          fi
+          sh scripts/release_assets.sh "$assets" "$version" "$GITHUB_SHA" "$mode"
+
+      - name: Retain package reuse audit
+        if: steps.native.outputs.mode == 'reused'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: package-reuse-audit-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/package-reuse-audit/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Retain validated release assets
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: release-package-${{ matrix.target }}
-          path: |
-            build/panackelty-*.tar.gz
-            build/panackelty-*.tar.gz.sha256
-            build/panackelty-*.tar.gz.provenance
-            build/panackelty-browser-runtime-*.tar.gz
-            build/panackelty-browser-runtime-*.tar.gz.sha256
+          name: release-package-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-release-assets/
           if-no-files-found: error
+          retention-days: 7
 
   macos_installer:
     name: Sign and notarise macOS installer
@@ -161,7 +354,7 @@ jobs:
       - name: Download validated macOS runtime
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: release-package-macos-arm64
+          name: release-package-macos-arm64-${{ github.run_id }}-${{ github.run_attempt }}
           path: macos-runtime-assets
 
       - name: Verify and extract the validated runtime
@@ -230,14 +423,42 @@ jobs:
       - name: Retain verified macOS installer
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: release-package-macos-installer
+          name: release-package-macos-installer-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             build/panackelty-*.pkg
             build/panackelty-*.pkg.sha256
             build/panackelty-*.pkg.provenance
           if-no-files-found: error
 
+  rehearsal:
+    name: Verify unpublished rehearsal
+    if: github.event_name == 'workflow_dispatch' && inputs.rehearsal
+    needs: [validate, package, macos_installer]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact release source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Download this attempt's verified assets
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: release-package-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: rehearsal-assets
+          merge-multiple: true
+
+      - name: Verify the unpublished asset set
+        shell: bash
+        run: |
+          sh scripts/release_assets.sh rehearsal-assets "$(cat VERSION)" "$GITHUB_SHA" complete
+          printf 'Verified unpublished release assets for %s at %s. No tag or release was created by this rehearsal.\n' "$(cat VERSION)" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
   publish:
+    if: github.event_name != 'workflow_dispatch' || !inputs.rehearsal
     needs: [validate, package, macos_installer]
     runs-on: ubuntu-22.04
     permissions:
@@ -252,7 +473,7 @@ jobs:
       - name: Download validated release assets
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: release-package-*
+          pattern: release-package-*-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-assets
           merge-multiple: true
 

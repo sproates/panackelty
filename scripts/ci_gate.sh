@@ -20,7 +20,7 @@ case "${CI_SCOPE_ROUTE-}" in
             exit 1
         }
         echo 'Informational documentation checks passed; full validation is not applicable.' ;;
-    workflow)
+    workflow|maintenance)
         [ "${CI_VALIDATION_RESULT-}" = skipped ] || {
             echo 'product validation unexpectedly ran for a workflow-only route' >&2
             exit 1
@@ -33,7 +33,7 @@ case "${CI_SCOPE_ROUTE-}" in
             echo 'unexpected next smoke for a workflow-only route' >&2
             exit 1
         }
-        echo 'Workflow syntax and repository contracts passed; product validation is not applicable.' ;;
+        echo 'Focused route passed: workflow contracts succeeded; any maintenance evidence was verified by that job. Full validation was not run.' ;;
     full)
         [ "${CI_WORKFLOW_RESULT-}" = skipped ] || {
             echo 'unexpected workflow-validation result for full validation' >&2

@@ -67,7 +67,7 @@ pub pure compare_toolchain_versions(left: Str, right: Str): Result[Str, Str] {
 
 pub record ToolchainRelease { version: Str, eligibility: Str }
 
-pure release_field(value: json.Value, name: Str): Result[json.Value, Str] {
+pub pure release_field(value: json.Value, name: Str): Result[json.Value, Str] {
   json.Value.Object(members) <- value {
     for member in members {
       if member.name == name { return Ok(member.value) }
@@ -77,19 +77,19 @@ pure release_field(value: json.Value, name: Str): Result[json.Value, Str] {
   Error("Release metadata must contain objects.")
 }
 
-pure release_text(value: json.Value, name: Str): Result[Str, Str] {
+pub pure release_text(value: json.Value, name: Str): Result[Str, Str] {
   field <- release_field(value, name)
   json.Value.String(text) <- field { return Ok(text) }
   Error("Expected release text field: " + name)
 }
 
-pure release_flag(value: json.Value, name: Str): Result[Bool, Str] {
+pub pure release_flag(value: json.Value, name: Str): Result[Bool, Str] {
   field <- release_field(value, name)
   json.Value.Boolean(flag) <- field { return Ok(flag) }
   Error("Expected release boolean field: " + name)
 }
 
-pure release_array(value: json.Value): Result[[json.Value], Str] {
+pub pure release_array(value: json.Value): Result[[json.Value], Str] {
   json.Value.Array(entries) <- value { return Ok(entries) }
   Error("Expected an array in release metadata.")
 }

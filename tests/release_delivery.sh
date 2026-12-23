@@ -33,6 +33,7 @@ runtime_archive_sha256=$(digest "$assets/panackelty-$version-macos-arm64.tar.gz"
 FACTS
 sh scripts/release_assets.sh "$assets" "$version" "$commit" complete
 pass
+
 case_name=release-assets-refuse-tampering-and-stale-evidence
 cp "$assets/$package" "$work/original"
 printf changed >> "$assets/$package"
@@ -177,4 +178,50 @@ workflow_script 'Remove temporary signing material' > "$work/cleanup.sh"
 PATH="$work/stubs:$PATH" bash -e "$work/cleanup.sh" > "$work/out" 2> "$work/error" || fail 'workflow cleanup failed'
 test ! -e "$residual" || fail 'workflow retained keychain material'
 contains "$FIXTURE_SELECTIONS" 'default-keychain -d user -s /fixture/login.keychain-db'
+pass
+
+case_name=release-workflow-stages-exact-native-assets
+workflow_script 'Verify native release asset set' > "$work/native-stage.sh"
+mkdir -p "$work/staging/scripts" "$work/staging/build/compiler" "$work/staging/runner"
+cp scripts/release_assets.sh "$work/staging/scripts/"
+printf '%s\n' "$version" > "$work/staging/VERSION"
+cp "$assets/"* "$work/staging/build/"
+for target in linux-x86_64 macos-arm64; do
+    (cd "$work/staging" && PACKAGE_MODE=fresh PACKAGE_TARGET="$target" RUNNER_TEMP="$work/staging/runner" GITHUB_SHA="$commit" bash -e "$work/native-stage.sh") || fail 'native staging rejected build outputs'
+    (cd "$work/staging" && PACKAGE_MODE=reused PACKAGE_TARGET="$target" RUNNER_TEMP="$work/staging/runner" GITHUB_SHA="$commit" bash -e "$work/native-stage.sh") || fail 'native staging rejected reused assets'
+    rm -r "$work/staging/runner/native-release-assets"
+done
+if (cd "$work/staging" && PACKAGE_MODE=unknown PACKAGE_TARGET=linux-x86_64 RUNNER_TEMP="$work/staging/runner" GITHUB_SHA="$commit" bash -e "$work/native-stage.sh"); then fail 'unknown package mode accepted'; fi
+pass
+
+case_name=release-rejects-partial-package-inputs-before-validation
+workflow_script 'Check archive reuse inputs before validation' > "$work/package-inputs.sh"
+LINUX_RUN='' LINUX_ATTEMPT='' MACOS_RUN=123 MACOS_ATTEMPT=1 bash -e "$work/package-inputs.sh" || fail 'independent platform inputs rejected'
+if LINUX_RUN=123 LINUX_ATTEMPT='' MACOS_RUN='' MACOS_ATTEMPT='' bash -e "$work/package-inputs.sh"; then fail 'partial package identity accepted'; fi
+if LINUX_RUN='' LINUX_ATTEMPT='' MACOS_RUN=0123 MACOS_ATTEMPT=1 bash -e "$work/package-inputs.sh"; then fail 'malformed package identity accepted'; fi
+pass
+
+case_name=rehearsal-requires-every-producer-without-fresh-fallback
+env REHEARSAL=true VALIDATION_RUN=123 VALIDATION_ATTEMPT=1 LINUX_RUN=234 LINUX_ATTEMPT=1 MACOS_RUN=345 MACOS_ATTEMPT=2 bash -e "$work/package-inputs.sh" || fail 'complete rehearsal request rejected'
+for missing in VALIDATION_RUN VALIDATION_ATTEMPT LINUX_RUN LINUX_ATTEMPT MACOS_RUN MACOS_ATTEMPT; do
+    if env REHEARSAL=true VALIDATION_RUN=123 VALIDATION_ATTEMPT=1 LINUX_RUN=234 LINUX_ATTEMPT=1 MACOS_RUN=345 MACOS_ATTEMPT=2 "$missing=" bash -e "$work/package-inputs.sh" > "$work/out" 2> "$work/error"; then fail "accepted missing rehearsal input: $missing"; fi
+done
+if env REHEARSAL=true VALIDATION_RUN='' VALIDATION_ATTEMPT='' LINUX_RUN='' LINUX_ATTEMPT='' MACOS_RUN='' MACOS_ATTEMPT='' bash -e "$work/package-inputs.sh" > "$work/out" 2> "$work/error"; then fail 'empty rehearsal starts fresh work'; fi
+contains "$work/error" 'fresh work is disabled'
+workflow_script 'Require a completed validation route' > "$work/validation-route.sh"
+REHEARSAL=true VALIDATION_MODE=reused bash -e "$work/validation-route.sh" || fail 'reused validation rejected'
+if REHEARSAL=true VALIDATION_MODE=fresh bash -e "$work/validation-route.sh"; then fail 'rehearsal accepts fresh validation mode'; fi
+if (cd "$work/staging" && REHEARSAL=true PACKAGE_MODE=fresh PACKAGE_TARGET=linux-x86_64 RUNNER_TEMP="$work/staging/runner" GITHUB_SHA="$commit" bash -e "$work/native-stage.sh"); then fail 'rehearsal accepts fresh package mode'; fi
+test ! -e "$work/staging/runner/native-release-assets" || fail 'rehearsal staged fresh assets'
+pass
+
+case_name=rehearsal-verifies-complete-assets-before-reporting-success
+workflow_script 'Verify the unpublished asset set' > "$work/rehearsal-verify.sh"
+cp -R "$assets" "$work/staging/rehearsal-assets"
+(cd "$work/staging" && GITHUB_SHA="$commit" GITHUB_STEP_SUMMARY="$work/summary" bash -e "$work/rehearsal-verify.sh") || fail 'valid rehearsal assets rejected'
+contains "$work/summary" 'No tag or release was created by this rehearsal'
+rm "$work/summary"
+printf tampered >> "$work/staging/rehearsal-assets/panackelty-$version-linux-x86_64.tar.gz"
+if (cd "$work/staging" && GITHUB_SHA="$commit" GITHUB_STEP_SUMMARY="$work/summary" bash -e "$work/rehearsal-verify.sh"); then fail 'rehearsal accepted altered assets'; fi
+test ! -e "$work/summary" || fail 'failed rehearsal reported success'
 pass

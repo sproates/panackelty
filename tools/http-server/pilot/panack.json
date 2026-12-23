@@ -1,0 +1,1 @@
+{"schema":1,"package":"panackelty.http_server_pilot","version":"0.1.0","language":"modules-v1","toolchain":"0.1.0-alpha.17","source":"src","exports":{},"dependencies":{"static_http":{"path":"vendor/static_http"}},"commands":{"http-server-pilot":"main.panack"},"files":["vendor"]}

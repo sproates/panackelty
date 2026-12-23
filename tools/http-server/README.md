@@ -1,5 +1,10 @@
 # Static HTTP server
 
+On ownership-capable managed installations, `panack-http-server` follows the
+same selection as `panack http-server`. The bundle remains the default; independent
+official updates are explicit. See the [ownership and migration contract](../../docs/internals/INDEPENDENT_HTTP_TOOL.md)
+for availability, commands and remaining release acceptance.
+
 Serve any directory over HTTP. Native alpha.15 includes the installed
 `panack-http-server` command:
 

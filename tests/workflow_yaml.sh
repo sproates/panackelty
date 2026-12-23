@@ -114,3 +114,187 @@ archive = steps.find { |step| step['uses'].to_s.start_with?('actions/upload-arti
 abort 'runtime timing evidence missing on failure' unless archive && archive['if'] == 'always()'
 puts 'Runtime profile selection and evidence contracts passed.'
 RUBY
+
+ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY'
+require 'yaml'
+jobs = YAML.load_file(ARGV[0]).fetch('jobs')
+pilot = jobs.fetch('release_pilot')
+abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
+abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.route == 'workflow' || needs.scope.outputs.route == 'maintenance')))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow' && needs.scope.outputs.route != 'maintenance') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))"
+abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
+%w[published installed].each do |name|
+  abort 'pilot also selects another installation suite' unless jobs.fetch(name).fetch('if').include?('!inputs.release_pilot')
+end
+steps = pilot.fetch('steps')
+checkout = steps.find { |step| step['uses'].to_s.start_with?('actions/checkout@') }
+abort 'pilot source is not pinned' unless checkout.fetch('with').fetch('ref') == '${{ github.sha }}'
+abort 'pilot retains credentials' unless checkout.fetch('with').fetch('persist-credentials') == false
+commands = steps.map { |step| step['run'] }.compact.join("\n")
+abort 'pilot rebuilds the toolchain' if commands.match?(/\bmake\b/)
+abort 'pilot can publish releases' if commands.match?(/gh release|git push/)
+%w[release_evidence.sh http_tool_pilot.sh].each do |test|
+  step = steps.find { |candidate| candidate.fetch('run', '').include?(test) }
+  abort "pilot omits or masks #{test}" unless step && !step['continue-on-error'] && !step['if']
+end
+abort 'pilot accepts conflicting modes' unless commands.include?('test "$PUBLISHED_RELEASE" != true')
+abort 'pilot does not pin published alpha.17' unless commands.include?('scripts/install.sh --version 0.1.0-alpha.17')
+puts 'Independent HTTP pilot selection and isolation contracts passed.'
+RUBY
+
+ruby - '.github/workflows/release.yml' <<'RUBY'
+require 'yaml'
+jobs = YAML.load_file(ARGV[0]).fetch('jobs')
+steps = jobs.fetch('validate').fetch('steps')
+validation = steps.index { |step| step['name'] == 'Run the complete project validation' }
+record = steps.index { |step| step['name'] == 'Retain validation evidence' }
+abort 'evidence precedes validation' unless validation && record && record > validation
+command = steps.fetch(validation).fetch('run')
+abort 'capture wrapper not selected' unless command.include?('sh scripts/release_evidence_capture.sh "$RUNNER_TEMP/release-evidence"')
+abort 'tag validation fallback missing' unless command.include?('make check') && command.include?('workflow_dispatch') && command.include?('refs/heads/main')
+upload = steps.fetch(record)
+abort 'evidence must not upload on failure, reuse or tags' unless upload.fetch('if') == "steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+abort 'evidence attempt identity missing' unless upload.fetch('with').fetch('name') == 'release-validation-${{ github.run_id }}-${{ github.run_attempt }}'
+abort 'evidence retention changed' unless upload.fetch('with').fetch('retention-days') == 7
+abort 'missing evidence must fail' unless upload.fetch('with').fetch('if-no-files-found') == 'error'
+abort 'capture masks errors' if steps.fetch(validation)['continue-on-error'] || upload['continue-on-error']
+puts 'Validation evidence capture ordering and failure contracts passed.'
+selector = steps.index { |step| step['id'] == 'validation' }
+abort 'reuse decision must precede complete validation' unless selector && selector < validation
+decision = steps.fetch(selector)
+abort 'decision failure can be hidden' if decision['continue-on-error'] || decision['if']
+abort 'untrusted inputs interpolated into shell' if decision.fetch('run').include?('${{')
+abort 'selection failure must prevent output' unless decision.fetch('run').include?('selection=$(sh scripts/release_validation_select.sh') && decision.fetch('run').include?('"$selection" >> "$GITHUB_OUTPUT"')
+abort 'fresh validation is not conditional' unless steps.fetch(validation).fetch('if') == "steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal"
+abort 'reuse needs read-only authenticated acquisition' unless jobs.fetch('validate').fetch('permissions') == {'contents' => 'read', 'actions' => 'read'}
+reader = steps.find { |step| step['name'] == 'Acquire published evidence reader' }
+abort 'reader must use pinned published toolchain without changing PATH' unless reader && reader.fetch('run').include?('scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path') && !reader.fetch('run').include?('GITHUB_PATH')
+audit = steps.find { |step| step['name'] == 'Retain validation reuse audit' }
+abort 'reuse audit missing or confused with a producer' unless audit && audit.fetch('if') == "steps.validation.outputs.mode == 'reused'" && audit.fetch('with').fetch('name').start_with?('validation-reuse-audit-') && audit.fetch('with').fetch('if-no-files-found') == 'error'
+abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused|maintenance) ;; *) exit 1 ;; esac')
+abort 'validation gate is bypassed' unless jobs.fetch('package').fetch('needs') == 'validate' && jobs.fetch('publish').fetch('needs').include?('validate')
+puts 'Validation reuse selection, original-producer and publication-gate contracts passed.'
+package = jobs.fetch('package')
+abort 'package acquisition needs read-only metadata access' unless package.fetch('permissions') == {'contents' => 'read', 'actions' => 'read'}
+matrix = package.fetch('strategy').fetch('matrix').fetch('include')
+%w[linux macos].each do |platform|
+  entry = matrix.find { |item| item.fetch('target').start_with?(platform) }
+  abort 'platform reuse inputs crossed' unless entry.fetch('reuse_run') == "${{ inputs.#{platform}_package_run }}" && entry.fetch('reuse_attempt') == "${{ inputs.#{platform}_package_attempt }}"
+end
+package_steps = package.fetch('steps')
+decision = package_steps.find { |step| step['id'] == 'native' }
+abort 'package selection can hide failure' if decision['if'] || decision['continue-on-error']
+abort 'unsafe package selection output' unless decision.fetch('run').include?('selection=$(sh scripts/release_package_acquire.sh') && !decision.fetch('run').include?('${{')
+['Build and verify the native release package', 'Record build provenance'].each do |name|
+  step = package_steps.find { |item| item['name'] == name }
+  abort 'reused package can claim a fresh build' unless step.fetch('if') == "steps.native.outputs.mode == 'fresh' && !inputs.rehearsal" && !step['continue-on-error']
+end
+bundle = package_steps.find { |item| item['name'] == 'Build versioned browser-runtime dependency bundle' }
+abort 'bundle rebuilt during reuse' unless bundle.fetch('if') == "steps.native.outputs.mode == 'fresh' && !inputs.rehearsal && matrix.target == 'linux-x86_64'"
+verification = package_steps.index { |item| item['name'] == 'Verify native release asset set' }
+upload = package_steps.index { |item| item['name'] == 'Retain validated release assets' }
+abort 'package upload precedes verification' unless verification < upload
+[verification, upload].each do |index|
+  abort 'package verification/upload can be bypassed' if package_steps[index]['if'] || package_steps[index]['continue-on-error']
+end
+retention = package_steps.fetch(upload).fetch('with')
+abort 'package artifact is not attempt-bound' unless retention.fetch('name') == 'release-package-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}'
+abort 'package upload can include build outputs' unless retention.fetch('path') == '${{ runner.temp }}/native-release-assets/'
+abort 'package retention mismatch' unless retention.fetch('retention-days') == 7
+download = jobs.fetch('macos_installer').fetch('steps').find { |item| item.fetch('uses', '').start_with?('actions/download-artifact@') }
+abort 'installer can download another attempt' unless download.fetch('with').fetch('name') == 'release-package-macos-arm64-${{ github.run_id }}-${{ github.run_attempt }}'
+published = jobs.fetch('publish').fetch('steps').find { |item| item.fetch('uses', '').start_with?('actions/download-artifact@') }
+abort 'publication can combine attempts' unless published.fetch('with').fetch('pattern') == 'release-package-*-${{ github.run_id }}-${{ github.run_attempt }}'
+puts 'Native archive reuse, platform inputs, attempt isolation and publication contracts passed.'
+workflow = YAML.load_file(ARGV[0])
+events = workflow['on'] || workflow[true]
+inputs = events.fetch('workflow_dispatch').fetch('inputs')
+abort 'too many dispatch inputs' unless inputs.length <= 10
+abort 'rehearsal input must be an explicit boolean' unless inputs.fetch('rehearsal').fetch('type') == 'boolean' && inputs.fetch('rehearsal').fetch('default') == false
+abort 'rehearsal can enter publication' unless jobs.fetch('publish').fetch('if') == "github.event_name != 'workflow_dispatch' || !inputs.rehearsal"
+rehearsal = jobs.fetch('rehearsal')
+abort 'rehearsal must be explicit and manual' unless rehearsal.fetch('if') == "github.event_name == 'workflow_dispatch' && inputs.rehearsal"
+abort 'rehearsal bypasses release gates' unless rehearsal.fetch('needs').sort == %w[macos_installer package validate]
+abort 'rehearsal has write permissions' unless rehearsal.fetch('permissions') == {'contents' => 'read'}
+rehearsal_steps = rehearsal.fetch('steps')
+checkout = rehearsal_steps.find { |step| step.fetch('uses', '').start_with?('actions/checkout@') }
+abort 'rehearsal source or credentials are not isolated' unless checkout.fetch('with').fetch('ref') == '${{ github.sha }}' && checkout.fetch('with').fetch('persist-credentials') == false
+commands = rehearsal_steps.map { |step| step.fetch('run', '') }.join("\n")
+abort 'rehearsal contains publication or build commands' if commands.match?(/gh release|git (push|tag)|\bmake\b/)
+rehearsal_steps.each do |step|
+  abort 'rehearsal can hide failure' if step['if'] || step['continue-on-error']
+  next unless step['uses']
+  abort 'unexpected rehearsal action' unless step['uses'].match?(/\Aactions\/(checkout|download-artifact)@/)
+end
+download = rehearsal_steps.find { |step| step.fetch('uses', '').start_with?('actions/download-artifact@') }
+abort 'rehearsal can combine artifact attempts' unless download.fetch('with').fetch('pattern') == 'release-package-*-${{ github.run_id }}-${{ github.run_attempt }}'
+abort 'rehearsal omits complete asset verification' unless commands.include?('sh scripts/release_assets.sh rehearsal-assets "$(cat VERSION)" "$GITHUB_SHA" complete')
+preflight = jobs.fetch('prerequisites').fetch('steps').find { |step| step['name'] == 'Check archive reuse inputs before validation' }
+abort 'rehearsal input checks can be skipped' if preflight['if'] || preflight['continue-on-error']
+abort 'rehearsal does not require every producer' unless preflight.fetch('run').include?('for target in VALIDATION LINUX MACOS') && preflight.fetch('run').include?('test "${REHEARSAL:-false}" != true')
+puts 'Unpublished rehearsal requires reuse, preserves verification and cannot publish.'
+RUBY
+
+ruby - '.github/workflows/http-tool-release.yml' <<'RUBY'
+require 'yaml'
+yaml = YAML.load_file(ARGV[0])
+jobs = yaml.fetch('jobs')
+abort 'HTTP default token can write' unless yaml.fetch('permissions') == {'contents'=>'read'}
+events = yaml['on'] || yaml[true]
+abort 'HTTP workflow has an automatic release trigger' if events.key?('push') || events.key?('release')
+abort 'HTTP rehearsal is not the default' unless events.fetch('workflow_dispatch').fetch('inputs').fetch('publish').fetch('default') == false
+abort 'HTTP publication can cancel an earlier transaction' unless yaml.fetch('concurrency').fetch('cancel-in-progress') == false
+prepare = jobs.fetch('prepare')
+abort 'HTTP source publication is not main-only manual work' unless prepare.fetch('if') == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+accept = jobs.fetch('accept')
+abort 'HTTP acceptance does not follow preparation' unless accept.fetch('needs') == 'prepare'
+abort 'HTTP platform acceptance incomplete' unless accept.fetch('strategy').fetch('matrix').fetch('runner').sort == %w[macos-15 ubuntu-22.04]
+publish = jobs.fetch('publish')
+abort 'HTTP publication bypasses acceptance' unless publish.fetch('needs').sort == %w[accept prepare]
+abort 'HTTP publication needs explicit opt-in' unless publish.fetch('if') == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish"
+abort 'HTTP publisher lacks scoped write access' unless publish.fetch('permissions') == {'contents'=>'write'}
+%w[prepare accept publish].each do |name|
+  job = jobs.fetch(name)
+  abort 'HTTP release can ignore a failure' if job['continue-on-error']
+  job.fetch('steps').each do |step|
+    abort 'HTTP step can ignore a failure' if step['continue-on-error']
+    run = step.fetch('run', '')
+    abort 'HTTP release rebuilds core or runs full validation' if run.match?(/\bmake\b|regenerate-seed|release_macos/)
+    if step.fetch('uses', '').include?('actions/checkout@')
+      abort 'HTTP release checkout is mutable' unless step.fetch('with').fetch('ref') == '${{ github.sha }}'
+    end
+    if step.fetch('uses', '').include?('artifact@')
+      abort 'HTTP artifact is not attempt-bound' unless step.fetch('with').fetch('name') == 'http-source-${{ github.run_id }}-${{ github.run_attempt }}'
+    end
+  end
+end
+%w[accept publish].each do |name|
+  gate = jobs.fetch(name).fetch('steps').find { |step| step.fetch('run', '').include?('http_tool_release.sh') }
+  abort 'HTTP artifact digest is not producer-bound' unless gate.fetch('env').fetch('EXPECTED_DIGEST') == '${{ needs.prepare.outputs.digest }}'
+  abort 'HTTP artifact digest gate missing' unless gate.fetch('run').include?('test "${actual%% *}" = "$EXPECTED_DIGEST"')
+end
+puts 'Independent HTTP publication gates passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+jobs = YAML.load_file('.github/workflows/release.yml').fetch('jobs')
+steps = jobs.fetch('validate').fetch('steps')
+selection = steps.find { |s| s['id'] == 'validation' }.fetch('run')
+abort 'maintenance evidence missing before selection' unless selection.index('sh scripts/alpha18_release_evidence.sh') < selection.index('selection=mode=maintenance')
+abort 'maintenance exception not version-bound' unless selection.include?('[ "$(cat VERSION)" = 0.1.0-alpha.18 ]')
+abort 'maintenance accepts incompatible generic receipt inputs' unless selection.include?('test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"')
+abort 'maintenance mode not passed to packaging' unless jobs.fetch('validate').fetch('outputs').fetch('mode') == '${{ steps.validation.outputs.mode }}'
+build = jobs.fetch('package').fetch('steps').find { |s| s['name'] == 'Build and verify the native release package' }
+abort 'package mode is not from validation' unless build.fetch('env').fetch('VALIDATION_MODE') == '${{ needs.validate.outputs.mode }}'
+command = build.fetch('run')
+%w[alpha18_release_scope.sh quick-start http_command_ownership.sh http_release_transport.sh].each { |part| abort "missing focused acceptance: #{part}" unless command.include?(part) }
+abort 'focused branch repeats full native tests' if command.split('else').first.include?('make package')
+check = YAML.load_file('.github/workflows/check.yml').fetch('jobs').fetch('workflow_validation')
+abort 'maintenance checks not selected' unless check.fetch('if').include?("needs.changes.outputs.route == 'maintenance'")
+evidence = check.fetch('steps').find { |s| s['name'] == 'Check maintenance scope and original evidence' }
+abort 'evidence failure can be ignored' if evidence['continue-on-error']
+abort 'missing source-bound evidence' unless evidence.fetch('run').include?('sh scripts/alpha18_release_evidence.sh "$SOURCE"')
+puts 'Bounded maintenance release carry-forward and fresh archive acceptance contracts passed.'
+RUBY

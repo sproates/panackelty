@@ -51,6 +51,10 @@ on:
         description: Check published archives and installer instructions without rebuilding core
         type: boolean
         default: false
+      release_pilot:
+        description: Run only release-evidence and independent HTTP pilot checks on published alpha.17
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,8 +64,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-22.04
+    outputs:
+      route: ${{ steps.select.outputs.route }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          route=$(bash scripts/ci_scope.sh "$BASE" "$HEAD")
+          echo "route=$route" >> "$GITHUB_OUTPUT"
+
   published:
-    if: github.event_name == 'workflow_dispatch' && inputs.published_release
+    if: github.event_name == 'workflow_dispatch' && inputs.published_release && !inputs.release_pilot
     name: Published installation (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -80,7 +101,8 @@ jobs:
           sh tests/release_installer.sh
 
   installed:
-    if: github.event_name != 'workflow_dispatch' || !inputs.published_release
+    needs: scope
+    if: always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow' && needs.scope.outputs.route != 'maintenance') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))
     name: Installed toolchains (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -109,3 +131,51 @@ jobs:
           sh tests/project_stdin.sh
       - name: Check author and consumer journey
         run: sh tests/install_run_acceptance.sh
+
+  release_pilot:
+    needs: scope
+    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.route == 'workflow' || needs.scope.outputs.route == 'maintenance')))
+    name: Independent HTTP pilot (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Reject conflicting modes
+        env:
+          PUBLISHED_RELEASE: ${{ inputs.published_release }}
+        run: test "$PUBLISHED_RELEASE" != true
+      - name: Acquire published alpha.17 without rebuilding
+        shell: bash
+        run: |
+          start=$(date +%s)
+          runtime_home="$RUNNER_TEMP/http-pilot-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
+          printf 'acquisition_seconds=%s\n' "$(($(date +%s)-start))" > "$RUNNER_TEMP/http-pilot-acquisition.txt"
+      - name: Check validation reuse rules
+        run: |
+          sh tests/release_evidence.sh
+          sh tests/release_evidence_transport.sh
+          sh tests/release_package_acquire.sh
+      - name: Exercise independent HTTP application lifecycle
+        run: sh tests/http_tool_pilot.sh "$RUNNER_TEMP/http-pilot-results"
+      - name: Retain pilot timings and diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: http-pilot-${{ matrix.runner }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/http-pilot-acquisition.txt
+            ${{ runner.temp }}/http-pilot-results/timings.tsv
+            ${{ runner.temp }}/http-pilot-results/*.log
+            ${{ runner.temp }}/http-pilot-results/publisher-moved/timings.tsv
+            ${{ runner.temp }}/http-pilot-results/publisher-moved/*.tar.gz*
+          if-no-files-found: warn

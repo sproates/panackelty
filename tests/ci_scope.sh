@@ -60,6 +60,20 @@ for path in scripts/ci_apt.sh tests/ci_apt.sh scripts/release_assets.sh scripts/
   printf '#!/bin/sh\nexit 0\n' > "$path"
   commit; route workflow
 done
+# Standalone release tools use published-runtime checks, never core smoke.
+for path in tools/release-evidence/src/policy.panack tools/http-server/pilot/panack.json scripts/http_tool_pilot.sh scripts/http_tool_release.sh tests/http_tool_release.sh tests/release_evidence.sh tests/fixtures/release_evidence/request.json scripts/release_evidence_capture.sh scripts/release_evidence_fetch.sh scripts/release_validation_select.sh tests/release_evidence_transport.sh scripts/release_package_acquire.sh tests/release_package_acquire.sh; do
+  fixture
+  mkdir -p "$(dirname "$path")"
+  printf 'release tool fixture\n' > "$path"
+  commit; route workflow
+  printf 'int changed;\n' >> src/main.c
+  commit; route full
+done
+fixture
+mkdir -p tools/http-server/src
+printf 'changed server\n' > tools/http-server/src/main.panack
+commit; route full
+
 # The package design is an informational document: edits use the documentation
 # route while its local links and formatting remain checked.
 fixture

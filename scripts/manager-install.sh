@@ -2,6 +2,7 @@
 activate_managed() {
     manager_root=$prefix
     . "$destination/libexec/panackelty/manager.sh"
+    . "$destination/libexec/panackelty/http-ownership.sh"
     manager_owned_dir "$prefix" || fail 'unsafe manager root'
     if [ ! -f "$prefix/active" ] && [ -n "$previous_current" ]; then
         [ "$migrate" = true ] || fail 'stop legacy tools and installers, then repeat with --migrate-managed-state'
@@ -58,7 +59,9 @@ activate_managed() {
     package_tool=$destination/share/panackelty/panack-packages-v1.bc
     "$vm" run "$package_tool" app-reserved > "$stage/reserved"
     while read -r name revision digest || [ -n "$name" ]; do
-        if grep -Fqx "$name" "$stage/reserved"; then fail "application command conflicts with core command: $name ($(sed -n '1p' "$app_store/versions/$revision/metadata"))"; fi
+        if [ "$name" = http-server ]; then
+            http_candidate_owns "$destination" && http_owned_revision "$vm" "$package_tool" "$app_store/versions/$revision" "$digest" || fail 'candidate cannot retain official HTTP ownership; restore bundled selection before switching'
+        elif grep -Fqx "$name" "$stage/reserved"; then fail "application command conflicts with core command: $name"; fi
         "$vm" run "$package_tool" app-verify "$app_store/versions/$revision" "$digest" >/dev/null || fail 'application revision failed migration verification'
     done < "$source_registry"
     if ! exists "$prefix/generations"; then mkdir "$prefix/generations"; fi

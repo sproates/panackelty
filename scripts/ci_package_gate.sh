@@ -18,14 +18,14 @@ case "${CI_SCOPE_ROUTE-}" in
         [ "${CI_WORKFLOW_RESULT-}" = skipped ] || \
             fail 'workflow validation unexpectedly ran for a documentation route'
         echo 'Package policy gate passed: documentation checks passed; package and platform validation are not applicable.' ;;
-    workflow)
+    workflow|maintenance)
         [ "${CI_PACKAGE_BUILD_RESULT-}" = skipped ] || \
             fail 'package validation unexpectedly ran for a workflow-only route'
         [ "${CI_PLATFORM_SMOKE_RESULT-}" = skipped ] || \
             fail 'platform validation unexpectedly ran for a workflow-only route'
         [ "${CI_WORKFLOW_RESULT-}" = success ] || \
             fail 'workflow configuration validation did not succeed'
-        echo 'Package policy gate passed: workflow syntax and repository contracts passed; package builds are not applicable.' ;;
+        echo 'Package policy gate passed: focused checks succeeded. New maintenance release archives are accepted by the release workflow, not this PR gate.' ;;
     full)
         [ "${CI_WORKFLOW_RESULT-}" = skipped ] || \
             fail 'unexpected workflow validation outside the workflow-only route'

@@ -91,15 +91,16 @@ contains .github/workflows/release.yml 'sh scripts/release_request.sh'
 contains .github/workflows/release.yml 'workflow_dispatch:'
 contains .github/workflows/release.yml 'cancel-in-progress: false'
 contains .github/workflows/release.yml 'test "$(git rev-parse "refs/tags/$expected_tag^{}")" = "$GITHUB_SHA"'
-contains .github/workflows/release.yml 'run: make check'
-contains .github/workflows/release.yml 'run: sh tests/browser_runtime_bundle.sh'
+contains .github/workflows/release.yml 'sh scripts/release_evidence_capture.sh'
+contains scripts/release_evidence_capture.sh 'VALIDATION_JOBS=2 make check'
+contains .github/workflows/release.yml 'sh tests/browser_runtime_bundle.sh'
 awk '
-    /run: sh tests\/browser_runtime_bundle.sh/ { bundle=NR }
-    /run: make check/ { validation=NR }
+    /sh tests\/browser_runtime_bundle.sh/ { bundle=NR }
+    /sh scripts\/release_evidence_capture.sh/ { validation=NR }
     END { exit !(bundle > 0 && validation > bundle) }
 ' .github/workflows/release.yml || fail 'browser bundle check must precede complete validation'
 contains .github/workflows/release.yml 'needs: validate'
-contains .github/workflows/release.yml 'run: make package'
+contains .github/workflows/release.yml 'make package'
 contains .github/workflows/release.yml 'target: linux-x86_64
             runner: ubuntu-22.04'
 contains .github/workflows/release.yml 'target: macos-arm64
@@ -199,7 +200,7 @@ done
 for text in build/coverage/summary.txt build/coverage/html/ 'VALIDATION_TIMINGS_FILE: ${{ github.workspace }}/validation-timings.tsv' \
     'suite: [compiler, runtime, bootstrap, sanitize-vm, sanitize-oracle, sanitize-runner, coverage]' \
     "if: startsWith(matrix.suite, 'sanitize-')" "if: matrix.suite == 'coverage'"; do contains "$work/test-job" "$text"; done
-test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 4 || fail 'release checkout credential policy'
+test "$(grep -c 'persist-credentials: false' .github/workflows/release.yml)" = 5 || fail 'release checkout credential policy'
 test "$(grep -c 'contents: write' .github/workflows/release.yml)" = 1 || fail 'release permission policy'
 pass
 case_name=required-bug-report-fields

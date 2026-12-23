@@ -1,5 +1,39 @@
 # Specification coverage
 
+Release-efficiency tooling has focused checks separate from language validation.
+`tests/release_evidence.sh` exercises receipt identity, producer/profile, exact
+check coverage, expiry, malformed types/JSON, UTF-8 and input bounds. It does not
+establish live positive acceptance or permit publication.
+`tests/release_evidence_transport.sh` exercises acquisition with the GitHub boundary
+replaced: exact source/run/attempt, ordered job steps, pagination, producer labels,
+expired/changed artifacts, digest and inventory checks, metadata refresh and failure
+preservation. Producer fixtures check pristine inputs, snapshot-only operation
+and a cleared validation environment; the actual `make check` boundary is replaced
+and no fixture capture is uploaded. The same suite exercises the production
+release selector: blank/tag inputs select fresh validation; authenticated matching
+evidence selects reuse; partial identifiers, wrong refs, network failure, skipped
+producer checks and changed environments produce no successful selection. Reuse
+does not execute `make check` or create a new capture. Workflow contracts preserve
+the publication dependencies and keep reuse audits separate from producer records.
+`tests/release_package_acquire.sh` exercises both platform archive paths with a
+mocked GitHub boundary: exact bytes, original-build and attempt identities,
+source/provenance/checksum checks, skipped checks, expiry, inventory bounds,
+network/write failures and preservation of existing outputs. Workflow contracts
+and `tests/release_delivery.sh` exercise independent platform inputs, exact asset
+staging and attempt-isolated signing/publication downloads. No native build or
+signing is performed by those fixtures; live archive acceptance remains pending.
+Unpublished-rehearsal fixtures require all producer identities, reject fresh
+validation/package modes, and verify that corrupt assets cannot produce a success
+summary. Workflow contracts check the read-only rehearsal job, publication
+exclusion and disabled fresh-work steps. Real signing and live producer reuse
+remain outside fixture acceptance.
+`tests/http_tool_pilot.sh`
+uses published alpha.17 and an isolated home to cover independently packaged HTTP
+installation, serving, errors, relocation, update, rejected-update preservation,
+rollback and uninstall. The manual Installed toolchain checks `release_pilot`
+mode runs these on Linux/macOS without core builds. See the
+[timing and acceptance record](../docs/roadmap/records/release-boundaries-and-validation-reuse.md#first-implementation-batch-23-december-2026).
+
 HTML document, end-tag recovery and worker/crawler validation now use the
 [bounded group runner](README.md#html-and-crawler-validation-scheduling).
 All behavioural assertions, corpora, error paths and oracle mutations are
@@ -105,6 +139,26 @@ execution across uninstall. Relocated installed-toolchain coverage verifies the
 real Makefile inventory. The [lifecycle suite](application_lifecycle.sh) adds
 updates, previous-revision retention, interrupted-deletion recovery, altered
 retirement contents, signal delivery and uncertain supervisor death.
+The [independent HTTP suite](http_command_ownership.sh) covers official command
+ownership, opt-in and bundled recovery, exact retained-copy repair, immutable
+release receipts, failed publication, and installer/toolchain compatibility.
+It also deletes/corrupts both HTTP payload copies and reconstructs a locked-dependency
+application from a local TLS publisher fixture with its pin, runtime and history intact. Negative cases
+cover unavailable or changed release metadata, archive mismatch, missing runtime
+or record, symlinked/altered control files, offline refusal and failed activation.
+Only the test distribution redirects the fixed official archive request to the TLS
+fixture; production has no publisher-override switch.
+[Local TLS extraction](http_release_transport.sh) verifies the official preparation
+path without granting ownership to a local URL. The metadata unit fixture rejects
+drafts, other publishers, mismatched versions/assets and malformed identities.
+See [acceptance limits](../docs/internals/INDEPENDENT_HTTP_TOOL.md).
+The [HTTP publication fixture](http_tool_release.sh) assembles tracked source,
+locks the vendor closure and tests extracted saved-bytecode serving. Mocked GitHub
+writes cover create-only publication, existing tags/releases, API ambiguity,
+changed uploaded digests/targets and invalid invocation context. Workflow contracts
+require both platform checks, producer-bound digests, attempt-specific artifacts,
+main-only explicit publication and no core rebuild in release jobs. These tests
+do not claim real GitHub publication or published-runtime interoperability.
 The [recovery suite](application_recovery.sh), also run through relocated installed
 artifacts, covers offline exact repair, repeated rollback, complete command sets,
 damaged/missing originals and recovery copies, legacy no-op, collisions, failed

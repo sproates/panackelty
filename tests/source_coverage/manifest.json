@@ -328,6 +328,10 @@
       "reason": "Application installation and toolchain version policy is exercised by package-tool and installed lifecycle checks outside the bounded native source-execution corpus; no execution coverage percentage is claimed."
     },
     {
+      "path": "src/packages/http_release.panack",
+      "reason": "Official HTTP receipt policy is exercised by focused metadata, transport and installed lifecycle assertions outside the bounded source-execution corpus; no execution coverage percentage is claimed."
+    },
+    {
       "path": "src/packages/application_sources.panack",
       "reason": "Application publishing and source snapshot policy is exercised by focused publishing and installed lifecycle checks outside the bounded source-execution corpus; no execution coverage percentage is claimed."
     },

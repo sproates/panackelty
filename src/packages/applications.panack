@@ -11,7 +11,7 @@ import project/src/packages/git_acquisition::{publish_git}
 import project/src/packages/local_lock::{read_local_lock, verify_local_lock, current_local_lock, locks_match}
 import project/src/packages/project_graph::{read_manifest_project, package_project_from_manifest}
 import project/src/packages/tree_digest::{hash_tree, verify_tree_problem, print_tree_entry_digests}
-import project/src/packages/application_metadata::{application_reserved_commands}
+import project/src/packages/application_metadata::{application_reserved_commands, application_command_name}
 import project/src/packages/toolchain_versions::{compare_toolchain_versions}
 import project/src/project_model/package_manifest::{parse_manifest_json, manifest_json_string_field}
 import project/src/project_model/resolved_project::{ResolvedProject, ResolvedPackage, serialize_resolved_project}
@@ -31,7 +31,7 @@ pure application_path(value: Str): Result[Path, PackageProblem] {
   Ok(converted)
 }
 
-pub application_manifest(root: Str, inspect_requirement: Bool = false): Result[PackageManifest, PackageProblem] {
+pub application_manifest(root: Str, inspect_requirement: Bool = false, official_http: Bool = false): Result[PackageManifest, PackageProblem] {
   directory <- application_path(root)
   relative <- application_path("panack.json")
   read <- confined.read_beneath(directory, relative, 65536) or error {
@@ -55,10 +55,22 @@ pub application_manifest(root: Str, inspect_requirement: Bool = false): Result[P
   manifest <- parse_package_manifest(read.contents, supported) or error {
     return Error(application_problem(error.message))
   }
+  if official_http {
+    if manifest.package != "panackelty.http_server" || manifest.commands.len() != 1 ||
+        manifest.commands[0].module != "http-server" {
+      return Error(application_problem("Official HTTP package must declare only http-server."))
+    }
+  } else {
+    for command in manifest.commands {
+      if !application_command_name(command.module) {
+        return Error(application_problem("invalid or reserved application command: " + command.module))
+      }
+    }
+  }
   Ok(manifest)
 }
 
-application_extract(source: Str, parent: Str, expected: Str, offline: Bool): Result[Unit, PackageProblem] {
+application_extract(source: Str, parent: Str, expected: Str, offline: Bool, official_http: Bool = false): Result[Unit, PackageProblem] {
   remote = source.starts_with_at("https://", 0)
   if remote && (!manifest_https_archive_url(source) || offline) {
     return Error(application_problem("HTTPS application acquisition requires online installation and a supported URL."))
@@ -72,7 +84,7 @@ application_extract(source: Str, parent: Str, expected: Str, offline: Bool): Res
       return Error(application_problem("Publish source and lock files, not a .panack_modules cache."))
     }
   }
-  manifest <- application_manifest(archive.root, true)
+  manifest <- application_manifest(archive.root, true, official_http)
   if manifest.commands.len() == 0 { return Error(application_problem("The publisher must declare application commands in panack.json.")) }
   // The reader will restore only the author's pins; it never creates a lock.
   existing <- read_local_lock(archive.root)
@@ -87,8 +99,8 @@ application_extract(source: Str, parent: Str, expected: Str, offline: Bool): Res
   Ok(())
 }
 
-application_restore(root: Str, offline: Bool): Result[Unit, PackageProblem] {
-  manifest <- application_manifest(root)
+application_restore(root: Str, offline: Bool, official_http: Bool = false): Result[Unit, PackageProblem] {
+  manifest <- application_manifest(root, false, official_http)
   existing <- read_local_lock(root)
   if manifest.dependencies.len() > 0 && existing == None() {
     return Error(application_problem("The publisher must include a dependency lockfile."))
@@ -105,8 +117,8 @@ application_restore(root: Str, offline: Bool): Result[Unit, PackageProblem] {
   Ok(())
 }
 
-application_prepare(root: Str, command: Str): Result[Unit, PackageProblem] {
-  manifest <- application_manifest(root)
+application_prepare(root: Str, command: Str, official_http: Bool = false): Result[Unit, PackageProblem] {
+  manifest <- application_manifest(root, false, official_http)
   mut selected: Option[Str] = None()
   for entry in manifest.commands { if entry.module == command { selected = Some(entry.path) } }
   entry = match selected { Some(value) => value, None() => { return Error(application_problem("Unknown application command.")) } }
@@ -127,8 +139,8 @@ application_prepare(root: Str, command: Str): Result[Unit, PackageProblem] {
   Ok(())
 }
 
-application_metadata(root: Str): Result[Unit, PackageProblem] {
-  manifest <- application_manifest(root, true)
+application_metadata(root: Str, official_http: Bool = false): Result[Unit, PackageProblem] {
+  manifest <- application_manifest(root, true, official_http)
   if manifest.commands.len() == 0 { return Error(application_problem("Application has no commands.")) }
   print(manifest.package)
   print(manifest.version)
@@ -139,6 +151,13 @@ application_metadata(root: Str): Result[Unit, PackageProblem] {
 }
 
 pub application_operation(arguments: [Str]): Result[Unit, PackageProblem] {
+  // Preparation is not admission. The manager grants ownership only after
+  // acquisition from its fixed publisher and commits provenance with the pin.
+  if arguments.len() == 1 && arguments[0] == "app-http-capability" { print("1"); return Ok(()) }
+  if arguments.len() == 5 && arguments[0] == "app-http-extract" { return application_extract(arguments[1], arguments[2], arguments[3], arguments[4] == "offline", true) }
+  if arguments.len() == 3 && arguments[0] == "app-http-restore" { return application_restore(paths.resolve(arguments[1]), arguments[2] == "offline", true) }
+  if arguments.len() == 3 && arguments[0] == "app-http-prepare" { return application_prepare(paths.resolve(arguments[1]), arguments[2], true) }
+  if arguments.len() == 2 && arguments[0] == "app-http-metadata" { return application_metadata(arguments[1], true) }
   if arguments.len() == 5 && arguments[0] == "app-extract" {
     return application_extract(arguments[1], arguments[2], arguments[3], arguments[4] == "offline")
   }

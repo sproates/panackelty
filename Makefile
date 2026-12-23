@@ -137,6 +137,7 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 		tests/runner/compiler_source_maps_cli.panack \
 		tests/runner/compiler_lexer_unit.panack \
 		tests/runner/package_manifest_unit.panack \
+		tests/runner/http_release_unit.panack \
 		tests/runner/toolchain_versions_unit.panack
 	@PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROFILE) functional/cli-explanations $(PROBE) tests/runner/main.panack --case cli_explanations
 	@PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROFILE) functional/cli-explanations-proofs $(PROBE) tests/runner/main.panack --case cli_explanations_proofs
@@ -230,6 +231,7 @@ unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-sha
 		tests/runner/compiler_source_maps_cli.panack \
 		tests/runner/compiler_lexer_unit.panack \
 		tests/runner/package_manifest_unit.panack \
+		tests/runner/http_release_unit.panack \
 		tests/runner/toolchain_versions_unit.panack
 
 functional: native package-tool
@@ -607,6 +609,13 @@ toolchain-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools
 protected-installation-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
 	sh tests/protected_installation.sh
 	sh tests/protected_migration.sh
+	sh tests/http_command_ownership.sh
+	sh tests/http_release_transport.sh
+
+.PHONY: http-command-ownership-check
+http-command-ownership-check: package-tool application-runner explain-tool $(BUILD_DIR)/tools/http-server.bc
+	sh tests/http_command_ownership.sh
+	sh tests/http_release_transport.sh
 
 $(PACKAGE_TOOL_ARTIFACT): panack-vm $(SEED_COMPILER) $(PACKAGE_TOOL_SOURCES)
 	@mkdir -p "$(@D)"
@@ -652,6 +661,8 @@ install: native package-tool explain-tool $(BUILD_DIR)/tools/http-server.bc $(BU
 	install -m 755 scripts/applications.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/applications.sh"
 	install -m 644 scripts/manager.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/manager.sh"
 	install -m 644 scripts/runtime-records.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/runtime-records.sh"
+	install -m 644 scripts/http-ownership.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/http-ownership.sh"
+	install -m 644 scripts/http-command-ownership "$(DESTDIR)$(PREFIX)/share/panackelty/http-command-ownership"
 	install -m 755 scripts/toolchains.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/toolchains.sh"
 	install -m 755 scripts/install.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/install.sh"
 	install -m 644 scripts/manager-install.sh "$(DESTDIR)$(PREFIX)/libexec/panackelty/manager-install.sh"

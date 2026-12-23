@@ -56,9 +56,12 @@ The next selected task has an
 [independent HTTP command ownership and migration design](roadmap/records/independent-http-command-ownership.md).
 It retains `panack http-server`, makes independent updates explicit, and defines
 publisher authority, recovery, launcher migration and toolchain compatibility.
-The design is recorded; ownership/lifecycle implementation and publication remain
-pending. This work can proceed independently of the blocked live rehearsal, using
-focused checks without full verification.
+The [first implementation](internals/INDEPENDENT_HTTP_TOOL.md) now provides
+official ownership, managed dispatch, retained-copy repair/rollback, explicit
+return to the bundle and capability-checked installer/toolchain transitions.
+Publication, live released-version acceptance and the documented remaining
+recovery/performance work remain pending. Focused checks replace full verification
+for this batch; the release-evidence live rehearsal remains separately blocked.
 
 ## Current alpha.17 completion checklist
 

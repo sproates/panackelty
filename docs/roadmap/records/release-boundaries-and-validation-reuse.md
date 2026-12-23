@@ -163,7 +163,9 @@ The next selected HTTP batch has a concrete
 It preserves the public command, keeps bundled operation by default and makes
 official independent updates explicit. Authority, rollback, corruption, leases,
 compatibility launchers and incompatible toolchain selection are covered.
-Implementation and official publication remain pending; alpha.17 is unchanged.
+The [first implementation](../../internals/INDEPENDENT_HTTP_TOOL.md) supplies the
+managed ownership/lifecycle and migration paths with focused checks. Official
+publication and the recorded remaining acceptance are pending; alpha.17 is unchanged.
 
 ### First implementation batch, 23 December 2026
 

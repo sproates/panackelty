@@ -1,0 +1,41 @@
+import project/src/packages/http_release::{http_release_receipt}
+import stdlib/json as json
+import stdlib/testing as testing
+import stdlib/testing::{TestResult}
+import stdlib/host as host
+
+pure asset(url: Str, digest: Str, id: json.Value = json.Value.Number(201/1)): json.Value {
+  json.Value.Object([
+    json.Member("id", id), json.Member("name", json.Value.String("panack-http-server-1.0.0.tar.gz")),
+    json.Member("state", json.Value.String("uploaded")), json.Member("browser_download_url", json.Value.String(url)),
+    json.Member("digest", json.Value.String(digest))])
+}
+pure release(assets: [json.Value], draft: Bool = false, url: Str = "https://api.github.com/repos/sproates/panackelty/releases/101"): json.Value {
+  json.Value.Object([
+    json.Member("id",json.Value.Number(101/1)), json.Member("url",json.Value.String(url)),
+    json.Member("tag_name",json.Value.String("http-server-v1.0.0")),
+    json.Member("draft",json.Value.Boolean(draft)), json.Member("assets",json.Value.Array(assets))])
+}
+pure rejects(value: json.Value, version: Str = "1.0.0"): Bool {
+  match http_release_receipt(value, version) { Error(problem) => true, Ok(receipt) => false }
+}
+main(): Void {
+  url = "https://github.com/sproates/panackelty/releases/download/http-server-v1.0.0/panack-http-server-1.0.0.tar.gz"
+  hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  valid = asset(url, "sha256:" + hash)
+  results: [TestResult] = [
+    testing.expect("official receipt", http_release_receipt(release([valid]), "1.0.0") == Ok(["1.0.0","101","201",url,hash]), "receipt differs"),
+    testing.expect("draft refused", rejects(release([valid], true)), "draft accepted"),
+    testing.expect("other repository refused", rejects(release([valid], false, "https://api.github.com/repos/other/project/releases/101")), "other repository accepted"),
+    testing.expect("other host refused", rejects(release([asset("https://example.test/tool.tar.gz", "sha256:" + hash)])), "other host accepted"),
+    testing.expect("duplicate archive refused", rejects(release([valid,valid])), "duplicate accepted"),
+    testing.expect("missing archive refused", rejects(release([])), "missing archive accepted"),
+    testing.expect("wrong version refused", rejects(release([valid]), "1.0.1"), "version mismatch accepted"),
+    testing.expect("version traversal refused", rejects(release([valid]), "../1.0.0"), "invalid version accepted"),
+    testing.expect("numeric asset identity required", rejects(release([asset(url,"sha256:" + hash,json.Value.String("201"))])), "text id accepted"),
+    testing.expect("fractional asset identity refused", rejects(release([asset(url,"sha256:" + hash,json.Value.Number(3/2))])), "fractional id accepted"),
+    testing.expect("digest length checked", rejects(release([asset(url,"sha256:abc")])), "short digest accepted"),
+    testing.expect("digest encoding checked", rejects(release([asset(url,"sha256:" + hash.slice(0,63) + "x")])), "nonhex digest accepted")
+  ]
+  if testing.report(results) > 0 { host.exit(1) }
+}

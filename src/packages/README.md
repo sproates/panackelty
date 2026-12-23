@@ -1,5 +1,12 @@
 # Package tool
 
+`http_release.panack` validates official HTTP release and asset identities. The
+application parser separates command syntax from installation authority: ordinary
+admission rejects reserved names, while dedicated HTTP preparation accepts the
+single official package/command shape. The manager binds the publisher receipt
+into the application revision before granting the reserved command. See
+[independent HTTP ownership](../../docs/internals/INDEPENDENT_HTTP_TOOL.md).
+
 `app-source-cached` copies a verified retained application's source and restored
 dependency cache into private staging, checking whole-revision and copied-source
 digests before publication. Offline HTTPS install/update selects an exact original

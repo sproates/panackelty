@@ -19,6 +19,7 @@ prepare_tool() {
         "$prepare_vm" run "$prepare_package_tool" "$@"
 }
 operation=${1:-}
+. "$application_library/http-ownership.sh"
 [ "$#" -eq 0 ] || shift
 if [ "$operation" = pack ]; then
     output=; listing=false
@@ -244,7 +245,11 @@ lease_end() {
 verify_revision() {
     revision_path=$store/versions/$revision
     secure_directory "$revision_path"
-    tool app-verify "$revision_path" "$digest" >/dev/null || fail 'installed application changed; use panack repair NAME or rollback before running it'
+    if grep -Fqx http-server "$revision_path/commands"; then
+        http_owned_revision "$vm" "$package_tool" "$revision_path" "$digest" || fail 'installed application changed or invalid official HTTP ownership; use repair or uninstall http-server'
+    else
+        tool app-verify "$revision_path" "$digest" >/dev/null || fail 'installed application changed; use panack repair NAME or rollback before running it'
+    fi
     [ -x "$revision_path/runtime/panack-vm" ] || fail 'installed runtime is not executable'
 }
 lookup() {
@@ -300,7 +305,8 @@ cached_archive_source() {
         # different intact revision. Probe in a subshell: preserve every failed
         # candidate without consulting its unverified provenance.
         if ! trusted_path=$(trusted_revision && printf '%s\n' "$trusted_path") 2>/dev/null; then continue; fi
-        [ ! -f "$trusted_path/source-kind" ] || [ "$(cat "$trusted_path/source-kind")" = archive ] || continue
+        [ ! -f "$trusted_path/source-kind" ] || [ "$(cat "$trusted_path/source-kind")" = archive ] ||
+            { "$official_http" && [ "$(cat "$trusted_path/source-kind")" = official-http-v1 ]; } || continue
         [ "$(cat "$trusted_path/source-location")" = "$source" ] &&
             [ "$(cat "$trusted_path/archive-digest")" = "$expected" ] || continue
         tool app-source-cached "$trusted_path" "$stage" "$digest"
@@ -327,7 +333,10 @@ check_replacement_names() {
         "$selected_runtime/libexec/panackelty/panack-vm" run \
             "$selected_runtime/share/panackelty/panack-packages-v1.bc" app-reserved > "$stage/reserved"
         while IFS= read -r name; do
-            if grep -Fqx "$name" "$stage/reserved"; then fail "application command conflicts with selected runtime: $name"; fi
+            if grep -Fqx "$name" "$stage/reserved"; then
+                [ "$name" = http-server ] && http_candidate_owns "$selected_runtime" &&
+                    http_owned_revision "$vm" "$package_tool" "$stage" "$(tool app-hash "$stage")" || fail "application command conflicts with selected runtime: $name"
+            fi
         done < "$stage/commands"
         rm "$stage/reserved"
     fi
@@ -344,6 +353,62 @@ activate_replacement() {
     committed=true
     publish_registry
 }
+http_fetch() {
+    http_status=$(curl --proto '=https' --proto-redir '=https' --tlsv1.2 --location --silent --show-error \
+        --connect-timeout 15 --max-time 60 --retry 2 --max-filesize 1048576 \
+        --header 'Accept: application/vnd.github+json' --write-out '%{http_code}' --output "$2" "$1") || fail 'official HTTP discovery failed; selection unchanged'
+    [ "$http_status" = 200 ] || fail "official HTTP discovery returned HTTP $http_status; selection unchanged"
+}
+http_release_prepare() {
+    if exists "$store/receipts"; then secure_directory "$store/receipts"; fi
+    if exists "$store/recovery"; then secure_directory "$store/recovery"; fi
+    if [ "$offline" = offline ]; then
+        http_cached=; http_best=
+        for http_path in "$store/versions/"* "$store/recovery/"*; do
+            [ -d "$http_path" ] && [ -f "$store/receipts/${http_path##*/}" ] || continue
+            regular_owned "$store/receipts/${http_path##*/}"
+            http_pin=$(cat "$store/receipts/${http_path##*/}")
+            http_owned_revision "$vm" "$package_tool" "$http_path" "$http_pin" 2>/dev/null || continue
+            http_found=$(sed -n '2p' "$http_path/metadata")
+            [ -z "$http_version" ] || [ "$http_found" = "$http_version" ] || continue
+            if [ -z "$http_best" ] || [ "$(tool toolchain-compare "$http_found" "$http_best")" = newer ]; then
+                http_cached=$http_path; http_best=$http_found
+            fi
+        done
+        [ -n "$http_cached" ] || fail 'no verified retained official HTTP release; update online first'
+        http_version=$http_best
+        cp "$http_cached/http-release.json" "$stage/http-release.json"
+    else
+        if [ -z "$http_version" ]; then
+            http_page=1
+            while :; do
+                http_fetch "https://api.github.com/repos/sproates/panackelty/releases?per_page=25&page=$http_page" "$stage/page.json"
+                tool http-release-versions "$stage/page.json" > "$stage/versions"
+                while IFS= read -r http_found; do
+                    if [ -z "$http_version" ] || [ "$(tool toolchain-compare "$http_found" "$http_version")" = newer ]; then http_version=$http_found; fi
+                done < "$stage/versions"
+                [ "$(tool toolchain-page-count "$stage/page.json")" = 25 ] || break
+                [ "$http_page" -lt 80 ] || fail 'HTTP release discovery exceeds 80 pages'
+                http_page=$((http_page+1))
+            done
+            rm "$stage/page.json" "$stage/versions"
+            [ -n "$http_version" ] || fail 'no published independent HTTP release is available; bundled selection is unchanged'
+        fi
+        http_fetch "https://api.github.com/repos/sproates/panackelty/releases/tags/http-server-v$http_version" "$stage/http-release.json"
+    fi
+    tool http-release-receipt "$stage/http-release.json" "$http_version" > "$stage/http-receipt"
+    source=$(sed -n '4p' "$stage/http-receipt")
+    expected=$(sed -n '5p' "$stage/http-receipt")
+    # A published version is immutable, even when it is no longer selected.
+    for http_path in "$store/versions/"* "$store/recovery/"*; do
+        [ "$http_path" != "$stage" ] && [ -f "$http_path/http-receipt" ] && [ -f "$store/receipts/${http_path##*/}" ] || continue
+        regular_owned "$store/receipts/${http_path##*/}"
+        http_pin=$(cat "$store/receipts/${http_path##*/}")
+        http_owned_revision "$vm" "$package_tool" "$http_path" "$http_pin" 2>/dev/null || continue
+        [ "$(sed -n '2p' "$http_path/metadata")" != "$http_version" ] ||
+            cmp -s "$http_path/http-receipt" "$stage/http-receipt" || fail 'official HTTP release identity changed; nothing activated'
+    done
+}
 case "$operation" in
     repair|rollback)
         target=; offline=false
@@ -356,10 +421,23 @@ case "$operation" in
         done
         [ -n "$target" ] || fail 'one installed command name is required'
         mutate
+        if [ "$target" = http-server ] && ! grep -q '^http-server ' "$registry"; then
+            fail 'http-server is bundled; use toolchain management to repair it (no independent rollback exists)'
+        fi
         lookup "$target" remove
         old_revision=$revision; old_digest=$digest
         trusted_revision
         current_trusted=$trusted_path
+        if [ "$target" = http-server ]; then
+            http_owned_revision "$vm" "$package_tool" "$current_trusted" "$digest" || fail 'invalid official HTTP recovery identity'
+            if [ "$operation" = rollback ] && [ ! -e "$current_trusted/previous" ]; then
+                registry_stage=$(mktemp "$store/.registry.XXXXXX")
+                awk '$1!="http-server"' "$registry" > "$registry_stage"
+                publish_registry
+                printf '%s\n' 'Restored bundled HTTP server.'
+                exit 0
+            fi
+        fi
         old_package=$(sed -n '1p' "$current_trusted/metadata")
         if "$trusted_damaged"; then quarantine_revision; fi
         if [ "$operation" = repair ] && ! "$trusted_damaged"; then
@@ -405,6 +483,8 @@ case "$operation" in
         ;;
     install|update)
         source= expected= offline=online target= old_revision= old_digest= old_package=
+        official_http=false; http_version=; http_exact=false
+        if [ "$operation" = update ] && [ "${1:-}" = http-server ]; then official_http=true; fi
         source_kind=archive source_ref= source_subdir=. source_commit= source_format= source_git_tree=
         ref_given=false; subdir_given=false; source_given=false
         if [ "$operation" = update ]; then
@@ -413,6 +493,8 @@ case "$operation" in
         else target_pending=false; fi
         while [ "$#" -gt 0 ]; do
             case "$1" in
+                --version) "$official_http" && [ "$#" -ge 2 ] && [ -z "$http_version" ] || fail '--version requires one official HTTP version'; http_version=$2; http_exact=true; shift
+                    tool toolchain-compare "$http_version" "$http_version" >/dev/null ;;
                 --offline) offline=offline ;;
                 --path|--git)
                     [ "$operation" = install ] && [ "$#" -ge 2 ] && [ -n "$2" ] && [ -z "$source" ] || fail 'choose one application source'
@@ -431,14 +513,22 @@ case "$operation" in
             esac
             shift
         done
+        if "$official_http"; then
+            "$managed" && [ "${manager_protocol:-2}" = 3 ] || fail 'independent HTTP updates require protected managed installation'
+            [ -z "$source$expected" ] && ! "$ref_given" && ! "$subdir_given" || fail 'official HTTP updates do not accept replacement sources or caller checksums'
+        fi
         mutate
         if [ "$operation" = update ]; then
+            if "$official_http"; then http_candidate_owns "$manager_root/$manager_runtime" || fail 'selected toolchain does not support official HTTP ownership'; fi
             [ -n "$target" ] || fail 'usage: panack update NAME [--source ARCHIVE] [--sha256 DIGEST] [--offline]'
+            if "$official_http" && ! grep -q '^http-server ' "$registry"; then
+                old_package=panackelty.http_server
+            else
             lookup "$target"
             old_revision=$revision; old_digest=$digest
             old_package=$(sed -n '1p' "$revision_path/metadata")
             if [ -f "$revision_path/source-kind" ]; then source_kind=$(cat "$revision_path/source-kind"); fi
-            case "$source_kind" in archive|path|git) ;; *) fail 'unsupported recorded application source';; esac
+            case "$source_kind" in archive|path|git) ;; official-http-v1) "$official_http" || fail 'use panack update http-server for the official command'; source_kind=archive ;; *) fail 'unsupported recorded application source';; esac
             [ -z "$source" ] || [ "$source_kind" = archive ] || fail '--source replaces archives only; it cannot change source kind'
             if [ -z "$source" ]; then
                 source=$(cat "$revision_path/source-location")
@@ -452,6 +542,7 @@ case "$operation" in
             if [ "$source_kind" = archive ] && [ "$offline" = offline ] && ! "$source_given" && [ -z "$expected" ]; then
                 case "$source" in https://*) expected=$(cat "$revision_path/archive-digest") ;; esac
             fi
+            fi
         fi
         if [ "$source_kind" != archive ]; then [ -z "$expected" ] || fail '--sha256 applies only to archive sources'; fi
         if [ "$source_kind" != git ]; then
@@ -460,18 +551,30 @@ case "$operation" in
             [ -n "$source_ref" ] || fail 'Git installation requires --ref REF'
             tool app-source-git-input "$source" "$source_ref" "$source_subdir"
         fi
+        if "$official_http"; then source=https://github.com/sproates/panackelty; fi
         [ -n "$source" ] || fail 'usage: panack install ARCHIVE [--sha256 DIGEST] [--offline]'
         case "$source" in *'
 '*) fail 'application source must not contain newlines' ;; esac
         if [ "$source_kind" = path ]; then source=$(CDPATH= cd -- "$source" && pwd -P)
         else case "$source" in https://*) ;; *) source=$(CDPATH= cd -- "$(dirname -- "$source")" && pwd -P)/$(basename -- "$source") ;; esac; fi
         stage=$(mktemp -d "$store/versions/app.XXXXXXXX")
+        if "$official_http"; then
+            http_release_prepare
+            if [ -n "$old_revision" ] && ! "$http_exact" &&
+                [ "$(tool toolchain-compare "$http_version" "$(sed -n '2p' "$store/versions/$old_revision/metadata")")" = older ]; then
+                fail 'default HTTP update cannot downgrade; use an explicit --version or rollback'
+            fi
+            if [ -n "$old_revision" ] && cmp -s "$stage/http-receipt" "$store/versions/$old_revision/http-receipt"; then
+                printf '%s\n' 'Official HTTP release is already selected; rollback history unchanged.'; exit 0
+            fi
+        fi
         printf '%s\n' 'Preparing application...' >&2
         case "$source_kind" in
             archive)
                 case "$offline:$source" in
                     offline:https://*) cached_archive_source ;;
-                    *) tool app-extract "$source" "$stage" "$expected" "$offline" > "$stage/archive-digest" ;;
+                    *) if "$official_http"; then extract_operation=app-http-extract; else extract_operation=app-extract; fi
+                       tool "$extract_operation" "$source" "$stage" "$expected" "$offline" > "$stage/archive-digest" ;;
                 esac ;;
             path) tool app-source-snapshot "$source" "$stage" '' > "$stage/archive-digest" ;;
             git)
@@ -515,12 +618,15 @@ case "$operation" in
                 printf '%s\n' "$source_git_tree" > "$stage/source-git-tree"
                 ;;
         esac
+        if "$official_http"; then source_kind=official-http-v1; metadata_operation=app-http-metadata
+        else metadata_operation=app-metadata; fi
         printf '%s\n' "$source_kind" > "$stage/source-kind"
-        tool app-metadata "$stage/source" > "$stage/metadata"
+        tool "$metadata_operation" "$stage/source" > "$stage/metadata"
+        if "$official_http"; then [ "$(sed -n '2p' "$stage/metadata")" = "$http_version" ] || fail 'HTTP archive version differs from release'; fi
         package=$(sed -n '1p' "$stage/metadata")
         if [ "$operation" = update ]; then
             [ "$package" = "$old_package" ] || fail 'updated archive must retain the installed package identity'
-            printf '%s %s\n' "$old_revision" "$old_digest" > "$stage/previous"
+            if [ -n "$old_revision" ]; then printf '%s %s\n' "$old_revision" "$old_digest" > "$stage/previous"; fi
         fi
         # Same publisher bytes are idempotent. Different versions require the
         # explicit lifecycle command, not an implicit replacement through install.
@@ -529,6 +635,7 @@ case "$operation" in
             revision=$previous
             digest=$(awk -v rev="$revision" '$2==rev {print $3; exit}' "$registry")
             verify_revision
+            if "$official_http" && [ "$(cat "$revision_path/source-kind" 2>/dev/null || :)" != official-http-v1 ]; then continue; fi
             if [ "$(sed -n '1p' "$revision_path/metadata")" = "$package" ]; then
                 if cmp -s "$stage/archive-digest" "$revision_path/archive-digest"; then
                     printf 'Already installed: %s\n' "$package" >&2
@@ -556,6 +663,7 @@ case "$operation" in
                 runtime_slot=${candidate##*/}
             done
             if [ -z "$runtime_slot" ]; then
+                ! "$official_http" || fail "HTTP release requires runtime $required_version; run panack toolchain install $required_version first"
                 [ "$offline" != offline ] || fail "required runtime $required_version is not cached; offline installation cannot download it"
                 rmdir "$mutation_lock"; lock=false
                 sh "$application_library/install.sh" --prepare-update --version "$required_version" >&2
@@ -597,6 +705,9 @@ case "$operation" in
             prepare_compiler=$candidate/share/panackelty/compiler-v10.bc
             prepare_stdlib=$candidate/share/panackelty/stdlib
         fi
+        if "$official_http"; then
+            [ "$(prepare_tool app-http-capability)" = 1 ] || fail 'HTTP preparation runtime lacks command ownership support'
+        fi
         if "$managed"; then
             # A default selected while acquisition was unlocked may introduce
             # new core/bundled names, even if both preparation runtimes accept
@@ -605,16 +716,20 @@ case "$operation" in
             "$selected_runtime/libexec/panackelty/panack-vm" run \
                 "$selected_runtime/share/panackelty/panack-packages-v1.bc" app-reserved > "$stage/reserved"
             while IFS= read -r name; do
-                if grep -Fqx "$name" "$stage/reserved"; then fail "application command conflicts with selected runtime: $name"; fi
+                if grep -Fqx "$name" "$stage/reserved"; then
+                    "$official_http" && [ "$name" = http-server ] && http_candidate_owns "$selected_runtime" || fail "application command conflicts with selected runtime: $name"
+                fi
             done < "$stage/commands"
             rm "$stage/reserved"
         fi
-        prepare_tool app-restore "$stage/source" "$offline" >&2
+        if "$official_http"; then restore_operation=app-http-restore; prepare_operation=app-http-prepare
+        else restore_operation=app-restore; prepare_operation=app-prepare; fi
+        prepare_tool "$restore_operation" "$stage/source" "$offline" >&2
         mkdir "$stage/commands-bytecode" "$stage/runtime"
         cp "$prepare_vm" "$stage/runtime/panack-vm"
         chmod 700 "$stage/runtime/panack-vm"
         while IFS= read -r name; do
-            prepare_tool app-prepare "$stage/source" "$name" > "$stage/resolved.json"
+            prepare_tool "$prepare_operation" "$stage/source" "$name" > "$stage/resolved.json"
             PANACKELTY_VERSION=$required_version PANACKELTY_STDLIB_PATH=$prepare_stdlib \
                 PANACKELTY_COMPILER_PATH=$prepare_compiler PANACKELTY_VM_PATH=$prepare_vm \
                 "$prepare_vm" run "$prepare_compiler" compile --resolved-project "$stage/resolved.json" -o "$stage/commands-bytecode/$name.bc" >&2
@@ -624,6 +739,7 @@ case "$operation" in
         printf '%s\n' "$source" > "$stage/source-location"
         printf '%s\n' application-lifecycle-v1 > "$stage/lifecycle"
         digest=$(tool app-hash "$stage")
+        if "$official_http"; then http_owned_revision "$vm" "$package_tool" "$stage" "$digest" || fail 'official HTTP admission failed'; fi
         save_recovery
         revision=${stage##*/}
         if ! exists "$store/receipts"; then mkdir "$store/receipts"; fi
@@ -637,7 +753,7 @@ case "$operation" in
         # deleting it after an uncertain registry rename could break readers.
         committed=true
         publish_registry
-        if [ "$operation" = update ]; then
+        if [ "$operation" = update ] && [ -n "$old_revision" ]; then
             printf '%s\n' 'Updated application; previous revision retained.' >&2
             while IFS= read -r name; do
                 if ! grep -Fqx "$name" "$stage/commands"; then printf 'Removed: panack %s\n' "$name" >&2; fi
@@ -678,6 +794,12 @@ case "$operation" in
         [ "$#" -eq 1 ] || fail 'usage: panack info NAME'
         lease_begin
         lookup "$1"
+        if [ "$1" = http-server ]; then
+            printf '%s\n' 'Owner: Panackelty official HTTP application' \
+                "HTTP version: $(sed -n '2p' "$revision_path/metadata")" \
+                "Pinned toolchain: $(sed -n '3p' "$revision_path/metadata")" \
+                "Bundled fallback: $(cat "$manager_root/$manager_runtime/share/panackelty/VERSION") (restore with panack uninstall http-server)"
+        fi
         sed -n '1,4p' "$revision_path/metadata"
         printf 'Commands:\n'
         cat "$revision_path/commands"
@@ -694,6 +816,7 @@ case "$operation" in
     uninstall)
         [ "$#" -eq 1 ] || fail 'usage: panack uninstall NAME'
         mutate
+        if [ "$1" = http-server ] && ! grep -q '^http-server ' "$registry"; then printf '%s\n' 'HTTP server is bundled; no independent override is installed.'; exit 0; fi
         lookup "$1" remove
         registry_stage=$(mktemp "$store/.registry.XXXXXX")
         awk -v rev="$revision" '$2!=rev' "$registry" > "$registry_stage"

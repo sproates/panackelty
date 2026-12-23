@@ -119,7 +119,9 @@ ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY'
 require 'yaml'
 jobs = YAML.load_file(ARGV[0]).fetch('jobs')
 pilot = jobs.fetch('release_pilot')
-abort 'pilot must require manual selection' unless pilot.fetch('if') == "github.event_name == 'workflow_dispatch' && inputs.release_pilot"
+abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
+abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))"
 abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
 abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
 %w[published installed].each do |name|

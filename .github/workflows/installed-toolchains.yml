@@ -64,6 +64,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-22.04
+    outputs:
+      route: ${{ steps.select.outputs.route }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          route=$(bash scripts/ci_scope.sh "$BASE" "$HEAD")
+          echo "route=$route" >> "$GITHUB_OUTPUT"
+
   published:
     if: github.event_name == 'workflow_dispatch' && inputs.published_release && !inputs.release_pilot
     name: Published installation (${{ matrix.runner }})
@@ -84,7 +101,8 @@ jobs:
           sh tests/release_installer.sh
 
   installed:
-    if: github.event_name != 'workflow_dispatch' || (!inputs.published_release && !inputs.release_pilot)
+    needs: scope
+    if: always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))
     name: Installed toolchains (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -115,7 +133,8 @@ jobs:
         run: sh tests/install_run_acceptance.sh
 
   release_pilot:
-    if: github.event_name == 'workflow_dispatch' && inputs.release_pilot
+    needs: scope
+    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))
     name: Independent HTTP pilot (${{ matrix.runner }})
     strategy:
       fail-fast: false

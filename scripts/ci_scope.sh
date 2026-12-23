@@ -20,7 +20,9 @@ ci_static_validation_path() {
         scripts/release_assets.sh|scripts/release_macos_package.sh|tests/release_delivery.sh|scripts/ci_next_integration.sh|scripts/source_coverage_route.cjs|scripts/release_source_coverage.cjs|\
         scripts/validation_components.sh|scripts/ci_docs.sh|scripts/check_docs.sh|\
         tests/ci_scope.sh|tests/ci_partition.sh|tests/ci_conformance.sh|\
-        tests/source_coverage/route.test.cjs|tests/source_coverage/release_gate.test.cjs|tests/unit/harness/layout.sh|tests/unit/harness/release.sh|tests/workflow_yaml.sh)
+        tests/source_coverage/route.test.cjs|tests/source_coverage/release_gate.test.cjs|tests/unit/harness/layout.sh|tests/unit/harness/release.sh|tests/workflow_yaml.sh|\
+        tools/README.md|tools/release-evidence/*|tools/http-server/pilot/*|\
+        scripts/http_tool_pilot.sh|tests/http_tool_pilot.sh|tests/release_evidence.sh|tests/fixtures/release_evidence/*)
             return 0 ;;
         *) return 1 ;;
     esac

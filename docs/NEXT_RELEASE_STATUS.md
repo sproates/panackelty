@@ -19,12 +19,19 @@ alpha.17. Local rejection contracts and the isolated HTTP install/serve/update/
 rollback lifecycle pass; the latter took 8 seconds on macOS, excluding runtime
 acquisition. [Focused hosted acceptance](https://github.com/sproates/panackelty/actions/runs/51292474910)
 passed on Linux and macOS in 37 seconds overall, including runtime acquisition;
-the application lifecycle took 12s/14s respectively. This is an unmerged pilot,
-not a published application. No full verification
-is selected, and no language release, tool publication or release allocation is
-made. Production receipt acquisition, artifact promotion and migration of the
-reserved `http-server` command remain separate work; the release workflow still
-runs its existing checks.
+the application lifecycle took 12s/14s respectively. PR #959 is merged into `next`
+as `039127d7`, after focused required checks. Full validation, core smoke and package
+builds were not selected. This is a pilot, not a published application.
+
+The follow-up implements canonical environment capture, isolated validation and
+authenticated GitHub evidence acquisition. Focused fixtures cover input/attempt
+binding, successful validation followed by failed packaging, archive integrity,
+expiry races, malformed metadata and failure preservation. Integration evidence
+belongs in the [release plan](roadmap/records/release-boundaries-and-validation-reuse.md).
+Live positive acceptance awaits the first ordinary required release-validation job
+producing a real capture. Production reuse, artifact promotion and migration of
+the reserved `http-server` command remain open. No release checks are bypassed,
+and no language release or release allocation is made.
 
 ## Current alpha.17 completion checklist
 

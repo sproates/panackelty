@@ -60,9 +60,8 @@ for path in scripts/ci_apt.sh tests/ci_apt.sh scripts/release_assets.sh scripts/
   printf '#!/bin/sh\nexit 0\n' > "$path"
   commit; route workflow
 done
-# The package design is an informational document: edits use the documentation
 # Standalone release tools use published-runtime checks, never core smoke.
-for path in tools/release-evidence/src/policy.panack tools/http-server/pilot/panack.json scripts/http_tool_pilot.sh tests/release_evidence.sh tests/fixtures/release_evidence/request.json; do
+for path in tools/release-evidence/src/policy.panack tools/http-server/pilot/panack.json scripts/http_tool_pilot.sh tests/release_evidence.sh tests/fixtures/release_evidence/request.json scripts/release_evidence_capture.sh scripts/release_evidence_fetch.sh tests/release_evidence_transport.sh; do
   fixture
   mkdir -p "$(dirname "$path")"
   printf 'release tool fixture\n' > "$path"

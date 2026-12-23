@@ -1,0 +1,196 @@
+// Interpret authenticated GitHub API responses. This module does no networking;
+// the acquisition script fixes the host/repository and verifies downloaded bytes.
+pub import stdlib/json as json
+import "policy.panack" as policy
+
+pub pure members(value: json.Value): Result[[json.Member],Str] {
+  json.Value.Object(fields) <- value { return Ok(fields) }
+  Error("expected metadata object")
+}
+
+pub pure array(value: json.Value): Result[[json.Value],Str] {
+  json.Value.Array(values) <- value { return Ok(values) }
+  Error("expected metadata array")
+}
+
+pub pure get(value: json.Value, key: Str): Result[json.Value,Str] {
+  fields <- members(value)
+  for item in fields { if item.name == key { return Ok(item.value) } }
+  Error("missing metadata: " + key)
+}
+
+pub pure text(value: json.Value, key: Str): Result[Str,Str] {
+  item <- get(value,key)
+  json.Value.String(content) <- item { return Ok(content) }
+  Error("expected metadata string: " + key)
+}
+
+pure expect(value: json.Value, key: Str, wanted: Str): Result[Unit,Str] {
+  actual <- text(value,key)
+  if actual == wanted { Ok(()) } else { Error("metadata mismatch: " + key) }
+}
+
+pub pure identifier(value: json.Value, key: Str): Result[Str,Str] {
+  item <- get(value,key)
+  json.Value.Number(number) <- item {
+    rendered <- json.encode(item) or problem { return Error("invalid numeric identifier") }
+    if policy.decimal(rendered) && rendered != "0" { return Ok(rendered) }
+  }
+  Error("invalid metadata identifier: " + key)
+}
+
+pure same_id(value: json.Value, key: Str, wanted: Str): Result[Unit,Str] {
+  actual <- identifier(value,key)
+  if actual == wanted { Ok(()) } else { Error("metadata identifier mismatch: " + key) }
+}
+
+pure pages(value: json.Value, key: Str): Result[[json.Value],Str] {
+  documents <- array(value)
+  mut items: [json.Value] = []
+  mut expected: Nat = 0
+  mut first = true
+  if documents.len() == 0 || documents.len() > 10 { return Error("metadata pagination limit") }
+  for document in documents {
+    total <- get(document,"total_count")
+    json.Value.Number(number) <- total {
+      rendered <- json.encode(total) or problem { return Error("invalid pagination count") }
+      if !policy.decimal(rendered) { return Error("invalid pagination count") }
+      if first { expected = rendered.parse_nat(); first = false }
+      if expected != rendered.parse_nat() { return Error("pagination changed") }
+    } or { return Error("invalid pagination count") }
+    listed <- get(document,key)
+    values <- array(listed)
+    for entry in values {
+      if items.len() >= 1000 { return Error("metadata item limit") }
+      items = items.append(entry)
+    }
+  }
+  if items.len() != expected { return Error("incomplete pagination") }
+  Ok(items)
+}
+
+pure named(values: [json.Value], name: Str): Result[json.Value,Str] {
+  mut found: Option[json.Value] = None()
+  for value in values {
+    label <- text(value,"name")
+    if label == name {
+      Some(previous) <- found { return Error("duplicate metadata entry: " + name) }
+      found = Some(value)
+    }
+  }
+  Some(value) <- found { return Ok(value) }
+  Error("missing metadata entry: " + name)
+}
+
+pub record Selected { artifact: Str, digest: Str, completed: Str }
+
+pub pure select(request: json.Value, run: json.Value, jobs: json.Value,
+  artifacts: json.Value): Result[Selected,Str] {
+  run_id <- text(request,"run_id")
+  attempt <- text(request,"attempt")
+  commit <- text(request,"source_commit")
+  same_id(run,"id",run_id) or return
+  same_id(run,"run_attempt",attempt) or return
+  expect(run,"head_sha",commit) or return
+  expect(run,"path",".github/workflows/release.yml") or return
+  expect(run,"event","workflow_dispatch") or return
+  expect(run,"head_branch","main") or return
+  expect(run,"status","completed") or return
+  conclusion <- text(run,"conclusion")
+  if conclusion != "success" && conclusion != "failure" { return Error("unsupported run conclusion") }
+  for key in ["repository","head_repository"] {
+    repository <- get(run,key)
+    expect(repository,"full_name","sproates/panackelty") or return
+  }
+  listed_jobs <- pages(jobs,"jobs")
+  job <- named(listed_jobs,"validate")
+  same_id(job,"run_id",run_id) or return
+  same_id(job,"run_attempt",attempt) or return
+  expect(job,"head_sha",commit) or return
+  expect(job,"status","completed") or return
+  expect(job,"conclusion","success") or return
+  raw_labels <- get(job,"labels")
+  labels <- array(raw_labels)
+  mut hosted = false
+  for label in labels {
+    if label == json.Value.String("self-hosted") { return Error("self-hosted producer") }
+    if label == json.Value.String("ubuntu-22.04") { hosted = true }
+  }
+  if !hosted { return Error("wrong producer runner") }
+  raw_steps <- get(job,"steps")
+  steps <- array(raw_steps)
+  mut previous: Nat = 0
+  for name in ["Require confirmed release identity", "Check browser-runtime bundle before expensive validation",
+    "Run the complete project validation", "Retain validation evidence"] {
+    step <- named(steps,name)
+    expect(step,"status","completed") or return
+    expect(step,"conclusion","success") or return
+    number <- identifier(step,"number")
+    if number.parse_nat() <= previous { return Error("validation steps out of order") }
+    previous = number.parse_nat()
+  }
+  listed_artifacts <- pages(artifacts,"artifacts")
+  artifact <- named(listed_artifacts,"release-validation-${run_id}-${attempt}")
+  expired <- get(artifact,"expired")
+  if expired != json.Value.Boolean(false) { return Error("expired artifact") }
+  workflow_run <- get(artifact,"workflow_run")
+  same_id(workflow_run,"id",run_id) or return
+  expect(workflow_run,"head_sha",commit) or return
+  expect(workflow_run,"head_branch","main") or return
+  size <- identifier(artifact,"size_in_bytes")
+  if size.parse_nat() > 8388608 { return Error("artifact size limit") }
+  digest <- text(artifact,"digest")
+  bytes = digest.encode_utf8()
+  if bytes.length() != 71 { return Error("invalid artifact digest") }
+  // Prefix slicing uses byte-safe ASCII checks; digest characters are checked below.
+  prefix = bytes.slice(0,7).decode_utf8()
+  hash = bytes.slice(7,71).decode_utf8()
+  if prefix != "sha256:" || !policy.hexadecimal(hash,64) { return Error("invalid artifact digest") }
+  id <- identifier(artifact,"id")
+  completed <- text(job,"completed_at")
+  Ok(Selected(id,hash,completed))
+}
+
+pub pure environment(source: Str): Result[Str,Str] {
+  bytes = source.encode_utf8()
+  mut lines: [Str] = []
+  mut start: Nat = 0
+  for index in 0..bytes.length() {
+    if bytes.at(index) == 10 {
+      lines = lines.append(bytes.slice(start,index).decode_utf8())
+      start = index + 1
+    }
+  }
+  if start != bytes.length() || lines.len() != 14 { return Error("invalid environment record") }
+  fixed = ["schema=release-environment-v1", "runner=ubuntu-22.04", "architecture=x86_64",
+    "image=ubuntu22", "", "command=make check", "VALIDATION_JOBS=2", "LC_ALL=C", "TZ=UTC",
+    "HOME=isolated-empty", "TMPDIR=isolated-empty", "environment=env-i"]
+  for index in 0..fixed.len() {
+    if index != 4 && lines[index] != fixed[index] { return Error("unsupported environment field") }
+  }
+  image = lines[4].encode_utf8()
+  if image.length() <= 14 || image.slice(0,14).decode_utf8() != "image_version=" { return Error("missing image version") }
+  mut digit_seen = false
+  for index in 14..image.length() {
+    byte = image.at(index)
+    if byte == 46 {
+      if !digit_seen { return Error("invalid image version") }
+      digit_seen = false
+    } else if byte >= 48 && byte <= 57 { digit_seen = true }
+    else { return Error("invalid image version") }
+  }
+  if !digit_seen { return Error("invalid image version") }
+  for index in 12..14 {
+    prefix = if index == 12 { "seed_sha256=" } else { "inventory_sha256=" }
+    size = prefix.encode_utf8().length()
+    line = lines[index].encode_utf8()
+    if line.length() != size + 64 || line.slice(0,size).decode_utf8() != prefix {
+      return Error("invalid environment digest field")
+    }
+    if !policy.hexadecimal(line.slice(size,line.length()).decode_utf8(),64) {
+      return Error("invalid environment digest")
+    }
+  }
+  inventory = lines[13].encode_utf8()
+  Ok(inventory.slice(17,inventory.length()).decode_utf8())
+}

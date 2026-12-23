@@ -71,7 +71,10 @@ jobs:
             "$GITHUB_SHA" "$REQUESTED_VERSION" "$REQUESTED_COMMIT" > "$RUNNER_TEMP/release-notes.md"
 
       - name: Check browser-runtime bundle before expensive validation
-        run: sh tests/browser_runtime_bundle.sh
+        run: |
+          sh tests/browser_runtime_bundle.sh
+          rm -r build/browser-runtime
+          rmdir build
 
       - name: Install native HTTP client dependency
         timeout-minutes: 5
@@ -80,7 +83,25 @@ jobs:
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
       - name: Run the complete project validation
-        run: make check
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            sh scripts/release_evidence_capture.sh "$RUNNER_TEMP/release-evidence"
+          else
+            make check
+          fi
+
+      - name: Retain validation evidence
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-evidence/capture.json
+            ${{ runner.temp }}/release-evidence/environment.txt
+            ${{ runner.temp }}/release-evidence/inventory.txt
+          if-no-files-found: error
+          retention-days: 7
 
   package:
     needs: validate

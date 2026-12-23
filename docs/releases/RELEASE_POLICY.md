@@ -1,5 +1,11 @@
 # Panackelty release policy
 
+Alpha.18 is an explicitly scoped native maintenance release. Its
+[acceptance record](ALPHA18_RELEASE_ACCEPTANCE.md) defines the pinned evidence
+carry-forward and focused archive checks in place of repeated whole-project
+validation. The compiler/browser implementation remains at alpha.17; the browser
+does not need redeployment for this release. Other releases retain the rules below.
+
 Follow the [end-to-end release checklist](RELEASE_CHECKLIST.md) for the complete
 rollout across core, installer, browser and website. Website publication is the
 final delivery step, after the packages, installer and updated playground are

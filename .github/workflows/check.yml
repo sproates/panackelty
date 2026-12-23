@@ -25,7 +25,7 @@ jobs:
   workflow_validation:
     name: Workflow configuration validation (${{ matrix.runner }})
     needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.route == 'workflow' && !cancelled()
+    if: needs.changes.result == 'success' && (needs.changes.outputs.route == 'workflow' || needs.changes.outputs.route == 'maintenance') && !cancelled()
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +34,17 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Check maintenance scope and original evidence
+        if: needs.changes.outputs.route == 'maintenance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          bash tests/alpha18_release_scope.sh
+          sh scripts/alpha18_release_evidence.sh "$SOURCE"
+
       - name: Validate workflow YAML syntax and structure
         run: sh tests/workflow_yaml.sh
       - name: Run workflow and repository layout contracts

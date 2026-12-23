@@ -9,7 +9,7 @@ test('full validation still requires successful fast coverage policy checks',()=
     assert.throws(()=>gate({route:'full',policy}));
 });
 test('docs and workflow routes skip policy; uncertain routes fail closed',()=>{
-  for(const route of ['docs','workflow']) {
+  for(const route of ['docs','workflow','maintenance']) {
     assert.doesNotThrow(()=>gate({route,policy:'skipped'}));
     for(const policy of ['failure','cancelled','success','']) assert.throws(()=>gate({route,policy}));
   }

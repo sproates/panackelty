@@ -120,8 +120,8 @@ require 'yaml'
 jobs = YAML.load_file(ARGV[0]).fetch('jobs')
 pilot = jobs.fetch('release_pilot')
 abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
-abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
-abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))"
+abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.route == 'workflow' || needs.scope.outputs.route == 'maintenance')))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow' && needs.scope.outputs.route != 'maintenance') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))"
 abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
 abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
 %w[published installed].each do |name|
@@ -172,7 +172,7 @@ reader = steps.find { |step| step['name'] == 'Acquire published evidence reader'
 abort 'reader must use pinned published toolchain without changing PATH' unless reader && reader.fetch('run').include?('scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path') && !reader.fetch('run').include?('GITHUB_PATH')
 audit = steps.find { |step| step['name'] == 'Retain validation reuse audit' }
 abort 'reuse audit missing or confused with a producer' unless audit && audit.fetch('if') == "steps.validation.outputs.mode == 'reused'" && audit.fetch('with').fetch('name').start_with?('validation-reuse-audit-') && audit.fetch('with').fetch('if-no-files-found') == 'error'
-abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused) ;; *) exit 1 ;; esac')
+abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused|maintenance) ;; *) exit 1 ;; esac')
 abort 'validation gate is bypassed' unless jobs.fetch('package').fetch('needs') == 'validate' && jobs.fetch('publish').fetch('needs').include?('validate')
 puts 'Validation reuse selection, original-producer and publication-gate contracts passed.'
 package = jobs.fetch('package')
@@ -275,4 +275,26 @@ end
   abort 'HTTP artifact digest gate missing' unless gate.fetch('run').include?('test "${actual%% *}" = "$EXPECTED_DIGEST"')
 end
 puts 'Independent HTTP publication gates passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+jobs = YAML.load_file('.github/workflows/release.yml').fetch('jobs')
+steps = jobs.fetch('validate').fetch('steps')
+selection = steps.find { |s| s['id'] == 'validation' }.fetch('run')
+abort 'maintenance evidence missing before selection' unless selection.index('sh scripts/alpha18_release_evidence.sh') < selection.index('selection=mode=maintenance')
+abort 'maintenance exception not version-bound' unless selection.include?('[ "$(cat VERSION)" = 0.1.0-alpha.18 ]')
+abort 'maintenance accepts incompatible generic receipt inputs' unless selection.include?('test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"')
+abort 'maintenance mode not passed to packaging' unless jobs.fetch('validate').fetch('outputs').fetch('mode') == '${{ steps.validation.outputs.mode }}'
+build = jobs.fetch('package').fetch('steps').find { |s| s['name'] == 'Build and verify the native release package' }
+abort 'package mode is not from validation' unless build.fetch('env').fetch('VALIDATION_MODE') == '${{ needs.validate.outputs.mode }}'
+command = build.fetch('run')
+%w[alpha18_release_scope.sh quick-start http_command_ownership.sh http_release_transport.sh].each { |part| abort "missing focused acceptance: #{part}" unless command.include?(part) }
+abort 'focused branch repeats full native tests' if command.split('else').first.include?('make package')
+check = YAML.load_file('.github/workflows/check.yml').fetch('jobs').fetch('workflow_validation')
+abort 'maintenance checks not selected' unless check.fetch('if').include?("needs.changes.outputs.route == 'maintenance'")
+evidence = check.fetch('steps').find { |s| s['name'] == 'Check maintenance scope and original evidence' }
+abort 'evidence failure can be ignored' if evidence['continue-on-error']
+abort 'missing source-bound evidence' unless evidence.fetch('run').include?('sh scripts/alpha18_release_evidence.sh "$SOURCE"')
+puts 'Bounded maintenance release carry-forward and fresh archive acceptance contracts passed.'
 RUBY

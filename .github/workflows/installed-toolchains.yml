@@ -102,7 +102,7 @@ jobs:
 
   installed:
     needs: scope
-    if: always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))
+    if: always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow' && needs.scope.outputs.route != 'maintenance') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))
     name: Installed toolchains (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -134,7 +134,7 @@ jobs:
 
   release_pilot:
     needs: scope
-    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))
+    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.route == 'workflow' || needs.scope.outputs.route == 'maintenance')))
     name: Independent HTTP pilot (${{ matrix.runner }})
     strategy:
       fail-fast: false

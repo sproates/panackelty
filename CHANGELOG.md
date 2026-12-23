@@ -6,6 +6,27 @@ in `docs/releases/RELEASE_POLICY.md`.
 
 ## Unreleased
 
+## 0.1.0-alpha.18
+
+This small toolchain release enables independent updates to the HTTP directory
+server. The language, compiler, VM, bytecode v10 and standard library are unchanged
+from alpha.17.
+
+- Keep using `panack http-server`. The bundled server remains the default;
+  selecting an official independent release is an explicit update.
+- Repair, roll back or remove an independent HTTP selection. Online repair can
+  reconstruct lost payload copies from the original published source and retained
+  runtime, admitting the result only when it matches the original installed pin.
+- Refuse toolchain migrations that would lose support for an active independent
+  HTTP selection. Ordinary applications cannot take ownership of this command.
+- Provide a separate HTTP publication workflow with Linux and macOS acceptance.
+  An independent HTTP release must still be published before online updates are
+  available; this toolchain release does not itself publish one.
+
+Existing alpha.17 programs and bytecode remain compatible. The browser stays on
+alpha.17 because none of its implementation changes. Native archive and macOS
+installer acceptance is recorded separately from the reused alpha.17 core tests.
+
 ## 0.1.0-alpha.17 - 2026-12-22
 
 Alpha.17 makes Panackelty more useful for building tools and makes those tools

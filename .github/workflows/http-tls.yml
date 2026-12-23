@@ -41,7 +41,7 @@ jobs:
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           route=$(bash scripts/ci_scope.sh "$CI_BASE_SHA" "$CI_HEAD_SHA")
-          case "$route" in docs|workflow|full) ;; *) exit 1 ;; esac
+          case "$route" in docs|workflow|maintenance|full) ;; *) exit 1 ;; esac
           echo "route=$route" >> "$GITHUB_OUTPUT"
           printf 'Selected route: **%s**. Product fixtures run only for the full route; workflow-only changes use Check and Pinned action contracts.\n' "$route" >> "$GITHUB_STEP_SUMMARY"
   tls:

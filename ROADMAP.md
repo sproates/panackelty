@@ -1,5 +1,13 @@
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset. Credentials are provisioned. The unpublished package passed notarisation, clean-VM graphical installation, fresh-Terminal discovery, two-user execution and repeat/removal/reinstall preservation. Final release bytes and cross-version interoperability remain open. No release is published.
 
+23 December 2026: the owner selected a small alpha.18 maintenance release to
+unblock independent HTTP publication. [Scope and acceptance](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)
+reuse the unchanged alpha.17 core and focused HTTP integration evidence. New
+archives and the macOS installer still need release acceptance. Website follow-up:
+after publication, update native download/version guidance and document the
+independent HTTP update once that application is published; keep browser claims
+at alpha.17. Future language work remains unallocated.
+
 Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
 
 Alpha.17 repository ergonomics and concurrency guides are complete on validated integration: see the [delivery record](docs/roadmap/records/alpha17-language-guides.md). Complete source/saved examples, migration advice and the supported cooperative ownership model are covered. Website integration and installation/release acceptance remain.

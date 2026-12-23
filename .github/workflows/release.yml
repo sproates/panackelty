@@ -105,6 +105,8 @@ jobs:
           done
 
   validate:
+    outputs:
+      mode: ${{ steps.validation.outputs.mode }}
     needs: prerequisites
     runs-on: ubuntu-22.04
     permissions:
@@ -116,6 +118,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Require confirmed release identity
         env:
@@ -155,7 +158,14 @@ jobs:
           VALIDATION_RUN: ${{ inputs.validation_run }}
           VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
         run: |
-          selection=$(sh scripts/release_validation_select.sh "$VALIDATION_RUN" "$VALIDATION_ATTEMPT" "$RUNNER_TEMP/reused-validation")
+          if [ "$(cat VERSION)" = 0.1.0-alpha.18 ]; then
+            test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"
+            sh scripts/alpha18_release_evidence.sh > "$RUNNER_TEMP/alpha18-evidence.txt"
+            cat "$RUNNER_TEMP/alpha18-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
+            selection=mode=maintenance
+          else
+            selection=$(sh scripts/release_validation_select.sh "$VALIDATION_RUN" "$VALIDATION_ATTEMPT" "$RUNNER_TEMP/reused-validation")
+          fi
           printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
 
       - name: Run the complete project validation
@@ -195,7 +205,7 @@ jobs:
           REHEARSAL: ${{ inputs.rehearsal }}
         run: |
           if [ "${REHEARSAL:-false}" = true ]; then test "$VALIDATION_MODE" = reused; fi
-          case "$VALIDATION_MODE" in fresh|reused) ;; *) exit 1 ;; esac
+          case "$VALIDATION_MODE" in fresh|reused|maintenance) ;; *) exit 1 ;; esac
 
   package:
     needs: validate
@@ -222,6 +232,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Install native HTTP client dependency
         timeout-minutes: 5
@@ -252,7 +263,17 @@ jobs:
 
       - name: Build and verify the native release package
         if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal
-        run: make package
+        env:
+          VALIDATION_MODE: ${{ needs.validate.outputs.mode }}
+        run: |
+          if [ "$VALIDATION_MODE" = maintenance ]; then
+            bash scripts/alpha18_release_scope.sh
+            make quick-start
+            sh tests/http_command_ownership.sh
+            sh tests/http_release_transport.sh
+          else
+            make package
+          fi
 
       - name: Record build provenance
         if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal

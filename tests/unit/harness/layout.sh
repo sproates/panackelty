@@ -100,7 +100,7 @@ awk '
     END { exit !(bundle > 0 && validation > bundle) }
 ' .github/workflows/release.yml || fail 'browser bundle check must precede complete validation'
 contains .github/workflows/release.yml 'needs: validate'
-contains .github/workflows/release.yml 'run: make package'
+contains .github/workflows/release.yml 'make package'
 contains .github/workflows/release.yml 'target: linux-x86_64
             runner: ubuntu-22.04'
 contains .github/workflows/release.yml 'target: macos-arm64

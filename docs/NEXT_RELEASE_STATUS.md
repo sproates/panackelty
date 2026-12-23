@@ -52,6 +52,14 @@ producer, which lacks the new evidence. Wait for normal promotion to `main` and
 an ordinary required producer; no full run is started solely for this acceptance.
 No language release or release allocation is made.
 
+The next selected task has an
+[independent HTTP command ownership and migration design](roadmap/records/independent-http-command-ownership.md).
+It retains `panack http-server`, makes independent updates explicit, and defines
+publisher authority, recovery, launcher migration and toolchain compatibility.
+The design is recorded; ownership/lifecycle implementation and publication remain
+pending. This work can proceed independently of the blocked live rehearsal, using
+focused checks without full verification.
+
 ## Current alpha.17 completion checklist
 
 Updated 22 December 2026. Use [Alpha.17 release readiness](releases/ALPHA17_RELEASE_READINESS.md)

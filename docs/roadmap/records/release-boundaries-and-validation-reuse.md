@@ -158,6 +158,13 @@ unknowns rather than extending it with unrelated performance experiments.
 
 ## Validation and acceptance
 
+The next selected HTTP batch has a concrete
+[command ownership and migration design](independent-http-command-ownership.md).
+It preserves the public command, keeps bundled operation by default and makes
+official independent updates explicit. Authority, rollback, corruption, leases,
+compatibility launchers and incompatible toolchain selection are covered.
+Implementation and official publication remain pending; alpha.17 is unchanged.
+
 ### First implementation batch, 23 December 2026
 
 The [eligibility checker](../../../tools/release-evidence/README.md) implements

@@ -5,6 +5,15 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Standing performance engineering — ongoing
 
+### Release boundaries, 23 December 2026
+
+The [independent tool releases and validation reuse plan](release-boundaries-and-validation-reuse.md)
+maps the alpha.17 release jobs and component dependencies. The successful native
+workflow took 1h58m16s, including 96m58s for complete validation. It proposes an
+independent HTTP application pilot and qualified reuse of validation/artifacts,
+with measured savings distinguished from scenarios. This is documentation only;
+implementation, publication and release allocation remain separate decisions.
+
 ### Runtime validation, 22 December 2026
 
 GI#106 now includes the owner's selected [runtime-validation batch](../../history/performance/RUNTIME_VALIDATION_REUSE.md):

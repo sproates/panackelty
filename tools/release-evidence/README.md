@@ -164,6 +164,33 @@ unpublished rehearsal. Fixture checks do not establish real archive promotion,
 signing acceptance or release timings. No such build or publication is started
 as part of developing this integration.
 
+## Unpublished rehearsal
+
+Set `rehearsal=true` on a manual Release dispatch on `main`, confirming the
+version and exact commit as usual. Supply all three producer run/attempt pairs:
+complete validation, Linux package and macOS package. Missing or malformed pairs
+fail before validation. The rehearsal explicitly disables complete validation and
+native builds, and refuses a fresh-work selection even if one is returned.
+Unusable evidence stops the run; there is no expensive fallback.
+
+The remaining work is real: authenticated acquisition, staging, macOS signing
+and notarisation, and complete asset verification. The final rehearsal job has
+read-only repository permissions and downloads only the current attempt's assets.
+It records a successful verification summary. The separate publication job is
+excluded, so the rehearsal creates neither a tag nor a GitHub release. Ordinary
+manual releases and tag-triggered releases retain their publication behaviour.
+
+On 23 December, the latest real Release run was alpha.17
+([51101352685](https://github.com/sproates/panackelty/actions/runs/51101352685),
+source `03e7a020`), before the new producer contracts. The newer focused CI and
+nightly runs are not qualifying substitutes. Live rehearsal therefore remains
+blocked until these changes reach `main` through normal release preparation and
+an ordinary required producer creates matching evidence. No full run is started
+solely to manufacture that prerequisite. The maintainer should run the authorised
+rehearsal promptly after that producer, before advancing `main` and within the
+seven-day lifetime, and record
+wall time, runner work and exact artifact identities before accepting live reuse.
+
 ## Version 1 rules
 
 The [request](../../tests/fixtures/release_evidence/request.json) and

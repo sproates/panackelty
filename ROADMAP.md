@@ -978,8 +978,12 @@ and failure before packaging when explicitly requested evidence is invalid.
 Reuse cannot renew producer evidence. The native archive slice adds independent
 Linux/macOS reuse from original successful package jobs, exact artifact/source
 verification and attempt-bound signing/publication inputs. Live validation and
-archive acceptance remain pending a real producer and authorised rehearsal;
-no next-release allocation is made.
+archive acceptance remain pending a real producer and authorised rehearsal.
+The explicit unpublished route requires all producer identities and cannot
+start fresh validation/native builds or publish. Live acceptance is blocked until
+normal promotion to `main` and an ordinary required producer supply matching
+evidence; the older alpha.17 artifacts do not qualify. No full run is started
+solely for acceptance, and no next-release allocation is made.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

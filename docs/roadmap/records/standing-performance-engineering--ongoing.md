@@ -26,7 +26,10 @@ successful package jobs, with exact source/artifact checks and attempt-bound
 downloads. Live validation/archive acceptance, command migration and publication
 remain open; wider GI#106 acceptance is still the owner's decision. The historical
 parallel package steps took 16m33s/18m22s; the saving after acquisition and transfer
-costs is not yet measured.
+costs is not yet measured. The explicit unpublished rehearsal route now requires
+existing producer evidence and forbids fresh validation/builds or publication.
+Live acceptance is blocked until normal promotion and an ordinary required
+producer; the latest real alpha.17 release predates these evidence contracts.
 
 ### Runtime validation, 22 December 2026
 

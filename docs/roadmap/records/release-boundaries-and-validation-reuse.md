@@ -341,6 +341,35 @@ total runner work and critical-path time still need the live comparison. HTTP
 command migration and public application publication remain separate. This is
 internal release tooling, with no website-facing behaviour or release allocation.
 
+### Unpublished rehearsal preparation and blocker, 23 December 2026
+
+PR #963 merged the original native archive implementation into `next` as
+`4d90daf3`, after focused checks on `c2500169`. The follow-through adds an explicit
+`rehearsal` dispatch option. It requires validation, Linux and macOS producer
+identities, disables complete validation and fresh native builds, and refuses any
+fresh-work selection. The normal acquisition and signing gates still apply.
+A separate read-only job verifies the complete current-attempt asset set and
+records the outcome; the publication job is excluded. No tag or release is
+created by a rehearsal.
+
+The 23 December readiness check found that the latest real Release run remains
+[alpha.17 run 51101352685](https://github.com/sproates/panackelty/actions/runs/51101352685)
+at `03e7a020`, before these producer contracts. Its artifacts cannot be certified
+retroactively. Focused CI and nightly outputs have different source/profile
+identities and are not substitutes. The earlier handover's proposed live rehearsal
+was therefore premature: both this explicit unpublished route and qualifying
+producer evidence were still needed.
+
+Implementation is checked with executable preflight/route/asset fixtures and
+workflow contracts, without full validation, real signing or publication. Live
+acceptance is blocked until normal release preparation promotes the implementation
+to `main` and an ordinary required producer emits evidence for that exact revision.
+The delivery maintainer owns the follow-up rehearsal before advancing `main` and
+within the evidence's seven-day lifetime,
+including critical-path and runner-time measurements. The owner's no-full-run
+constraint remains in force; do not launch a broad producer solely to clear this
+blocker. This change makes no new release allocation or website change.
+
 The initial planning change used `make docs`, link checks and diff review only.
 The implementation batch adds focused policy, workflow and application checks.
 Neither changes release protections nor authorises production publication.

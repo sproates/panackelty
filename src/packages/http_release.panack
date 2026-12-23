@@ -1,0 +1,85 @@
+// Fixed publisher metadata. A local call validates data, but cannot itself grant
+// command ownership: the manager alone acquires and commits this receipt.
+pub import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as path
+import stdlib/encoding/utf8 as utf8
+import project/src/packages/toolchain_versions::{compare_toolchain_versions,
+  release_field, release_text, release_flag, release_array}
+
+pure identifier(value: json.Value): Result[Str, Str] {
+  json.Value.Number(number) <- value {
+    text <- json.encode(value) or problem { return Error(problem.render()) }
+    if text == "" || text == "0" || text.len() > 30 { return Error("Invalid publisher identity.") }
+    for index in 0..text.len() {
+      if text[index] < "0" || text[index] > "9" { return Error("Invalid publisher identity.") }
+    }
+    return Ok(text)
+  }
+  Error("Publisher identity must be an integer.")
+}
+
+pub pure http_release_receipt(value: json.Value, version: Str): Result[[Str], Str] {
+  compare_toolchain_versions(version, version) or return
+  tag = "http-server-v" + version
+  archive = "panack-http-server-" + version + ".tar.gz"
+  url = "https://github.com/sproates/panackelty/releases/download/" + tag + "/" + archive
+  actual_tag <- release_text(value, "tag_name")
+  draft <- release_flag(value, "draft")
+  release_url <- release_text(value, "url")
+  release_id_value <- release_field(value, "id")
+  release_id <- identifier(release_id_value)
+  if draft || actual_tag != tag || release_url != "https://api.github.com/repos/sproates/panackelty/releases/" + release_id {
+    return Error("HTTP release is not a published official identity.")
+  }
+  assets_value <- release_field(value, "assets")
+  assets <- release_array(assets_value)
+  mut result: [Str] = []
+  for asset in assets {
+    name <- release_text(asset, "name")
+    if name != archive { continue }
+    if result.len() != 0 { return Error("Duplicate HTTP release archive.") }
+    download <- release_text(asset, "browser_download_url")
+    state <- release_text(asset, "state")
+    digest <- release_text(asset, "digest")
+    asset_id_value <- release_field(asset, "id")
+    asset_id <- identifier(asset_id_value)
+    if download != url || state != "uploaded" || digest.len() != 71 || !digest.starts_with_at("sha256:", 0) {
+      return Error("Invalid official HTTP archive metadata.")
+    }
+    for index in 7..digest.len() {
+      character = digest[index]
+      if !((character >= "0" && character <= "9") || (character >= "a" && character <= "f")) {
+        return Error("Invalid official HTTP archive digest.")
+      }
+    }
+    result = [version, release_id, asset_id, url, digest.slice(7, digest.len())]
+  }
+  if result.len() == 0 { return Error("HTTP release archive is unavailable.") }
+  Ok(result)
+}
+
+pub http_release_command(arguments: [Str]): Result[Unit, Str] {
+  if arguments.len() < 2 || arguments.len() > 3 { return Error("Invalid HTTP metadata operation.") }
+  location <- path.from_text(arguments[1]) or problem { return Error("Invalid release metadata path.") }
+  data <- files.read(location, 1048576) or problem { return Error(problem.render()) }
+  text <- utf8.decode(data) or problem { return Error("Release metadata must be UTF-8.") }
+  value <- json.parse(text) or problem { return Error(problem.render()) }
+  if arguments[0] == "http-release-receipt" && arguments.len() == 3 {
+    receipt <- http_release_receipt(value, arguments[2])
+    for line in receipt { print(line) }
+    return Ok(())
+  }
+  if arguments[0] != "http-release-versions" || arguments.len() != 2 { return Error("Invalid HTTP metadata operation.") }
+  entries <- release_array(value)
+  if entries.len() > 25 { return Error("HTTP release page exceeds 25 entries.") }
+  for entry in entries {
+    tag <- release_text(entry, "tag_name")
+    draft <- release_flag(entry, "draft")
+    if draft || !tag.starts_with_at("http-server-v", 0) { continue }
+    version = tag.slice(13, tag.len())
+    http_release_receipt(entry, version) or return
+    print(version)
+  }
+  Ok(())
+}

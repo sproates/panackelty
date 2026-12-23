@@ -154,19 +154,34 @@ if [ "${1-}" = explain ]; then
   fi
 fi
 
-# Bundled commands belong to the selected distribution. Managed entry already
-# pins that runtime before this body is loaded; no application registry mutation.
+# Protected entry pins this registry for the invocation. Absence selects the
+# bundle; a selected but damaged application is never treated as absence.
+http_selected=false
+case "${1-}:${2-}" in
+  http-server:*|list:*|info:http-server)
+    if [ -n "${driver_generation:-}" ]; then
+      [ -f "$driver_generation/registry" ] || { echo 'panack: pinned registry is missing' >&2; exit 1; }
+      if awk '$1=="http-server" {found=1} END {exit !found}' "$driver_generation/registry"; then http_selected=true; fi
+    fi ;;
+esac
 case "${1-}:${2-}" in
   info:http-server)
     [ "$#" = 2 ] || { echo 'usage: panack info http-server' >&2; exit 2; }
-    printf '%s\n' 'http-server: serve a local directory over HTTP' "Toolchain: $release_version" 'Owner: Panackelty distribution' 'Run: panack http-server --root .' 'Updates follow panack toolchain update; user applications cannot replace this command.'
+    if "$http_selected"; then require_package_tool; exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"; fi
+    printf '%s\n' 'http-server: serve a local directory over HTTP' "Toolchain: $release_version" 'Owner: Panackelty distribution' 'Run: panack http-server --root .'
+    if [ -n "${driver_generation:-}" ]; then printf '%s\n' 'Independent updates: panack update http-server (explicit opt-in; official releases only).'
+    else printf '%s\n' 'Updates follow panack toolchain update; independent updates require a managed installation.'; fi
     exit 0 ;;
   update:http-server|uninstall:http-server|rollback:http-server|repair:http-server)
+    if [ -n "${driver_generation:-}" ]; then require_package_tool; exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"; fi
     echo 'panack: http-server belongs to the Panackelty distribution; use toolchain management to update or restore its runtime.' >&2
     exit 1 ;;
 esac
 case "${1-}" in
   http-server|--bundled-http)
+    if [ "$1" = http-server ] && "$http_selected"; then
+      require_package_tool; exec sh "$applications" "$vm" "$package_tool" "$compiler" invoke "$@"
+    fi
     shift
     if [ -f "$source_root/bootstrap/compiler-v10.bc" ]; then bundled_http=$source_root/build/tools/http-server.bc
     else bundled_http=$source_root/share/panackelty/http-server-v1.bc; fi
@@ -177,7 +192,7 @@ case "${1-}" in
     exec "$vm" run "$package_tool" "$@" ;;
   list)
     [ "$#" = 1 ] || { echo 'panack: list takes no arguments' >&2; exit 2; }
-    printf '%s\n' 'http-server  Serve a local directory (bundled with Panackelty)'
+    if ! "$http_selected"; then printf '%s\n' 'http-server  Serve a local directory (bundled with Panackelty)'; fi
     ;;
 esac
 
@@ -230,6 +245,7 @@ case "${1-}" in
     printf '\n%s\n' 'Applications:' '       panack pack --list | --output ARCHIVE.tar.gz' '       panack install --path DIRECTORY [--offline]' '       panack install --git HTTPS_URL --ref REF [--subdir PATH] [--offline]' '       panack install ARCHIVE [--sha256 DIGEST] [--offline]' '       panack update NAME [--source ARCHIVE | --ref REF] [--sha256 DIGEST] [--offline]' '       panack repair NAME [--offline]' '       panack rollback NAME' '       panack cleanup' '       panack list | info NAME | uninstall NAME' '       panack NAME [ARGUMENTS...]' 'Cleanup requires stopping tools and their background work first.'
     printf '\n%s\n' 'Toolchain versions:' '       panack toolchain install VERSION [--offline]' '       panack toolchain use VERSION' '       panack toolchain list | --help'
     printf '%s\n' '       panack toolchain update VERSION [--offline]' '       panack toolchain rollback' '       panack toolchain uninstall VERSION' '       panack toolchain recover'
+    printf '\n%s\n' 'Official HTTP updates (managed installations):' '       panack update http-server [--version VERSION] [--offline]' '       panack repair http-server [--offline]' '       panack rollback http-server' '       panack uninstall http-server (restore the bundle)'
     if [ -f "$applications" ]; then
       sh "$applications" "$vm" "$package_tool" "$compiler" help || printf '%s\n' 'Installed application listing is unavailable; core help is shown above.' >&2
     fi

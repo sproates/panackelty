@@ -3266,3 +3266,14 @@ The application driver orchestrates commands, portable tar creation and registry
 publication using those policies. Archive, directory and Git sources share the
 existing runtime preparation, compilation and generation lifecycle. See the
 [contract and acceptance record](APPLICATION_PUBLISHING.md).
+
+## Independent HTTP ownership
+
+The managed launcher selects either the distribution's HTTP server or an explicit
+official application revision. `src/packages/http_release.panack` validates fixed
+publisher metadata; `scripts/http-ownership.sh` checks the receipt within the
+existing whole-revision pin. Generic application admission still refuses reserved
+commands. The application driver reuses atomic generation publication, recovery
+copies and invocation leases. Installer and toolchain transitions check an explicit
+HTTP ownership capability. No manager or bytecode format change is required.
+See [the contract and acceptance limits](INDEPENDENT_HTTP_TOOL.md).

@@ -8,6 +8,7 @@ libexec/panackelty/command-driver.sh
 libexec/panackelty/dispatch.sh
 libexec/panackelty/driver.sh
 libexec/panackelty/entry-library.sh
+libexec/panackelty/http-ownership.sh
 libexec/panackelty/install.sh
 libexec/panackelty/manager-install.sh
 libexec/panackelty/manager.sh
@@ -78,6 +79,7 @@ share/doc/panackelty/SPEC.md
 share/doc/panackelty/Unicode-License.txt
 share/panackelty/VERSION
 share/panackelty/compiler-v10.bc
+share/panackelty/http-command-ownership
 share/panackelty/http-server-v1.bc
 share/panackelty/invocation-lifetime
 share/panackelty/management-protocol

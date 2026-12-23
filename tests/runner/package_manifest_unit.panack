@@ -1,4 +1,5 @@
 import project/src/packages/manifest::{parse_package_manifest}
+import project/src/packages/application_metadata::{application_command_name}
 import stdlib/testing as std_testing
 import project/src/packages/manifest::{PackageManifest, PackageManifestDependency}
 import project/src/project_model/package_manifest::{PackageManifestError, package_manifest_byte_limit}
@@ -51,7 +52,11 @@ main(): Void {
   results = results.append(std_testing.expect("non-array files rejected", manifest_rejects(replace_first(application, "{", "{\"files\":\"assets\",")), "files string accepted"))
   results = results.append(std_testing.expect("non-string file rejected", manifest_rejects(replace_first(application, "{", "{\"files\":[7],")), "numeric file accepted"))
   results = results.append(std_testing.expect("external file rejected", manifest_rejects(replace_first(application, "{", "{\"files\":[\"../outside\"],")), "external file accepted"))
-  for invalid in ["run", "install", "coverage-report", "coverage-aggregate", "inventory", "inventory-check", "locate", "http-server", "toolchain", "Upper", "-option", "with space"] {
+  for reserved in ["run", "install", "coverage-report", "coverage-aggregate", "inventory", "inventory-check", "locate", "http-server", "toolchain"] {
+    results = results.append(std_testing.expect("reserved syntax does not grant application ownership",
+      manifest_accepts(replace_first(application, "demo-tool", reserved)) && !application_command_name(reserved), "reserved name admitted"))
+  }
+  for invalid in ["Upper", "-option", "with space"] {
     results = results.append(std_testing.expect("reserved or invalid command rejected", manifest_rejects(replace_first(application, "demo-tool", invalid)), "invalid command accepted"))
   }
   results = results.append(std_testing.expect("non-string description rejected", manifest_rejects(replace_first(application, "\"A useful tool\"", "7")), "numeric description accepted"))

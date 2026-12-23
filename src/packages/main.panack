@@ -4,6 +4,7 @@ import project/src/packages/project_init::{initialise_project}
 import project/src/packages/command_diagnostic::{validate_package_command}
 import project/src/packages/applications::{application_operation}
 import project/src/packages/application_sources::{application_source_operation}
+import project/src/packages/http_release::{http_release_command}
 import project/src/packages/toolchain_versions::{compare_toolchain_versions, toolchain_discovery_command}
 import project/src/packages/diagnostic::{PackageProblem, package_problem, render_problem}
 import project/src/packages/git_acquisition::{publish_git}
@@ -171,6 +172,10 @@ main(): Void {
   }
   if arguments.len() > 0 && arguments[0] == "init" {
     initialise_project(arguments) or problem { host.exit(package_tool_error(problem)) }
+    host.exit(0)
+  }
+  if arguments.len() > 0 && arguments[0].starts_with_at("http-release-", 0) {
+    http_release_command(arguments) or message { host.exit(package_tool_error(package_problem("HTTP_RELEASE", message))) }
     host.exit(0)
   }
   if arguments.len() > 0 && (arguments[0] == "toolchain-page-count" || arguments[0] == "toolchain-catalog") {

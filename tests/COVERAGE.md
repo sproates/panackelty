@@ -139,6 +139,13 @@ execution across uninstall. Relocated installed-toolchain coverage verifies the
 real Makefile inventory. The [lifecycle suite](application_lifecycle.sh) adds
 updates, previous-revision retention, interrupted-deletion recovery, altered
 retirement contents, signal delivery and uncertain supervisor death.
+The [independent HTTP suite](http_command_ownership.sh) covers official command
+ownership, opt-in and bundled recovery, exact retained-copy repair, immutable
+release receipts, failed publication, and installer/toolchain compatibility.
+[Local TLS extraction](http_release_transport.sh) verifies the official preparation
+path without granting ownership to a local URL. The metadata unit fixture rejects
+drafts, other publishers, mismatched versions/assets and malformed identities.
+See [acceptance limits](../docs/internals/INDEPENDENT_HTTP_TOOL.md).
 The [recovery suite](application_recovery.sh), also run through relocated installed
 artifacts, covers offline exact repair, repeated rollback, complete command sets,
 damaged/missing originals and recovery copies, legacy no-op, collisions, failed

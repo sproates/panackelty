@@ -3,8 +3,10 @@
 # Independent HTTP command ownership and migration
 
 23 December 2026. Design for the selected HTTP delivery work under GI#106.
-Implementation and publication remain pending. Commands below describe the
-proposed behaviour, not capabilities already available in alpha.17.
+The [first implementation](../../internals/INDEPENDENT_HTTP_TOOL.md) supplies
+ownership, managed dispatch, retained-copy lifecycle and migration checks.
+Publication and the recorded remaining acceptance are pending. Commands below
+describe the design, not capabilities already available in alpha.17.
 
 The public command stays `panack http-server`. The distribution keeps a working
 bundled server; an explicit update may select an official, independently versioned

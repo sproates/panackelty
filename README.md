@@ -44,6 +44,8 @@ for bounded parsing, selectors and extraction. Applications import its public
 
 The [project guide](docs/guides/PROJECTS.md) covers `panack init`, an HTTP starter,
 current-directory `panack run`, and `panack http-server --root .`.
+The `next` branch also implements [independent HTTP command ownership](docs/internals/INDEPENDENT_HTTP_TOOL.md);
+official tool publication and released-version acceptance remain pending.
 
 Alpha.17 adds [application installation and named tools](docs/guides/APPLICATIONS.md), including `panack pack`, directory snapshots and pinned Git installation:
 install a publisher's archive, then invoke its commands through `panack NAME`.

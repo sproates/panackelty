@@ -14,8 +14,12 @@ independent HTTP application pilot and qualified reuse of validation/artifacts,
 with measured savings distinguished from scenarios. The owner subsequently
 selected the eligibility rules and HTTP pilot. Focused Linux/macOS acceptance
 passed in 37 seconds overall, including published runtime acquisition, with
-application lifecycle times of 12s/14s. This is an unmerged application pilot;
-production evidence reuse, command migration and publication remain separate work.
+application lifecycle times of 12s/14s. PR #959 merged as `039127d7`; its follow-up
+PR #960 adds canonical capture and authenticated acquisition, merged as `4887869f`.
+Required focused checks passed on both deliveries, with no full validation, core
+smoke or package builds selected. Live positive acceptance awaits the first real
+release-validation capture. Production reuse, archive promotion, command migration
+and publication remain separate work; wider GI#106 acceptance is still open.
 
 ### Runtime validation, 22 December 2026
 

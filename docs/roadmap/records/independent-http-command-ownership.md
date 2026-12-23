@@ -4,7 +4,9 @@
 
 23 December 2026. Design for the selected HTTP delivery work under GI#106.
 The [first implementation](../../internals/INDEPENDENT_HTTP_TOOL.md) supplies
-ownership, managed dispatch, retained-copy lifecycle and migration checks.
+ownership, managed dispatch, retained-copy lifecycle and migration checks. The
+recovery follow-up adds exact publisher reconstruction after both payload copies
+are lost, subject to the retained-record/runtime prerequisites documented there.
 Publication and the recorded remaining acceptance are pending. Commands below
 describe the design, not capabilities already available in alpha.17.
 
@@ -90,8 +92,8 @@ Current ownership checks span the [launcher](../../../bin/panack),
 [application adapter](../../../scripts/applications.sh),
 [toolchain selector](../../../scripts/toolchains.sh) and
 [shared manager](../../../scripts/manager.sh).
-The [compatibility launcher](../../../tools/http-server/launch.sh) currently forces
-`--bundled-http`, independently of application selection.
+The [compatibility launcher](../../../tools/http-server/launch.sh) follows the
+public selection; `--bundled-http` remains the explicit internal bundle route.
 
 Separate ordinary name syntax from authority to admit a reserved command. Only
 verified official admission may exercise the HTTP exception. Packing/preparation,

@@ -142,6 +142,12 @@ retirement contents, signal delivery and uncertain supervisor death.
 The [independent HTTP suite](http_command_ownership.sh) covers official command
 ownership, opt-in and bundled recovery, exact retained-copy repair, immutable
 release receipts, failed publication, and installer/toolchain compatibility.
+It also deletes/corrupts both HTTP payload copies and reconstructs a locked-dependency
+application from a local TLS publisher fixture with its pin, runtime and history intact. Negative cases
+cover unavailable or changed release metadata, archive mismatch, missing runtime
+or record, symlinked/altered control files, offline refusal and failed activation.
+Only the test distribution redirects the fixed official archive request to the TLS
+fixture; production has no publisher-override switch.
 [Local TLS extraction](http_release_transport.sh) verifies the official preparation
 path without granting ownership to a local URL. The metadata unit fixture rejects
 drafts, other publishers, mismatched versions/assets and malformed identities.

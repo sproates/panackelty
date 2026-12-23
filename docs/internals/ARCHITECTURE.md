@@ -3276,4 +3276,10 @@ existing whole-revision pin. Generic application admission still refuses reserve
 commands. The application driver reuses atomic generation publication, recovery
 copies and invocation leases. Installer and toolchain transitions check an explicit
 HTTP ownership capability. No manager or bytecode format change is required.
+Small external recovery records retain original control files. After loss of both
+payload copies, online repair reacquires the same official archive and restores
+its locked source using the verified retained runtime. The complete rebuilt tree
+must match the existing registry pin before publication; the external record
+cannot authorise changed application contents. Eligible retirement compares and
+removes the matching record, preserving altered records for diagnosis.
 See [the contract and acceptance limits](INDEPENDENT_HTTP_TOOL.md).

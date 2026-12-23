@@ -7,8 +7,8 @@ Tools are applications built with Panackelty, separate from the standard library
   Website preview is one use; the tool does not build a website.
 - [Independent HTTP application pilot](http-server/pilot/README.md): exercise
   installation and updates against a published toolchain without rebuilding core.
-- [Release evidence](release-evidence/README.md): check eligibility of validation
-  receipts; this does not yet enable reuse in the release workflow.
+- [Release evidence](release-evidence/README.md): capture and verify complete
+  validation and original native archives for release retries.
 
 Native alpha.13 installs `panack-http-server` alongside `panack`.
 See the [installation guide](../docs/guides/INSTALLATION.md).

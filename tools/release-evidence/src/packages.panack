@@ -1,0 +1,84 @@
+// Admit original native package builds, never archives copied by a reuse job.
+pub import "metadata.panack" as metadata
+import "policy.panack" as policy
+pub import stdlib/json as json
+
+pub pure select(run_id: Str, attempt: Str, commit: Str, target: Str,
+  run: json.Value, jobs: json.Value, artifacts: json.Value): Result[metadata.Selected, Str] {
+  if !policy.decimal(run_id) || run_id == "0" || !policy.decimal(attempt)
+    || attempt == "0" || !policy.hexadecimal(commit, 40) {
+    return Error("invalid package request identity")
+  }
+  if target != "linux-x86_64" && target != "macos-arm64" {
+    return Error("unsupported package target")
+  }
+  metadata.same_id(run, "id", run_id) or return
+  metadata.same_id(run, "run_attempt", attempt) or return
+  metadata.expect(run, "head_sha", commit) or return
+  metadata.expect(run, "path", ".github/workflows/release.yml") or return
+  metadata.expect(run, "event", "workflow_dispatch") or return
+  metadata.expect(run, "head_branch", "main") or return
+  metadata.expect(run, "status", "completed") or return
+  conclusion <- metadata.text(run, "conclusion")
+  if conclusion != "success" && conclusion != "failure" {
+    return Error("unsupported package run conclusion")
+  }
+  for key in ["repository", "head_repository"] {
+    repository <- metadata.get(run, key)
+    metadata.expect(repository, "full_name", "sproates/panackelty") or return
+  }
+
+  listed_jobs <- metadata.pages(jobs, "jobs")
+  job <- metadata.named(listed_jobs, "Package (${target})")
+  metadata.same_id(job, "run_id", run_id) or return
+  metadata.same_id(job, "run_attempt", attempt) or return
+  metadata.expect(job, "head_sha", commit) or return
+  metadata.expect(job, "status", "completed") or return
+  metadata.expect(job, "conclusion", "success") or return
+  raw_labels <- metadata.get(job, "labels")
+  labels <- metadata.array(raw_labels)
+  runner = if target == "linux-x86_64" { "ubuntu-22.04" } else { "macos-15" }
+  mut hosted = false
+  for label in labels {
+    if label == json.Value.String("self-hosted") { return Error("self-hosted package producer") }
+    if label == json.Value.String(runner) { hosted = true }
+  }
+  if !hosted { return Error("wrong package runner") }
+  raw_steps <- metadata.get(job, "steps")
+  steps <- metadata.array(raw_steps)
+  mut required = ["Build and verify the native release package", "Record build provenance"]
+  if target == "linux-x86_64" {
+    required = required.append("Build versioned browser-runtime dependency bundle")
+  }
+  required = required.append("Verify native release asset set").append("Retain validated release assets")
+  mut previous: Nat = 0
+  for name in required {
+    step <- metadata.named(steps, name)
+    metadata.expect(step, "status", "completed") or return
+    metadata.expect(step, "conclusion", "success") or return
+    number <- metadata.identifier(step, "number")
+    if number.parse_nat() <= previous { return Error("package steps out of order") }
+    previous = number.parse_nat()
+  }
+
+  listed_artifacts <- metadata.pages(artifacts, "artifacts")
+  artifact <- metadata.named(listed_artifacts, "release-package-${target}-${run_id}-${attempt}")
+  expired <- metadata.get(artifact, "expired")
+  if expired != json.Value.Boolean(false) { return Error("expired package artifact") }
+  workflow_run <- metadata.get(artifact, "workflow_run")
+  metadata.same_id(workflow_run, "id", run_id) or return
+  metadata.expect(workflow_run, "head_sha", commit) or return
+  metadata.expect(workflow_run, "head_branch", "main") or return
+  size <- metadata.identifier(artifact, "size_in_bytes")
+  if size.parse_nat() > 1073741824 { return Error("package artifact size limit") }
+  digest <- metadata.text(artifact, "digest")
+  bytes = digest.encode_utf8()
+  if bytes.length() != 71 { return Error("invalid package artifact digest") }
+  hash = bytes.slice(7, 71).decode_utf8()
+  if bytes.slice(0, 7).decode_utf8() != "sha256:" || !policy.hexadecimal(hash, 64) {
+    return Error("invalid package artifact digest")
+  }
+  id <- metadata.identifier(artifact, "id")
+  completed <- metadata.text(job, "completed_at")
+  Ok(metadata.Selected(id, hash, completed))
+}

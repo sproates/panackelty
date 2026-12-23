@@ -31,6 +31,7 @@ check_provenance() {
 }
 case "$mode" in
     native-macos) targets=macos-arm64; count=3 ;;
+    native-linux) targets=linux-x86_64; count=5 ;;
     complete) targets='linux-x86_64 macos-arm64'; count=11 ;;
     *) fail 'unknown mode' ;;
 esac
@@ -39,8 +40,10 @@ for target in $targets; do
     check_digest "$archive"
     check_provenance "$archive"
 done
-if [ "$mode" = complete ]; then
+if [ "$mode" = complete ] || [ "$mode" = native-linux ]; then
     check_digest "panackelty-browser-runtime-$version.tar.gz"
+fi
+if [ "$mode" = complete ]; then
     package=panackelty-$version-macos-arm64.pkg
     check_digest "$package"
     check_provenance "$package"

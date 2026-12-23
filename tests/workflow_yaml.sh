@@ -175,4 +175,36 @@ abort 'reuse audit missing or confused with a producer' unless audit && audit.fe
 abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused) ;; *) exit 1 ;; esac')
 abort 'validation gate is bypassed' unless jobs.fetch('package').fetch('needs') == 'validate' && jobs.fetch('publish').fetch('needs').include?('validate')
 puts 'Validation reuse selection, original-producer and publication-gate contracts passed.'
+package = jobs.fetch('package')
+abort 'package acquisition needs read-only metadata access' unless package.fetch('permissions') == {'contents' => 'read', 'actions' => 'read'}
+matrix = package.fetch('strategy').fetch('matrix').fetch('include')
+%w[linux macos].each do |platform|
+  entry = matrix.find { |item| item.fetch('target').start_with?(platform) }
+  abort 'platform reuse inputs crossed' unless entry.fetch('reuse_run') == "${{ inputs.#{platform}_package_run }}" && entry.fetch('reuse_attempt') == "${{ inputs.#{platform}_package_attempt }}"
+end
+package_steps = package.fetch('steps')
+decision = package_steps.find { |step| step['id'] == 'native' }
+abort 'package selection can hide failure' if decision['if'] || decision['continue-on-error']
+abort 'unsafe package selection output' unless decision.fetch('run').include?('selection=$(sh scripts/release_package_acquire.sh') && !decision.fetch('run').include?('${{')
+['Build and verify the native release package', 'Record build provenance'].each do |name|
+  step = package_steps.find { |item| item['name'] == name }
+  abort 'reused package can claim a fresh build' unless step.fetch('if') == "steps.native.outputs.mode == 'fresh'" && !step['continue-on-error']
+end
+bundle = package_steps.find { |item| item['name'] == 'Build versioned browser-runtime dependency bundle' }
+abort 'bundle rebuilt during reuse' unless bundle.fetch('if') == "steps.native.outputs.mode == 'fresh' && matrix.target == 'linux-x86_64'"
+verification = package_steps.index { |item| item['name'] == 'Verify native release asset set' }
+upload = package_steps.index { |item| item['name'] == 'Retain validated release assets' }
+abort 'package upload precedes verification' unless verification < upload
+[verification, upload].each do |index|
+  abort 'package verification/upload can be bypassed' if package_steps[index]['if'] || package_steps[index]['continue-on-error']
+end
+retention = package_steps.fetch(upload).fetch('with')
+abort 'package artifact is not attempt-bound' unless retention.fetch('name') == 'release-package-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}'
+abort 'package upload can include build outputs' unless retention.fetch('path') == '${{ runner.temp }}/native-release-assets/'
+abort 'package retention mismatch' unless retention.fetch('retention-days') == 7
+download = jobs.fetch('macos_installer').fetch('steps').find { |item| item.fetch('uses', '').start_with?('actions/download-artifact@') }
+abort 'installer can download another attempt' unless download.fetch('with').fetch('name') == 'release-package-macos-arm64-${{ github.run_id }}-${{ github.run_attempt }}'
+published = jobs.fetch('publish').fetch('steps').find { |item| item.fetch('uses', '').start_with?('actions/download-artifact@') }
+abort 'publication can combine attempts' unless published.fetch('with').fetch('pattern') == 'release-package-*-${{ github.run_id }}-${{ github.run_attempt }}'
+puts 'Native archive reuse, platform inputs, attempt isolation and publication contracts passed.'
 RUBY

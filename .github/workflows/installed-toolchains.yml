@@ -164,6 +164,7 @@ jobs:
         run: |
           sh tests/release_evidence.sh
           sh tests/release_evidence_transport.sh
+          sh tests/release_package_acquire.sh
       - name: Exercise independent HTTP application lifecycle
         run: sh tests/http_tool_pilot.sh "$RUNNER_TEMP/http-pilot-results"
       - name: Retain pilot timings and diagnostic logs

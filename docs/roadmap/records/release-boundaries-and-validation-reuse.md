@@ -301,6 +301,46 @@ add work, and no real release saving is yet measured. Archive promotion and
 reserved HTTP command migration remain separate. No website change is needed
 because published tool behaviour and installation commands are unchanged.
 
+### Original native archive reuse, 23 December 2026
+
+The next implementation slice adds independent Linux and macOS producer run/attempt
+inputs to manual release dispatch. Blank pairs build afresh; explicit pairs require
+authenticated acquisition of the original successful package job on the exact
+source commit. A failed downstream job does not invalidate a successful package,
+but skipped original builds cannot create a new producer. Existing complete
+validation remains a separate prerequisite.
+
+The policy checks original build, provenance, asset verification and retention
+steps, plus the Linux browser-bundle build. Each package artifact now identifies
+its target, run and attempt. The acquisition adapter verifies the service digest,
+bounded exact ZIP inventory, per-file checksums and native source provenance, then
+refreshes metadata. It retains the original environment provenance rather than
+pretending that the consumer rebuilt the package. The original evidence expires
+after seven days; copying an archive cannot renew it.
+
+Fresh and reused archives are staged into an exact release-only asset directory.
+The normal build directory contains other compiler outputs, which are excluded
+from upload. Signing and publication download only current-attempt artifacts.
+Partial recovery therefore uses a new manual dispatch with explicit original
+producer inputs; the workflow does not implicitly mix prior successful jobs into
+a GitHub failed-job rerun. Signing, notarisation, final asset checks and publication
+retain their existing gates.
+
+Focused fixtures cover both platforms, exact-byte preservation, metadata and source
+mismatches, missing/skipped checks, expiry, archive corruption, extra entries,
+network/write failures and existing-output preservation. Workflow-block fixtures
+exercise staging among real build-directory clutter and early input rejection.
+No full verification, real package build, signing or publication is needed for
+this implementation slice. Live promotion acceptance remains pending an ordinary
+real producer and the separately authorised unpublished rehearsal.
+
+The historical native-build opportunity remains the parallel 16m33s Linux and
+18m22s macOS steps, not their sum. Reader acquisition, downloads, verification and
+re-uploading add work. Fixture timings do not establish a new release duration;
+total runner work and critical-path time still need the live comparison. HTTP
+command migration and public application publication remain separate. This is
+internal release tooling, with no website-facing behaviour or release allocation.
+
 The initial planning change used `make docs`, link checks and diff review only.
 The implementation batch adds focused policy, workflow and application checks.
 Neither changes release protections nor authorises production publication.

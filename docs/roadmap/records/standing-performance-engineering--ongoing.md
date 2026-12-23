@@ -21,8 +21,12 @@ smoke or package builds selected. Live positive acceptance awaits the first real
 release-validation capture. The follow-through implements optional reuse on a
 manual release retry, keeping fresh checks as the default and refusing invalid
 evidence before packaging. The reused run cannot renew the producer's expiry.
-Live reuse acceptance, archive promotion, command migration and publication remain
-open; wider GI#106 acceptance is still the owner's decision.
+The native archive slice implements independent Linux/macOS reuse from original
+successful package jobs, with exact source/artifact checks and attempt-bound
+downloads. Live validation/archive acceptance, command migration and publication
+remain open; wider GI#106 acceptance is still the owner's decision. The historical
+parallel package steps took 16m33s/18m22s; the saving after acquisition and transfer
+costs is not yet measured.
 
 ### Runtime validation, 22 December 2026
 

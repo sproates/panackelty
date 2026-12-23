@@ -19,6 +19,22 @@ on:
         description: "Exact attempt of validation_run; invalid or unavailable evidence stops this release"
         required: false
         type: string
+      linux_package_run:
+        description: "Optional original release run for Linux archives; leave blank to rebuild"
+        required: false
+        type: string
+      linux_package_attempt:
+        description: "Exact attempt of linux_package_run"
+        required: false
+        type: string
+      macos_package_run:
+        description: "Optional original release run for the macOS archive; leave blank to rebuild"
+        required: false
+        type: string
+      macos_package_attempt:
+        description: "Exact attempt of macos_package_run"
+        required: false
+        type: string
   push:
     tags:
       - "v*"
@@ -57,6 +73,23 @@ jobs:
           done
           for identity in "$MACOS_APPLICATION_IDENTITY" "$MACOS_INSTALLER_IDENTITY"; do
             [[ "$identity" =~ ^[A-Fa-f0-9]{40}$ ]] || { echo 'Signing identities must be certificate fingerprints' >&2; exit 1; }
+          done
+
+      - name: Check archive reuse inputs before validation
+        shell: bash
+        env:
+          LINUX_RUN: ${{ inputs.linux_package_run }}
+          LINUX_ATTEMPT: ${{ inputs.linux_package_attempt }}
+          MACOS_RUN: ${{ inputs.macos_package_run }}
+          MACOS_ATTEMPT: ${{ inputs.macos_package_attempt }}
+        run: |
+          for target in LINUX MACOS; do
+            run_name=${target}_RUN
+            attempt_name=${target}_ATTEMPT
+            run=${!run_name}
+            attempt=${!attempt_name}
+            if [ -z "$run" ] && [ -z "$attempt" ]; then continue; fi
+            [[ "$run" =~ ^[1-9][0-9]{0,15}$ ]] && [[ "$attempt" =~ ^[1-9][0-9]{0,15}$ ]] || { echo 'Supply both positive package run and attempt identifiers' >&2; exit 1; }
           done
 
   validate:
@@ -153,14 +186,21 @@ jobs:
   package:
     needs: validate
     name: Package (${{ matrix.target }})
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: linux-x86_64
             runner: ubuntu-22.04
+            reuse_run: ${{ inputs.linux_package_run }}
+            reuse_attempt: ${{ inputs.linux_package_attempt }}
           - target: macos-arm64
             runner: macos-15
+            reuse_run: ${{ inputs.macos_package_run }}
+            reuse_attempt: ${{ inputs.macos_package_attempt }}
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Check out exact release source
@@ -175,10 +215,33 @@ jobs:
         run: |
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
 
+      - name: Acquire published package evidence reader
+        if: matrix.reuse_run != '' || matrix.reuse_attempt != ''
+        shell: bash
+        run: |
+          runtime_home="$RUNNER_TEMP/package-evidence-runtime"
+          mkdir "$runtime_home"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
+
+      - name: Select fresh or verified native package
+        id: native
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN: ${{ matrix.reuse_run }}
+          PACKAGE_ATTEMPT: ${{ matrix.reuse_attempt }}
+          PACKAGE_TARGET: ${{ matrix.target }}
+        run: |
+          selection=$(sh scripts/release_package_acquire.sh "$PACKAGE_RUN" "$PACKAGE_ATTEMPT" "$PACKAGE_TARGET" "$RUNNER_TEMP/native-release-assets" "$RUNNER_TEMP/package-reuse-audit")
+          printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
+
       - name: Build and verify the native release package
+        if: steps.native.outputs.mode == 'fresh'
         run: make package
 
       - name: Record build provenance
+        if: steps.native.outputs.mode == 'fresh'
         shell: bash
         run: |
           archive=$(find build -maxdepth 1 -name 'panackelty-*.tar.gz' -print -quit)
@@ -193,7 +256,7 @@ jobs:
           } >"${archive}.provenance"
 
       - name: Build versioned browser-runtime dependency bundle
-        if: matrix.target == 'linux-x86_64'
+        if: steps.native.outputs.mode == 'fresh' && matrix.target == 'linux-x86_64'
         run: |
           make browser-runtime-bundle
           version=$(cat VERSION)
@@ -201,17 +264,42 @@ jobs:
           cd build
           sha256sum "panackelty-browser-runtime-${version}.tar.gz" > "panackelty-browser-runtime-${version}.tar.gz.sha256"
 
+      - name: Verify native release asset set
+        env:
+          PACKAGE_TARGET: ${{ matrix.target }}
+          PACKAGE_MODE: ${{ steps.native.outputs.mode }}
+        run: |
+          case "$PACKAGE_MODE" in fresh|reused) ;; *) exit 1 ;; esac
+          case "$PACKAGE_TARGET" in linux-x86_64) mode=native-linux ;; macos-arm64) mode=native-macos ;; *) exit 1 ;; esac
+          version=$(cat VERSION)
+          assets="$RUNNER_TEMP/native-release-assets"
+          if [ "$PACKAGE_MODE" = fresh ]; then
+            mkdir "$assets"
+            archive=panackelty-$version-$PACKAGE_TARGET.tar.gz
+            cp "build/$archive" "build/$archive.sha256" "build/$archive.provenance" "$assets/"
+            if [ "$PACKAGE_TARGET" = linux-x86_64 ]; then
+              bundle=panackelty-browser-runtime-$version.tar.gz
+              cp "build/$bundle" "build/$bundle.sha256" "$assets/"
+            fi
+          fi
+          sh scripts/release_assets.sh "$assets" "$version" "$GITHUB_SHA" "$mode"
+
+      - name: Retain package reuse audit
+        if: steps.native.outputs.mode == 'reused'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: package-reuse-audit-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/package-reuse-audit/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Retain validated release assets
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: release-package-${{ matrix.target }}
-          path: |
-            build/panackelty-*.tar.gz
-            build/panackelty-*.tar.gz.sha256
-            build/panackelty-*.tar.gz.provenance
-            build/panackelty-browser-runtime-*.tar.gz
-            build/panackelty-browser-runtime-*.tar.gz.sha256
+          name: release-package-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-release-assets/
           if-no-files-found: error
+          retention-days: 7
 
   macos_installer:
     name: Sign and notarise macOS installer
@@ -229,7 +317,7 @@ jobs:
       - name: Download validated macOS runtime
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: release-package-macos-arm64
+          name: release-package-macos-arm64-${{ github.run_id }}-${{ github.run_attempt }}
           path: macos-runtime-assets
 
       - name: Verify and extract the validated runtime
@@ -298,7 +386,7 @@ jobs:
       - name: Retain verified macOS installer
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: release-package-macos-installer
+          name: release-package-macos-installer-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             build/panackelty-*.pkg
             build/panackelty-*.pkg.sha256
@@ -320,7 +408,7 @@ jobs:
       - name: Download validated release assets
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: release-package-*
+          pattern: release-package-*-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-assets
           merge-multiple: true
 

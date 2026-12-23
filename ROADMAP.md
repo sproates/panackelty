@@ -944,6 +944,14 @@ locally and on both hosted platforms. Group elapsed time fell 48.2% on Linux and
 40.4% on macOS with two workers. The record retains the macOS job-boundary
 cancellation after successful tests and the corrected profiling backstop.
 Delivery is through PR #946; wider GI#106 acceptance remains separate.
+
+23 December follow-through: the [release boundary plan](docs/roadmap/records/release-boundaries-and-validation-reuse.md)
+now has an implementation branch for strict validation-receipt eligibility and
+an independently packaged HTTP application pilot on published alpha.17. Focused
+local checks pass; Linux/macOS hosted acceptance is pending. Production evidence
+acquisition, artifact promotion and reserved-command migration remain open. No
+full verification or next-release allocation is part of this batch.
+
 The owner requested a further reduction because 44–59 minutes remains too long.
 The follow-up shares compilation across 36 compatible HTML test modules and uses
 prepared applications for repeated behavioural cases, retaining explicit source

@@ -1,0 +1,108 @@
+// Eligibility only: the caller must obtain the receipt and expected identity
+// from trusted workflow metadata. A local JSON file is not publication authority.
+pub import stdlib/json as json
+
+pure object(value: json.Value, keys: [Str]): Result[[json.Member],Str] {
+  json.Value.Object(members) <- value {
+      if members.len() != keys.len() { return Error("unexpected or missing fields") }
+      for key in keys {
+        mut count: Nat = 0
+        for member in members { if member.name == key { count += 1 } }
+        if count != 1 { return Error("missing or duplicate field: " + key) }
+      }
+      return Ok(members)
+  }
+  Error("expected object")
+}
+
+pure field(members: [json.Member], key: Str): json.Value {
+  for member in members { if member.name == key { return member.value } }
+  json.Value.Null()
+}
+
+pure text(members: [json.Member], key: Str): Result[Str,Str] {
+  json.Value.String(value) <- field(members,key) {
+    if value == "" { return Error("empty field: " + key) }
+    return Ok(value)
+  }
+  Error("expected string: " + key)
+}
+
+pure decimal(value: Str): Bool {
+  bytes = value.encode_utf8()
+  if bytes.length() == 0 || bytes.length() > 16 { return false }
+  if bytes.length() > 1 && bytes.at(0) == 48 { return false }
+  for index in 0..bytes.length() {
+    if bytes.at(index) < 48 || bytes.at(index) > 57 { return false }
+  }
+  true
+}
+
+pure hexadecimal(value: Str, length: Nat): Bool {
+  bytes = value.encode_utf8()
+  if bytes.length() != length { return false }
+  for index in 0..bytes.length() {
+    byte = bytes.at(index)
+    if !(byte >= 48 && byte <= 57) && !(byte >= 97 && byte <= 102) { return false }
+  }
+  true
+}
+
+pub pure eligible(request: json.Value, receipt: json.Value): Result[Unit,Str] {
+  identity = ["schema", "repository", "source_commit", "source_tree", "workflow",
+    "profile", "runner", "environment", "run_id", "attempt"]
+  expected <- object(request, identity.append("now"))
+  actual <- object(receipt, identity.append("completed_at").append("conclusion")
+    .append("event").append("ref").append("checks"))
+  for key in identity {
+    wanted <- text(expected,key)
+    observed <- text(actual,key)
+    if wanted != observed { return Error("identity mismatch: " + key) }
+  }
+  schema <- text(expected,"schema")
+  repository <- text(expected,"repository")
+  workflow <- text(expected,"workflow")
+  profile <- text(expected,"profile")
+  runner <- text(expected,"runner")
+  if schema != "release-evidence-v1" || repository != "sproates/panackelty"
+    || workflow != ".github/workflows/release.yml"
+    || profile != "complete-native-linux-v1" || runner != "ubuntu-22.04" {
+    return Error("unsupported evidence contract")
+  }
+  commit <- text(expected,"source_commit")
+  tree <- text(expected,"source_tree")
+  environment <- text(expected,"environment")
+  if !hexadecimal(commit,40) || !hexadecimal(tree,40) || !hexadecimal(environment,64) {
+    return Error("invalid input identity")
+  }
+  run <- text(expected,"run_id")
+  attempt <- text(expected,"attempt")
+  now <- text(expected,"now")
+  completed <- text(actual,"completed_at")
+  if !decimal(run) || run == "0" || !decimal(attempt) || attempt == "0"
+    || !decimal(now) || !decimal(completed) { return Error("invalid run or time") }
+  current_time = now.parse_nat()
+  completion_time = completed.parse_nat()
+  if completion_time == 0 || completion_time > current_time {
+    return Error("invalid completion time")
+  }
+  // Seven days is a conservative initial receipt lifetime, not an artifact
+  // retention promise. Missing artifacts still prevent later promotion.
+  if current_time > completion_time + 604800 { return Error("expired evidence") }
+  conclusion <- text(actual,"conclusion")
+  event <- text(actual,"event")
+  reference <- text(actual,"ref")
+  if conclusion != "success" { return Error("unsuccessful validation") }
+  if event != "workflow_dispatch" || reference != "refs/heads/main" {
+    return Error("untrusted producer event or ref")
+  }
+  checks <- object(field(actual,"checks"), ["release-identity", "browser-inventory", "make-check"])
+  for check in checks {
+    json.Value.String(status) <- check.value {
+      if status != "success" { return Error("incomplete check: " + check.name) }
+    } or {
+      return Error("invalid check status")
+    }
+  }
+  Ok(())
+}

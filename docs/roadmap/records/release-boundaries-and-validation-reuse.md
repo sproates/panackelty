@@ -158,6 +158,30 @@ unknowns rather than extending it with unrelated performance experiments.
 
 ## Validation and acceptance
 
+### First implementation batch, 23 December 2026
+
+The [eligibility checker](../../../tools/release-evidence/README.md) implements
+the first receipt schema in Panackelty, with focused negative tests. Its initial
+contract requires an exact commit/tree, matching environment identity and a
+successful complete-check producer; it does not equate PR suites or smoke checks
+with release validation. Trusted receipt capture/acquisition and canonical
+environment encoding remain prerequisites to production reuse. No existing
+release check is bypassed.
+
+The [HTTP pilot](../../../tools/http-server/pilot/README.md) packages the existing
+application with its dependency closure against published alpha.17. Local macOS
+acceptance passes in 8 seconds using whole-second timing: build 1s, install 2s,
+serving/error cases 1s, update build 1s, update 2s and rejection/rollback 1s.
+This is one local observation with an already installed runtime, not hosted
+pipeline or clean-download performance. Focused hosted checks on Linux and macOS
+are pending. The manual workflow retains timings and does not rebuild core.
+
+This batch uses the distinct `http-server-pilot` command. The proposed ownership
+migration requires a compatible manager release before independent updates can
+replace the reserved bundled command. Public application publication and native
+artifact promotion remain unimplemented. No website change is needed until a
+supported application is available; the current public commands remain accurate.
+
 This planning change uses `make docs`, link checks and diff review only. It does
 not dispatch hosted checks or change release protections.
 

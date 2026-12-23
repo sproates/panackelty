@@ -945,13 +945,6 @@ locally and on both hosted platforms. Group elapsed time fell 48.2% on Linux and
 cancellation after successful tests and the corrected profiling backstop.
 Delivery is through PR #946; wider GI#106 acceptance remains separate.
 
-23 December follow-through: the [release boundary plan](docs/roadmap/records/release-boundaries-and-validation-reuse.md)
-now has an implementation branch for strict validation-receipt eligibility and
-an independently packaged HTTP application pilot on published alpha.17. Focused
-local checks pass; Linux/macOS hosted acceptance is pending. Production evidence
-acquisition, artifact promotion and reserved-command migration remain open. No
-full verification or next-release allocation is part of this batch.
-
 The owner requested a further reduction because 44–59 minutes remains too long.
 The follow-up shares compilation across 36 compatible HTML test modules and uses
 prepared applications for repeated behavioural cases, retaining explicit source
@@ -968,6 +961,14 @@ matched local warm-project median falls from 27.73s to 0.26s with identical
 bytecode. Descriptor, dependency-content and physical-root checks remain.
 Wider GI#106 acceptance remains the owner's decision; delivery takes effect on
 validated integration into `next`.
+
+23 December follow-through: the [release boundary plan](docs/roadmap/records/release-boundaries-and-validation-reuse.md)
+now has an implementation branch for strict validation-receipt eligibility and
+an independently packaged HTTP application pilot on published alpha.17. Focused
+local and Linux/macOS hosted acceptance pass; the hosted workflow took 37 seconds
+including runtime acquisition. Production evidence acquisition, artifact promotion
+and reserved-command migration remain open. The batch is unmerged; no full
+verification or next-release allocation is part of it.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

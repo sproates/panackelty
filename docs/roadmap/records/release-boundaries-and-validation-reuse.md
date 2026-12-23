@@ -2,9 +2,9 @@
 
 # Independent tool releases and validation reuse
 
-23 December 2026. Proposed delivery plan under GI#106 / RM#123. No release
-allocation is made. This analysis changes documentation only; no full
-verification, packaging, publication or implementation is requested by it.
+23 December 2026. Delivery plan under GI#106 / RM#123. No release allocation is
+made. The initial analysis was documentation only; the owner subsequently selected
+the first implementation batch below, with focused checks and no full verification.
 
 The aim is to let an application update reach users without releasing the
 language again, and to stop rebuilding evidence already available for the same
@@ -173,8 +173,35 @@ application with its dependency closure against published alpha.17. Local macOS
 acceptance passes in 8 seconds using whole-second timing: build 1s, install 2s,
 serving/error cases 1s, update build 1s, update 2s and rejection/rollback 1s.
 This is one local observation with an already installed runtime, not hosted
-pipeline or clean-download performance. Focused hosted checks on Linux and macOS
-are pending. The manual workflow retains timings and does not rebuild core.
+pipeline or clean-download performance.
+
+[Hosted run 51292474910](https://github.com/sproates/panackelty/actions/runs/51292474910)
+passed both platforms at `f58344ea475a8202e73981a439697933c45e606c`, from
+08:59:27 to 09:00:04 UTC on 23 December: **37 seconds overall**. Normal installation
+suites were skipped by the explicit pilot selector; no core rebuild or full
+verification ran. Both staging records report a clean source checkout. The server,
+HTTP and static-HTTP source trees match the published alpha.17 source `03e7a020`.
+
+| Phase | Ubuntu 22.04 x86_64 | macOS 15 arm64 |
+| --- | --- | --- |
+| Published runtime acquisition | 2s | 3s |
+| Eligibility contracts | 2s | 3s |
+| Application build | 2s | 3s |
+| Offline installation | 3s | 2s |
+| Serving, errors and shutdown | 1s | 3s |
+| Update build | 3s | 2s |
+| Update | 2s | 3s |
+| Rejected update and rollback | 1s | 1s |
+| Application lifecycle total | 12s | 14s |
+| Complete hosted job | 21s | 32s |
+
+These are whole-second observations from one run, with setup/artifact upload and
+queueing included only in job/workflow totals. Hosted downloads do not predict
+home-network performance. The 37-second workflow is an application pilot, not
+equivalent coverage for a language release. Against the historical 1h58m16s native
+workflow, the elapsed difference is 1h57m39s (about 99.5%), illustrating the cost
+avoided when no language release is needed. Production application publication,
+its provenance checks and reserved-name migration remain outside this measurement.
 
 This batch uses the distinct `http-server-pilot` command. The proposed ownership
 migration requires a compatible manager release before independent updates can
@@ -182,8 +209,9 @@ replace the reserved bundled command. Public application publication and native
 artifact promotion remain unimplemented. No website change is needed until a
 supported application is available; the current public commands remain accurate.
 
-This planning change uses `make docs`, link checks and diff review only. It does
-not dispatch hosted checks or change release protections.
+The initial planning change used `make docs`, link checks and diff review only.
+The implementation batch adds focused policy, workflow and application checks.
+Neither changes release protections nor authorises production publication.
 
 For implementation, use focused workflow/selection tests and small fixture
 artifacts while developing reuse. Preserve the full coverage obligation for new

@@ -4,13 +4,13 @@ pub import stdlib/json as json
 
 pure object(value: json.Value, keys: [Str]): Result[[json.Member],Str] {
   json.Value.Object(members) <- value {
-      if members.len() != keys.len() { return Error("unexpected or missing fields") }
-      for key in keys {
-        mut count: Nat = 0
-        for member in members { if member.name == key { count += 1 } }
-        if count != 1 { return Error("missing or duplicate field: " + key) }
-      }
-      return Ok(members)
+    if members.len() != keys.len() { return Error("unexpected or missing fields") }
+    for key in keys {
+      mut count: Nat = 0
+      for member in members { if member.name == key { count += 1 } }
+      if count != 1 { return Error("missing or duplicate field: " + key) }
+    }
+    return Ok(members)
   }
   Error("expected object")
 }

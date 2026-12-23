@@ -54,8 +54,23 @@ for change in 'release-evidence-v1/other-schema' 'sproates\/panackelty/other\/re
     reject 'unsupported evidence contract'
 done
 cp "$root/tests/fixtures/release_evidence/request.json" "$work/request"
+# Matching identities must still have the declared formats and positive IDs.
+for field in source_commit source_tree environment run_id attempt; do
+    sed "s/\"$field\":\"[^\"]*\"/\"$field\":\"0\"/" "$root/tests/fixtures/release_evidence/request.json" > "$work/request"
+    sed "s/\"$field\":\"[^\"]*\"/\"$field\":\"0\"/" "$work/receipt" > "$work/changed"
+    case "$field" in run_id|attempt) reject 'invalid run or time' ;; *) reject 'invalid input identity' ;; esac
+done
+cp "$root/tests/fixtures/release_evidence/request.json" "$work/request"
+sed 's/"run_id":"123"/"run_id":123/' "$work/receipt" > "$work/changed"; reject 'expected string: run_id'
+sed 's/"run_id":"123"/"run_id":""/' "$work/receipt" > "$work/changed"; reject 'empty field: run_id'
+# Exact-key validation also rejects a same-size object with a renamed key.
+sed 's/"run_id"/"other_id"/' "$work/receipt" > "$work/changed"; reject 'missing or duplicate field: run_id'
 # No missing file or malformed request can be treated as fresh validation.
 rm "$work/changed"; reject 'read'
 printf '{}' > "$work/request"
 cp "$work/receipt" "$work/changed"; reject 'unexpected or missing fields'
+cp "$root/tests/fixtures/release_evidence/request.json" "$work/request"
+printf '\377' > "$work/changed"; reject 'invalid UTF-8'
+dd if=/dev/zero of="$work/changed" bs=65537 count=1 2>/dev/null
+reject 'read'
 printf 'PASS release evidence eligibility and rejection contracts\n'

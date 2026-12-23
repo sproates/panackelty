@@ -26,8 +26,11 @@ builds were not selected. This is a pilot, not a published application.
 The follow-up implements canonical environment capture, isolated validation and
 authenticated GitHub evidence acquisition. Focused fixtures cover input/attempt
 binding, successful validation followed by failed packaging, archive integrity,
-expiry races, malformed metadata and failure preservation. Integration evidence
-belongs in the [release plan](roadmap/records/release-boundaries-and-validation-reuse.md).
+expiry races, malformed metadata and failure preservation. PR #960 merged into
+`next` as `4887869f` after all required focused checks passed on `5436f943`.
+The merged tree matches that checked revision. The [release plan](roadmap/records/release-boundaries-and-validation-reuse.md)
+links the hosted evidence. Full validation, core smoke and package builds were
+not selected; the post-merge push reused the validated tree.
 Live positive acceptance awaits the first ordinary required release-validation job
 producing a real capture. Production reuse, artifact promotion and migration of
 the reserved `http-server` command remain open. No release checks are bypassed,

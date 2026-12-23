@@ -260,6 +260,16 @@ by #959; the PR retains the exact-head results. No broader acceptance is inferre
 from those checks. V1 metadata acquisition is bounded to complete lists of at most
 100 jobs and 100 artifacts, with byte limits and refusal of incomplete responses.
 
+PR #960 merged into `next` as `4887869f53ecedf1f665152d8e952b1d8f60759f`, with a tree
+identical to checked head `5436f94314f9e2dd55d51089cc991ae4c39186ad`.
+[Required workflow/routing checks](https://github.com/sproates/panackelty/actions/runs/51304793457),
+[Linux/macOS release-tool checks](https://github.com/sproates/panackelty/actions/runs/51304793338)
+and [action-pin checks](https://github.com/sproates/panackelty/actions/runs/51304793421)
+all passed. Full validation, core smoke and package builds were not selected;
+the post-merge push reused that evidence. No real release/capture was dispatched.
+These results accept the implementation and its focused contracts, not live
+positive receipt acceptance or production artifact promotion.
+
 The initial planning change used `make docs`, link checks and diff review only.
 The implementation batch adds focused policy, workflow and application checks.
 Neither changes release protections nor authorises production publication.

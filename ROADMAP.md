@@ -989,9 +989,11 @@ The next selected independent-tool step has a recorded
 explicit official updates, unchanged public command, bundled recovery and
 capability-checked toolchain transitions. The
 [first implementation](docs/internals/INDEPENDENT_HTTP_TOOL.md) supplies managed
-ownership/dispatch, retained-copy lifecycle and migration checks. Publication,
-released-version acceptance, matched startup measurements and recovery after loss
-of both trusted local copies remain open. Published alpha.17 is unchanged.
+ownership/dispatch, retained-copy lifecycle and migration checks. The recovery
+follow-up reconstructs lost HTTP payload copies from the exact official source
+and retained toolchain, requiring the original complete revision pin before
+activation. Publication, released-version acceptance and matched startup
+measurements remain open. Published alpha.17 is unchanged.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

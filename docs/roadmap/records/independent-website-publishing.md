@@ -87,6 +87,8 @@ remain unscheduled/deferred in the website backlog.
   official HTTP assets are released, the website maintainer should update the
   installation/application guides and HTTP-server playbook with explicit
   `panack update http-server`, ownership, rollback and return to the bundle.
+  Explain online exact-release repair, offline retained-copy repair, and the
+  recovery-record/toolchain prerequisites when both payload copies are lost.
   The core author owns the [implementation handover](../../internals/INDEPENDENT_HTTP_TOOL.md).
   Published alpha.17 guidance remains correct. This records future work and does
   not authorise publication or article edits.

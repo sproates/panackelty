@@ -59,8 +59,11 @@ publisher authority, recovery, launcher migration and toolchain compatibility.
 The [first implementation](internals/INDEPENDENT_HTTP_TOOL.md) now provides
 official ownership, managed dispatch, retained-copy repair/rollback, explicit
 return to the bundle and capability-checked installer/toolchain transitions.
-Publication, live released-version acceptance and the documented remaining
-recovery/performance work remain pending. Focused checks replace full verification
+Online repair now reconstructs missing or damaged HTTP payload pairs from recorded
+official bytes and the retained toolchain, with exact original-pin admission.
+Offline repair still requires an intact copy; a missing recovery record or runtime
+stops reconstruction. Publication, live released-version acceptance and the
+documented performance work remain pending. Focused checks replace full verification
 for this batch; the release-evidence live rehearsal remains separately blocked.
 
 ## Current alpha.17 completion checklist

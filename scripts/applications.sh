@@ -156,6 +156,8 @@ stage=
 registry_stage=
 committed=false
 recovery_created=false
+http_record_stage=
+http_record_created=false
 use_lock=false
 lease=
 lease_lifetime=false
@@ -166,7 +168,9 @@ cleanup() {
         rm -rf "$stage"
         rm -f "$store/receipts/${stage##*/}"
         if [ "${recovery_created:-false}" = true ]; then rm -rf "$store/recovery/${stage##*/}"; fi
+        if "$http_record_created"; then rm -rf "$store/http-repair/${stage##*/}"; fi
     fi
+    [ -z "$http_record_stage" ] || rm -rf "$http_record_stage"
     [ -z "$candidates" ] || rm -f "$candidates"
     if [ -n "$lease" ] && ! "$run_started"; then lease_end; fi
     [ -z "$registry_stage" ] || rm -f "$registry_stage"
@@ -277,6 +281,110 @@ save_recovery() {
         tool app-source-copy-revision "$stage" "$store/recovery" "${stage##*/}" "$digest" ''
         recovery_created=true
     fi
+    if [ "$(cat "$stage/source-kind" 2>/dev/null || :)" = official-http-v1 ]; then http_save_record; fi
+}
+http_record_files='archive-digest commands http-release.json http-receipt lifecycle metadata source-kind source-location'
+http_copy_record() {
+    for record in $http_record_files; do cp "$1/$record" "$2/$record"; done
+    if exists "$1/previous"; then cp "$1/previous" "$2/previous"; fi
+}
+http_save_record() {
+    # These small control files survive loss of both payload copies. They are
+    # hints until a reconstructed whole tree matches the committed registry pin.
+    http_owned_revision "$vm" "$package_tool" "$stage" "$digest" || fail 'invalid official HTTP recovery identity'
+    if ! exists "$store/http-repair"; then mkdir "$store/http-repair"; fi
+    secure_directory "$store/http-repair"
+    http_record=$store/http-repair/${stage##*/}
+    http_record_stage=$(mktemp -d "$store/http-repair/.record.XXXXXXXX")
+    http_copy_record "$stage" "$http_record_stage"
+    if exists "$http_record"; then
+        secure_directory "$http_record"
+        tool app-verify "$http_record" "$(tool app-hash "$http_record_stage")" >/dev/null || fail 'HTTP recovery record changed; preserve it before retrying'
+        rm -rf "$http_record_stage"
+    else
+        mv "$http_record_stage" "$http_record"
+        http_record_created=true
+    fi
+    http_record_stage=
+}
+prepare_commands() {
+    prepare_tool "$restore_operation" "$stage/source" "$offline" >&2
+    mkdir "$stage/commands-bytecode" "$stage/runtime"
+    cp "$prepare_vm" "$stage/runtime/panack-vm"
+    chmod 700 "$stage/runtime/panack-vm"
+    while IFS= read -r name; do
+        prepare_tool "$prepare_operation" "$stage/source" "$name" > "$stage/resolved.json"
+        PANACKELTY_VERSION=$required_version PANACKELTY_STDLIB_PATH=$prepare_stdlib \
+            PANACKELTY_COMPILER_PATH=$prepare_compiler PANACKELTY_VM_PATH=$prepare_vm \
+            "$prepare_vm" run "$prepare_compiler" compile --resolved-project "$stage/resolved.json" -o "$stage/commands-bytecode/$name.bc" >&2
+        "$stage/runtime/panack-vm" check "$stage/commands-bytecode/$name.bc" >&2
+    done < "$stage/commands"
+    rm "$stage/resolved.json"
+}
+http_reacquire() {
+    "$managed" && http_candidate_owns "$manager_root/$manager_runtime" || fail 'HTTP recovery requires an ownership-capable managed toolchain'
+    exists "$store/http-repair/$old_revision" || fail 'no HTTP recovery record; exact publisher recovery is unavailable for this revision'
+    secure_directory "$store/http-repair"
+    http_record=$store/http-repair/$old_revision
+    secure_directory "$http_record"
+    stage=$(mktemp -d "$store/versions/app.XXXXXXXX")
+    for record in $http_record_files previous; do
+        if [ "$record" = previous ] && ! exists "$http_record/$record"; then continue; fi
+        regular_owned "$http_record/$record"
+        [ "$(wc -c < "$http_record/$record")" -le 1048576 ] || fail 'HTTP recovery record exceeds its size limit'
+        cp "$http_record/$record" "$stage/$record"
+    done
+    [ "$(cat "$stage/commands")" = http-server ] &&
+        [ "$(sed -n '1p' "$stage/metadata")" = panackelty.http_server ] &&
+        [ "$(cat "$stage/source-kind")" = official-http-v1 ] || fail 'invalid official HTTP recovery record'
+    http_version=$(sed -n '2p' "$stage/metadata")
+    tool toolchain-compare "$http_version" "$http_version" >/dev/null
+    tool http-release-receipt "$stage/http-release.json" "$http_version" > "$stage/check-receipt"
+    cmp -s "$stage/check-receipt" "$stage/http-receipt" || fail 'invalid official HTTP recovery receipt'
+    http_fetch "https://api.github.com/repos/sproates/panackelty/releases/tags/http-server-v$http_version" "$stage/current-release.json"
+    tool http-release-receipt "$stage/current-release.json" "$http_version" > "$stage/check-receipt"
+    cmp -s "$stage/check-receipt" "$stage/http-receipt" || fail 'official HTTP release identity changed; nothing activated'
+    rm "$stage/current-release.json" "$stage/check-receipt"
+    source=$(sed -n '4p' "$stage/http-receipt")
+    expected=$(sed -n '5p' "$stage/http-receipt")
+    [ "$(cat "$stage/source-location")" = "$source" ] && [ "$(cat "$stage/archive-digest")" = "$expected" ] || fail 'invalid official HTTP recovery source'
+    required_version=$(sed -n '3p' "$stage/metadata")
+    tool toolchain-compare "$required_version" "$required_version" >/dev/null
+    case $(uname -s)-$(uname -m) in Darwin-arm64) platform=macos-arm64 ;; Linux-x86_64) platform=linux-x86_64 ;; *) fail 'unsupported runtime platform' ;; esac
+    runtime_slot=
+    for candidate in "$manager_root/releases/$required_version-$platform-"*; do
+        exists "$candidate" || continue
+        [ -z "$runtime_slot" ] || fail 'conflicting retained HTTP recovery runtimes'
+        runtime_slot=${candidate##*/}
+    done
+    [ -n "$runtime_slot" ] || fail "HTTP recovery requires retained runtime $required_version; install that exact toolchain first"
+    . "$application_library/runtime-records.sh"
+    runtime_vm=$vm; runtime_package_tool=$package_tool
+    runtime_official_url=https://github.com/sproates/panackelty/releases/download/v$required_version/panackelty-$required_version-$platform.tar.gz
+    runtime_receipt_verify "$runtime_slot" || fail 'HTTP recovery runtime has changed; restore that exact toolchain first'
+    candidate=$manager_root/releases/$runtime_slot
+    http_candidate_owns "$candidate" || fail 'HTTP recovery runtime lacks command ownership support'
+    prepare_vm=$candidate/libexec/panackelty/panack-vm
+    prepare_package_tool=$candidate/share/panackelty/panack-packages-v1.bc
+    prepare_compiler=$candidate/share/panackelty/compiler-v10.bc
+    prepare_stdlib=$candidate/share/panackelty/stdlib
+    offline=online
+    tool app-http-extract "$source" "$stage" "$expected" online > "$stage/check-digest"
+    cmp -s "$stage/check-digest" "$stage/archive-digest" || fail 'HTTP recovery archive differs'
+    tool app-http-metadata "$stage/source" > "$stage/check-metadata"
+    cmp -s "$stage/check-metadata" "$stage/metadata" || fail 'HTTP recovery manifest differs'
+    rm "$stage/check-digest" "$stage/check-metadata"
+    restore_operation=app-http-restore; prepare_operation=app-http-prepare
+    prepare_commands
+    # No publisher application is executed before the complete original pin is
+    # established. This also rejects altered hints, dependencies and build output.
+    http_owned_revision "$vm" "$package_tool" "$stage" "$old_digest" || fail 'reconstructed HTTP revision differs from its original pin; nothing activated'
+    revision=$old_revision; digest=$old_digest
+    quarantine_revision
+    check_replacement_names
+    save_recovery
+    activate_replacement
+    printf '%s\n' 'Application repair complete; exact official bytes reacquired and original pin restored.' >&2
 }
 trusted_revision() {
     trusted_path=$store/versions/$revision
@@ -426,7 +534,16 @@ case "$operation" in
         fi
         lookup "$target" remove
         old_revision=$revision; old_digest=$digest
-        trusted_revision
+        if [ "$target" = http-server ] && [ "$operation" = repair ]; then
+            if trusted_path=$(trusted_revision && printf '%s\n' "$trusted_path") 2>/dev/null; then
+                trusted_damaged=false
+                [ "$trusted_path" = "$store/versions/$revision" ] || trusted_damaged=true
+            else
+                ! "$offline" || fail 'no verified local HTTP copy; retry repair without --offline to reacquire the exact release'
+                http_reacquire
+                exit 0
+            fi
+        else trusted_revision; fi
         current_trusted=$trusted_path
         if [ "$target" = http-server ]; then
             http_owned_revision "$vm" "$package_tool" "$current_trusted" "$digest" || fail 'invalid official HTTP recovery identity'
@@ -724,18 +841,7 @@ case "$operation" in
         fi
         if "$official_http"; then restore_operation=app-http-restore; prepare_operation=app-http-prepare
         else restore_operation=app-restore; prepare_operation=app-prepare; fi
-        prepare_tool "$restore_operation" "$stage/source" "$offline" >&2
-        mkdir "$stage/commands-bytecode" "$stage/runtime"
-        cp "$prepare_vm" "$stage/runtime/panack-vm"
-        chmod 700 "$stage/runtime/panack-vm"
-        while IFS= read -r name; do
-            prepare_tool "$prepare_operation" "$stage/source" "$name" > "$stage/resolved.json"
-            PANACKELTY_VERSION=$required_version PANACKELTY_STDLIB_PATH=$prepare_stdlib \
-                PANACKELTY_COMPILER_PATH=$prepare_compiler PANACKELTY_VM_PATH=$prepare_vm \
-                "$prepare_vm" run "$prepare_compiler" compile --resolved-project "$stage/resolved.json" -o "$stage/commands-bytecode/$name.bc" >&2
-            "$stage/runtime/panack-vm" check "$stage/commands-bytecode/$name.bc" >&2
-        done < "$stage/commands"
-        rm "$stage/resolved.json"
+        prepare_commands
         printf '%s\n' "$source" > "$stage/source-location"
         printf '%s\n' application-lifecycle-v1 > "$stage/lifecycle"
         digest=$(tool app-hash "$stage")
@@ -893,6 +999,18 @@ case "$operation" in
             # Recheck the original pin after inventory creation before retirement.
             digest=$(cat "$store/receipts/$revision")
             tool app-verify "$store/$candidate" "$digest" >/dev/null || fail 'retirement candidate changed'
+            if exists "$store/http-repair/$revision"; then
+                # Only an unreferenced, verified payload can authorise deletion
+                # of its matching small record. Preserve altered/unknown files.
+                secure_directory "$store/http-repair"
+                secure_directory "$store/http-repair/$revision"
+                http_owned_revision "$vm" "$package_tool" "$store/$candidate" "$digest" || fail 'invalid HTTP retirement identity'
+                http_record_stage=$(mktemp -d "$store/http-repair/.record.XXXXXXXX")
+                http_copy_record "$store/$candidate" "$http_record_stage"
+                tool app-verify "$store/http-repair/$revision" "$(tool app-hash "$http_record_stage")" >/dev/null || fail 'HTTP recovery record changed; nothing removed from it'
+                rm -rf "$store/http-repair/$revision" "$http_record_stage"
+                http_record_stage=
+            fi
             mv "$store/$candidate" "$store/retired/$retired_name"
         done < "$candidates"
         for directory in "$store/retired"/*; do

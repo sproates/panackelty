@@ -14,6 +14,7 @@ panack info http-server
 panack update http-server
 panack update http-server --version 1.0.0
 panack update http-server --offline
+panack repair http-server
 panack repair http-server --offline
 panack rollback http-server
 panack uninstall http-server
@@ -29,10 +30,22 @@ Default discovery never downgrades an installed version; use an explicit version
 or rollback to choose an older release.
 
 Only an absent independent selection uses the bundle. A missing or damaged selected
-revision fails visibly. Repair uses the exact original or verified recovery copy.
-Both `repair` forms currently require one trusted local copy; loss of both copies
-cannot be repaired by guessing publisher metadata. Publisher reacquisition after
-that loss remains a follow-up to the design, not an implemented guarantee.
+revision fails visibly. Repair first uses the exact original or verified recovery
+copy. If both are missing or damaged, online repair uses a retained recovery
+record to reacquire the same official source archive. It verifies the current
+release/asset identities and digest against that record, restores the publisher's
+locked dependencies and compiles with the exact retained toolchain. The complete
+rebuilt revision must match the original registry pin before activation, including
+bytecode, runtime and rollback history. Changed metadata, dependencies or build
+output cannot become a replacement revision.
+
+Offline repair never downloads and still needs one intact payload copy. Online
+reconstruction needs the small recovery record, the matching verified toolchain
+and available publisher assets. Missing prerequisites fail with the current
+selection unchanged; repair does not upgrade or acquire another toolchain. New
+installations retain the record automatically. An intact older independent
+installation gains it through `panack repair http-server --offline`; a record
+cannot be recreated retrospectively after both older payload copies are lost.
 
 Rollback restores the prior independent revision, or the bundle after the first
 independent selection. Uninstall explicitly restores the bundle. It does not remove
@@ -71,6 +84,15 @@ are refused when a verified retained receipt for that version exists. Publicatio
 must independently refuse overwriting versions; local cleanup is not a permanent
 catalogue of every release ever used.
 
+The separate `applications-v1/http-repair/REVISION` directory retains only the
+original control files, not another source, bytecode or runtime copy. Those files
+are bounded, owned-file recovery hints, never independent authority: reconstructed
+contents must satisfy the committed whole-tree pin. A failed attempt preserves
+damaged payloads for diagnosis. Successful repair creates a fresh immutable pair
+and uses the existing atomic selector transaction. Cleanup removes a matching
+record only when its verified payload is unreferenced and eligible for retirement;
+changed or unknown record contents are preserved.
+
 ## Migration and compatibility
 
 The generation layout, manager protocol and bytecode version are unchanged.
@@ -103,10 +125,17 @@ registered with the existing compiler/package tests. Managed coverage includes
 opt-in, both launchers, listing, idempotence, discovery, changed release identity,
 damage refusal, repair, rollback, uninstall, mutation exclusion, failed publication,
 compatible runtime switches and incompatible installer/selector refusal.
+Recovery cases delete or corrupt both payload copies, exercise local TLS archive
+reacquisition with a locked dependency, preserve pins/history across default-toolchain changes,
+and reject offline recovery, missing records/runtimes, symlinked records, changed
+release identities, unavailable metadata and changed archive/control bytes.
+The test distribution maps the fixed official archive request to a local TLS peer;
+it uses the real extraction, preparation, compilation and admission paths. This
+transport seam grants no production URL override and is not live-release evidence.
 
 Existing application, relocation, project creation, HTTPS and recovery checks cover
 the unchanged generic paths and lease machinery. This is focused evidence, not
 whole-project validation or a live independent release rehearsal. Official
 publication, actual released-version interoperability, macOS package acceptance,
-matched startup measurements and loss-of-both-copies network recovery remain open.
+and matched startup measurements remain open.
 No website publication or release allocation follows from this implementation.

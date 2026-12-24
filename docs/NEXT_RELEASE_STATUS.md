@@ -15,8 +15,8 @@ needed for independent HTTP releases. The focused release workflow passed using
 recorded core evidence and fresh archive/installer acceptance; no full verification
 ran. Public-download and isolated alpha.17-to-alpha.18 upgrade checks passed.
 HTTP server 0.1.0 is now public, but stock alpha.18 rejects GitHub's signed asset
-redirect. The candidate package-manager fix passes real-asset lifecycle checks;
-it still needs integration and a corrected toolchain release. See the
+redirect. The package-manager fix passes real-asset lifecycle checks and merged
+through #971 after focused hosted acceptance; it needs a corrected toolchain release. See the
 [publication and installation record](releases/HTTP_0_1_0_ACCEPTANCE.md).
 Future language scope remains unallocated.
 

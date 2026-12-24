@@ -25,8 +25,10 @@ The evidence verifier requires successful original attempt 1 for alpha.17's
 release, alpha.18's release and the candidate's Check, installed-toolchain,
 HTTP-publication and TLS workflows. It does not create a new full-validation
 receipt. Candidate local diagnostic, HTTPS and real-public-asset lifecycle
-acceptance is recorded in the HTTP release record. Hosted candidate checks must
-finish successfully before this release can pass its evidence gate.
+acceptance is recorded in the HTTP release record. All four hosted candidate
+workflows passed on that exact head. [PR #971](https://github.com/sproates/panackelty/pull/971)
+merged into `next` as `d8797e58500573a83c48ab625a8cc37569088360`; its tree matches
+the checked candidate. The release gate rechecks those original run identities.
 
 Fresh checks cover the scope/rejection rules and CI routing/workflow contracts.
 Release packaging checks quick-start, relocation, HTTP ownership/recovery and

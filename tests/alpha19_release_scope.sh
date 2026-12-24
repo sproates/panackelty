@@ -25,7 +25,7 @@ for path in scripts/install.sh tests/release_installer.sh src/compiler/new.panac
     if bash scripts/ci_scope.sh "$candidate" "$revision" > "$work/out" 2>&1; then echo 'Invalid alpha.19 candidate silently chose another route' >&2; exit 1; fi
 done
 reset_fixture
-put 100644 scripts/install.sh "$(git show "$candidate:scripts/install.sh" | sed 's/^version=0\.1\.0-alpha\.17$/version=0.1.0-alpha.19/')"
+put 100755 scripts/install.sh "$(git show "$candidate:scripts/install.sh" | sed 's/^version=0\.1\.0-alpha\.17$/version=0.1.0-alpha.19/')"
 put 100644 tests/release_installer.sh "$(git show "$candidate:tests/release_installer.sh" | sed -e 's/0\.1\.0-alpha\.17/0.1.0-alpha.19/g' -e 's/alpha\.16-to-alpha\.17/alpha.16-to-alpha.19/')"
 bash scripts/alpha19_release_scope.sh "$(commit)"
 reset_fixture; put 100644 VERSION 0.1.0-alpha.20; reject

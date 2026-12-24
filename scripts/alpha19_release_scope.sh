@@ -52,7 +52,9 @@ while IFS= read -r -d '' path; do
         *) fail "unvalidated change: $path" ;;
     esac
     entry=$(git --literal-pathspecs ls-tree "$revision" -- "$path")
-    [[ "$entry" == '100644 '* ]] || fail "missing or non-regular release input: $path"
+    expected_mode=100644
+    case "$path" in scripts/install.sh|tests/release_installer.sh) expected_mode=$(git --literal-pathspecs ls-tree "$candidate" -- "$path" | cut -d' ' -f1) ;; esac
+    [[ "$entry" == "$expected_mode "* ]] || fail "missing or non-regular release input: $path"
 done < "$paths"
 # Verify the stated core equivalence independently of the allowlist above.
 git diff --quiet "$baseline" "$revision" -- bootstrap src/compiler src/bytecode src/runtime src/vm src/stdlib src/project_model packages tools/http-server/src ':!**/panack.json' ':!**/panack.lock.json' || fail 'core or HTTP implementation changed'

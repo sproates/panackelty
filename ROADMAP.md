@@ -1,12 +1,15 @@
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset. Credentials are provisioned. The unpublished package passed notarisation, clean-VM graphical installation, fresh-Terminal discovery, two-user execution and repeat/removal/reinstall preservation. Final release bytes and cross-version interoperability remain open. No release is published.
 
-23 December 2026: the owner selected a small alpha.18 maintenance release to
-unblock independent HTTP publication. [Scope and acceptance](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)
-reuse the unchanged alpha.17 core and focused HTTP integration evidence. New
-archives and the macOS installer still need release acceptance. Website follow-up:
-after publication, update native download/version guidance and document the
-independent HTTP update once that application is published; keep browser claims
-at alpha.17. Future language work remains unallocated.
+23 December 2026: [alpha.18 native maintenance release](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)
+is published, supplying independent HTTP ownership/recovery support and promoting
+the publication workflow. The release reuses unchanged alpha.17 core evidence and
+passed fresh native archive and signed-installer acceptance without full verification.
+HTTP 0.1.0 is now published, but stock alpha.18 rejects GitHub's signed download
+redirect. A focused package-manager correction passed candidate public-asset
+lifecycle checks; corrected toolchain publication and stock consumer acceptance
+remain open. See the [HTTP release record](docs/releases/HTTP_0_1_0_ACCEPTANCE.md). Website/native default-pin
+follow-up and main-to-next reconciliation remain explicit; the browser stays on
+alpha.17 and future language work remains unallocated. GI#106 remains open.
 
 Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
 
@@ -1000,12 +1003,13 @@ capability-checked toolchain transitions. The
 ownership/dispatch, retained-copy lifecycle and migration checks. The recovery
 follow-up reconstructs lost HTTP payload copies from the exact official source
 and retained toolchain, requiring the original complete revision pin before
-activation. Publication, released-version acceptance and matched startup
-measurements remain open. Published alpha.17 is unchanged.
+activation. HTTP 0.1.0 publication is complete; released-manager installation
+acceptance and matched startup measurements remain open. Published alpha.17 is unchanged.
 The [publication integration](docs/internals/HTTP_TOOL_PUBLICATION.md) provides
 source assembly, Linux/macOS acceptance and create-only release publication using
-a published toolchain. Its live rehearsal still needs a compatible published
-toolchain and main promotion; actual publication requires separate approval.
+a published toolchain. Its live rehearsal passed on published alpha.18 and the
+owner approved HTTP 0.1.0 publication. The first real download exposed the signed
+redirect limitation recorded above; candidate success does not close that gate.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 

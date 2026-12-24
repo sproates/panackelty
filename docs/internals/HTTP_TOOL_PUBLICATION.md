@@ -6,11 +6,11 @@ ownership-capable toolchain and does not rebuild the language, native archives o
 macOS installer. The public command remains `panack http-server`; users opt in
 through the [official update route](INDEPENDENT_HTTP_TOOL.md).
 
-This integration is on `next`. It allocates no HTTP version and publishes no assets.
-Published alpha.17 lacks the required ownership capability, so live rehearsal and
-publication await the first compatible published toolchain and promotion of this
-workflow to `main`. Do not run a full language validation solely to clear that
-prerequisite.
+HTTP server 0.1.0 is public. Stock alpha.18 rejects GitHub's signed asset redirect,
+so installation is not yet accepted. The focused correction and publication
+evidence are in the [first-release record](../releases/HTTP_0_1_0_ACCEPTANCE.md).
+A corrected package-manager release is needed; do not rerun full language
+validation solely to clear this prerequisite.
 
 ## Inputs and acceptance
 
@@ -87,5 +87,11 @@ verification did not; inspect the exact release and receipt before taking action
 The bounded contract tests cover existing tags/releases, ambiguous API failures,
 changed tag targets, mismatched uploaded digests, invalid publication context,
 artifact/provenance mismatch and successful create-only publication. Real GitHub
-rehearsal, publication and installed-consumer acceptance remain recorded work.
-Owner approval of this integration is not approval to publish a version.
+rehearsal and publication are recorded separately from installed-consumer
+acceptance. Owner approval of an integration is not approval to publish a version.
+
+GitHub draft assets can have temporary `untagged-<hex>` download paths. Before
+publication, the publisher accepts only that exact repository/path shape and
+archive filename (or the final canonical URL), then predicts the public URL for
+receipt validation. Release and asset IDs and uploaded digests are preserved.
+The actual public receipt must match the prediction after publication.

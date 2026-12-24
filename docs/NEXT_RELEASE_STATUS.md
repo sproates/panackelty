@@ -1,5 +1,18 @@
 # Next release status
 
+## Alpha.18 native maintenance release published
+
+[Alpha.18](releases/ALPHA18_RELEASE_ACCEPTANCE.md) was published on 23 December 2026
+from `e119656f` after owner-approved PR #969. It supplies the toolchain support
+needed for independent HTTP releases. The focused release workflow passed using
+recorded core evidence and fresh archive/installer acceptance; no full verification
+ran. Public-download and isolated alpha.17-to-alpha.18 upgrade checks passed.
+HTTP server 0.1.0 is now public, but stock alpha.18 rejects GitHub's signed asset
+redirect. The candidate package-manager fix passes real-asset lifecycle checks;
+it still needs integration and a corrected toolchain release. See the
+[publication and installation record](releases/HTTP_0_1_0_ACCEPTANCE.md).
+Future language scope remains unallocated.
+
 ## Future alpha release planning
 
 Owner decision, 22 December 2026: alpha.17 is released; the former alpha.18,
@@ -8,14 +21,6 @@ The work and its boundaries remain, without individual release assignments or
 an automatic one-release shift when priorities change. The next release’s scope
 will be selected explicitly. See the [current planning record](roadmap/records/next-release--agreed-scope-2026-10-06.md#future-alpha-releases).
 The alpha.17 completion evidence and dated allocation history below remain intact.
-
-## Selected maintenance release: alpha.18
-
-The owner selected the smallest toolchain release needed to unblock independent
-HTTP publication. [Alpha.18 acceptance](releases/ALPHA18_RELEASE_ACCEPTANCE.md)
-records its narrow launcher/package-tool scope, reused alpha.17 and integration
-evidence, and focused release checks. Main promotion and publication are pending;
-future language work remains unallocated. No full verification is requested.
 
 ## Release efficiency work, 23 December 2026
 
@@ -55,11 +60,10 @@ a real producer and an authorised unpublished rehearsal. PR #963 merged as
 `4d90daf3` after focused checks on `c2500169`. An explicit `rehearsal=true` route
 now requires all producer identities, forbids fresh validation/native builds and
 excludes publication while retaining signing and complete asset verification.
-The generic live reuse acceptance still needs an ordinary full-validation
-producer: alpha.17 lacks the new evidence, and the selected alpha.18 maintenance
-release deliberately does not manufacture it. No full run is started solely for
-this acceptance. The alpha.18 selection above supersedes this batch's earlier
-position of making no release allocation.
+Live acceptance is blocked: the latest real release is still the older alpha.17
+producer, which lacks the new evidence. Wait for normal promotion to `main` and
+an ordinary required producer; no full run is started solely for this acceptance.
+No language release or release allocation is made.
 
 The next selected task has an
 [independent HTTP command ownership and migration design](roadmap/records/independent-http-command-ownership.md).
@@ -78,10 +82,12 @@ for this batch; the release-evidence live rehearsal remains separately blocked.
 The [independent HTTP publication integration](internals/HTTP_TOOL_PUBLICATION.md)
 adds manual main-only rehearsal/publication, exact source/runtime pins, one archive
 checked on Linux and macOS, and create-only tag/draft/asset verification. Release
-jobs use published runtimes and do not rebuild core or sign installers. Live
-rehearsal and publication await promotion to main, a published ownership-capable
-toolchain and explicit owner approval; alpha.17 does not supply that capability.
-No HTTP version is allocated by this batch.
+jobs use published runtimes and do not rebuild core or sign installers. Alpha.18 now supplies the published ownership-capable toolchain and the workflow
+is on main. The live rehearsal passed on Linux and macOS using the published
+alpha.18 runtime, with publication disabled. HTTP 0.1.0 was subsequently published
+with owner approval after verified recovery of its draft. Its public installation
+limitation and focused fixes are recorded above; publication alone does not close
+consumer acceptance.
 
 ## Current alpha.17 completion checklist
 

@@ -2,7 +2,7 @@ import project/src/packages/command_diagnostic::{validate_package_command}
 import project/src/packages/input_diagnostic::{input_problem, encoding_problem, input_read_problem}
 import project/src/packages/manifest::{parse_package_manifest}
 import project/src/packages/diagnostic::{checksum_problem, problem_value, publication_problem}
-import project/src/packages/remote_archive::{http_status_problem, http_limit_problem, archive_redirect}
+import project/src/packages/remote_archive::{http_status_problem, http_limit_problem, archive_redirect, official_http_archive_source}
 import project/src/packages/diagnostic::{package_problem, problem_context, render_problem, diagnostic_text}
 import stdlib/testing as testing
 import stdlib/host as host
@@ -54,7 +54,22 @@ main(): Void {
   publication = publication_problem("/app/.panack_modules/demo.library", "destination_conflict", false)
   state_save = publication_problem("/app/.panack_modules/.state/lock.json", "permission_denied", true)
   unknown_offset = input_problem("panack.lock.json", "{}".encode_utf8(), PackageManifestError("missing field", 0), true)
+  http_source = "https://github.com/sproates/panackelty/releases/download/http-server-v0.1.0/panack-http-server-0.1.0.tar.gz"
+  signed_asset = "https://release-assets.githubusercontent.com/assets/archive?token=opaque&expires=123"
   results = [
+    testing.expect("official HTTP source bound to exact repository and version", official_http_archive_source(http_source), "official source rejected"),
+    testing.expect("other HTTP publisher refused", !official_http_archive_source("https://github.com/other/project/releases/download/http-server-v0.1.0/panack-http-server-0.1.0.tar.gz"), "other publisher accepted"),
+    testing.expect("mismatched archive version refused", !official_http_archive_source("https://github.com/sproates/panackelty/releases/download/http-server-v0.1.0/panack-http-server-0.1.1.tar.gz"), "mismatched version accepted"),
+    testing.expect("initial signed source refused", !official_http_archive_source(http_source + "?token=opaque"), "query source accepted"),
+    testing.expect("official signed redirect preserved", archive_redirect(http_source, [signed_asset], 0, true) == Ok(signed_asset), "signed redirect rejected or changed"),
+    testing.expect("generic packages still reject signed redirects", text_failure(archive_redirect(http_source, [signed_asset], 0)) != "unexpected success", "generic restriction lost"),
+    testing.expect("signed redirect host suffix refused", text_failure(archive_redirect(http_source, ["https://release-assets.githubusercontent.com.evil.test/archive?token=opaque"], 0, true)) != "unexpected success", "lookalike host accepted"),
+    testing.expect("signed redirect credentials refused", text_failure(archive_redirect(http_source, ["https://release-assets.githubusercontent.com@evil.test/archive?token=opaque"], 0, true)) != "unexpected success", "credentials accepted"),
+    testing.expect("signed redirect fragment refused", text_failure(archive_redirect(http_source, [signed_asset + "#fragment"], 0, true)) != "unexpected success", "fragment accepted"),
+    testing.expect("signed redirect controls refused", text_failure(archive_redirect(http_source, [signed_asset + "\n"], 0, true)) != "unexpected success", "control accepted"),
+    testing.expect("signed redirect downgrade refused", text_failure(archive_redirect(http_source, ["http://release-assets.githubusercontent.com/archive?token=opaque"], 0, true)) != "unexpected success", "downgrade accepted"),
+    testing.expect("signed redirect count stays bounded", text_failure(archive_redirect(http_source, [signed_asset], 5, true)) != "unexpected success", "sixth hop accepted"),
+    testing.expect("signed redirect duplicates refused", text_failure(archive_redirect(http_source, [signed_asset,signed_asset], 0, true)) != "unexpected success", "duplicate accepted"),
     testing.equal_str("archive download limit is specific", http_limit_problem("response body").message, "Cannot finish downloading the archive because the archive exceeds Panack's 64 MiB download limit."),
     testing.equal_str("chunk line limit is specific", http_limit_problem("chunk line").message, "Cannot finish downloading the archive because a chunk-size line exceeds Panack's 8 KiB limit."),
     testing.equal_str("header limit includes trailers", http_limit_problem("response trailers").message, "Cannot finish downloading the archive because the HTTP headers and trailers exceed Panack's combined 64 KiB limit."),

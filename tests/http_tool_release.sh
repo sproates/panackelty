@@ -61,10 +61,23 @@ case "$2" in
         if [ "$mode" = changed-upload ]; then printf 'sha256:wrong\n'; exit 0; fi
         hash=$(shasum -a 256 "$HTTP_TEST_ASSETS/$name"); printf 'sha256:%s\n' "${hash%% *}" ;;
     */releases/tags/*|*/releases/123)
-        case "${4:-}" in .id) printf '123\n'; exit 0 ;; .draft) printf 'true\n'; exit 0 ;; esac
         archive=panack-http-server-$HTTP_TEST_VERSION.tar.gz
         hash=$(shasum -a 256 "$HTTP_TEST_ASSETS/$archive"); hash=${hash%% *}
-        printf '{"id":123,"url":"https://api.github.com/repos/sproates/panackelty/releases/123","tag_name":"http-server-v%s","draft":false,"assets":[{"id":456,"name":"%s","state":"uploaded","browser_download_url":"https://github.com/sproates/panackelty/releases/download/http-server-v%s/%s","digest":"sha256:%s"}]}\n' "$HTTP_TEST_VERSION" "$archive" "$HTTP_TEST_VERSION" "$archive" "$hash" ;;
+        draft=false
+        download="https://github.com/sproates/panackelty/releases/download/http-server-v$HTTP_TEST_VERSION/$archive"
+        case "$2" in */releases/123)
+            draft=true
+            if [ "$mode" != canonical-draft ]; then download="https://github.com/sproates/panackelty/releases/download/untagged-e2ec10dc0f2ecac5a95c/$archive"; fi
+            case "$mode" in
+                wrong-draft-host) download="https://example.com/sproates/panackelty/releases/download/untagged-123/$archive" ;;
+                wrong-draft-path) download="https://github.com/sproates/panackelty/releases/download/untagged-123/extra/$archive" ;;
+                wrong-draft-archive) download="https://github.com/sproates/panackelty/releases/download/untagged-123/other.tar.gz" ;;
+                wrong-draft-tag) download="https://github.com/sproates/panackelty/releases/download/http-server-v9.9.9/$archive" ;;
+            esac ;;
+        esac
+        if [ "$draft" = false ] && [ "$mode" = wrong-public-url ]; then download="https://github.com/sproates/panackelty/releases/download/untagged-123/$archive"; fi
+        printf '{"id":123,"url":"https://api.github.com/repos/sproates/panackelty/releases/123","tag_name":"http-server-v%s","draft":%s,"assets":[{"id":456,"name":"%s","state":"uploaded","browser_download_url":"%s","digest":"sha256:%s"}]}\n' "$HTTP_TEST_VERSION" "$draft" "$archive" "$download" "$hash" |
+            if [ "${3:-}" = --jq ]; then jq "$4"; else cat; fi ;;
     *) exit 99 ;;
 esac
 MOCK
@@ -75,7 +88,7 @@ export GITHUB_REPOSITORY GITHUB_EVENT_NAME GITHUB_REF GITHUB_SHA HTTP_RELEASE_NO
 reject 'explicit main workflow dispatch' run publish
 test ! -e "$work/calls" || fail 'invalid context reached GitHub'
 GITHUB_REF=refs/heads/main
-for mode in present-release present-tag present-draft unavailable tag-race changed-tag changed-upload; do
+for mode in present-release present-tag present-draft unavailable tag-race changed-tag changed-upload wrong-draft-host wrong-draft-path wrong-draft-archive wrong-draft-tag; do
     HTTP_TEST_MODE=$mode; export HTTP_TEST_MODE
     : > "$work/calls"
     if run publish; then fail "accepted $mode"; fi
@@ -87,9 +100,13 @@ HTTP_TEST_MODE=publication-failure
 if run publish; then fail 'accepted failed publication'; fi
 contains "$work/calls" '--method PATCH'
 absent "$work/calls" 'DELETE'
-HTTP_TEST_MODE=success
-run publish
-contains "$work/out" "Published http-server-v$version"
-contains "$work/calls" '--method PATCH repos/sproates/panackelty/releases/123 -F draft=false -f make_latest=false'
-absent "$work/calls" '--clobber'
+for mode in success canonical-draft; do
+    HTTP_TEST_MODE=$mode
+    run publish
+    contains "$work/out" "Published http-server-v$version"
+    contains "$work/calls" '--method PATCH repos/sproates/panackelty/releases/123 -F draft=false -f make_latest=false'
+    absent "$work/calls" '--clobber'
+done
+HTTP_TEST_MODE=wrong-public-url
+if run publish; then fail 'accepted a temporary URL after publication'; fi
 pass

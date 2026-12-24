@@ -4,7 +4,7 @@
 
 Prepared on 23 December 2026 at the owner's request to unblock independent HTTP
 publication. This is a small native toolchain maintenance release, not a new
-allocation of the future language roadmap. Publication is pending approval.
+allocation of the future language roadmap. Published as [v0.1.0-alpha.18](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.18) on 23 December 2026.
 
 It promotes the launcher, package-tool ownership and recovery support already
 integrated into `next`, and the independent HTTP publication workflow. The bundled
@@ -65,3 +65,42 @@ Allocate and publish the independent HTTP version only with reviewed notes and
 owner approval. Record final release/installer/rehearsal evidence here. The generic
 exact-tree validation-reuse live rehearsal remains separate: this maintenance
 release deliberately produces no fresh whole-project receipt. GI#106 remains open.
+
+## Publication evidence
+
+PR [#969](https://github.com/sproates/panackelty/pull/969) merged as
+`e119656fdc12b7af5deb4772b8043e52f73fcaa6`; its tree exactly matches the checked
+head `c8991be4f4125902db27d1d995e31c7201e91720`. The
+[release run](https://github.com/sproates/panackelty/actions/runs/51454221886)
+succeeded. Its complete-project validation step was skipped, and the pinned
+maintenance evidence check passed. Both fresh native archives passed quick-start,
+relocated archive, HTTP ownership/recovery and transport checks. The macOS archive
+smoke took 329 seconds on the hosted runner (165 seconds locally). Those are archive
+acceptance timings, not whole-project validation timings.
+
+The signed/notarised macOS installer and all eleven assets are public. Downloaded
+checksums and provenance match the released source. Local `pkgutil`, stapler and
+Gatekeeper checks accepted the published installer. The downloaded macOS archive
+passed source checking, compilation, saved-bytecode execution, HTTP serving and
+ownership-capability checks. An isolated installation upgraded from published
+alpha.17 to alpha.18. The development Mac's stable link now selects alpha.18;
+alpha.17 remains available for rollback.
+
+The [independent HTTP rehearsal](https://github.com/sproates/panackelty/actions/runs/51456026726)
+uses the published alpha.18 toolchain and source `e119656f`, with `publish=false`.
+Its `0.1.0` version input is for rehearsal only and does not allocate or publish an
+HTTP release. Preparation and acceptance passed on Ubuntu 22.04 and macOS 15; the publication job was skipped. Independent HTTP publication is now technically unblocked.
+
+24 December: HTTP 0.1.0 was published with owner approval. Real consumer acceptance
+then found that stock alpha.18 rejects GitHub's signed asset redirect. A candidate
+package-manager correction passes the public-asset lifecycle; see the
+[HTTP publication record](HTTP_0_1_0_ACCEPTANCE.md). The original alpha.18 assets
+remain unchanged and this limitation does not erase the recorded archive checks.
+
+Remaining work is separate from this native publication: deliver the manager
+correction and accept installation with released distributions; promote native download
+and shell-installer default pins after public acceptance; reconcile main into next
+using this release evidence; and remove the one-release maintenance exception
+before later product work. The browser remains on alpha.17. Generic validation-reuse
+live acceptance and GI#106 remain open; this release did not manufacture a new
+whole-project validation receipt.

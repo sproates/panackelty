@@ -131,6 +131,9 @@ P04a's [source audit and acceptance](../../docs/design/PACKAGE_DIAGNOSTIC_ACCEPT
 accounts for every package module and records the completed diagnostic boundary.
 HTTP redirects reject unsupported schemes before another request, distinguish
 known destination failures and never print server-supplied redirect values.
+Checksum-verified official HTTP acquisition alone permits signed HTTPS queries
+at the exact GitHub release-asset host, after an exact official versioned source
+URL. Generic package URLs retain their query prohibition and all redirect limits.
 
 The package entry point owns `panack deps --help` and the equivalent
 lock/update/restore help forms. Help returns before project input is accessed.

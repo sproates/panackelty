@@ -34,7 +34,13 @@ while IFS= read -r -d '' path; do
         */panack.lock.json)
             expected=$(git show "$candidate:$path" | sed -f "$substitutions")
             [[ $(git show "$revision:$path") == "$expected" ]] || fail "non-version lock change: $path" ;;
-        VERSION|CHANGELOG.md|ROADMAP.md|docs/NEXT_RELEASE_STATUS.md|\
+        scripts/install.sh)
+            expected=$(git show "$candidate:$path" | sed 's/^version=0\.1\.0-alpha\.17$/version=0.1.0-alpha.19/')
+            [[ $(git show "$revision:$path") == "$expected" ]] || fail 'installer changed beyond its default version' ;;
+        tests/release_installer.sh)
+            expected=$(git show "$candidate:$path" | sed -e 's/0\.1\.0-alpha\.17/0.1.0-alpha.19/g' -e 's/alpha\.16-to-alpha\.17/alpha.16-to-alpha.19/')
+            [[ $(git show "$revision:$path") == "$expected" ]] || fail 'installer acceptance changed beyond its selected release' ;;
+        VERSION|CHANGELOG.md|README.md|docs/guides/INSTALLATION.md|ROADMAP.md|docs/NEXT_RELEASE_STATUS.md|\
         docs/releases/ALPHA19_RELEASE_ACCEPTANCE.md|docs/releases/RELEASE_POLICY.md|\
         .github/workflows/check.yml|.github/workflows/release.yml|\
         .github/workflows/installed-toolchains.yml|.github/workflows/http-tls.yml|.github/workflows/native-filesystem.yml|\

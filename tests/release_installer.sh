@@ -18,7 +18,7 @@ HOME="$work/home with spaces"
 export HOME
 unset SUDO_USER
 sh "$root/scripts/install.sh" --no-configure-path
-sh "$root/scripts/install.sh" --no-configure-path --version 0.1.0-alpha.17
+sh "$root/scripts/install.sh" --no-configure-path --version 0.1.0-alpha.19
 extract quick-start-program "$work/hello.panack"
 extract quick-start-output "$work/expected"
 extract release-install-commands "$work/commands"
@@ -31,10 +31,10 @@ cmp expected actual
 cat actual
 # Verify public discovery and official acquisition without changing selection.
 "$HOME/.local/bin/panack" toolchain list --available --channel alpha > available
-grep -F '0.1.0-alpha.17' available
-"$HOME/.local/bin/panack" toolchain install 0.1.0-alpha.17
-"$HOME/.local/bin/panack" toolchain install 0.1.0-alpha.17 --offline
-"$HOME/.local/bin/panack" toolchain update 0.1.0-alpha.17 --offline
+grep -F '0.1.0-alpha.19' available
+"$HOME/.local/bin/panack" toolchain install 0.1.0-alpha.19
+"$HOME/.local/bin/panack" toolchain install 0.1.0-alpha.19 --offline
+"$HOME/.local/bin/panack" toolchain update 0.1.0-alpha.19 --offline
 # A pre-manager release must not replace an active protected installation.
 if sh "$root/scripts/install.sh" --no-configure-path --version 0.1.0-alpha.11 > downgrade.log 2>&1; then
     echo 'incompatible downgrade unexpectedly succeeded' >&2
@@ -51,7 +51,7 @@ fi
 grep -F 'managed generations require reference-aware removal' uninstall.log
 "$HOME/.local/bin/panack" --version > retained-version
 cmp expected-version retained-version
-# Exercise the public alpha.16-to-alpha.17 migration from a fresh legacy home.
+# Exercise the public alpha.16-to-alpha.19 migration from a fresh legacy home.
 HOME="$work/legacy home with spaces"
 export HOME
 sh "$root/scripts/install.sh" --no-configure-path --version 0.1.0-alpha.16

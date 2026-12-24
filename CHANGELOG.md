@@ -6,7 +6,7 @@ in `docs/releases/RELEASE_POLICY.md`.
 
 ## Unreleased
 
-## 0.1.0-alpha.19
+## 0.1.0-alpha.19 - 2026-12-24
 
 This native maintenance release fixes downloading independent HTTP server
 releases from GitHub. Alpha.18 introduced command ownership but rejected the
@@ -23,7 +23,7 @@ Fresh native archives and the signed macOS installer receive focused acceptance,
 reusing the recorded checks for unchanged components. Browser and website pins
 are not changed by this release.
 
-## 0.1.0-alpha.18
+## 0.1.0-alpha.18 - 2026-12-23
 
 This small toolchain release enables independent updates to the HTTP directory
 server. The language, compiler, VM, bytecode v10 and standard library are unchanged

@@ -20,10 +20,14 @@ reset_fixture
 good=$(commit)
 bash scripts/alpha19_release_scope.sh "$good"
 test "$(bash scripts/ci_scope.sh "$candidate" "$good")" = maintenance
-for path in src/compiler/new.panack src/vm/new.c src/packages/remote_archive.panack src/packages/applications.panack scripts/http_tool_release.sh tests/http_tool_release.sh scripts/applications.sh tools/http-server/src/main.panack tests/http_command_ownership.sh packages/http/panack.json tools/http-server/panack.lock.json unexpected.txt new/panack.json; do
+for path in scripts/install.sh tests/release_installer.sh src/compiler/new.panack src/vm/new.c src/packages/remote_archive.panack src/packages/applications.panack scripts/http_tool_release.sh tests/http_tool_release.sh scripts/applications.sh tools/http-server/src/main.panack tests/http_command_ownership.sh packages/http/panack.json tools/http-server/panack.lock.json unexpected.txt new/panack.json; do
     reset_fixture; put 100644 "$path" changed; reject
     if bash scripts/ci_scope.sh "$candidate" "$revision" > "$work/out" 2>&1; then echo 'Invalid alpha.19 candidate silently chose another route' >&2; exit 1; fi
 done
+reset_fixture
+put 100644 scripts/install.sh "$(git show "$candidate:scripts/install.sh" | sed 's/^version=0\.1\.0-alpha\.17$/version=0.1.0-alpha.19/')"
+put 100644 tests/release_installer.sh "$(git show "$candidate:tests/release_installer.sh" | sed -e 's/0\.1\.0-alpha\.17/0.1.0-alpha.19/g' -e 's/alpha\.16-to-alpha\.17/alpha.16-to-alpha.19/')"
+bash scripts/alpha19_release_scope.sh "$(commit)"
 reset_fixture; put 100644 VERSION 0.1.0-alpha.20; reject
 reset_fixture; put 100755 CHANGELOG.md executable; reject
 reset_fixture; put 120000 CHANGELOG.md other-file; reject

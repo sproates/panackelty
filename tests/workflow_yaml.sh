@@ -298,3 +298,13 @@ abort 'evidence failure can be ignored' if evidence['continue-on-error']
 abort 'missing source-bound evidence' unless evidence.fetch('run').include?('sh scripts/alpha19_release_evidence.sh "$SOURCE"')
 puts 'Bounded maintenance release carry-forward and fresh archive acceptance contracts passed.'
 RUBY
+
+ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY_CHECK'
+require 'yaml'
+job = YAML.load_file(ARGV[0]).fetch('jobs').fetch('published')
+abort 'published default promotion must depend on classification' unless job.fetch('needs') == 'scope'
+abort 'maintenance default promotion omits published installation checks' unless job.fetch('if').include?("needs.scope.outputs.route == 'maintenance'")
+commands = job.fetch('steps').map { |step| step['run'] }.compact.join("\n")
+%w[release_install_readme.sh release_installer.sh].each { |name| abort "missing #{name}" unless commands.include?(name) }
+puts 'Published installer default promotion stays focused.'
+RUBY_CHECK

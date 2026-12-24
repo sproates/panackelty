@@ -22,7 +22,7 @@ ci_static_validation_path() {
         tests/ci_scope.sh|tests/ci_partition.sh|tests/ci_conformance.sh|\
         tests/source_coverage/route.test.cjs|tests/source_coverage/release_gate.test.cjs|tests/unit/harness/layout.sh|tests/unit/harness/release.sh|tests/workflow_yaml.sh|\
         tools/README.md|tools/release-evidence/*|tools/http-server/pilot/*|\
-        scripts/http_tool_pilot.sh|tests/http_tool_pilot.sh|scripts/http_tool_release.sh|tests/http_tool_release.sh|tests/release_evidence.sh|tests/fixtures/release_evidence/*|\
+        scripts/http_tool_pilot.sh|tests/http_tool_pilot.sh|scripts/http_tool_release.sh|tests/http_tool_release.sh|tests/http_published_install.sh|tests/release_evidence.sh|tests/fixtures/release_evidence/*|\
         scripts/release_evidence_capture.sh|scripts/release_evidence_fetch.sh|scripts/release_validation_select.sh|tests/release_evidence_transport.sh|scripts/release_package_acquire.sh|tests/release_package_acquire.sh)
             return 0 ;;
         *) return 1 ;;

@@ -118,10 +118,19 @@ RUBY
 ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY'
 require 'yaml'
 jobs = YAML.load_file(ARGV[0]).fetch('jobs')
+public_http = jobs.fetch('public_http')
+abort 'public HTTP acceptance must be an exclusive manual route' unless public_http.fetch('if') == "github.event_name == 'workflow_dispatch' && inputs.http_release && !inputs.published_release && !inputs.release_pilot"
+abort 'public HTTP platform coverage changed' unless public_http.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+%w[published installed release_pilot].each do |name|
+  abort 'public HTTP also selects another installation suite' unless jobs.fetch(name).fetch('if').include?('!inputs.http_release')
+end
+public_commands = public_http.fetch('steps').map { |step| step['run'] }.compact.join("\n")
+abort 'public HTTP acceptance must use stock releases' unless public_commands.include?('http_published_install.sh 0.1.0-alpha.19 0.1.0 0.1.0-alpha.18')
+abort 'public HTTP route rebuilds the toolchain' if public_commands.match?(/\bmake\b/)
 pilot = jobs.fetch('release_pilot')
 abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
-abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
-abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))"
+abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot && !inputs.http_release) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))"
 abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
 abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
 %w[published installed].each do |name|

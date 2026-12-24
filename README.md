@@ -46,7 +46,7 @@ The [project guide](docs/guides/PROJECTS.md) covers `panack init`, an HTTP start
 current-directory `panack run`, and `panack http-server --root .`.
 The `next` branch also implements [independent HTTP command ownership](docs/internals/INDEPENDENT_HTTP_TOOL.md)
 and exact-release repair after loss of both local payload copies;
-official tool publication and released-version acceptance remain pending.
+HTTP server 0.1.0 is published and accepted with the alpha.19 manager and retained alpha.18 runtime.
 
 Alpha.17 adds [application installation and named tools](docs/guides/APPLICATIONS.md), including `panack pack`, directory snapshots and pinned Git installation:
 install a publisher's archive, then invoke its commands through `panack NAME`.
@@ -70,7 +70,7 @@ for examples.
 
 ## Get started
 
-**Latest native release: [0.1.0-alpha.17](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.17).**
+**Latest native release: [0.1.0-alpha.19](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.19).**
 Available for Ubuntu 22.04+ x86-64 and macOS 15+ Apple silicon. This is a developer preview:
 source APIs and bytecode may change between releases.
 

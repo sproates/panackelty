@@ -82,7 +82,8 @@ jobs:
           echo "route=$route" >> "$GITHUB_OUTPUT"
 
   published:
-    if: github.event_name == 'workflow_dispatch' && inputs.published_release && !inputs.release_pilot
+    needs: scope
+    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.published_release && !inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'maintenance'))
     name: Published installation (${{ matrix.runner }})
     strategy:
       fail-fast: false

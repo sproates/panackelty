@@ -51,6 +51,10 @@ on:
         description: Check published archives and installer instructions without rebuilding core
         type: boolean
         default: false
+      http_release:
+        description: Check stock alpha.19 management of published HTTP 0.1.0 with retained alpha.18
+        type: boolean
+        default: false
       release_pilot:
         description: Run only release-evidence and independent HTTP pilot checks on published alpha.17
         type: boolean
@@ -82,7 +86,7 @@ jobs:
           echo "route=$route" >> "$GITHUB_OUTPUT"
 
   published:
-    if: github.event_name == 'workflow_dispatch' && inputs.published_release && !inputs.release_pilot
+    if: github.event_name == 'workflow_dispatch' && inputs.published_release && !inputs.release_pilot && !inputs.http_release
     name: Published installation (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -100,9 +104,32 @@ jobs:
           sh tests/release_install_readme.sh
           sh tests/release_installer.sh
 
+  public_http:
+    if: github.event_name == 'workflow_dispatch' && inputs.http_release && !inputs.published_release && !inputs.release_pilot
+    name: Published HTTP lifecycle (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Accept stock published manager and HTTP application
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tests/http_published_install.sh 0.1.0-alpha.19 0.1.0 0.1.0-alpha.18 "$RUNNER_TEMP/http-public-results"
+      - uses: ./.github/actions/upload-with-diagnostics
+        if: always()
+        with:
+          name: http-public-${{ matrix.runner }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/http-public-results/*.log
+            ${{ runner.temp }}/http-public-results/timings.tsv
+
   installed:
     needs: scope
-    if: always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))
+    if: always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))
     name: Installed toolchains (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -134,7 +161,7 @@ jobs:
 
   release_pilot:
     needs: scope
-    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))
+    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot && !inputs.http_release) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))
     name: Independent HTTP pilot (${{ matrix.runner }})
     strategy:
       fail-fast: false

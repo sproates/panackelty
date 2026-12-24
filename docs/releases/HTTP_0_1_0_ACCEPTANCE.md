@@ -3,6 +3,10 @@
 24 December 2026. The owner authorised independent HTTP publication with existing
 validation reused and additional checks kept focused. No full verification ran.
 
+**Current status:** published installation is accepted on Linux and macOS using
+the alpha.19 manager with the archive's retained alpha.18 runtime. The original
+failure and recovery history below explains why alpha.18 alone is insufficient.
+
 ## Published artifact
 
 [HTTP server 0.1.0](https://github.com/sproates/panackelty/releases/tag/http-server-v0.1.0)
@@ -36,7 +40,8 @@ canonical draft URLs and rejects wrong repository, path, filename or tag forms.
 Real installation with stock alpha.18 failed with `PKG_REDIRECT`: GitHub redirects
 archive downloads to a signed query on `release-assets.githubusercontent.com`.
 The generic package downloader deliberately rejects URL queries. The release
-notes now state this limitation; public installation is **not accepted**.
+notes initially stated this limitation and public installation was not accepted
+until the correction and published-consumer checks below passed.
 
 The candidate correction permits a signed redirect only for checksum-verified
 official HTTP acquisition beginning at the exact official versioned archive URL.
@@ -57,12 +62,18 @@ revision pin, rollback, offline reselection and uninstall to the bundled server.
 This is candidate acceptance on macOS, not evidence that stock alpha.18 works.
 The real user's HTTP selection and stable installation were not changed.
 
-## Remaining delivery
+## Completed correction and public acceptance
 
-Integrate the focused fixes and publish a corrected toolchain with approval.
-Then repeat public consumer acceptance using unmodified published distributions
-on Linux and macOS, retaining the HTTP archive's exact alpha.18 runtime pin.
-Do not overwrite HTTP 0.1.0 or alpha.18 assets to repair the manager. Record
-released-manager interoperability, installer acceptance and matched startup
-measurements separately. Generic validation-reuse live acceptance and GI#106
-remain open; no website publication is included.
+The fixes merged through [PR #971](https://github.com/sproates/panackelty/pull/971)
+after focused hosted checks on `aed275be4e9ce8df77eacf8e78284985e707a104`.
+Owner-approved [alpha.19](ALPHA19_RELEASE_ACCEPTANCE.md) then published the corrected
+manager. [Stock published consumer acceptance](https://github.com/sproates/panackelty/actions/runs/51562398386)
+passed on Ubuntu 22.04 and macOS 15: explicit/latest installation, serving,
+offline reuse/repair, loss of both payload copies, offline refusal, exact online
+reconstruction, rollback, offline reselection and uninstall. It uses the actual
+public HTTP archive with unmodified alpha.19 and retained alpha.18 distributions.
+The local equivalent took 26 seconds. The HTTP release notes now give the accepted
+installation commands. No HTTP 0.1.0 or alpha.18 assets were overwritten.
+
+Generic validation-reuse live acceptance, matched startup measurements and GI#106
+remain open; website/default-pin promotion is separate.

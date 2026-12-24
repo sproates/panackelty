@@ -6,7 +6,7 @@ LC_ALL=C
 export LC_ALL
 umask 077
 fail() { printf 'panack installer: %s\n' "$*" >&2; exit 1; }
-version=0.1.0-alpha.17
+version=0.1.0-alpha.19
 remove=false
 path_mode=ask
 bin_dir=

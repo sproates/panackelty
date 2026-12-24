@@ -1,4 +1,12 @@
-RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset. Credentials are provisioned. The unpublished package passed notarisation, clean-VM graphical installation, fresh-Terminal discovery, two-user execution and repeat/removal/reinstall preservation. Final release bytes and cross-version interoperability remain open. No release is published.
+**Current completion, 24 December 2026:** independent HTTP server 0.1.0 is
+published and accepted on Linux/macOS. Alpha.19 installer defaults and website
+promotion are complete through core PR #974 and website PR #97. The
+[development reconciliation](docs/releases/ALPHA19_RELEASE_ACCEPTANCE.md#development-branch-reconciliation)
+brings the released baseline into next on integration, preserves later acceptance
+work and retires the temporary maintenance-validation exception. Historical
+checkpoints below do not reopen completed release gates.
+
+RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) supplies the signed, notarised Installer package. Alpha.17 and alpha.19 final package acceptance is complete; clean-VM and published-package evidence is retained in the release records.
 
 23 December 2026: [alpha.18 native maintenance release](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)
 is published, supplying independent HTTP ownership/recovery support and promoting
@@ -8,9 +16,9 @@ passed fresh native archive and signed-installer acceptance without full verific
 alpha.18's signed-download limitation. HTTP 0.1.0 passes public installation,
 serving, recovery, rollback and uninstall on Linux/macOS using the published
 alpha.19 manager with retained alpha.18. No full verification ran. See the
-[HTTP release record](docs/releases/HTTP_0_1_0_ACCEPTANCE.md). Website/native default-pin
-follow-up and main-to-next reconciliation remain explicit; the browser stays on
-alpha.17 and future language work remains unallocated. GI#106 remains open.
+[HTTP release record](docs/releases/HTTP_0_1_0_ACCEPTANCE.md). Website/native default
+promotion is complete; reconciliation is delivered by this integration. The browser
+stays on alpha.17 and future language work remains unallocated. GI#106 remains open.
 
 Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
 

@@ -10,8 +10,12 @@ unchanged component validation was reused and no full verification ran.
 HTTP server 0.1.0 now passes real public installation, serving, recovery, rollback
 and uninstall on Linux and macOS with the alpha.19 manager and retained alpha.18
 runtime. This Mac's stable installation is alpha.19, with older releases retained.
-Website/default-pin promotion and main-to-next release reconciliation remain
-separate follow-ups. The browser remains alpha.17; unrelated future scope is unallocated.
+Website/default-pin promotion is complete through core PR #974 and website PR #97.
+The live website selects alpha.19 and documents both maintenance releases.
+Main-to-next reconciliation is complete on integration of this change, preserving
+the later public-HTTP acceptance harness and retiring the one-off alpha.19
+validation exception. The browser remains alpha.17; unrelated future scope is unallocated.
+See the [reconciliation record](releases/ALPHA19_RELEASE_ACCEPTANCE.md#development-branch-reconciliation).
 
 ## Alpha.18 native maintenance release published
 

@@ -75,5 +75,7 @@ public HTTP archive with unmodified alpha.19 and retained alpha.18 distributions
 The local equivalent took 26 seconds. The HTTP release notes now give the accepted
 installation commands. No HTTP 0.1.0 or alpha.18 assets were overwritten.
 
-Generic validation-reuse live acceptance, matched startup measurements and GI#106
-remain open; website/default-pin promotion is separate.
+Website/default-pin promotion is complete through core PR #974 and website PR #97,
+with live publication verified on 24 December. The independent HTTP tool is
+functionally delivered. Generic validation-reuse live acceptance, matched startup
+measurements and GI#106 remain separate open work.

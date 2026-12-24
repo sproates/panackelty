@@ -2,6 +2,16 @@
 
 # Independent tool releases and validation reuse
 
+**Current status, 24 December 2026:** the independent HTTP pilot is now a published,
+accepted tool. HTTP server 0.1.0 installation, serving, updates, repair, rollback
+and uninstall pass on Linux/macOS with the alpha.19 manager and retained alpha.18.
+Installer defaults and website promotion are complete. Development reconciliation
+is delivered on integration of the [release reconciliation](../../releases/ALPHA19_RELEASE_ACCEPTANCE.md#development-branch-reconciliation).
+The dated checkpoints below preserve the path to delivery; their earlier HTTP
+publication blockers are resolved. Generic validation/archive-reuse live acceptance
+still needs an ordinary qualifying producer; no full run is started solely to
+manufacture evidence. Matched startup measurements and wider GI#106 remain open.
+
 23 December 2026. Delivery plan under GI#106 / RM#123. No release allocation is
 made. The initial analysis was documentation only; the owner subsequently selected
 the first implementation batch below, with focused checks and no full verification.

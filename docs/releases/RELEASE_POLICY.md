@@ -7,7 +7,7 @@ verified. The gates below describe individual parts, not overall completion.
 
 Panackelty `0.1.0-alpha.19` is the latest published native developer preview;
 see its [acceptance record](ALPHA19_RELEASE_ACCEPTANCE.md). Website/default pins
-are promoted separately, and the browser remains on alpha.17. It is intended for learning,
+also select alpha.19, and the browser remains on alpha.17. It is intended for learning,
 experimentation, feedback, and non-critical terminal programs. It is not yet
 recommended for production systems or irreplaceable data.
 

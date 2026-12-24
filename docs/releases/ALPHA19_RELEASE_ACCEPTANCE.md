@@ -72,7 +72,45 @@ is separate from the already completed public consumer run.
 
 ## Separate follow-ups
 
-Default installer/website pins and main-to-next reconciliation remain explicit
-follow-ups. The browser stays on alpha.17. Remove this release-specific exception
-before later product work. Generic validation-reuse acceptance and GI#106 remain
-open; this correction does not allocate unrelated future language work.
+Generic validation-reuse acceptance, matched startup measurements and GI#106 remain
+open. The browser stays on alpha.17; this correction does not allocate unrelated
+future language work. Default promotion and development reconciliation are recorded below.
+
+## Installer and website default promotion
+
+The follow-up promotes the standalone installer's default to alpha.19, updates
+its installation guide and repeat/discovery/migration acceptance, and dates both
+maintenance-release changelog entries. The installer implementation is unchanged
+apart from its selected version. The scope guard accepts only that exact default
+substitution and corresponding version-only installer-test edits; other installer
+changes still fail closed. Published installation checks run on supported Linux
+and macOS hosts. Existing archive, signing and HTTP-consumer evidence is reused.
+Website promotion updates downloads and release history separately, retaining the
+alpha.17 playground because its language/runtime implementation did not change.
+This is a promotion of existing releases, not a new toolchain release.
+
+Promotion completed on 24 December through core PR #974 (`e598528b`) and website
+PR #97 (`3cf47894`). Both merged trees match their checked heads. Website
+[publication run 51573494464](https://github.com/sproates/panackelty-website/actions/runs/51573494464)
+reused the validated artifact from run 51570163791 and passed live-byte/provenance
+verification. Live homepage, downloads, installer default and both dated release
+notes were checked. No full verification ran.
+
+## Development branch reconciliation
+
+The reconciliation merges released `main` at `e598528b` into `next` at `819e9979`,
+preserving ancestry and the later public-HTTP lifecycle harness. Product sources,
+compiler seed, packaged manifests/locks, installer and installation fixtures match
+the released main baseline exactly. The retained alpha.17 pilot manifest adjustment
+also comes unchanged from main.
+
+Development CI/release controls remain byte-identical to the previously validated
+next baseline. This retires main's one-off alpha.19 maintenance route and its three
+helper/test files; future product work cannot inherit that release exception.
+The public-HTTP harness and its manual route remain intact. Documentation retains
+the completed public consumer evidence rather than the older candidate-only notes.
+
+Acceptance reuses alpha.19 release run 51560468886, public consumer run 51562398386,
+PR #973 checks and PR #974 installer/default checks. Focused documentation, workflow,
+layout and routing checks cover the reconciliation. No compiler rebuild or full
+verification is required. Reconciliation takes effect when this merge reaches next.

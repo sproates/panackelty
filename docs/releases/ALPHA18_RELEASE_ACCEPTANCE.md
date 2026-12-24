@@ -92,13 +92,13 @@ Its `0.1.0` version input is for rehearsal only and does not allocate or publish
 HTTP release. Preparation and acceptance passed on Ubuntu 22.04 and macOS 15; the publication job was skipped. Independent HTTP publication is now technically unblocked.
 
 24 December: HTTP 0.1.0 was published with owner approval. Real consumer acceptance
-then found that stock alpha.18 rejects GitHub's signed asset redirect. A candidate
-package-manager correction passes the public-asset lifecycle; see the
+then found that stock alpha.18 rejects GitHub's signed asset redirect. Published
+[alpha.19](ALPHA19_RELEASE_ACCEPTANCE.md) corrects this, with public-asset lifecycle
+acceptance passing on Linux and macOS; see the
 [HTTP publication record](HTTP_0_1_0_ACCEPTANCE.md). The original alpha.18 assets
 remain unchanged and this limitation does not erase the recorded archive checks.
 
-Remaining work is separate from this native publication: deliver the manager
-correction and accept installation with released distributions; promote native download
+Remaining work is separate from this native publication: promote native download
 and shell-installer default pins after public acceptance; reconcile main into next
 using this release evidence; and remove the one-release maintenance exception
 before later product work. The browser remains on alpha.17. Generic validation-reuse

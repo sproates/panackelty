@@ -7,8 +7,9 @@ The [first implementation](../../internals/INDEPENDENT_HTTP_TOOL.md) supplies
 ownership, managed dispatch, retained-copy lifecycle and migration checks. The
 recovery follow-up adds exact publisher reconstruction after both payload copies
 are lost, subject to the retained-record/runtime prerequisites documented there.
-HTTP 0.1.0 is published. Stock alpha.18 has ownership support but rejects the
-signed download redirect; see the [publication and correction record](../../releases/HTTP_0_1_0_ACCEPTANCE.md).
+HTTP 0.1.0 is published and accepted with the alpha.19 manager and retained
+alpha.18 runtime. Stock alpha.18 has ownership support but rejects the signed
+download redirect; see the [publication and correction record](../../releases/HTTP_0_1_0_ACCEPTANCE.md).
 Commands below describe the design, not capabilities already available in alpha.17.
 
 The public command stays `panack http-server`. The distribution keeps a working

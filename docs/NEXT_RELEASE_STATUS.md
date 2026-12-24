@@ -1,5 +1,18 @@
 # Next release status
 
+## Alpha.19 and independent HTTP installation accepted
+
+[Alpha.19](releases/ALPHA19_RELEASE_ACCEPTANCE.md) was published on 24 December
+2026 after owner-approved PR #972. It fixes official HTTP asset acquisition.
+Both native archives and the signed/notarised installer passed focused acceptance;
+unchanged component validation was reused and no full verification ran.
+
+HTTP server 0.1.0 now passes real public installation, serving, recovery, rollback
+and uninstall on Linux and macOS with the alpha.19 manager and retained alpha.18
+runtime. This Mac's stable installation is alpha.19, with older releases retained.
+Website/default-pin promotion and main-to-next release reconciliation remain
+separate follow-ups. The browser remains alpha.17; unrelated future scope is unallocated.
+
 ## Alpha.18 native maintenance release published
 
 [Alpha.18](releases/ALPHA18_RELEASE_ACCEPTANCE.md) was published on 23 December 2026
@@ -7,9 +20,8 @@ from `e119656f` after owner-approved PR #969. It supplies the toolchain support
 needed for independent HTTP releases. The focused release workflow passed using
 recorded core evidence and fresh archive/installer acceptance; no full verification
 ran. Public-download and isolated alpha.17-to-alpha.18 upgrade checks passed.
-HTTP server 0.1.0 is now public, but stock alpha.18 rejects GitHub's signed asset
-redirect. The candidate package-manager fix passes real-asset lifecycle checks;
-it still needs integration and a corrected toolchain release. See the
+Stock alpha.18 rejects GitHub's signed HTTP asset redirect. That limitation is
+corrected by published alpha.19 and accepted as described above. See the
 [publication and installation record](releases/HTTP_0_1_0_ACCEPTANCE.md).
 Future language scope remains unallocated.
 
@@ -86,8 +98,8 @@ jobs use published runtimes and do not rebuild core or sign installers. Alpha.18
 is on main. The live rehearsal passed on Linux and macOS using the published
 alpha.18 runtime, with publication disabled. HTTP 0.1.0 was subsequently published
 with owner approval after verified recovery of its draft. Its public installation
-limitation and focused fixes are recorded above; publication alone does not close
-consumer acceptance.
+limitation and focused fixes are recorded above. Subsequent stock alpha.19
+consumer acceptance passed on Linux and macOS, closing the installation gate.
 
 ## Current alpha.17 completion checklist
 

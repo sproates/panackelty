@@ -4,15 +4,17 @@ The managed launcher keeps `panack http-server` stable while allowing the offici
 server to be updated independently. A toolchain installation leaves the bundled
 server selected. `panack update http-server` is the explicit opt-in.
 
-This implementation is on `next`. Published alpha.17 does not implement this
-route, and no independent HTTP release has been published by this change.
+Alpha.18 supplies this ownership route and HTTP server 0.1.0 is public. However,
+stock alpha.18 rejects GitHub's signed asset redirect. These commands require a
+corrected package manager before public installation is accepted; see the
+[first-release record](../releases/HTTP_0_1_0_ACCEPTANCE.md).
 
 ## Commands and selection
 
 ```sh
 panack info http-server
 panack update http-server
-panack update http-server --version 1.0.0
+panack update http-server --version 0.1.0
 panack update http-server --offline
 panack repair http-server
 panack repair http-server --offline
@@ -20,7 +22,7 @@ panack rollback http-server
 panack uninstall http-server
 ```
 
-The version above illustrates syntax, not an available release. Default discovery
+The version above is published, subject to the installation limitation above. Default discovery
 selects the newest published official HTTP version. Its declared runtime must be
 available and support HTTP ownership. Missing prerequisites stop the update with
 an explicit installation instruction; the manager does not acquire a language
@@ -135,10 +137,10 @@ transport seam grants no production URL override and is not live-release evidenc
 
 Existing application, relocation, project creation, HTTPS and recovery checks cover
 the unchanged generic paths and lease machinery. This is focused evidence, not
-whole-project validation or a live independent release rehearsal. Official
-publication, actual released-version interoperability, macOS package acceptance,
-and matched startup measurements remain open. The
+whole-project validation. Official publication and Linux/macOS source-archive
+acceptance are complete; stock released-manager interoperability, macOS package
+acceptance and matched startup measurements remain open. The
 [publication integration](HTTP_TOOL_PUBLICATION.md) now assembles a pinned source
 archive, checks it on Linux/macOS and supplies create-only publication gates;
-live use requires a compatible published toolchain and explicit release approval.
-No website publication or release allocation follows from this implementation.
+live installation requires the package-manager correction described above.
+No website publication follows from this implementation.

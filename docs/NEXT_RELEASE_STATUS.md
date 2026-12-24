@@ -7,8 +7,11 @@ from `e119656f` after owner-approved PR #969. It supplies the toolchain support
 needed for independent HTTP releases. The focused release workflow passed using
 recorded core evidence and fresh archive/installer acceptance; no full verification
 ran. Public-download and isolated alpha.17-to-alpha.18 upgrade checks passed.
-The independent HTTP rehearsal and remaining publication follow-ups are recorded
-in the acceptance document. Future language scope remains unallocated.
+HTTP server 0.1.0 is now public, but stock alpha.18 rejects GitHub's signed asset
+redirect. The candidate package-manager fix passes real-asset lifecycle checks;
+it still needs integration and a corrected toolchain release. See the
+[publication and installation record](releases/HTTP_0_1_0_ACCEPTANCE.md).
+Future language scope remains unallocated.
 
 ## Future alpha release planning
 
@@ -81,9 +84,10 @@ adds manual main-only rehearsal/publication, exact source/runtime pins, one arch
 checked on Linux and macOS, and create-only tag/draft/asset verification. Release
 jobs use published runtimes and do not rebuild core or sign installers. Alpha.18 now supplies the published ownership-capable toolchain and the workflow
 is on main. The live rehearsal passed on Linux and macOS using the published
-alpha.18 runtime, with publication disabled. Independent HTTP publication is
-technically unblocked; its version and notes still need an explicit publication
-decision. See the alpha.18 acceptance record above.
+alpha.18 runtime, with publication disabled. HTTP 0.1.0 was subsequently published
+with owner approval after verified recovery of its draft. Its public installation
+limitation and focused fixes are recorded above; publication alone does not close
+consumer acceptance.
 
 ## Current alpha.17 completion checklist
 

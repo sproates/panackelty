@@ -152,7 +152,22 @@ for file in "$archive" "$archive.sha256" provenance.txt; do
 done
 # Validate the future public receipt before changing draft state, and bind the
 # final response to that same release/asset identity as well as its bytes.
-gh api "repos/$repo/releases/$release_id" --jq '.draft = false' > "$work/future.json"
+# GitHub draft assets use temporary untagged URLs, even when the final tag
+# already exists. Predict only the known public archive URL; keep the real
+# release/asset IDs and digest, then require the published receipt to match.
+future_filter='
+  if .draft != true then error("release is no longer a draft") else . end |
+  .draft = false |
+  .assets |= map(if .name == "'"$archive"'" then
+    (.browser_download_url | split("/")) as $url |
+    if .browser_download_url == "https://github.com/'"$repo"'/releases/download/'"$tag/$archive"'" or
+       (($url | length) == 9 and
+        ($url[0:7] | join("/")) == "https://github.com/'"$repo"'/releases/download" and
+        ($url[7] | test("^untagged-[0-9a-f]+$")) and $url[8] == "'"$archive"'")
+    then .browser_download_url = "https://github.com/'"$repo"'/releases/download/'"$tag/$archive"'"
+    else error("unexpected draft archive URL") end
+  else . end)'
+gh api "repos/$repo/releases/$release_id" --jq "$future_filter" > "$work/future.json"
 tool http-release-receipt "$work/future.json" "$version" > "$work/future-receipt"
 [ "$(sed -n '2p' "$work/future-receipt")" = "$release_id" ] &&
     [ "$(sed -n '5p' "$work/future-receipt")" = "$digest" ] || fail 'draft receipt differs'

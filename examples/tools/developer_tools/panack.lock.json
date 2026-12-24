@@ -1,1 +1,1 @@
-{"lock_schema":1,"packages":[],"root":{"dependencies":{},"manifest_sha256":"ad4c4091f4b0aea0ddca873e147618b243c87a198648a6d65b3f36d445266151","name":"examples.developer_tools","toolchain":"0.1.0-alpha.18","version":"0.1.0"}}
+{"lock_schema":1,"packages":[],"root":{"dependencies":{},"manifest_sha256":"46295bd20655efcfb6ab12f63eefbbd8bd734c82ddebaad93946ab81ef3c7b53","name":"examples.developer_tools","toolchain":"0.1.0-alpha.19","version":"0.1.0"}}

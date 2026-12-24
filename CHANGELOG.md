@@ -6,6 +6,23 @@ in `docs/releases/RELEASE_POLICY.md`.
 
 ## Unreleased
 
+## 0.1.0-alpha.19
+
+This native maintenance release fixes downloading independent HTTP server
+releases from GitHub. Alpha.18 introduced command ownership but rejected the
+signed redirect used by the public asset service.
+
+- Allow the signed asset redirect for checksum-verified official HTTP updates
+  and repair. Generic package URL restrictions remain unchanged.
+- Correct publication receipt validation for GitHub's temporary draft asset URLs.
+- Keep the compiler, VM, bytecode v10, standard library and HTTP implementation
+  unchanged. HTTP server 0.1.0 retains its exact alpha.18 runtime requirement;
+  retain or install that runtime before selecting it with the corrected manager.
+
+Fresh native archives and the signed macOS installer receive focused acceptance,
+reusing the recorded checks for unchanged components. Browser and website pins
+are not changed by this release.
+
 ## 0.1.0-alpha.18
 
 This small toolchain release enables independent updates to the HTTP directory

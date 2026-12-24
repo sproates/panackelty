@@ -36,7 +36,7 @@ report() {
                         route='informational documentation'
                         full_skip='Not applicable: informational documentation'
                         smoke_skip=$full_skip workflow_skip=$full_skip policy_skip=$full_skip ;;
-                    maintenance) route="alpha.18 maintenance: verified carry-forward and focused checks"; full_skip="Reused: pinned alpha.17 core and HTTP integration evidence; release archives checked separately" ;;
+                    maintenance) route="alpha.19 maintenance: verified carry-forward and focused checks"; full_skip="Reused: pinned alpha.17 core and HTTP integration evidence; release archives checked separately" ;;
                     workflow)
                         route='focused workflow validation'
                         full_skip='Not applicable: workflow configuration only'

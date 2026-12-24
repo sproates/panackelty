@@ -11,6 +11,7 @@ import stdlib/filesystem_stage as staging
 import stdlib/gzip as gzip
 import stdlib/path as path
 import stdlib/bytes as byte_buffer
+import project/src/packages/toolchain_versions::{compare_toolchain_versions}
 
 record Decoder { stage: Nat, gzip_handle: Nat, tar: TarStream, hash: Sha256 }
 
@@ -21,11 +22,27 @@ consume(state: Decoder, input: Bytes): Result[Decoder, PackageProblem] {
   }
 }
 
-pure safe_url(url: Str): Bool {
+pure safe_url(url: Str, allow_query: Bool = false): Bool {
   mut valid: Bool = url.starts_with_at("https://", 0)
   data = url.encode_utf8()
-  for index in 0..data.length() { byte = data.at(index); if byte <= 32 || byte == 127 || byte == 64 || byte == 63 || byte == 35 || byte == 92 { valid = false } }
+  for index in 0..data.length() { byte = data.at(index); if byte <= 32 || byte == 127 || byte == 64 || (byte == 63 && !allow_query) || byte == 35 || byte == 92 { valid = false } }
   valid
+}
+
+pub pure official_http_archive_source(url: Str): Bool {
+  prefix = "https://github.com/sproates/panackelty/releases/download/http-server-v"
+  if !url.starts_with_at(prefix, 0) { return false }
+  mut end = url.len()
+  for index in prefix.len()..url.len() {
+    if url[index] == "/" && end == url.len() { end = index }
+  }
+  version = url.slice(prefix.len(), end)
+  match compare_toolchain_versions(version, version) { Error(problem) => { return false }, Ok(order) => {} }
+  url == prefix + version + "/panack-http-server-" + version + ".tar.gz"
+}
+
+pure signed_release_asset(url: Str): Bool {
+  url.starts_with_at("https://release-assets.githubusercontent.com/", 0)
 }
 
 pure redirect_url(current: Str, location: Str): Str {
@@ -47,7 +64,7 @@ pure redirect_url(current: Str, location: Str): Str {
 
 // A redirect target is untrusted server data. Explain the rejected property,
 // but never echo the target: credentials can occur in any part of the value.
-pub pure archive_redirect(current: Str, locations: [Str], hops: Nat): Result[Str, PackageProblem] {
+pub pure archive_redirect(current: Str, locations: [Str], hops: Nat, official_http: Bool = false): Result[Str, PackageProblem] {
   mut cause = ""
   if hops >= 5 { cause = "the server exceeded Panack's limit of five redirects" }
   else if locations.len() == 0 { cause = "the server sent a redirect without a destination (Location header)" }
@@ -55,12 +72,13 @@ pub pure archive_redirect(current: Str, locations: [Str], hops: Nat): Result[Str
   else if locations[0] == "" { cause = "the server sent an empty redirect destination (Location header)" }
   else {
     location = locations[0]
-    if !safe_url("https://placeholder/" + location) {
+    allow_query = official_http && signed_release_asset(location)
+    if !safe_url("https://placeholder/" + location, allow_query) {
       cause = "the redirect destination contains a forbidden control character"
       for index in 0..location.len() {
         character = location.slice(index, index + 1)
         if character == "@" { cause = "the redirect destination contains an '@' character, which Panack forbids to exclude credentials" }
-        else if character == "?" { cause = "the redirect destination contains a query, which Panack does not allow in package URLs" }
+        else if character == "?" && !allow_query { cause = "the redirect destination contains a query, which Panack does not allow in package URLs" }
         else if character == "#" { cause = "the redirect destination contains a fragment, which Panack does not allow in package URLs" }
         else if character == " " { cause = "the redirect destination contains a space" }
         else if character == "\\" { cause = "the redirect destination contains a backslash" }
@@ -87,13 +105,13 @@ pub pure archive_redirect(current: Str, locations: [Str], hops: Nat): Result[Str
   } else { Ok(redirect_url(current, locations[0])) }
 }
 
-open_archive(url: Str): Result[http.ResponseStream, PackageProblem] {
+open_archive(url: Str, official_http: Bool): Result[http.ResponseStream, PackageProblem] {
   mut current = url
   mut hops: Nat = 0
   mut response: Option[http.ResponseStream] = None()
   mut failure: Option[PackageProblem] = None()
   while response == None() && failure == None() {
-    if !safe_url(current) { failure = Some(http_problem(http.HttpError.InvalidUrl(""))) }
+    if !safe_url(current, official_http && signed_release_asset(current)) { failure = Some(http_problem(http.HttpError.InvalidUrl(""))) }
     else { match http.open_response(current, 60000, 67108864) {
       Error(problem) => { failure = Some(http_problem(problem)) },
       Ok(opened) => {
@@ -109,7 +127,7 @@ open_archive(url: Str): Result[http.ResponseStream, PackageProblem] {
           if opened.status == 301 || opened.status == 302 || opened.status == 303 || opened.status == 307 || opened.status == 308 {
             mut locations: [Str] = []
             for header in opened.headers { if lower_ascii(header.name) == "location" { locations = locations.append(header.value) } }
-            match archive_redirect(current, locations, hops) {
+            match archive_redirect(current, locations, hops, official_http) {
               Error(problem) => { failure = Some(problem) },
               Ok(next) => { current = next; hops = hops + 1 }
             }
@@ -152,13 +170,13 @@ extract(stage: Nat, response: http.ResponseStream): Result[StagedArchive, Packag
   }
 }
 
-pub stage_remote_archive(parent: Str, url: Str): Result[StagedArchive, PackageProblem] {
+pub stage_remote_archive(parent: Str, url: Str, official_http: Bool = false): Result[StagedArchive, PackageProblem] {
   match path.from_text(parent) {
     Error(problem) => Error(problem_label(package_problem("PKG_FILESYSTEM", "Cannot create the temporary archive directory because its parent path cannot be represented on this system."), "Parent directory", parent)),
     Ok(parent_path) => match staging.begin(parent_path) {
       Error(problem) => Error(problem_label(package_problem("PKG_FILESYSTEM", "Cannot create a temporary directory to unpack the archive: " + host_detail(problem.code) + "."), "Parent directory", parent)),
       Ok(stage) => {
-        result = match open_archive(url) {
+        result = match open_archive(url, official_http && official_http_archive_source(url)) {
           Error(problem) => Error(problem),
           Ok(response) => { extracted = extract(stage, response); closed = http.close_response(response); extracted }
         }

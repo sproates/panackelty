@@ -1,7 +1,7 @@
 # Panackelty release policy
 
-Alpha.18 is an explicitly scoped native maintenance release. Its
-[acceptance record](ALPHA18_RELEASE_ACCEPTANCE.md) defines the pinned evidence
+Alpha.19 is a proposed explicitly scoped native maintenance correction. Its
+[acceptance record](ALPHA19_RELEASE_ACCEPTANCE.md) defines the pinned evidence
 carry-forward and focused archive checks in place of repeated whole-project
 validation. The compiler/browser implementation remains at alpha.17; the browser
 does not need redeployment for this release. Other releases retain the rules below.
@@ -11,9 +11,9 @@ rollout across core, installer, browser and website. Website publication is the
 final delivery step, after the packages, installer and updated playground are
 verified. The gates below describe individual parts, not overall completion.
 
-Panackelty `0.1.0-alpha.17` is the latest published native developer preview.
-Its installer, browser and website rollout remains in progress; see the
-[acceptance record](ALPHA17_RELEASE_ACCEPTANCE.md). It is intended for learning,
+Panackelty `0.1.0-alpha.18` is the latest published native developer preview;
+see its [acceptance record](ALPHA18_RELEASE_ACCEPTANCE.md). Browser and website
+pins remain separately managed. It is intended for learning,
 experimentation, feedback, and non-critical terminal programs. It is not yet
 recommended for production systems or irreplaceable data.
 

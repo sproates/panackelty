@@ -75,7 +75,7 @@ application_extract(source: Str, parent: Str, expected: Str, offline: Bool, offi
   if remote && (!manifest_https_archive_url(source) || offline) {
     return Error(application_problem("HTTPS application acquisition requires online installation and a supported URL."))
   }
-  archive <- if remote { stage_remote_archive(parent, source) } else { stage_archive(parent, paths.resolve(source)) }
+  archive <- if remote { stage_remote_archive(parent, source, official_http && expected != "") } else { stage_archive(parent, paths.resolve(source)) }
   if expected != "" && archive.compressed_sha256 != expected {
     return Error(application_problem("Application archive checksum mismatch; nothing activated."))
   }

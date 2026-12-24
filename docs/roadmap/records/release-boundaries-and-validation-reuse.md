@@ -388,8 +388,10 @@ now separates application source assembly and Linux/macOS acceptance from langua
 release validation. It pins one source archive across jobs, verifies all uploaded
 asset digests and refuses existing tags/releases. Manual dispatch defaults to an
 unpublished rehearsal. The integration's focused fixtures use candidate tooling;
-live acceptance still needs a published ownership-capable toolchain. Alpha.17 is
-not sufficient, and this batch does not allocate or publish an HTTP version.
+the live rehearsal passed on alpha.18 and HTTP 0.1.0 is now published. Stock
+alpha.18 rejects GitHub's signed asset redirect, so public consumer acceptance
+still needs a corrected manager release. The [incident and focused candidate
+acceptance](../../releases/HTTP_0_1_0_ACCEPTANCE.md) distinguish these outcomes.
 
 For implementation, use focused workflow/selection tests and small fixture
 artifacts while developing reuse. Preserve the full coverage obligation for new

@@ -1,3 +1,8 @@
+24 December: [alpha.19 correction](docs/releases/ALPHA19_RELEASE_ACCEPTANCE.md)
+is prepared for approval to fix official HTTP downloads and draft publication.
+Unchanged component evidence is reused; fresh archive/installer and released
+consumer acceptance remain required. It is not yet published.
+
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset. Credentials are provisioned. The unpublished package passed notarisation, clean-VM graphical installation, fresh-Terminal discovery, two-user execution and repeat/removal/reinstall preservation. Final release bytes and cross-version interoperability remain open. No release is published.
 
 23 December 2026: [alpha.18 native maintenance release](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)

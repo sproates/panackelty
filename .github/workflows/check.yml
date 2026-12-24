@@ -42,8 +42,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          bash tests/alpha18_release_scope.sh
-          sh scripts/alpha18_release_evidence.sh "$SOURCE"
+          bash tests/alpha19_release_scope.sh
+          sh scripts/alpha19_release_evidence.sh "$SOURCE"
 
       - name: Validate workflow YAML syntax and structure
         run: sh tests/workflow_yaml.sh

@@ -282,19 +282,19 @@ require 'yaml'
 jobs = YAML.load_file('.github/workflows/release.yml').fetch('jobs')
 steps = jobs.fetch('validate').fetch('steps')
 selection = steps.find { |s| s['id'] == 'validation' }.fetch('run')
-abort 'maintenance evidence missing before selection' unless selection.index('sh scripts/alpha18_release_evidence.sh') < selection.index('selection=mode=maintenance')
-abort 'maintenance exception not version-bound' unless selection.include?('[ "$(cat VERSION)" = 0.1.0-alpha.18 ]')
+abort 'maintenance evidence missing before selection' unless selection.index('sh scripts/alpha19_release_evidence.sh') < selection.index('selection=mode=maintenance')
+abort 'maintenance exception not version-bound' unless selection.include?('[ "$(cat VERSION)" = 0.1.0-alpha.19 ]')
 abort 'maintenance accepts incompatible generic receipt inputs' unless selection.include?('test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"')
 abort 'maintenance mode not passed to packaging' unless jobs.fetch('validate').fetch('outputs').fetch('mode') == '${{ steps.validation.outputs.mode }}'
 build = jobs.fetch('package').fetch('steps').find { |s| s['name'] == 'Build and verify the native release package' }
 abort 'package mode is not from validation' unless build.fetch('env').fetch('VALIDATION_MODE') == '${{ needs.validate.outputs.mode }}'
 command = build.fetch('run')
-%w[alpha18_release_scope.sh quick-start http_command_ownership.sh http_release_transport.sh].each { |part| abort "missing focused acceptance: #{part}" unless command.include?(part) }
+%w[alpha19_release_scope.sh quick-start http_command_ownership.sh http_release_transport.sh].each { |part| abort "missing focused acceptance: #{part}" unless command.include?(part) }
 abort 'focused branch repeats full native tests' if command.split('else').first.include?('make package')
 check = YAML.load_file('.github/workflows/check.yml').fetch('jobs').fetch('workflow_validation')
 abort 'maintenance checks not selected' unless check.fetch('if').include?("needs.changes.outputs.route == 'maintenance'")
 evidence = check.fetch('steps').find { |s| s['name'] == 'Check maintenance scope and original evidence' }
 abort 'evidence failure can be ignored' if evidence['continue-on-error']
-abort 'missing source-bound evidence' unless evidence.fetch('run').include?('sh scripts/alpha18_release_evidence.sh "$SOURCE"')
+abort 'missing source-bound evidence' unless evidence.fetch('run').include?('sh scripts/alpha19_release_evidence.sh "$SOURCE"')
 puts 'Bounded maintenance release carry-forward and fresh archive acceptance contracts passed.'
 RUBY

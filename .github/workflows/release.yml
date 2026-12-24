@@ -158,10 +158,10 @@ jobs:
           VALIDATION_RUN: ${{ inputs.validation_run }}
           VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
         run: |
-          if [ "$(cat VERSION)" = 0.1.0-alpha.18 ]; then
+          if [ "$(cat VERSION)" = 0.1.0-alpha.19 ]; then
             test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"
-            sh scripts/alpha18_release_evidence.sh > "$RUNNER_TEMP/alpha18-evidence.txt"
-            cat "$RUNNER_TEMP/alpha18-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
+            sh scripts/alpha19_release_evidence.sh > "$RUNNER_TEMP/alpha19-evidence.txt"
+            cat "$RUNNER_TEMP/alpha19-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
             selection=mode=maintenance
           else
             selection=$(sh scripts/release_validation_select.sh "$VALIDATION_RUN" "$VALIDATION_ATTEMPT" "$RUNNER_TEMP/reused-validation")
@@ -267,7 +267,7 @@ jobs:
           VALIDATION_MODE: ${{ needs.validate.outputs.mode }}
         run: |
           if [ "$VALIDATION_MODE" = maintenance ]; then
-            bash scripts/alpha18_release_scope.sh
+            bash scripts/alpha19_release_scope.sh
             make quick-start
             sh tests/http_command_ownership.sh
             sh tests/http_release_transport.sh

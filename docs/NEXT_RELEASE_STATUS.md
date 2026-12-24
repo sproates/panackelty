@@ -1,5 +1,12 @@
 # Next release status
 
+## Alpha.19 correction prepared for approval
+
+The [focused correction](releases/ALPHA19_RELEASE_ACCEPTANCE.md) fixes official
+HTTP asset acquisition and draft publication. It reuses unchanged component
+evidence and retains fresh native archive/installer acceptance. It is not yet
+approved or published; stock alpha.18 remains affected.
+
 ## Alpha.18 native maintenance release published
 
 [Alpha.18](releases/ALPHA18_RELEASE_ACCEPTANCE.md) was published on 23 December 2026

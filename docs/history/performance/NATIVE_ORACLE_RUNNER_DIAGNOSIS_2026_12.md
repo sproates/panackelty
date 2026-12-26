@@ -2,8 +2,9 @@
 
 The bounded investigation found no useful whole-run saving from enabling the
 existing compiler cache for the nested runner. Keep the current implementation.
-The next candidate is the repeated compiler work inside three CLI test groups,
-not another cache layer around the entire runner. GI#106 remains open.
+The follow-up inspection of three CLI groups also found no worthwhile narrow
+preparation change. Stop this investigation and reassess the next scheduled
+nightly profile after the merged HTML improvements. GI#106 remains open.
 
 ## Scope and method
 
@@ -83,14 +84,58 @@ The complete check already reuses the successful nested runner report in the
 later functional smoke test. Adding that reuse again is not an available saving.
 Likewise, source/saved and compiler/native oracle coverage must remain distinct.
 
-## Next bounded step and acceptance limits
+## Follow-up: three CLI groups
 
-Inspect the three CLI groups' inner commands and separate fixture preparation,
-compilation and execution. Try one shared-preparation change only if the inputs
-are demonstrably unchanged and all independent assertions still execute. Run
-the complete affected groups in source and saved modes. Stop if the candidate
-does not improve their combined elapsed time; compiler redesign and removal of
-source-mode coverage are outside that batch.
+The accepted follow-up ran each complete selected fixture through
+`./bin/panack run tests/runner/main.panack --case NAME`, with the same stdlib root
+and prepared compiler. These runs used unchanged source, without observers or
+a disposable cache. Each passed source execution, compilation, saved execution
+and the selected-fixture count against its existing golden output.
+
+| Complete selected group | Elapsed seconds | User CPU | System CPU |
+| --- | ---: | ---: | ---: |
+| `cli_commands` | 21.83 | 15.58 | 7.34 |
+| `cli_explanations` | 27.45 | 22.38 | 1.55 |
+| `cli_explanations_proofs` | 40.12 | 33.88 | 1.90 |
+| Sequential total | 89.40 | 71.84 | 10.79 |
+
+This total includes each selected runner's own compilation, preparation and
+reporting, so it is not directly comparable with the earlier 81.908 seconds of
+observed source/saved child calls alone.
+
+The explanation helper already invokes the selected stage-two compiler directly.
+Many fixtures rewrite source and library files between invocations, then inspect
+different semantic decisions and diagnostics. Those inputs cannot be treated as
+unchanged preparation. No safe, useful shared-preparation candidate was found.
+
+One apparent inefficiency was the helper's substring search: it continues
+scanning after finding the fragment. A temporary observer around the existing
+proof helper separated subprocess time from output matching, without changing
+commands, limits or assertions. A single complete source-mode proof run passed
+its byte-exact golden output in 18.66 seconds. Its 162 calls spent 15.023509
+seconds in subprocesses and just 0.117587 seconds decoding and checking output.
+Even eliminating that matching work entirely would save less than 0.12 seconds
+in this run. An early-return optimisation was therefore not pursued.
+
+A small startup comparison used 20 direct stage-two compiler invocations per
+command: `--help` took 0.56 seconds, while `check` of the existing hello-world
+fixture took 1.50 seconds. The observed averages are 28 and 75 milliseconds.
+Help is a proxy for launch, bytecode loading and minimal dispatch, not an isolated
+measurement of VM loading. It cannot be subtracted from every explanation call
+to claim an exact compiler-phase breakdown. An initial `--version` probe was
+unsupported by the raw compiler and is excluded from this comparison.
+
+The observer and unused temporary boundary probe were removed. All product and
+test source again match the baseline exactly. No fixture, assertion, expected
+output, timeout or independent source/saved execution was changed.
+
+## Decision and acceptance limits
+
+Stop this bounded path without a code change. A persistent compiler service or
+new scheduling inside the runner would be a larger design change, not proven
+preparation reuse, and is outside this batch. Do not launch full validation just
+to obtain a new timing total. Use the next scheduled nightly profile to assess
+the merged HTML savings and select the next substantial remaining cost.
 
 The earlier hosted nested-runner observations were 263 seconds on Linux and
 273 seconds on macOS. They use a different environment and revision, so the

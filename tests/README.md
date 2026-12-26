@@ -25,6 +25,10 @@ controls, alternating samples and a checked first HTTP response. Installation is
 outside the timed path. It also records separate component probes and untimed
 utility counts. This optional diagnostic is not a full-suite gate and sets no
 performance threshold; see [setup, results and limits](../docs/roadmap/records/http-startup-comparison.md).
+`tests/http_dispatch_profile.sh` alternates baseline and candidate adapters in one
+disposable runtime and restores its original files. `tests/application_admission.sh`,
+registered in `make manager-check`, checks malformed current/pinned registries,
+legacy admission and revalidation after mutation/lease gates are acquired.
 
 `make install-run-acceptance` joins the packaged terminal installer, fresh-shell
 PATH discovery, author/recipient project publication, stateful HTTP service and

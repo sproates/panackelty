@@ -4,6 +4,10 @@
 independent HTTP pilot. It does not accept startup performance or close
 [GI#106](https://github.com/sproates/panackelty/issues/106).
 
+The owner subsequently selected the bounded dispatch optimisation recorded
+[below](#bounded-dispatch-optimisation). Original published-release measurements
+remain unchanged; the candidate is not a published toolchain.
+
 The independent application adds noticeable launch overhead. Across two local
 passes, its repeat-launch median to a correct HTTP response was 0.56–0.73 seconds,
 against 0.24–0.27 seconds for the bundled command. The same servers executed
@@ -147,3 +151,81 @@ cover an immediately failed server and a mismatched response body; shell syntax,
 documentation links and whitespace are checked. No full verification ran.
 Production files, release assets and the website are unchanged. This investigation
 has no separate issue; GI#106 remains open and no broader acceptance is claimed.
+
+## Bounded dispatch optimisation
+
+The follow-up removes duplicate validation within an application-admission phase.
+After `manager_open`, the adapter validates a supplied pinned generation separately
+only when it differs from the generation just checked. Managed paths also rely
+on that complete validator's registry checks instead of immediately repeating
+the registry size, syntax and uniqueness checks. Legacy application storage
+retains its standalone registry validation.
+
+Bootstrap admission, application admission, refresh under the mutation lock and
+refresh under the lease gate remain separate validation boundaries. In particular,
+the adapter does not reuse a pre-lock verdict after acquiring either gate.
+Permissions, registry bounds/grammar, original-byte generation digests, official
+HTTP ownership, application tree verification and invocation lifetimes remain.
+There is no persisted cache or new protocol.
+
+The experiment uses newly prepared disposable published installations on the same
+host. Only `applications.sh` and its generated function-only `application-driver.sh`
+are replaced in the independent home's alpha.19 runtime. All server, VM, package
+tool, bootstrap and bundled-control bytes remain unchanged. This deliberate
+candidate substitution is not signed-release or installed-archive acceptance.
+
+Four block passes produced these repeat-launch medians (seconds):
+
+| Pass, in execution order | Bundled version / ready | Independent version / ready |
+| --- | --- | --- |
+| Baseline 1 | 0.205 / 0.250 | 0.560 / 0.530 |
+| Candidate 1 | 0.225 / 0.255 | 0.410 / 0.480 |
+| Baseline 2 | 0.185 / 0.250 | 0.490 / 0.600 |
+| Candidate 2 | 0.225 / 0.265 | 0.545 / 0.615 |
+
+The second block comparison did not confirm a latency improvement. Rather than
+discarding it, the final bounded check alternated baseline/candidate adapters
+within ten rounds in the same independent home, reversing order on even rounds.
+Both variants incur the same untimed copy step before launch. The
+[paired diagnostic](../../../tests/http_dispatch_profile.sh) saves and restores
+the original adapters, checks each version and response body, and excludes
+adapter copying and server termination from timing. No other test suite ran
+concurrently with these measurements.
+
+| Round | Baseline version | Candidate version | Baseline ready | Candidate ready |
+| --- | --- | --- | --- | --- |
+| 1 | 0.83 | 0.56 | 0.71 | 0.51 |
+| 2 | 0.49 | 0.42 | 0.54 | 0.47 |
+| 3 | 0.60 | 0.54 | 0.71 | 0.49 |
+| 4 | 0.46 | 0.47 | 0.57 | 0.46 |
+| 5 | 0.50 | 0.47 | 0.58 | 0.56 |
+| 6 | 0.48 | 0.40 | 0.79 | 0.52 |
+| 7 | 0.48 | 0.42 | 0.55 | 0.55 |
+| 8 | 0.73 | 0.44 | 0.65 | 0.53 |
+| 9 | 0.48 | 0.43 | 0.55 | 0.61 |
+| 10 | 0.48 | 0.59 | 0.62 | 0.59 |
+| Median | 0.485 | 0.455 | 0.600 | 0.525 |
+
+The readiness median improves by 0.075 seconds (12.5%); the median paired
+readiness difference is 0.09 seconds. Eight readiness pairs improve, one ties
+and one regresses. Version-command medians improve by 0.03 seconds. Independent
+launch uses 209 counted external utilities instead of 244, a repeatable reduction
+of 35 calls. These observations support retaining this small simplification,
+not a universal speed guarantee or acceptance of the remaining half-second cost.
+
+Reproduce the paired check with an already installed disposable independent home,
+the original published `applications.sh` saved outside its runtime, and the
+candidate source file:
+
+```sh
+sh tests/http_dispatch_profile.sh /absolute/disposable-home /absolute/baseline-applications.sh scripts/applications.sh /absolute/new-paired-results
+```
+
+The focused admission fixture exercises current and distinct pinned generations,
+duplicate and malformed registries with valid digests, over-limit registries,
+damaged digests and legacy storage. Protocol-3 fault injection changes registry
+contents and recomputes their digest after initial admission, at both mutation
+and lease gates; the adapter must refuse the changed state before dispatch.
+Manager generation, protected entry, HTTP ownership/recovery and protected
+installation fixtures provide the surrounding lifecycle checks. This change
+does not select full verification, publish a release or close GI#106.

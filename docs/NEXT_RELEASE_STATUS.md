@@ -46,6 +46,11 @@ and functionally accepted, including command migration and recovery. The
 local repeat-launch readiness medians are 0.56–0.73 seconds independently installed
 and 0.24–0.27 seconds bundled. Direct VM controls point to managed dispatch as the
 next optimisation target. Performance is not accepted and GI#106 remains open.
+The selected follow-up removes duplicate generation/registry checks within each
+application-admission phase, retaining fresh validation at mutation and lease
+gates. Its interleaved local comparison improves independent readiness medians
+from 0.600 to 0.525 seconds, with 35 fewer external utility calls. The bounded
+change takes effect on integration; broader startup acceptance remains open.
 The generic release-reuse rehearsal still needs an eligible producer: alpha.19's
 focused release skipped complete validation and its producer capture. Do not run
 full verification solely to manufacture that evidence. Dated checkpoints below

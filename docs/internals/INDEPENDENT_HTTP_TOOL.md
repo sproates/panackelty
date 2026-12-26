@@ -144,6 +144,10 @@ acceptance are complete. The [bounded startup comparison](../roadmap/records/htt
 finds a local repeat-launch readiness median of 0.56–0.73 seconds for the
 independent application against 0.24–0.27 seconds bundled. Managed dispatch is
 the recommended optimisation target; performance acceptance remains open. The
+follow-up consolidates duplicate checks inside application-admission phases,
+retaining complete validation after mutation and lease gates. Interleaved local
+readiness medians improve from 0.600 to 0.525 seconds; this is a bounded local
+gain, not general performance acceptance. The
 [publication integration](HTTP_TOOL_PUBLICATION.md) now assembles a pinned source
 archive, checks it on Linux/macOS and supplies create-only publication gates;
 live installation uses the published package-manager correction described above.

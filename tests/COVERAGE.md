@@ -132,6 +132,13 @@ interrupted completion and stale-reader/legacy-installer races. See the
 [scope and limits](../docs/internals/SHARED_MANAGER_FOUNDATION.md). It uses real
 installed artifacts in temporary homes; published-version interoperability remains a release gate.
 
+`application_admission.sh` exercises the adapter without bootstrap filtering:
+current and distinct pinned generations, malformed/duplicate/oversized registries
+with correct digests, damaged digests and legacy storage. Protocol-3 fault
+injection changes the registry after initial admission and requires fresh
+refusal under invocation/listing and mutation gates. This covers the removal of
+duplicate checks within a phase without caching results across those gates.
+
 Application installation has [focused acceptance](../docs/internals/APPLICATION_INSTALLATION.md)
 for local/HTTPS archives, publisher locks, command collisions, failed publication,
 concurrent mutations, complete revision integrity, caller process behaviour and

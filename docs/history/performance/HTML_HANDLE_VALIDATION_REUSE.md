@@ -122,3 +122,7 @@ acceptance. Unchanged HTML evidence from PR #979 is reused.
 PR #980 contains this bounded batch. The completion follow-up changes only
 informational Markdown; documentation/link checks pass and code validation is
 reused from the revision above. No full verification ran. GI#106 remains open.
+
+PR #980 merged into `next` at `791ea55bec79b3a1eae9cb57e441336692ff5c8d`.
+The integration tree exactly matches the reviewed PR head; focused validation
+was reused without a full run.

@@ -37,12 +37,13 @@ mode runs these on Linux/macOS without core builds. See the
 HTML document, end-tag recovery, foundation and worker/crawler validation use the
 [bounded group runner](README.md#html-and-crawler-validation-scheduling).
 All behavioural assertions, corpora, error paths and oracle mutations are
-retained. A single prepared HTML program imports 53 test/generator modules; every selected
-suite executes separately through source and saved bytecode. The catalogue,
+retained. A single prepared HTML program imports 54 test/generator/ownership modules.
+CLI cases execute separately through source and saved bytecode; native ownership
+consumes its typed result, and privacy retains both compile-failure checks. The catalogue,
 product and identifier application matrices execute from prepared bytecode,
 with explicit source success/failure integration cases. Direct leaf scripts
 and `RUNTIME_VALIDATION_PREPARED=0` retain standalone HTML entry-point compilation
-for relevant compiler investigations. Scheduling contracts check all 42 units exactly once, serial and
+for relevant compiler investigations. Scheduling contracts check all 46 units exactly once, serial and
 parallel operation, failure propagation and cache/fixture isolation. Real-compiler
 contracts prove that alternating entry points can reuse compilation while changed
 dependencies and invalid programs remain observable. These are harness changes,

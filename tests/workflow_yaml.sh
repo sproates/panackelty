@@ -100,7 +100,7 @@ inputs = events.fetch('workflow_dispatch').fetch('inputs')
 abort 'runtime measurement is not opt-in' unless inputs.fetch('runtime_groups_trial').fetch('default') == false
 abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').fetch('options') == %w[1 2 3 4]
 abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
-abort 'runtime group selection changed' unless inputs.fetch('runtime_group').fetch('options') == %w[all html foundations] && inputs.fetch('runtime_group').fetch('default') == 'all'
+abort 'runtime group selection changed' unless inputs.fetch('runtime_group').fetch('options') == %w[all html foundations handles] && inputs.fetch('runtime_group').fetch('default') == 'all'
 jobs = profile.fetch('jobs')
 job = jobs.fetch('runtime_groups')
 abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'

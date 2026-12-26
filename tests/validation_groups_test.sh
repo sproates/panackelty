@@ -26,7 +26,9 @@ html_document_cases
 html_foreign
 html_fragments
 html_framesets
-html_handles
+html_handle_privacy
+html_handle_products
+html_handle_values
 html_identifiers
 html_input
 html_instructions
@@ -34,8 +36,10 @@ html_noscript
 html_open
 html_page_structure
 html_queries
+html_recovered_preparation
 html_references
 html_script
+html_sections
 html_templates
 html_text
 html_topology
@@ -114,8 +118,17 @@ html_topology
 html_tree
 LIST
 grep -v -E '^(crawl_|worker_dispatch_cases$)' "$work/expected" > "$work/expected-html"
-for group in foundations html; do
-    for fault in none html_tree; do
+cat > "$work/expected-handles" <<'LIST'
+html_handle_privacy
+html_handle_products
+html_handle_values
+html_recovered_preparation
+html_sections
+LIST
+for group in foundations html handles; do
+    failing_leaf=html_tree
+    if [ "$group" = handles ]; then failing_leaf=html_handle_privacy; fi
+    for fault in none "$failing_leaf"; do
         printf '0\n' > "$work/control/active"
         : > "$work/control/calls"; : > "$work/control/concurrency"; : > "$work/control/roots"
         status=0
@@ -132,6 +145,17 @@ for group in foundations html; do
         test ! -e "$(head -1 "$work/control/roots")"
     done
 done
+# The direct aggregate covers the same five leaves, without nested scheduling.
+cp "$root/tests/html_handles.sh" "$work/tree with spaces/tests/html_handles.sh"
+printf '0\n' > "$work/control/active"
+: > "$work/control/calls"
+(cd "$work/tree with spaces"; PANACK_VALIDATION_CACHE_ROOT="$work/cache" sh tests/html_handles.sh) > "$work/output"
+sort "$work/control/calls" > "$work/actual"
+cmp "$work/expected-handles" "$work/actual"
+status=0
+(cd "$work/tree with spaces"; PANACK_VALIDATION_CACHE_ROOT="$work/cache" VALIDATION_TEST_FAIL=html_handle_privacy sh tests/html_handles.sh) > "$work/output" 2> "$work/error" || status=$?
+test "$status" = 7
+grep -qx 'failure:html_handle_privacy' "$work/error"
 cat > "$work/prepare" <<'SH'
 #!/bin/sh
 printf '%s\n' "$4" > "$VALIDATION_TEST_CONTROL/prepared"

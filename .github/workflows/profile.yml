@@ -16,7 +16,7 @@ on:
       runtime_group:
         description: Complete group selection (html excludes worker/crawl suites)
         type: choice
-        options: ['all', 'html', 'foundations']
+        options: ['all', 'html', 'foundations', 'handles']
         default: all
       runtime_workers:
         description: Maximum concurrent runtime suites

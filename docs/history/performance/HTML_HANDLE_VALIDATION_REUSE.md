@@ -95,4 +95,30 @@ inventory/failure checks. Shared CLI dispatch and workflow YAML contracts passed
 The shared program has 54 imported test modules: 53 CLI selectors plus one native
 ownership entry. No source-coverage percentage or parser acceptance claim changes.
 
-Hosted five-group acceptance and final documentation checks are pending.
+## Hosted acceptance and delivery
+
+[Run 51976911944](https://github.com/sproates/panackelty/actions/runs/51976911944)
+passed on code revision `ef1bb5db4dd0c75bd253bebcda02d951b216f565`. Both
+artifacts record `group=handles`, `workers=2`, `reuse=1`, and exactly five
+successful leaf rows. Native ownership, project output/error matrices, both
+privacy failures, recovered preparation, sections and cache invalidation passed.
+
+| Hosted observation | Linux x86-64 | macOS ARM64 |
+| --- | ---: | ---: |
+| Five-leaf pool including fresh shared preparation | 332 s | 332 s |
+| Clean selected target including native/tool prerequisites | 373 s | 374 s |
+| Values/ownership leaf | 26 s | 38 s |
+| Privacy leaf | 167 s | 168 s |
+| Products leaf | 83 s | 81 s |
+| Recovered preparation leaf | 18 s | 21 s |
+| Sections leaf | 90 s | 78 s |
+
+The selected target excludes workflow setup, scheduling contracts and the later
+cache-invalidation check. Leaf timings overlap; they are not additive wall time.
+These are current selected-workload observations, not a matched hosted comparison
+with the earlier complete HTML run. They do not establish whole-validation timing
+acceptance. Unchanged HTML evidence from PR #979 is reused.
+
+PR #980 contains this bounded batch. The completion follow-up changes only
+informational Markdown; documentation/link checks pass and code validation is
+reused from the revision above. No full verification ran. GI#106 remains open.

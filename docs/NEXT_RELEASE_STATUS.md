@@ -220,7 +220,7 @@ under-30-minute goal on macOS; GI#106 and whole-validation acceptance remain ope
 
 The [eight-suite implementation](history/performance/HTML_FOUNDATION_VALIDATION_REUSE.md) extends shared compilation from 36 to 53 programs and the bounded pool from 34 to 42 leaves. The default still runs every leaf; focused selectors cover the 36 HTML leaves or the eight newly pooled foundations. Standalone entry points, real-site project checks and mutable-reference invalidation remain. A passing local two-worker pair takes 254.41s with standalone programs and 93.62s with shared preparation (63.2% less elapsed time). Focused hosted acceptance passed all 36 selected HTML leaves on Linux/macOS. PR #979 is merged. This is focused evidence, not a new whole-validation timing claim.
 
-The [bounded handle-suite follow-up](history/performance/HTML_HANDLE_VALIDATION_REUSE.md) shares ownership compilation and exposes five independent leaves to the existing two-worker pool; project and privacy boundaries remain intact.
+The [bounded handle-suite follow-up](history/performance/HTML_HANDLE_VALIDATION_REUSE.md) shares ownership preparation and schedules five independent groups with the existing two-worker limit. The complete local pair passes in 241.95s before and 133.18s after (45.0% less elapsed time; 16.9% less combined CPU). All five groups pass focused Linux/macOS acceptance. Assertions and project/privacy boundaries are retained. PR #980 awaits integration; whole-validation acceptance remains open.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

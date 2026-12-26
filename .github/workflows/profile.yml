@@ -5,6 +5,10 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
+      crawl_batch_trial:
+        description: Reproduce only crawler batch contracts on Linux x86-64
+        type: boolean
+        default: false
       runtime_groups_trial:
         description: Measure only complete HTML document, recovery and worker/crawl suites
         type: boolean
@@ -35,8 +39,40 @@ permissions:
   contents: read
 
 jobs:
+  crawl_batch:
+    if: ${{ inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
+    name: Crawl batch reproduction (Linux x86-64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Record source and architecture
+        run: |
+          git rev-parse HEAD
+          uname -a
+          test "$(uname -m)" = x86_64
+      - name: Install native dependencies
+        timeout-minutes: 5
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Build crawler fixture prerequisites
+        run: make -j2 native native-module-build package-tool build/vm/http_client
+      - name: Reproduce native crawler scheduling under contention
+        shell: bash
+        run: |
+          set -o pipefail
+          sh tests/crawl_batch_reproduce.sh 2>&1 | tee crawl-batch-contention.log
+      - name: Preserve reproduction evidence
+        if: always()
+        uses: ./.github/actions/upload-with-diagnostics
+        with:
+          name: crawl-batch-${{ github.run_id }}
+          path: crawl-batch-*.log
+          if-no-files-found: warn
+
   focused:
-    if: ${{ !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -98,7 +134,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -140,7 +176,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -184,7 +220,7 @@ jobs:
           if-no-files-found: warn
 
   process_launch:
-    if: ${{ !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Process launch diagnosis (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -234,7 +270,7 @@ jobs:
           if-no-files-found: warn
 
   crawl_regression:
-    if: ${{ !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
+    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
     name: Crawl regression (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -272,7 +308,7 @@ jobs:
           if-no-files-found: warn
 
   runtime_groups:
-    if: ${{ inputs.runtime_groups_trial }}
+    if: ${{ !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
     name: Runtime groups (${{ matrix.target }})
     strategy:
       fail-fast: false

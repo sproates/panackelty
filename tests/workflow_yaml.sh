@@ -102,7 +102,7 @@ abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').
 abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
 jobs = profile.fetch('jobs')
 job = jobs.fetch('runtime_groups')
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ inputs.runtime_groups_trial }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -113,6 +113,17 @@ abort 'runtime measurement omits or masks assertions' unless measure && !measure
 archive = steps.find { |step| step['uses'].to_s.start_with?('actions/upload-artifact@') }
 abort 'runtime timing evidence missing on failure' unless archive && archive['if'] == 'always()'
 puts 'Runtime profile selection and evidence contracts passed.'
+batch = jobs.fetch('crawl_batch')
+abort 'crawler reproduction is not opt-in' unless inputs.fetch('crawl_batch_trial').fetch('default') == false
+abort 'crawler reproduction changed platform' unless batch.fetch('runs-on') == 'ubuntu-22.04'
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
+(jobs.keys - ['crawl_batch']).each do |name|
+  abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
+end
+repetitions = batch.fetch('steps').find { |step| step.fetch('run', '').include?('sh tests/crawl_batch_reproduce.sh') }
+abort 'crawler reproduction masks a failure' unless repetitions && !repetitions['continue-on-error'] && repetitions.fetch('run').include?('set -o pipefail')
+abort 'crawler reproduction unexpectedly selects full verification' if batch.fetch('steps').any? { |step| step.fetch('run', '').match?(/make (check|functional|unit)(\s|$)/) }
+puts 'Focused crawler reproduction excludes unrelated workloads and preserves failures.'
 RUBY
 
 ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY'

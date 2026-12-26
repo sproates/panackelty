@@ -34,19 +34,23 @@ rollback and uninstall. The manual Installed toolchain checks `release_pilot`
 mode runs these on Linux/macOS without core builds. See the
 [timing and acceptance record](../docs/roadmap/records/release-boundaries-and-validation-reuse.md#first-implementation-batch-23-december-2026).
 
-HTML document, end-tag recovery and worker/crawler validation now use the
+HTML document, end-tag recovery, foundation and worker/crawler validation use the
 [bounded group runner](README.md#html-and-crawler-validation-scheduling).
 All behavioural assertions, corpora, error paths and oracle mutations are
-retained. A single prepared HTML program imports 36 test modules; every selected
+retained. A single prepared HTML program imports 53 test/generator modules; every selected
 suite executes separately through source and saved bytecode. The catalogue,
 product and identifier application matrices execute from prepared bytecode,
 with explicit source success/failure integration cases. Direct leaf scripts
 and `RUNTIME_VALIDATION_PREPARED=0` retain standalone HTML entry-point compilation
-for relevant compiler investigations. Scheduling contracts check all 34 units exactly once, serial and
+for relevant compiler investigations. Scheduling contracts check all 42 units exactly once, serial and
 parallel operation, failure propagation and cache/fixture isolation. Real-compiler
 contracts prove that alternating entry points can reuse compilation while changed
 dependencies and invalid programs remain observable. These are harness changes,
 not additional parser conformance or language coverage claims.
+The eight foundation suites share immutable programs and generators. Their
+changed generated reference fixture is still compiled independently, while
+real-site projects keep their project source/saved checks. Explicit `html` and
+`foundations` selections have independent inventories and failure tests.
 
 Developer-tools acceptance covers configurable `*`/`?`/`**` matching, sorted
 include/exclude discovery and symlink/limit policy; subprocess arguments, streams,

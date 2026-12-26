@@ -1,7 +1,7 @@
 #!/bin/sh
 # One disposable cache namespace and a bounded Make worker pool per invocation.
 set -eu
-case "${1-}" in all|documents|recovery|workers) ;; *) echo 'expected all, documents, recovery or workers' >&2; exit 2 ;; esac
+case "${1-}" in all|html|foundations|documents|recovery|workers) ;; *) echo 'expected all, html, foundations, documents, recovery or workers' >&2; exit 2 ;; esac
 [ "$#" = 1 ] || exit 2
 case "$1" in
     all|workers)
@@ -41,7 +41,7 @@ unset PANACK_HTML_VALIDATION_BYTECODE
 case "${RUNTIME_VALIDATION_PREPARED:-1}" in
     1)
         case "$1" in
-            all|documents|recovery)
+            all|html|foundations|documents|recovery)
                 PANACK_HTML_VALIDATION_BYTECODE=$work/html-validation.bc
                 export PANACK_HTML_VALIDATION_BYTECODE
                 printf '%s\n' 'Preparing shared HTML validation program'

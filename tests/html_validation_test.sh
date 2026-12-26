@@ -24,13 +24,20 @@ html_test_saved html_end_tags "$work/output.bc"
 printf '%s\n' run "$work/output.bc" > "$work/expected"
 cmp "$work/expected" "$work/arguments"
 
+html_test_source generate_html_entities --check
+printf '%s\n' scripts/generate_html_entities.panack --check > "$work/expected"
+cmp "$work/expected" "$work/arguments"
+html_test_compile generate_html_entities "$work/generate.bc"
+printf '%s\n' compile scripts/generate_html_entities.panack -o "$work/generate.bc" > "$work/expected"
+cmp "$work/expected" "$work/arguments"
+
 export PANACK_HTML_VALIDATION_BYTECODE="$work/prepared bundle.bc"
 printf 'prepared bytecode\n' > "$PANACK_HTML_VALIDATION_BYTECODE"
 # Every registered case has exactly one selector and import. Unregistered native
 # fixtures stay standalone; corpus mutation arguments reach the selected runner.
 sed -n 's/^  .*arguments\[0\] == "\([^"]*\)".*/\1/p' tests/html_validation.panack > "$work/names"
-test "$(wc -l < "$work/names" | tr -d ' ')" = 36
-test "$(sort -u "$work/names" | wc -l | tr -d ' ')" = 36
+test "$(wc -l < "$work/names" | tr -d ' ')" = 53
+test "$(sort -u "$work/names" | wc -l | tr -d ' ')" = 53
 while IFS= read -r name; do
     html_bundled "$name"
     grep -q " as $name$" tests/html_validation.panack
@@ -54,6 +61,12 @@ printf '%s\n' tests/html_validation.panack html_doctype_corpus --wrong > "$work/
 cmp "$work/expected" "$work/arguments"
 html_test saved html_identifiers "$work/copied.bc" wrong-oracle
 printf '%s\n' run "$work/copied.bc" html_identifiers wrong-oracle > "$work/expected"
+cmp "$work/expected" "$work/arguments"
+html_test source html_topology_profile map 32 --wrong
+printf '%s\n' tests/html_validation.panack html_topology_profile map 32 --wrong > "$work/expected"
+cmp "$work/expected" "$work/arguments"
+html_test saved html_extended_corpus "$work/copied.bc" --wrong-fragment
+printf '%s\n' run "$work/copied.bc" html_extended_corpus --wrong-fragment > "$work/expected"
 cmp "$work/expected" "$work/arguments"
 export HTML_VALIDATION_STATUS=7
 status=0

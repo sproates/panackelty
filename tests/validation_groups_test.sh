@@ -20,6 +20,7 @@ crawl_batch
 crawl_frontier
 crawl_lifetime
 crawl_worker_http
+html_attributes
 html_doctypes
 html_document_cases
 html_foreign
@@ -30,8 +31,15 @@ html_identifiers
 html_input
 html_instructions
 html_noscript
+html_open
+html_page_structure
 html_queries
+html_references
+html_script
 html_templates
+html_text
+html_topology
+html_tree
 recovery-html_adoption
 recovery-html_body
 recovery-html_end_tags
@@ -77,7 +85,7 @@ SH
 done < "$work/expected"
 cp "$work/tree with spaces/tests/recovery-html_end_tags.sh" "$work/tree with spaces/tests/html_end_tags_cases.sh"
 for jobs in 1 2 4; do
-    for fault in none html_document_cases crawl_acceptance recovery-html_end_tags; do
+    for fault in none html_document_cases crawl_acceptance recovery-html_end_tags html_tree; do
         printf '0\n' > "$work/control/active"
         : > "$work/control/calls"; : > "$work/control/concurrency"; : > "$work/control/roots"
         status=0
@@ -92,6 +100,35 @@ for jobs in 1 2 4; do
         test "$(cat "$work/control/active")" = 0
         test "$(sort -nr "$work/control/concurrency" | head -1)" = "$jobs"
         test "$(sort -u "$work/control/roots" | wc -l | tr -d ' ')" = 1
+        test ! -e "$(head -1 "$work/control/roots")"
+    done
+done
+cat > "$work/expected-foundations" <<'LIST'
+html_attributes
+html_open
+html_page_structure
+html_references
+html_script
+html_text
+html_topology
+html_tree
+LIST
+grep -v -E '^(crawl_|worker_dispatch_cases$)' "$work/expected" > "$work/expected-html"
+for group in foundations html; do
+    for fault in none html_tree; do
+        printf '0\n' > "$work/control/active"
+        : > "$work/control/calls"; : > "$work/control/concurrency"; : > "$work/control/roots"
+        status=0
+        (cd "$work/tree with spaces"; VALIDATION_TEST_FAIL=$fault \
+            sh tests/run_validation_groups.sh "$group") > "$work/output" 2> "$work/error" || status=$?
+        if [ "$fault" = none ]; then test "$status" = 0; else
+            test "$status" != 0
+            grep -qx "failure:$fault" "$work/error"
+        fi
+        sort "$work/control/calls" > "$work/actual"
+        cmp "$work/expected-$group" "$work/actual"
+        test "$(cat "$work/control/active")" = 0
+        test "$(sort -nr "$work/control/concurrency" | head -1)" = 2
         test ! -e "$(head -1 "$work/control/roots")"
     done
 done
@@ -134,6 +171,9 @@ for jobs in 0 5 invalid; do
         echo "accepted invalid worker count: $jobs" >&2; exit 1
     fi
 done
+if (cd "$work/tree with spaces"; sh tests/run_validation_groups.sh unknown) > "$work/output" 2>&1; then
+    echo 'accepted an unknown group' >&2; exit 1
+fi
 grep '^recovery-' "$work/expected" > "$work/expected-recovery"
 sed -n 's/^all|\(html_[a-z_]*\))$/recovery-\1/p' "$root/tests/html_end_tags_cases.sh" | sort > "$work/actual-recovery"
 cmp "$work/expected-recovery" "$work/actual-recovery"
@@ -144,14 +184,16 @@ grep -qx 'unknown recovery case' "$work/error"
 
 # Both full validation and the focused parent commands must use the same list.
 # The other functional groups remain in their original serial recipe.
-test "$(grep -c 'tests/run_validation_groups.sh all' "$root/Makefile")" = 1
-for parent in html_document html_end_tags worker_dispatch; do
+test "$(grep -Fc 'tests/run_validation_groups.sh $(RUNTIME_VALIDATION_GROUP)' "$root/Makefile")" = 1
+for parent in html_document html_end_tags worker_dispatch html_references html_text html_script html_open html_tree html_topology html_attributes html_page_structure; do
     if grep -F "sh tests/$parent.sh" "$root/Makefile" > /dev/null; then
         echo "functional recipe runs $parent twice" >&2; exit 1
     fi
 done
 make -n functional-groups > "$work/dry-run"
 grep -F 'sh tests/run_validation_groups.sh all' "$work/dry-run" > /dev/null
+make -n functional-groups RUNTIME_VALIDATION_GROUP=html > "$work/html-dry-run"
+grep -F 'sh tests/run_validation_groups.sh html' "$work/html-dry-run" > /dev/null
 if grep -F 'Starting validation:' "$work/dry-run" > /dev/null; then
     echo 'dry run executed validation groups' >&2; exit 1
 fi

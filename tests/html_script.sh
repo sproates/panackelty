@@ -9,14 +9,15 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
 export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
+. tests/html_validation.sh
 export PANACKELTY_BOOTSTRAP_ROOT=$PWD
-"$panack" tests/html_script_corpus.panack > "$work/source.out"
+html_test_source html_script_corpus > "$work/source.out"
 grep -qx 'HTML script corpus: 22 accepted, 0 explicit unsupported, 18 inapplicable cases, failures: 0' "$work/source.out"
-"$panack" compile tests/html_script_corpus.panack -o "$work/corpus.bc" > /dev/null
+html_test_compile html_script_corpus "$work/corpus.bc" > /dev/null
 "$vm" check "$work/corpus.bc" > /dev/null
-"$panack" run "$work/corpus.bc" > "$work/bytecode.out"
+html_test_saved html_script_corpus "$work/corpus.bc" > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
-if "$panack" run "$work/corpus.bc" --wrong > "$work/wrong.out"; then
+if html_test_saved html_script_corpus "$work/corpus.bc" --wrong > "$work/wrong.out"; then
   echo 'Script corpus accepted a deliberately wrong expectation' >&2
   exit 1
 fi

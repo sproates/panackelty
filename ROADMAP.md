@@ -28,6 +28,8 @@ two-worker limit. One complete local tree-suite pair improves from 236.91s to
 feasibility evidence, not an integrated harness change. The complete
 under-30-minute goal and GI#106 remain open.
 
+The [eight-suite implementation](docs/history/performance/HTML_FOUNDATION_VALIDATION_REUSE.md) moves references, text, script, open tags, tree, topology, attributes and page structure into the two-worker pool. Seventeen existing programs join shared compilation; standalone entry points, mutable-fixture invalidation and all assertions are retained. Focused acceptance and matched timing results are recorded with the implementation; this is not a new complete-validation timing claim.
+
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) supplies the signed, notarised Installer package. Alpha.17 and alpha.19 final package acceptance is complete; clean-VM and published-package evidence is retained in the release records.
 
 23 December 2026: [alpha.18 native maintenance release](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)

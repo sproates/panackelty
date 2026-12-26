@@ -58,11 +58,13 @@ run(wrong: Bool): Result[Nat, Str] {
   Ok(selected)
 }
 
-main(): Unit {
-  result = run(host.arguments().len() > 0)
+pub run_tests(validation_arguments: [Str]): Unit {
+  result = run(validation_arguments.len() > 0)
   match result {
     Ok(count) => print("HTML trees: ${count} selected, 3 historical instruction cases excluded"),
     Error(problem) => { host.stderr(problem); host.exit(1) }
   }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

@@ -9,14 +9,15 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
 export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
+. tests/html_validation.sh
 export PANACKELTY_BOOTSTRAP_ROOT=$PWD
-"$panack" tests/html_text_corpus.panack > "$work/source.out"
+html_test_source html_text_corpus > "$work/source.out"
 grep -qx 'HTML text corpus: 14 accepted, 0 explicit unsupported, 10 inapplicable states, failures: 0' "$work/source.out"
-"$panack" compile tests/html_text_corpus.panack -o "$work/corpus.bc" > /dev/null
+html_test_compile html_text_corpus "$work/corpus.bc" > /dev/null
 "$vm" check "$work/corpus.bc" > /dev/null
-"$panack" run "$work/corpus.bc" > "$work/bytecode.out"
+html_test_saved html_text_corpus "$work/corpus.bc" > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
-if "$panack" run "$work/corpus.bc" --wrong > "$work/wrong.out"; then
+if html_test_saved html_text_corpus "$work/corpus.bc" --wrong > "$work/wrong.out"; then
   echo 'Text corpus accepted a deliberately wrong expectation' >&2
   exit 1
 fi
@@ -24,10 +25,10 @@ grep -qx 'HTML text corpus: 14 accepted, 0 explicit unsupported, 10 inapplicable
 cat "$work/source.out"
 
 # Run batching and prepared navigation have independent boundary/budget oracles.
-"$panack" tests/html_pipeline.panack > "$work/pipeline-source.out" || { cat "$work/pipeline-source.out"; exit 1; }
+html_test_source html_pipeline > "$work/pipeline-source.out" || { cat "$work/pipeline-source.out"; exit 1; }
 grep -qx 'tests: 5, failures: 0' "$work/pipeline-source.out"
-"$panack" compile tests/html_pipeline.panack -o "$work/pipeline.bc" > /dev/null
+html_test_compile html_pipeline "$work/pipeline.bc" > /dev/null
 "$vm" check "$work/pipeline.bc" > /dev/null
-"$panack" run "$work/pipeline.bc" > "$work/pipeline-saved.out"
+html_test_saved html_pipeline "$work/pipeline.bc" > "$work/pipeline-saved.out"
 cmp "$work/pipeline-source.out" "$work/pipeline-saved.out"
 cat "$work/pipeline-source.out"

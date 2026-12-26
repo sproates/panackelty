@@ -77,8 +77,8 @@ run(file: Str, count: Nat, expected_selected: Nat, wrong: Bool): Result[Nat, Str
   Ok(selected)
 }
 
-main(): Unit {
-  arguments = host.arguments()
+pub run_tests(validation_arguments: [Str]): Unit {
+  arguments = validation_arguments
   mut total: Nat = 0
   for file in ["tests9", "tests15", "tests18", "tests19", "webkit01"] {
     count = if file == "tests9" { 27 } else if file == "tests15" { 14 } else if file == "tests18" { 36 } else if file == "tests19" { 103 } else { 52 }
@@ -89,3 +89,5 @@ main(): Unit {
   print("HTML additional trees: ${total} cases, 347 comparisons")
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

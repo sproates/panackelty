@@ -28,8 +28,8 @@ run(check: Bool): Result[Unit, Str] {
   data.write_text(target, output)
 }
 
-main(): Unit {
-  arguments = host.arguments()
+pub run_tests(validation_arguments: [Str]): Unit {
+  arguments = validation_arguments
   if arguments.len() > 1 || (arguments.len() == 1 && arguments[0] != "--check") {
     host.stderr("Usage: generate_html_entities [--check]")
     host.exit(2)
@@ -40,3 +40,5 @@ main(): Unit {
   }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

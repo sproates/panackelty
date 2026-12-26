@@ -33,7 +33,8 @@ cmp "$work/expected" "$work/arguments"
 
 export PANACK_HTML_VALIDATION_BYTECODE="$work/prepared bundle.bc"
 printf 'prepared bytecode\n' > "$PANACK_HTML_VALIDATION_BYTECODE"
-# Every registered case has exactly one selector and import. Unregistered native
+# Every registered CLI case has exactly one selector and import. The native-only
+# ownership entry is exercised by html_handle_values.sh. Unregistered native
 # fixtures stay standalone; corpus mutation arguments reach the selected runner.
 sed -n 's/^  .*arguments\[0\] == "\([^"]*\)".*/\1/p' tests/html_validation.panack > "$work/names"
 test "$(wc -l < "$work/names" | tr -d ' ')" = 53

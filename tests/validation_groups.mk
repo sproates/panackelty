@@ -2,7 +2,10 @@
 # the caller must prepare the compiler, VM, package tool and native fixtures.
 .DEFAULT_GOAL := all
 
-documents := html_handles html_document_cases html_doctypes html_instructions html_foreign \
+handles := html_handle_values html_handle_privacy html_handle_products \
+           html_recovered_preparation html_sections
+
+documents := $(handles) html_document_cases html_doctypes html_instructions html_foreign \
              html_templates html_framesets html_fragments html_input \
              html_queries html_identifiers
 recovery_programs := html_end_tags html_formatting html_adoption html_markers \
@@ -17,10 +20,11 @@ foundations := html_references html_text html_script html_open html_tree \
                html_topology html_attributes html_page_structure
 suites := $(documents) $(recovery) $(workers) $(foundations)
 
-.PHONY: all html foundations documents recovery workers $(suites)
+.PHONY: all html foundations handles documents recovery workers $(suites)
 all: workers documents recovery foundations
 html: documents recovery foundations
 foundations: $(foundations)
+handles: $(handles)
 documents: $(documents)
 recovery: $(recovery)
 workers: $(workers)

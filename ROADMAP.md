@@ -28,7 +28,9 @@ two-worker limit. One complete local tree-suite pair improves from 236.91s to
 feasibility evidence, not an integrated harness change. The complete
 under-30-minute goal and GI#106 remain open.
 
-The [eight-suite implementation](docs/history/performance/HTML_FOUNDATION_VALIDATION_REUSE.md) moves references, text, script, open tags, tree, topology, attributes and page structure into the two-worker pool. Seventeen existing programs join shared compilation; standalone entry points, mutable-fixture invalidation and all assertions are retained. A passing local two-worker pair takes 254.41s with standalone programs and 93.62s with shared preparation (63.2% less elapsed time). Focused hosted acceptance passed all 36 selected HTML leaves on Linux/macOS. PR #979 contains the batch, pending integration. This is focused evidence, not a new whole-validation timing claim.
+The [eight-suite implementation](docs/history/performance/HTML_FOUNDATION_VALIDATION_REUSE.md) moves references, text, script, open tags, tree, topology, attributes and page structure into the two-worker pool. Seventeen existing programs join shared compilation; standalone entry points, mutable-fixture invalidation and all assertions are retained. A passing local two-worker pair takes 254.41s with standalone programs and 93.62s with shared preparation (63.2% less elapsed time). Focused hosted acceptance passed all 36 selected HTML leaves on Linux/macOS. PR #979 is merged. This is focused evidence, not a new whole-validation timing claim.
+
+The [bounded handle-suite follow-up](docs/history/performance/HTML_HANDLE_VALIDATION_REUSE.md) targets the remaining expensive ownership/project/privacy preparations, retaining every assertion and the two-worker limit.
 
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) supplies the signed, notarised Installer package. Alpha.17 and alpha.19 final package acceptance is complete; clean-VM and published-package evidence is retained in the release records.
 

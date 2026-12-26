@@ -23,7 +23,7 @@ static Value *field(Value *value, const char *name)
 
 int main(int argc, char **argv)
 {
-    assert(argc == 2);
+    assert(argc == 2 || argc == 3);
     fault_reset(0);
     size_t baseline = fault_live();
     FILE *file = fopen(argv[1], "rb"); assert(file);
@@ -36,7 +36,9 @@ int main(int argc, char **argv)
     Program program = {0}; const char *error = NULL;
     assert(decode(bytes, (size_t)length, &program, &error) && verify(&program, &error));
     VM vm = {.program = &program};
-    Value *result = execute(&vm, program_function(&program, "main"), NULL);
+    Function *entry = program_function(&program, argc == 3 ? argv[2] : "main");
+    assert(entry);
+    Value *result = execute(&vm, entry, NULL);
     if (vm.error) fprintf(stderr, "%s\n", vm.error);
     assert(result && result->kind == V_VARIANT && !strcmp(result->as.named.name, "Ok"));
     Value *evidence = result->as.named.values[0];

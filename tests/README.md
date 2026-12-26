@@ -290,15 +290,21 @@ end-tag recovery, HTML foundations and worker/crawler groups. Full `make functio
 target once. The original `sh tests/html_document.sh`, `sh tests/html_end_tags.sh`
 and `sh tests/worker_dispatch.sh` commands still run their complete groups.
 
-These groups schedule 42 independent suites/cases through one bounded Make pool.
+These groups schedule 46 independent suites/cases through one bounded Make pool.
 `RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
 comparison.
 
-Use `make functional-groups RUNTIME_VALIDATION_GROUP=html` for the 36 HTML leaves
+Use `make functional-groups RUNTIME_VALIDATION_GROUP=html` for the 40 HTML leaves
 without workers/crawling, or `RUNTIME_VALIDATION_GROUP=foundations` for the eight
 newly pooled suites: references, text, script, open tags, tree, topology,
 attributes and page structure. The manual profiling workflow exposes the same
 selections and defaults to `all`. The tokenizer remains outside this pool.
+
+Use `RUNTIME_VALIDATION_GROUP=handles` for the five independent public-handle
+leaves: values/ownership, privacy, products, recovered preparation and sections.
+`sh tests/html_handles.sh` retains their complete standalone aggregate. The
+shared program keeps 53 CLI selectors and adds one typed native ownership entry;
+the native harness accepts that entry explicitly or standalone `main`.
 
 The four-worker hosted experiment failed at the lifetime fixture's first source
 checkpoint on Linux and did not reduce its elapsed time. Keep the default two
@@ -315,9 +321,10 @@ of startup before its row assertion. It uses prepared bytecode; the row/failure
 handshake and fixture response deadline remain unchanged.
 
 Before scheduling HTML suites, the runner compiles `html_validation.panack` once.
-This entry point imports 53 existing assertion/corpus/profile/generator modules and selects
-one per invocation. Each suite still compares source execution with verified
-saved bytecode and checks its original counts, golden output and oracle failures.
+This entry point imports 54 assertion/corpus/profile/generator/ownership modules.
+CLI cases select one program per invocation; native ownership uses its typed entry.
+Existing source/saved comparisons, counts, golden outputs, privacy failures and
+oracle mutations are preserved.
 The bundle shares compilation, not test results or runtime state. Its artifact
 exists only inside the current run's private directory. Corpus/profile modules
 expose their existing runner with explicit arguments; their standalone `main`

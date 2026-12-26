@@ -1,3 +1,4 @@
+import project/tests/html_handle_ownership as html_handle_ownership
 import project/tests/html_text_corpus as html_text_corpus
 import project/tests/html_pipeline as html_pipeline
 import project/tests/html_script_corpus as html_script_corpus
@@ -241,4 +242,9 @@ main(): Unit {
   }
   if failures > 0 { host.exit(1) }
   ()
+}
+
+// Native ownership assertions consume the original typed result directly.
+pure html_ownership_evidence(): Result[html_handle_ownership.Evidence, Str] {
+  html_handle_ownership.evidence()
 }

@@ -137,5 +137,6 @@ full profile, invocation records and runner image/compiler metadata.
 
 The later completion-record commit changes only informational Markdown. Its
 documentation/link checks pass; code acceptance is reused from the revision above.
-PR #979 contains this batch and remains subject to integration approval. No full
+PR #979 merged as `4d152ef146f7a04ce2d1dfbc712af84ea3a9da9f`, with its
+validated tree unchanged. No full
 verification was run, no assertions were removed, and GI#106 remains open.

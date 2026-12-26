@@ -1,3 +1,20 @@
+import project/tests/html_text_corpus as html_text_corpus
+import project/tests/html_pipeline as html_pipeline
+import project/tests/html_script_corpus as html_script_corpus
+import project/tests/html_open_corpus as html_open_corpus
+import project/tests/html_structure as html_structure
+import project/tests/html_tree_corpus as html_tree_corpus
+import project/tests/html_extended_corpus as html_extended_corpus
+import project/tests/html_additional_corpus as html_additional_corpus
+import project/tests/html_attributes as html_attributes
+import project/tests/html_attribute_corpus as html_attribute_corpus
+import project/tests/html_topology_slots as html_topology_slots
+import project/tests/html_topology_tree as html_topology_tree
+import project/tests/html_tree_repair_profile as html_tree_repair_profile
+import project/tests/html_topology_profile as html_topology_profile
+import project/tests/html_page_structure as html_page_structure
+import project/tests/html_references_generate as html_references_generate
+import project/scripts/generate_html_entities as generate_html_entities
 import project/tests/html_end_tags as html_end_tags
 import project/tests/html_formatting as html_formatting
 import project/tests/html_adoption as html_adoption
@@ -95,6 +112,74 @@ main(): Unit {
   }
   if arguments[0] == "html_identifiers" {
     html_identifiers.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_text_corpus" {
+    html_text_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_pipeline" {
+    html_pipeline.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_script_corpus" {
+    html_script_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_open_corpus" {
+    html_open_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_structure" {
+    html_structure.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_tree_corpus" {
+    html_tree_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_extended_corpus" {
+    html_extended_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_additional_corpus" {
+    html_additional_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_attributes" {
+    html_attributes.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_attribute_corpus" {
+    html_attribute_corpus.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_topology_slots" {
+    html_topology_slots.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_topology_tree" {
+    html_topology_tree.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_tree_repair_profile" {
+    html_tree_repair_profile.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_topology_profile" {
+    html_topology_profile.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_page_structure" {
+    html_page_structure.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "html_references_generate" {
+    html_references_generate.run_tests(remaining)
+    return ()
+  }
+  if arguments[0] == "generate_html_entities" {
+    generate_html_entities.run_tests(remaining)
     return ()
   }
   if remaining.len() != 0 {

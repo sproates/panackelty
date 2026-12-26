@@ -4,6 +4,11 @@
 html_bundled() {
     [ -n "${PANACK_HTML_VALIDATION_BYTECODE:-}" ] || return 1
     case "$1" in
+        html_text_corpus|html_pipeline|html_script_corpus|html_open_corpus|\
+        html_structure|html_tree_corpus|html_extended_corpus|html_additional_corpus|\
+        html_attributes|html_attribute_corpus|html_topology_slots|html_topology_tree|\
+        html_tree_repair_profile|html_topology_profile|html_page_structure|\
+        html_references_generate|generate_html_entities|\
         html_doctype_corpus|html_instruction_corpus|html_foreign_corpus|html_template_corpus|\
         html_frameset_corpus|html_fragment_corpus|html_noscript_corpus|html_select_profile|\
         html_foster_profile|html_table_profile|html_formatting_profile|html_identifiers|\
@@ -19,6 +24,9 @@ html_bundled() {
 html_test_source() (
     if html_bundled "$1"; then
         "$panack" tests/html_validation.panack "$@"
+    elif [ "$1" = generate_html_entities ]; then
+        shift
+        "$panack" scripts/generate_html_entities.panack "$@"
     elif [ "$1" = html_document ]; then
         "$panack" packages/html/src/document_test.panack
     else
@@ -30,6 +38,8 @@ html_test_source() (
 html_test_compile() {
     if html_bundled "$1"; then
         cp "$PANACK_HTML_VALIDATION_BYTECODE" "$2"
+    elif [ "$1" = generate_html_entities ]; then
+        "$panack" compile scripts/generate_html_entities.panack -o "$2"
     elif [ "$1" = html_document ]; then
         "$panack" compile packages/html/src/document_test.panack -o "$2"
     else

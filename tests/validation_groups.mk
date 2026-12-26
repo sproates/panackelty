@@ -13,10 +13,14 @@ recovery_programs := html_end_tags html_formatting html_adoption html_markers \
 recovery := $(addprefix recovery-,$(recovery_programs)) html_noscript
 workers := worker_dispatch_cases crawl_worker_http crawl_frontier crawl_batch \
            crawl_acceptance crawl_lifetime
-suites := $(documents) $(recovery) $(workers)
+foundations := html_references html_text html_script html_open html_tree \
+               html_topology html_attributes html_page_structure
+suites := $(documents) $(recovery) $(workers) $(foundations)
 
-.PHONY: all documents recovery workers $(suites)
-all: workers documents recovery
+.PHONY: all html foundations documents recovery workers $(suites)
+all: workers documents recovery foundations
+html: documents recovery foundations
+foundations: $(foundations)
 documents: $(documents)
 recovery: $(recovery)
 workers: $(workers)

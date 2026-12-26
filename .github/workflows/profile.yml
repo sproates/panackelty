@@ -10,9 +10,14 @@ on:
         type: boolean
         default: false
       runtime_groups_trial:
-        description: Measure only complete HTML document, recovery and worker/crawl suites
+        description: Measure selected complete HTML and worker/crawl groups
         type: boolean
         default: false
+      runtime_group:
+        description: Complete group selection (html excludes worker/crawl suites)
+        type: choice
+        options: ['all', 'html', 'foundations']
+        default: all
       runtime_workers:
         description: Maximum concurrent runtime suites
         type: choice
@@ -324,6 +329,7 @@ jobs:
     timeout-minutes: ${{ inputs.runtime_workers == '1' && 150 || 90 }}
     env:
       RUNTIME_VALIDATION_JOBS: ${{ inputs.runtime_workers }}
+      RUNTIME_VALIDATION_GROUP: ${{ inputs.runtime_group }}
       RUNTIME_VALIDATION_REUSE: ${{ inputs.runtime_reuse && '1' || '0' }}
       VALIDATION_PROFILE_FILE: ${{ github.workspace }}/runtime-validation/profile.tsv
       PANACK_VALIDATION_CALLS: ${{ github.workspace }}/runtime-validation/calls
@@ -354,6 +360,7 @@ jobs:
             echo "runner_image=${ImageOS:-unknown}"
             echo "runner_image_version=${ImageVersion:-unknown}"
             echo "workers=$RUNTIME_VALIDATION_JOBS"
+            echo "group=$RUNTIME_VALIDATION_GROUP"
             echo "reuse=$RUNTIME_VALIDATION_REUSE"
             cc --version
           } > runtime-validation/environment.txt

@@ -286,13 +286,19 @@ results in the requested order, waits for every probe, and propagates failures.
 ### HTML and crawler validation scheduling
 
 `make functional-groups` prepares the native fixtures and runs the document,
-end-tag recovery and worker/crawler groups. Full `make functional` includes this
+end-tag recovery, HTML foundations and worker/crawler groups. Full `make functional` includes this
 target once. The original `sh tests/html_document.sh`, `sh tests/html_end_tags.sh`
 and `sh tests/worker_dispatch.sh` commands still run their complete groups.
 
-These groups schedule 34 independent suites/cases through one bounded Make pool.
+These groups schedule 42 independent suites/cases through one bounded Make pool.
 `RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
 comparison.
+
+Use `make functional-groups RUNTIME_VALIDATION_GROUP=html` for the 36 HTML leaves
+without workers/crawling, or `RUNTIME_VALIDATION_GROUP=foundations` for the eight
+newly pooled suites: references, text, script, open tags, tree, topology,
+attributes and page structure. The manual profiling workflow exposes the same
+selections and defaults to `all`. The tokenizer remains outside this pool.
 
 The four-worker hosted experiment failed at the lifetime fixture's first source
 checkpoint on Linux and did not reduce its elapsed time. Keep the default two
@@ -309,7 +315,7 @@ of startup before its row assertion. It uses prepared bytecode; the row/failure
 handshake and fixture response deadline remain unchanged.
 
 Before scheduling HTML suites, the runner compiles `html_validation.panack` once.
-This entry point imports 36 existing assertion/corpus/profile modules and selects
+This entry point imports 53 existing assertion/corpus/profile/generator modules and selects
 one per invocation. Each suite still compares source execution with verified
 saved bytecode and checks its original counts, golden output and oracle failures.
 The bundle shares compilation, not test results or runtime state. Its artifact
@@ -323,6 +329,10 @@ Set `RUNTIME_VALIDATION_PREPARED=0` on a group run when investigating standalone
 entry-point compilation. This is useful for relevant compiler/import changes;
 ordinary parser assertion changes use the shared compilation by default. Files
 mutated by negative compiler tests are never taken from the prepared bundle.
+In particular, the references suite shares its immutable generators but still
+compiles and reruns the changed generated fixture independently. Tree-suite
+real-site projects retain their descriptor/import boundary and source/saved
+success and wrong-oracle checks. Their compilations use the per-entry cache.
 
 The catalogue, product and identifier applications each retain real project
 source execution for a successful case and an application failure. Their complete

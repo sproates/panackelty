@@ -218,6 +218,8 @@ inventories and output. No validation implementation is changed by this diagnosi
 Even eliminating all serial HTML time would not meet the complete
 under-30-minute goal on macOS; GI#106 and whole-validation acceptance remain open.
 
+The [eight-suite implementation](history/performance/HTML_FOUNDATION_VALIDATION_REUSE.md) extends shared compilation from 36 to 53 programs and the bounded pool from 34 to 42 leaves. The default still runs every leaf; focused selectors cover the 36 HTML leaves or the eight newly pooled foundations. Standalone entry points, real-site project checks and mutable-reference invalidation remain. A passing local two-worker pair takes 254.41s with standalone programs and 93.62s with shared preparation (63.2% less elapsed time). Focused hosted acceptance passed all 36 selected HTML leaves on Linux/macOS. PR #979 contains the batch, pending integration. This is focused evidence, not a new whole-validation timing claim.
+
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older
 proposals on validated integration. Release gates remain unchanged.

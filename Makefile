@@ -238,9 +238,10 @@ functional: native package-tool
 	@$(TIMED) functional $(FUNCTIONAL_BUDGET_SECONDS) $(MAKE) --no-print-directory functional-impl
 
 .PHONY: functional-groups
+RUNTIME_VALIDATION_GROUP ?= all
 functional-groups: native-module-build package-tool $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/test_html_handles
 	@$(PROFILE) functional/validation-cache sh tests/validation_cache_test.sh
-	@$(PROFILE) functional/parallel-groups sh tests/run_validation_groups.sh all
+	@$(PROFILE) functional/parallel-groups sh tests/run_validation_groups.sh $(RUNTIME_VALIDATION_GROUP)
 
 $(BUILD_DIR)/vm/tcp_server: tests/tcp_server.c
 	@mkdir -p "$(@D)"
@@ -265,15 +266,7 @@ $(BUILD_DIR)/vm/http_fixture: tests/http_fixture.c
 functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_client $(STAGE2_COMPILER) $(BUILD_DIR)/vm/tcp_server $(BUILD_DIR)/vm/tcp_client $(BUILD_DIR)/vm/http_client $(BUILD_DIR)/vm/http_fixture
 	@$(PROFILE) functional/json sh tests/json.sh
 	@$(PROFILE) functional/html-tokenizer sh tests/html_tokenizer.sh
-	@$(PROFILE) functional/html-references sh tests/html_references.sh
 	+@$(MAKE) --no-print-directory functional-groups
-	@$(PROFILE) functional/html-text sh tests/html_text.sh
-	@$(PROFILE) functional/html-script sh tests/html_script.sh
-	@$(PROFILE) functional/html-open sh tests/html_open.sh
-	@$(PROFILE) functional/html-tree sh tests/html_tree.sh
-	@$(PROFILE) functional/html-topology sh tests/html_topology.sh
-	@$(PROFILE) functional/html-attributes sh tests/html_attributes.sh
-	@$(PROFILE) functional/html-page-structure sh tests/html_page_structure.sh
 	@$(PROFILE) functional/package-dependencies sh tests/package_dependencies.sh
 	@$(PROFILE) functional/application-install sh tests/application_install.sh
 	@$(PROFILE) functional/application-https sh tests/application_https.sh

@@ -40,6 +40,22 @@ The alpha.17 completion evidence and dated allocation history below remain intac
 
 ## Release efficiency work, 23 December 2026
 
+**Current position, 26 December:** the independent HTTP application is published
+and functionally accepted, including command migration and recovery. The
+[bounded startup comparison](roadmap/records/http-startup-comparison.md) is complete:
+local repeat-launch readiness medians are 0.56–0.73 seconds independently installed
+and 0.24–0.27 seconds bundled. Direct VM controls point to managed dispatch as the
+next optimisation target. Performance is not accepted and GI#106 remains open.
+The selected follow-up removes duplicate generation/registry checks within each
+application-admission phase, retaining fresh validation at mutation and lease
+gates. Its interleaved local comparison improves independent readiness medians
+from 0.600 to 0.525 seconds, with 35 fewer external utility calls. The bounded
+change takes effect on integration; broader startup acceptance remains open.
+The generic release-reuse rehearsal still needs an eligible producer: alpha.19's
+focused release skipped complete validation and its producer capture. Do not run
+full verification solely to manufacture that evidence. Dated checkpoints below
+record the delivery sequence rather than reopening completed HTTP work.
+
 The owner selected the validation-reuse rules and independent HTTP application
 pilot from the [release boundary plan](roadmap/records/release-boundaries-and-validation-reuse.md).
 The implementation branch adds a Panackelty eligibility checker with strict
@@ -67,7 +83,7 @@ blank evidence inputs run fresh checks, while an explicit run/attempt must pass
 authenticated acquisition before complete validation can be skipped. Invalid
 evidence stops the release. Reuse audits cannot become fresh producer records.
 Focused selector and workflow contracts cover this route; live reuse acceptance
-and migration of the reserved `http-server` command remain open. The native
+remains open. Reserved-command migration was subsequently delivered. The native
 archive slice now implements independent per-platform reuse from original
 successful package jobs, with exact source/digest/inventory checks, attempt-bound
 artifacts and preserved build provenance. Fresh builds remain the default;
@@ -76,9 +92,11 @@ a real producer and an authorised unpublished rehearsal. PR #963 merged as
 `4d90daf3` after focused checks on `c2500169`. An explicit `rehearsal=true` route
 now requires all producer identities, forbids fresh validation/native builds and
 excludes publication while retaining signing and complete asset verification.
-Live acceptance is blocked: the latest real release is still the older alpha.17
-producer, which lacks the new evidence. Wait for normal promotion to `main` and
-an ordinary required producer; no full run is started solely for this acceptance.
+Live acceptance was blocked at this checkpoint by the older alpha.17 producer,
+which lacked the new evidence. Promotion to `main` subsequently completed, but
+the focused alpha.18/19 releases did not create complete-validation producer
+evidence. Wait for an ordinary required producer; no full run is started solely
+for this acceptance.
 No language release or release allocation is made.
 
 The next selected task has an
@@ -91,8 +109,9 @@ return to the bundle and capability-checked installer/toolchain transitions.
 Online repair now reconstructs missing or damaged HTTP payload pairs from recorded
 official bytes and the retained toolchain, with exact original-pin admission.
 Offline repair still requires an intact copy; a missing recovery record or runtime
-stops reconstruction. Publication, live released-version acceptance and the
-documented performance work remain pending. Focused checks replace full verification
+stops reconstruction. Publication and live released-version acceptance subsequently
+completed. The startup comparison above records the outstanding performance
+limitation. Focused checks replace full verification
 for this batch; the release-evidence live rehearsal remains separately blocked.
 
 The [independent HTTP publication integration](internals/HTTP_TOOL_PUBLICATION.md)

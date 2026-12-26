@@ -77,5 +77,7 @@ installation commands. No HTTP 0.1.0 or alpha.18 assets were overwritten.
 
 Website/default-pin promotion is complete through core PR #974 and website PR #97,
 with live publication verified on 24 December. The independent HTTP tool is
-functionally delivered. Generic validation-reuse live acceptance, matched startup
-measurements and GI#106 remain separate open work.
+functionally delivered. The [matched startup comparison](../roadmap/records/http-startup-comparison.md)
+is complete as a bounded local investigation, with measurable managed-launch
+overhead and no performance acceptance claim. Generic validation-reuse live
+acceptance and GI#106 remain separate open work.

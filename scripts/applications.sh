@@ -86,7 +86,9 @@ manager_root=$HOME/.local/opt/panackelty-installer
 if [ -e "$manager_root/active" ] || [ -L "$manager_root/active" ]; then
     . "$application_library/manager.sh"
     manager_open || fail 'invalid committed manager generation'
-    if [ -n "$application_generation" ]; then
+    # manager_open has just validated this generation and its registry. A
+    # different pinned generation still needs its own complete validation.
+    if [ -n "$application_generation" ] && [ "$application_generation" != "$manager_generation" ]; then
         manager_validate_generation "$application_generation" || fail 'invalid pinned generation'
     fi
     managed=true
@@ -140,7 +142,9 @@ validate_registry() {
     # The line protocol contains only bounded ASCII names and opaque revision ids.
     awk 'NF != 3 || $1 !~ /^[a-z][a-z0-9-]*$/ || length($1)>64 || $2 !~ /^app\.[A-Za-z0-9]+$/ || length($2)>80 || length($3)!=64 || $3 ~ /[^0-9a-f]/ || seen[$1]++ {bad=1} END {exit bad}' "$1" || fail 'invalid application registry; nothing executed'
 }
-validate_registry "$registry"
+# Managed generation validation already checks registry ownership, size, syntax
+# and uniqueness. Legacy storage has no enclosing generation validator.
+if ! "$managed"; then validate_registry "$registry"; fi
 lock=false
 mutation_lock=$store/.lock
 if "$managed"; then mutation_lock=$manager_root/.manager-lock; fi
@@ -197,7 +201,6 @@ mutate() {
         [ ! -e "$manager_root/migration-v3" ] && [ ! -L "$manager_root/migration-v3" ] || fail 'finish pending migration before application mutation'
         manager_open || fail 'invalid committed manager generation'
         registry=$manager_generation/registry
-        validate_registry "$registry"
     fi
 }
 publish_registry() {
@@ -220,7 +223,6 @@ lease_begin() {
             manager_validate_generation "$application_generation" || fail 'invalid pinned manager generation'
         else manager_open || fail 'invalid committed manager generation'; fi
         registry=$manager_generation/registry
-        validate_registry "$registry"
     fi
     if ! exists "$application_leases"; then mkdir "$application_leases"; fi
     secure_directory "$application_leases"

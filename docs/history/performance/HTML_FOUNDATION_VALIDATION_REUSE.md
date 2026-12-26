@@ -83,9 +83,59 @@ pass. Its successful, unchanged leaves remain valid evidence.
 After those corrections, all eight foundations passed with shared preparation in
 93.62 seconds wall time on the development Mac, including compilation and native
 bytecode verification. Tree retains its real-site and additional-corpus children.
-The standalone comparison and hosted platform results are pending.
+The same eight suites also passed with shared preparation disabled.
+
+| Local run, two workers | Wall time |
+| --- | ---: |
+| Standalone programs, per-entry cache | 254.41 s |
+| Shared preparation, per-entry cache | 93.62 s |
+
+This single development-Mac pair saves 160.79 seconds (63.2%) and includes fresh
+shared preparation in the candidate time. Both routes execute the same suites
+and negative cases. It isolates shared preparation with the pool already at two
+workers; it does not measure the additional benefit of moving the old serial
+recipes into that pool. It is not a hosted or whole-validation timing estimate.
+
+The first hosted attempt stopped in scheduling contracts on both platforms,
+before HTML acceptance: the workflow's selected group was inherited by a
+default-selection assertion. The test now clears inherited group and worker
+settings before exercising explicit selections. It passed locally with the
+hosted environment reproduced. The corrected focused hosted run passed on both platforms.
 
 Scheduling/inventory contracts, shared dispatch/fallback contracts, real-compiler
 cache invalidation, CI routing, workflow YAML, repository layout and documentation
 checks passed. The reverse-wrapper identity check also passed for all 17 programs.
 These checks do not replace a complete-validation performance measurement.
+
+The local pair used `sh tests/run_validation_groups.sh foundations`, first with
+shared preparation and then with `RUNTIME_VALIDATION_PREPARED=0`. Both used the
+default two workers and per-entry reuse, with a fresh disposable cache per run.
+The implementation is commit `709a3a6507d8d0e23687b1465b1850a0141acb80`;
+`46e2502a` changes only the scheduling contract's environment isolation. Later
+record-only edits do not change the measured programs or harness.
+
+## Hosted acceptance
+
+[Run 51970687755](https://github.com/sproates/panackelty/actions/runs/51970687755)
+passed on exact code revision `46e2502a81762c4eea4b0ce475b68d677cb82912`.
+Both artifacts record `group=html`, `workers=2` and `reuse=1`; each has 36
+HTML leaf rows, all status zero. Scheduling, shared dispatch, source/saved
+assertions, negative oracles and real-compiler cache invalidation passed.
+
+| Hosted observation | Linux x86-64, Ubuntu 22.04 | macOS ARM64, macOS 15 |
+| --- | ---: | ---: |
+| Complete selected HTML pool, including shared preparation | 687 s | 628 s |
+| Clean selected target, including native/tool prerequisites | 728 s | 665 s |
+| Largest leaf: existing HTML handles | 434 s | 420 s |
+| Tree leaf, including real-site/additional children | 100 s | 82 s |
+
+These are current selected-workload observations, not a matched hosted before/after
+comparison. Leaf timings overlap within the pool and must not be added to its
+wall time. The clean selected target excludes workflow setup, scheduling contracts
+and the subsequent cache-invalidation check. The retained artifacts contain the
+full profile, invocation records and runner image/compiler metadata.
+
+The later completion-record commit changes only informational Markdown. Its
+documentation/link checks pass; code acceptance is reused from the revision above.
+PR #979 contains this batch and remains subject to integration approval. No full
+verification was run, no assertions were removed, and GI#106 remains open.

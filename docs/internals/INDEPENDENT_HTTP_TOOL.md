@@ -140,7 +140,10 @@ Existing application, relocation, project creation, HTTPS and recovery checks co
 the unchanged generic paths and lease machinery. This is focused evidence, not
 whole-project validation. Official publication and Linux/macOS source-archive
 acceptance, stock released-manager interoperability and alpha.19 macOS package
-acceptance are complete; matched startup measurements remain open. The
+acceptance are complete. The [bounded startup comparison](../roadmap/records/http-startup-comparison.md)
+finds a local repeat-launch readiness median of 0.56–0.73 seconds for the
+independent application against 0.24–0.27 seconds bundled. Managed dispatch is
+the recommended optimisation target; performance acceptance remains open. The
 [publication integration](HTTP_TOOL_PUBLICATION.md) now assembles a pinned source
 archive, checks it on Linux/macOS and supplies create-only publication gates;
 live installation uses the published package-manager correction described above.

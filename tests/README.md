@@ -19,6 +19,13 @@ disposable installed runtime; see [method and limits](../docs/internals/MANAGED_
 `tests/manager_permissions.sh`, included in `make manager-check`, verifies grouped
 path checks and failure refusal.
 
+`sh tests/http_startup_profile.sh BUNDLED_HOME INDEPENDENT_HOME NEW_RESULTS_DIRECTORY`
+compares published HTTP selections in disposable managed homes, with direct VM
+controls, alternating samples and a checked first HTTP response. Installation is
+outside the timed path. It also records separate component probes and untimed
+utility counts. This optional diagnostic is not a full-suite gate and sets no
+performance threshold; see [setup, results and limits](../docs/roadmap/records/http-startup-comparison.md).
+
 `make install-run-acceptance` joins the packaged terminal installer, fresh-shell
 PATH discovery, author/recipient project publication, stateful HTTP service and
 application lifecycle in temporary homes. It reports bounded startup/storage

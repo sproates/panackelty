@@ -6,6 +6,12 @@ brings the released baseline into next on integration, preserves later acceptanc
 work and retires the temporary maintenance-validation exception. Historical
 checkpoints below do not reopen completed release gates.
 
+26 December: the [bounded HTTP startup comparison](docs/roadmap/records/http-startup-comparison.md)
+records published bundled/independent launches and direct VM controls. Independent
+managed dispatch adds about 0.32–0.46 seconds to local repeat-launch readiness
+medians. The measurement task is complete; optimisation and GI#106 acceptance
+remain open. No production behaviour or release allocation changes.
+
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) supplies the signed, notarised Installer package. Alpha.17 and alpha.19 final package acceptance is complete; clean-VM and published-package evidence is retained in the release records.
 
 23 December 2026: [alpha.18 native maintenance release](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)

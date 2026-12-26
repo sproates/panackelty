@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   crawl_batch:
-    if: ${{ inputs.crawl_batch_trial }}
+    if: ${{ inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
     name: Crawl batch reproduction (Linux x86-64)
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -58,13 +58,11 @@ jobs:
         run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build crawler fixture prerequisites
         run: make -j2 native native-module-build package-tool build/vm/http_client
-      - name: Repeat source, saved and native crawler contracts
+      - name: Reproduce native crawler scheduling under contention
         shell: bash
         run: |
           set -o pipefail
-          for repetition in 1 2 3; do
-            sh tests/crawl_batch.sh 2>&1 | tee "crawl-batch-$repetition.log"
-          done
+          sh tests/crawl_batch_reproduce.sh 2>&1 | tee crawl-batch-contention.log
       - name: Preserve reproduction evidence
         if: always()
         uses: ./.github/actions/upload-with-diagnostics

@@ -23,6 +23,7 @@ pub enum HttpError {
   DnsFailure,
   ConnectFailure,
   TlsFailure,
+  TlsVerificationFailure,
   Timeout,
   ProtocolError(Str),
   LimitExceeded(Str),

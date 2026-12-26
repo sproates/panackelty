@@ -5,7 +5,7 @@ pub import "client_errors.panack"::{HttpClientError}
 pub import "types.panack"::{Header, Response, HttpError}
 pub import "client.panack"::{ClientLimits}
 import "types.panack"::{HttpError.InvalidLimits, HttpError.DnsFailure, HttpError.ConnectFailure,
-  HttpError.TlsFailure, HttpError.Timeout, HttpError.LimitExceeded,
+  HttpError.TlsFailure, HttpError.TlsVerificationFailure, HttpError.Timeout, HttpError.LimitExceeded,
   HttpError.UnsupportedHost, HttpError.TransportFailure, HttpError.InvalidRequest}
 import stdlib/network/http_stream/async as stream
 import stdlib/network/http_stream/errors::{HttpStreamErrorKind.NameResolutionFailed,
@@ -18,7 +18,8 @@ import stdlib/bytes as byte_buffer
 pure transport_failure(problem: stream.HttpStreamError): HttpClientError {
   kind = if problem.kind == NameResolutionFailed() { DnsFailure() }
     else if problem.kind == ConnectionFailed() { ConnectFailure() }
-    else if problem.kind == TlsVerificationFailed() || problem.kind == TlsFailed() { TlsFailure() }
+    else if problem.kind == TlsVerificationFailed() { TlsVerificationFailure() }
+    else if problem.kind == TlsFailed() { TlsFailure() }
     else if problem.kind == TimedOut() { Timeout() }
     else if problem.kind == ResponseLimitExceeded() { LimitExceeded("response") }
     else if problem.kind == Unavailable() { UnsupportedHost() }

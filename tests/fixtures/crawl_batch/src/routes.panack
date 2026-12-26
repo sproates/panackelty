@@ -627,7 +627,7 @@ pure retry_policy_checks(): Result[Unit, Str] {
   for kind in [crawl.client.HttpError.DnsFailure(), crawl.client.HttpError.ConnectFailure(), crawl.client.HttpError.TransportFailure("reset")] {
     if !retry_contract.transient_error(kind) { return Error("transient transport classification failed") }
   }
-  for kind in [crawl.client.HttpError.TlsFailure(), crawl.client.HttpError.Timeout(), crawl.client.HttpError.Cancelled(),
+  for kind in [crawl.client.HttpError.TlsVerificationFailure(), crawl.client.HttpError.TlsFailure(), crawl.client.HttpError.Timeout(), crawl.client.HttpError.Cancelled(),
     crawl.client.HttpError.InvalidLimits(), crawl.client.HttpError.InvalidUrl("bad"), crawl.client.HttpError.ProtocolError("bad"),
     crawl.client.HttpError.LimitExceeded("body"), crawl.client.HttpError.UnsupportedHost(), crawl.client.HttpError.InvalidRequest(),
     crawl.client.HttpError.InvalidResponse(), crawl.client.HttpError.UnsupportedMethod("POST"),

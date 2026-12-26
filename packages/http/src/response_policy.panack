@@ -2,7 +2,7 @@ pub import project/types::{Header, HttpError}
 import project/types::{HttpError.Cancelled, HttpError.ConnectFailure, HttpError.DnsFailure,
   HttpError.InvalidLimits, HttpError.InvalidRequest, HttpError.InvalidResponse,
   HttpError.InvalidUrl, HttpError.LimitExceeded, HttpError.ProtocolError,
-  HttpError.TlsFailure, HttpError.Timeout, HttpError.TransportFailure,
+  HttpError.TlsFailure, HttpError.TlsVerificationFailure, HttpError.Timeout, HttpError.TransportFailure,
   HttpError.UnsupportedHost, HttpError.UnsupportedMethod,
   HttpError.UnsupportedTransferEncoding, HttpError.UnsupportedVersion}
 
@@ -117,6 +117,7 @@ pub pure error_status(error: HttpError): Nat {
     DnsFailure() => 500,
     ConnectFailure() => 500,
     TlsFailure() => 500,
+    TlsVerificationFailure() => 500,
     Timeout() => 500,
     Cancelled() => 500,
     UnsupportedHost() => 500,

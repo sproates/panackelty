@@ -21,8 +21,8 @@ impl HttpStreamError {
       InvalidArguments() => "check the hostname, port (1–65535), request size (at most 65536 bytes), response limit (at most 268435456 bytes) and timeout (greater than zero and at most 60 seconds)",
       TimedOut() => "the transport deadline expired. The deadline includes connection setup and time between reads; choose a timeout appropriate for the operation",
       NameResolutionFailed() => "the hostname could not be resolved. Check the hostname and this machine’s DNS/network access",
-      TlsVerificationFailed() => "the server’s TLS identity or certificate could not be verified. Use the native details to identify whether the hostname, certificate or trust configuration needs correcting",
-      TlsFailed() => "the TLS connection could not be established. The native details describe the failure",
+      TlsVerificationFailed() => "the server certificate or TLS trust configuration could not be verified. Check the hostname, certificate chain and trusted certificate authorities; the precise cause may be unavailable",
+      TlsFailed() => "the TLS connection could not be established. The transport has not identified a verification failure; the precise cause may be unavailable",
       ConnectionFailed() => "the connection could not be established. Check the destination and whether the service is reachable",
       WriteFailed() => "sending the request failed. Some bytes may already have been sent; do not assume that retrying the request is safe",
       ReadFailed() => "reading the response failed. The response may be incomplete; the native details describe the failure",
@@ -39,7 +39,9 @@ impl HttpStreamError {
       OtherFailure() => "the transport returned an unrecognised failure; its original details are preserved below"
     }
     detail = self.native
-    "Cannot ${action}: ${reason}.\nNative details: ${detail}"
+    if self.kind == TlsVerificationFailed() || self.kind == TlsFailed() {
+      "Cannot ${action}: ${reason}."
+    } else { "Cannot ${action}: ${reason}.\nNative details: ${detail}" }
   }
 }
 

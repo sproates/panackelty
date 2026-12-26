@@ -210,8 +210,8 @@ manifest_for lib
 reject_env_status=0
 env -u CURL_CA_BUNDLE "$panack" deps update --project "$manifest" > "$work/out" 2> "$work/err" || reject_env_status=$?
 test "$reject_env_status" = 1
-grep -F 'error[PKG_HTTPS_CONNECTION]: Cannot download the archive because Panack could not establish a secure HTTPS connection' "$work/err" >/dev/null
-grep -F 'The HTTP API has not provided enough detail for Panack to identify the cause.' "$work/err" >/dev/null
+grep -F 'error[PKG_HTTPS_VERIFICATION]: Cannot download the archive because the HTTPS certificate or trust configuration could not be verified.' "$work/err" >/dev/null
+grep -F 'The transport reported a TLS verification failure. It did not identify a more specific cause through this API.' "$work/err" >/dev/null
 node tests/package_diagnostic_capture.cjs https-tls "$work/err" "$work" "$port"
 test "$(requests)" = "$before"
 for source in 'http://localhost/a.tar.gz' 'https://user:password@localhost/a.tar.gz' 'https://localhost/a.tar.gz?secret=token' 'https://localhost/a.tar.gz#fragment'; do

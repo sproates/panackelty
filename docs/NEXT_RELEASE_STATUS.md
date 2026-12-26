@@ -1,5 +1,7 @@
 # Next release status
 
+GI#586: HTTPS error reporting is implemented on the delivery branch. `TlsVerificationFailure` now distinguishes certificate/trust verification from other TLS failures across HTTP clients and streams. Package downloads use a specific verification diagnostic; default TLS rendering omits raw native text. Existing exhaustive enum matches need the additional case. Focused local real-TLS, package-acquisition and unit checks pass; hosted acceptance and merge remain pending. No full verification ran. Release allocation remains unassigned.
+
 ## Alpha.19 and independent HTTP installation accepted
 
 [Alpha.19](releases/ALPHA19_RELEASE_ACCEPTANCE.md) was published on 24 December

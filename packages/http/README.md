@@ -178,3 +178,8 @@ omits the header. Control bytes, CR/LF and non-ASCII values return InvalidReques
 before transport. Existing `get` and `get_with_limits` retain their previous
 header behaviour. The crawl package uses this operation to match its robots
 product token to its actual request identification.
+
+HTTPS verification failures use `HttpError.TlsVerificationFailure`; other TLS
+connection failures retain `TlsFailure`. Both client facades and the streaming
+client preserve this distinction. Exhaustive matches must cover the new variant.
+See the [client reference](../../docs/reference/http-client.md#migrating-tls-error-handling).

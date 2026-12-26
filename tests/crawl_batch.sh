@@ -5,9 +5,20 @@ PANACKELTY_BOOTSTRAP_ROOT=$PWD
 export PANACKELTY_BOOTSTRAP_ROOT
 work=$(mktemp -d "$PWD/build/crawl-batch.XXXXXX")
 peer=
+phase=preparation
 cleanup() {
+  result_code=$?
   if [ -n "$peer" ]; then kill "$peer" 2>/dev/null || :; wait "$peer" 2>/dev/null || :; fi
+  if [ "$result_code" -ne 0 ]; then
+    printf 'Crawl batch failed: phase=%s status=%s\n' "$phase" "$result_code" >&2
+    for evidence in "$work/server.err" "$work/server.out" "$work/source" "$work/saved"; do
+      [ -f "$evidence" ] || continue
+      printf '\nCrawl batch evidence: %s (last 40 lines)\n' "${evidence##*/}" >&2
+      tail -40 "$evidence" >&2
+    done
+  fi
   rm -r "$work"
+  return "$result_code"
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
@@ -34,14 +45,28 @@ for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 [ "$ready" = true ] || { cat "$work/server.err"; exit 1; }
 printf 'concurrent batch contracts passed\n' > "$work/expected"
+phase=source-contracts
 "$panack" run --project "$project" "http://127.0.0.1:$port" "http://127.0.0.1:$closed_port" > "$work/source"
+phase=saved-contracts
 "$panack" run "$work/contracts.bc" "http://127.0.0.1:$port" "http://127.0.0.1:$closed_port" > "$work/saved"
 cmp "$work/expected" "$work/source"
 cmp "$work/source" "$work/saved"
-"${PANACK_BATCH_NATIVE:-${PANACK_NATIVE_MODULE_TEST:-build/vm/test_modules}}" crawl-batch "$work/contracts.bc" "http://127.0.0.1:$port" "$work/server.out"
+phase=native-contracts
+native=${PANACK_BATCH_NATIVE:-${PANACK_NATIVE_MODULE_TEST:-build/vm/test_modules}}
+if (ulimit -c 0; "$native" crawl-batch "$work/contracts.bc" invalid-url "$work/server.out") > "$work/native-failure.out" 2> "$work/native-failure.err"; then
+  echo 'invalid crawl URL unexpectedly passed native checks' >&2
+  exit 1
+fi
+grep -F 'crawl-batch checks failed: VM=no VM error; result=Error("captures: an absolute HTTP URL is required")' "$work/native-failure.err" > /dev/null || {
+  cat "$work/native-failure.err" >&2
+  exit 1
+}
+"$native" crawl-batch "$work/contracts.bc" "http://127.0.0.1:$port" "$work/server.out"
 if [ -n "${PANACK_BATCH_EXTRA_NATIVE:-}" ]; then
+  phase=extra-native-contracts
   "$PANACK_BATCH_EXTRA_NATIVE" crawl-batch "$work/contracts.bc" "http://127.0.0.1:$port" "$work/server.out"
 fi
+phase=catalogue-examples
 example=examples/html/crawl_catalogue/panack.json
 "$panack" compile --project "$example" -o "$work/catalogue.bc" > /dev/null
 "$vm" check "$work/catalogue.bc" > /dev/null
@@ -72,6 +97,7 @@ LC_ALL=C sort "$work/excluded.source" > "$work/excluded.source.sorted"
 LC_ALL=C sort "$work/excluded.saved" > "$work/excluded.saved.sorted"
 cmp "$work/excluded.expected" "$work/excluded.source.sorted"
 cmp "$work/excluded.source.sorted" "$work/excluded.saved.sorted"
+phase=rejection-contracts
 mkdir -p "$work/wrong/src"
 cp "$project" "$work/wrong/panack.json"
 cp tests/fixtures/crawl_batch/panack.lock.json "$work/wrong/panack.lock.json"

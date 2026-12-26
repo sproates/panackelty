@@ -596,6 +596,21 @@ and 0/100 whole-area acceptance remain unchanged; no release allocation is impli
 
 ## Nightly reliability
 
+26 December: [nightly run 51931557330](https://github.com/sproates/panackelty/actions/runs/51931557330)
+tested `54ff9161` and failed the Linux package-runtime lane in
+`crawl_batch_artifact`, where the native harness expected `checks` to return Ok.
+The other Linux runtime lane and macOS runtime passed; the final summary correctly
+failed because one workload failed. Artifact upload succeeded. The assertion
+discarded the returned error, so the failing subcase and underlying cause remain
+unconfirmed. This is not evidence of a packaging or upload fault.
+
+The diagnostic follow-up prints the VM error and rendered Result before retaining
+the failing assertion, and prints bounded server/output evidence with the shell
+phase before cleanup. An invalid-URL regression requires the real error text;
+preparation-failure checks preserve the original status. No timeout, assertion or
+retry policy is relaxed. Local passing runs do not close the intermittent failure;
+Linux reproduction with the improved evidence remains the investigation goal.
+
 The [Ubuntu dependency isolation repair](roadmap/records/ci-ubuntu-dependency-isolation.md)
 addresses a separate, confirmed Linux setup failure: an unrelated runner package
 feed returned HTTP 403 before fuzzing began. All Linux dependency setup now uses

@@ -15,8 +15,18 @@ remain open. No production behaviour or release allocation changes.
 The selected follow-up consolidates duplicate checks within application admission
 without reusing verdicts across mutation/lease gates. Ten interleaved local pairs
 show independent readiness medians of 0.600 seconds before and 0.525 seconds after.
-This bounded optimisation takes effect on integration; GI#106 remains open and
+This bounded optimisation is integrated through PR #977; GI#106 remains open and
 no release allocation changes.
+
+26 December: the [bounded validation-speed investigation](docs/history/performance/VALIDATION_COST_DIAGNOSIS_2026_12.md)
+identifies remaining serial HTML preparation as the next substantial reuse
+candidate. Successful archived runtime profiles are 43m05s Linux and 61m39s
+macOS; no full validation is launched for the diagnosis. The proposed scope is
+the eight costly serial HTML groups, preserving assertions and the established
+two-worker limit. One complete local tree-suite pair improves from 236.91s to
+182.72s with the existing per-entry cache and unchanged outcomes. This is
+feasibility evidence, not an integrated harness change. The complete
+under-30-minute goal and GI#106 remain open.
 
 RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) supplies the signed, notarised Installer package. Alpha.17 and alpha.19 final package acceptance is complete; clean-VM and published-package evidence is retained in the release records.
 

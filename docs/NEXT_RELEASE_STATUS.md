@@ -50,7 +50,7 @@ The selected follow-up removes duplicate generation/registry checks within each
 application-admission phase, retaining fresh validation at mutation and lease
 gates. Its interleaved local comparison improves independent readiness medians
 from 0.600 to 0.525 seconds, with 35 fewer external utility calls. The bounded
-change takes effect on integration; broader startup acceptance remains open.
+change is integrated through PR #977; broader startup acceptance remains open.
 The generic release-reuse rehearsal still needs an eligible producer: alpha.19's
 focused release skipped complete validation and its producer capture. Do not run
 full verification solely to manufacture that evidence. Dated checkpoints below
@@ -205,6 +205,18 @@ that validation speed is the first post-release engineering priority, targeting
 complete release validation below 30 minutes without losing coverage. That goal
 requires measured feasibility work; it does not delay alpha.17 publication or
 close GI#106.
+
+26 December: the [bounded validation-cost diagnosis](history/performance/VALIDATION_COST_DIAGNOSIS_2026_12.md)
+reuses successful nightly profiles instead of launching full verification. Fresh
+runtime validation remains 43m05s on Linux and 61m39s on macOS. The existing
+34-suite pool takes 9m00s/14m02s; serial HTML groups outside it consume another
+11m25s/17m55s. The proposed next batch extends per-entry/shared preparation to
+the eight costly serial HTML groups, retaining the two-worker limit and complete
+assertions. The complete local tree-suite feasibility pair passed in 236.91s
+and 182.72s using the existing per-entry cache, with identical invocation/outcome
+inventories and output. No validation implementation is changed by this diagnosis.
+Even eliminating all serial HTML time would not meet the complete
+under-30-minute goal on macOS; GI#106 and whole-validation acceptance remain open.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older

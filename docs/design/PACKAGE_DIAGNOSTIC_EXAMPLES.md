@@ -245,16 +245,16 @@ Command: `panack deps update --project <workspace>/app/panack.json`.
 The test removes trust in its private certificate. No HTTP request reaches the peer. The diagnostic does not recommend disabling certificate checks or imply that every TLS failure is an expired certificate.
 
 ```text
-panack: error[PKG_HTTPS_CONNECTION]: Cannot download the archive because Panack could not establish a secure HTTPS connection to the archive server.
+panack: error[PKG_HTTPS_VERIFICATION]: Cannot download the archive because the HTTPS certificate or trust configuration could not be verified.
 
   Project: <workspace>/app/panack.json
   Package: test.archive
   Source archive: https://localhost:<port>/lib.tar.gz
   Dependency name: lib
 
-The HTTP API has not provided enough detail for Panack to identify the cause.
+The transport reported a TLS verification failure. It did not identify a more specific cause through this API.
 
-Check whether the archive URL is accessible over HTTPS from the same environment. If you manage the server, check its HTTPS configuration and certificate; otherwise, report the failure to the server administrator.
+Check that the archive hostname is correct and that the environment running Panack has the appropriate trusted certificate authorities. If you manage the server, check its certificate and certificate chain; otherwise, report the failure to the server administrator. Do not disable certificate verification.
 ```
 
 ## A locked Git commit cannot be acquired

@@ -83,6 +83,13 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **HTTPS error reporting, GI#586, 26 December 2026:** after a release containing
+  this change, the website maintainer should update the HTTP-client reference
+  and package-diagnostic examples for `TlsVerificationFailure`, exhaustive-match
+  migration, and controlled TLS rendering with explicit native-detail access.
+  The core author owns the reference and example handover. Keep alpha.19 pages
+  accurate for their released API; no website or article publication is authorised.
+
 - **Independent HTTP tool, 23 December 2026:** after a compatible manager and
   official HTTP assets are released, the website maintainer should update the
   installation/application guides and HTTP-server playbook with explicit

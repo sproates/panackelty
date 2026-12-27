@@ -4,7 +4,7 @@ panack_bin=${PANACK_BIN:-./bin/panack}
 fixture=${PANACK_HTTP_FIXTURE:-build/vm/http_fixture}
 repo=$(pwd)
 if [ "$#" -eq 0 ]; then
-    for case_name in ok missing chunked close truncated duplicate oversize bad-url ipv6 timeout connect-failure tls-ok tls-wrong-host tls-untrusted tls-late stream tls-stream tls-stream-untrusted body-stream body-chunked body-chunk-limit body-close body-truncated body-duplicate body-oversize dns-failure dns-late installed; do
+    for case_name in ok missing chunked close truncated duplicate oversize bad-url ipv6 timeout connect-failure tls-crawl-policy tls-ok tls-handshake tls-package-stream-untrusted tls-wrong-host tls-untrusted tls-late stream tls-stream tls-stream-untrusted body-stream body-chunked body-chunk-limit body-close body-truncated body-duplicate body-oversize dns-failure dns-late installed; do
         echo "HTTP client fixture: $case_name"
         sh "$0" "$case_name"
     done
@@ -106,6 +106,10 @@ EXTENSIONS
         printf ok >"$work/tls-root/ok"
         (
             cd "$work/tls-root"
+            if [ "$selected_case" = tls-handshake ]; then
+                exec openssl s_server -accept "127.0.0.1:$tls_port" -quiet -WWW -nocert \
+                    >"$repo/$work/tls-log" 2>&1
+            fi
             exec openssl s_server -accept "127.0.0.1:$tls_port" -quiet -WWW \
                 -cert "$repo/$work/test.crt" -key "$repo/$work/test.key" \
                 >"$repo/$work/tls-log" 2>&1
@@ -136,7 +140,7 @@ fi
 cat > "$app/src/main.panack" <<SOURCE
 import http/client as http
 import http/client::{HttpError.ConnectFailure, HttpError.DnsFailure, HttpError.InvalidUrl, HttpError.LimitExceeded, HttpError.ProtocolError,
-  HttpError.TlsFailure, HttpError.Timeout, HttpError.UnsupportedHost}
+  HttpError.TlsFailure, HttpError.TlsVerificationFailure, HttpError.Timeout, HttpError.UnsupportedHost}
 
 pure expect(value: Bool): Unit {
   checked = [0][if value { 0 } else { 1 }]
@@ -231,16 +235,19 @@ async main(): Unit {
       Ok(response) => response.status == 200 && response.body == "ok".encode_utf8(),
       Error(error) => false
     })
+  } else if selected == "tls-handshake" {
+    result = await http.get("https://localhost:$tls_port/ok")
+    expect(match result { Error(error) => error == TlsFailure(), Ok(response) => false })
   } else if selected == "tls-wrong-host" {
     result = await http.get("https://127.0.0.1:$tls_port/ok")
     expect(match result {
-      Error(error) => error == TlsFailure(),
+      Error(error) => error == TlsVerificationFailure(),
       Ok(response) => false
     })
   } else if selected == "tls-untrusted" {
     result = await http.get("https://localhost:$tls_port/ok")
     expect(match result {
-      Error(error) => error == TlsFailure(),
+      Error(error) => error == TlsVerificationFailure(),
       Ok(response) => false
     })
   } else if selected == "tls-late" {
@@ -284,12 +291,36 @@ SOURCE
 if [ "${PANACK_HTTP_DIAGNOSTIC_CLIENT:-0}" = 1 ]; then
     sed -e 's@import http/client as http@import http/client/async as http@' \
         -e 's/Error(error) => error ==/Error(error) => error.kind ==/g' \
-        -e 's/error.kind == TlsFailure()/if error.kind == TlsFailure() { match error.transport { Some(detail) => if detail.native.len() > 60 { error.render().starts_with_at("HTTP GET for",0) } else { false }, None() => false } } else { false }/g' \
+        -e 's/error.kind == TlsVerificationFailure()/if error.kind == TlsVerificationFailure() { match error.transport { Some(detail) => if detail.native.len() > 60 { error.render().starts_with_at("HTTP GET for",0) } else { false }, None() => false } } else { false }/g' \
         "$app/src/main.panack" > "$work/diagnostic.panack"
     mv "$work/diagnostic.panack" "$app/src/main.panack"
 fi
 
 case "$selected_case" in
+    tls-crawl-policy)
+        cp packages/crawl/src/retry.panack "$app/src/retry.panack"
+        cat > "$app/src/main.panack" <<'SOURCE'
+import "retry.panack" as retry
+import http/types::{HttpError}
+main(): Void {
+  for kind in [HttpError.TlsVerificationFailure(), HttpError.TlsFailure()] {
+    checked = [0][if retry.transient_error(kind) { 1 } else { 0 }]
+  }
+  checked = [0][if retry.transient_error(HttpError.ConnectFailure()) { 0 } else { 1 }]
+}
+SOURCE
+        ;;
+    tls-package-stream-untrusted)
+        cat > "$app/src/main.panack" <<SOURCE
+import http/stream as http
+main(): Void {
+  result = http.open_response("https://localhost:$tls_port/ok", 10000, 1048576)
+  valid = match result { Error(problem) => problem == http.HttpError.TlsVerificationFailure(), Ok(response) => { http.close_response(response); false } }
+  checked = [0][if valid { 0 } else { 1 }]
+  print("stream passed")
+}
+SOURCE
+        ;;
     body-*)
         body_path=/ok; body_expected=ok; body_failure=false; body_limit=1048576
         case "$selected_case" in
@@ -424,8 +455,8 @@ case "$selected_case" in
 esac
 case "$selected_case" in
     connect-failure|dns-failure|dns-late) ;;
-    stream|tls-stream|tls-stream-untrusted|body-*)
-        if [ "$selected_case" = tls-stream-untrusted ]; then
+    stream|tls-stream|tls-stream-untrusted|tls-package-stream-untrusted|body-*)
+        if [ "$selected_case" = tls-stream-untrusted ] || [ "$selected_case" = tls-package-stream-untrusted ]; then
             env -u CURL_CA_BUNDLE "$panack_bin" run --project "$app/panack.json" > "$work/source.stdout"
             env -u CURL_CA_BUNDLE "$panack_bin" run "$work/client.bc" > "$work/bytecode.stdout"
         else

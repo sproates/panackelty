@@ -1,3 +1,5 @@
+GI#586: [PR #982](https://github.com/sproates/panackelty/pull/982) delivers HTTPS error reporting on integration. `TlsVerificationFailure` now distinguishes certificate/trust verification from other TLS failures across HTTP clients and streams. Package downloads use a specific verification diagnostic; default TLS rendering omits raw native text. Existing exhaustive enum matches need the additional case. Focused local real-TLS, package-acquisition and unit checks pass. The PR records the final Linux/macOS acceptance; integration requires those focused jobs to pass. The manual HTTP workflow builds the package coordinator and runs only the affected reporting checks. No full verification ran. Release allocation remains unassigned.
+
 **Current completion, 24 December 2026:** independent HTTP server 0.1.0 is
 published and accepted on Linux/macOS. Alpha.19 installer defaults and website
 promotion are complete through core PR #974 and website PR #97. The

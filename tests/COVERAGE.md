@@ -2073,7 +2073,12 @@ fixture through both source execution and saved bytecode. It covers successful
 and non-2xx responses, repeated headers, informational responses, chunked and
 close framing, truncated and conflicting response framing, body limits, URL
 validation, deadlines, trusted TLS, host-name verification and untrusted
-certificate rejection. Its local CA is selected with `CURL_CA_BUNDLE`; peer and
+certificate rejection. GI#586 additionally checks non-verification handshake
+failure with a certificate-free test peer, the package stream verification
+category, crawler non-retry classification, and safe TLS rendering. Both client
+facades retain source/saved checks; `tests/package_https.sh` checks the specific
+verification diagnostic and unchanged credential-redaction expectations against
+its documentation snapshot. Its local CA is selected with `CURL_CA_BUNDLE`; peer and
 host verification stay enabled. It also installs into an isolated temporary
 prefix and checks the installed package in source and saved-bytecode mode. The
 script is part of the functional suite. `tests/unit/vm/http.c` rejects malformed

@@ -47,6 +47,18 @@ fixture
 printf '\nNext step\n' >> ROADMAP.md
 commit; route docs
 bash "$root/scripts/check_docs.sh" >/dev/null
+# A released version is not a permanent maintenance exception. Check committed
+# changes, including mixed product inputs, with the released VERSION unchanged.
+fixture
+printf '0.1.0-alpha.19\n' > VERSION
+commit; base=$head
+printf '\nPost-release notes\n' >> ROADMAP.md
+commit; route docs
+mkdir -p .github/actions/upload-with-diagnostics
+printf '# Updated action pin\n' > .github/actions/upload-with-diagnostics/action.yml
+commit; route workflow
+printf 'int changed;\n' >> src/main.c
+commit; route full
 fixture
 mkdir -p .github/actions/artifact-network
 printf '// CI diagnostics\n' > .github/actions/artifact-network/index.cjs

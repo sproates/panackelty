@@ -3,7 +3,7 @@
 set -eu
 export PANACKELTY_STDLIB_PATH="${PANACKELTY_STDLIB_PATH:-$PWD/src/stdlib}"
 
-for source in package_diagnostic_unit host_runtime_unit; do
+for source in package_diagnostic_unit host_runtime_unit stdlib_error_contracts_unit; do
     sh tests/run_probe.sh "tests/runner/$source.panack"
 done
 ./bin/panack check --project packages/http/panack.json

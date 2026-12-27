@@ -16,6 +16,7 @@ for stage in setpgid chdir stdin stdout stderr execve; do
     [ ! -s "$work/error" ] || fail 'diagnostics contaminated stderr'
     grep -q "stage=$stage errno=5$" "$work/trace" || fail "lost stage or errno for $stage"
     [ "$(wc -l < "$work/trace")" -eq 1 ] || fail 'duplicate trace'
+    grep -Eq 'child_pgid=[0-9]+ child_sid=[0-9]+ parent_group_errno=[0-9]+ stage=' "$work/trace" || fail 'missing group/session snapshot'
     grep -q 'code=launch_failed' "$work/out" || fail 'changed public error code'
 done
 rm "$work/trace"

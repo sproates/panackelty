@@ -279,3 +279,44 @@ final nightly results are tracked in
 [PR #824](https://github.com/sproates/panackelty/pull/824). Those checks gate
 integration of the mitigation and diagnostics; they do not close the unresolved
 macOS launch investigation.
+
+## 27 December: TLS expectations and confirmed launch stage
+
+[Nightly 52093696073](https://github.com/sproates/panackelty/actions/runs/52093696073)
+tested `371bae8321fb971b8109099c7723e9454e40f017`. All three runtime lanes
+failed before the functional HTML groups, so their partial durations cannot
+measure the savings from PRs #979 and #980.
+
+The HTTP-stream error contract still expected the old TLS explanations and raw
+native details after PR #982 deliberately changed default rendering. Both TLS
+expectations are corrected against the implementation. The existing complete
+358-assertion stdlib error-contract probe joins `http_tls_reporting.sh`; omitting
+that consumer from focused acceptance allowed the mismatch to reach nightly.
+The correction changes test expectations, not production TLS behaviour.
+
+The macOS nested runner separately failed the saved `cli_explanations_proofs`
+case with `launch_failed` / errno 1. Its failure trace contains two `setpgid`
+EPERM records, compared with one in the Linux trace where the nested runner
+passed. Expected negative tests also emit records, so the trace is not an
+assertion-failure count. It establishes process-group setup as the relevant
+stage, but does not prove the cause of the denial. The existing postcondition
+guard was present in this revision; reapplying it would not fix the failure.
+
+Failure records now include the child's process-group and session snapshots and
+the parent's process-group assignment errno. Snapshots are collected only after
+failure using async-signal-safe calls; original errno, error handling, execution
+ordering, successful-launch work and descendant cleanup are preserved. The trace
+still excludes executable paths, arguments and environment contents. Injection
+contracts cover all six launch stages, trace fields, privacy and unusable trace
+destinations.
+
+The manual Validation profile workflow accepts `process_launch_trial=true` with
+`process_launch_mode=explanations`. It runs three complete source/compile/saved
+trials of the affected fixture on Linux/macOS with the prepared stage-two
+compiler. Every failed trial keeps the job failed, even if later trials pass.
+The default stress mode is retained. Neither mode runs full verification.
+
+A passing bounded reproduction does not close this intermittent macOS issue.
+Use the richer record at its next occurrence to distinguish group/session state
+from parent assignment failure before changing process semantics. No arbitrary
+command retries, ignored EPERM errors or weakened cleanup are introduced.

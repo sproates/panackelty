@@ -9,9 +9,9 @@
 - Listing copy: [README.md](README.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Repository, issue tracker and language homepage are declared in `package.json`.
 
-The approved 0.1.0 package was uploaded on 27 December 2026 under the verified
-publisher owner. Marketplace verification and public installation acceptance
-remain pending; the upload alone does not establish public availability.
+The approved 0.1.0 package was published on 27 December 2026 under the verified
+publisher owner. Marketplace verification, the public listing and installation
+by identifier have passed the focused acceptance described below.
 
 The extension can be released independently of the language toolchain. Grammar
 and language-configuration changes follow the core syntax and editor acceptance
@@ -97,10 +97,20 @@ Marketplace reports its SHA-256 as
 `23c4a9a9cb8d706512319363a35cebba2906bf3b3464ff14b460f9a938266e65`,
 matching the validated local artifact.
 
-The dashboard currently reports **Verifying**. An initial public listing request
-returned 404 and an isolated VS Code 1.147.0 install by identifier reported that
-the extension was not found. Repeat those delivery checks after verification;
-these results do not invalidate the existing local VSIX acceptance.
+Marketplace verification completed on 27 December 2026. The public listing
+returns HTTP 200 and shows the expected publisher, description, installation
+instructions, scope and project links. Marketplace metadata reports version
+0.1.0 and the exact artifact hash above.
+
+Installation by `sproates.panackelty` passed in an isolated VS Code 1.147.0
+profile on macOS arm64. The existing editor acceptance runner used the
+Marketplace identifier instead of a local VSIX, with all other assertions
+unchanged. It verified the installed version and exact grammar/configuration
+bytes, `.panack` recognition, comment toggling, bracket/quote pairing, suppression
+inside comments and strings, interpolation, indentation and preservation of the
+user's four-space preference. The editor and runner exited successfully and the
+temporary profile was removed. Earlier 404/not-found responses occurred while
+Marketplace verification was still pending and are resolved.
 
 Public listing: [Panackelty](https://marketplace.visualstudio.com/items?itemName=sproates.panackelty).
 Windows editor acceptance and an update from a previously published Marketplace

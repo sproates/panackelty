@@ -1,11 +1,13 @@
 GI#139 / RM#54: basic VS Code support is implemented in [the editor extension](editors/vscode/README.md), delivered by [PR #983](https://github.com/sproates/panackelty/pull/983) on integration. It provides alpha.19 syntax highlighting and editing configuration with standalone VSIX packaging. TextMate scope tests, all 1,079 tracked source files and isolated installed-editor acceptance on macOS (VS Code 1.96.4 and 1.147.0) pass. No compiler/runtime changes or full verification. Focused hosted minimum/stable editor acceptance passes on Linux/macOS. Marketplace publication, Windows editor-host acceptance and richer language-server features remain separate.
 
 **Marketplace follow-up, 27 December 2026:** the owner-approved VS Code extension
-0.1.0 has been uploaded under publisher `sproates`. Marketplace verification and
-public installation acceptance are pending. The [release record](editors/vscode/RELEASE.md#publication-evidence-27-december-2026)
-records the exact artifact, reused validation and remaining checks. Website
-installation guidance can link to the listing after public availability is
-verified; this record does not authorise website publication.
+0.1.0 is publicly available under publisher `sproates`. Marketplace verification,
+the public listing and isolated installation by identifier in VS Code 1.147.0 on
+macOS arm64 passed, including the existing editor behaviour checks. The
+[release record](editors/vscode/RELEASE.md#publication-evidence-27-december-2026)
+records the exact artifact, reused validation and remaining platform/update
+limits. Website installation guidance can now link to the listing; this record
+does not authorise website publication.
 
 GI#586: [PR #982](https://github.com/sproates/panackelty/pull/982) delivers HTTPS error reporting on integration. `TlsVerificationFailure` now distinguishes certificate/trust verification from other TLS failures across HTTP clients and streams. Package downloads use a specific verification diagnostic; default TLS rendering omits raw native text. Existing exhaustive enum matches need the additional case. Focused local real-TLS, package-acquisition and unit checks pass. The PR records the final Linux/macOS acceptance; integration requires those focused jobs to pass. The manual HTTP workflow builds the package coordinator and runs only the affected reporting checks. No full verification ran. Release allocation remains unassigned.
 

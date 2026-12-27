@@ -75,7 +75,7 @@ class ActionPinsTest
   end
   def test_artifact_reads_have_one_retry_and_fail_on_exhaustion
     steps = Psych.safe_load(File.read('.github/workflows/action-pins.yml')).fetch('jobs').fetch('smoke').fetch('steps')
-    %w[v6 v7].each do |version|
+    %w[named pattern].each do |version|
       first = steps.find { |step| step['id'] == "download_#{version}" }
       retry_step = steps.find { |step| step['id'] == "retry_download_#{version}" }
       assert_equal true, first.fetch('continue-on-error')
@@ -83,7 +83,10 @@ class ActionPinsTest
       assert_equal "steps.download_#{version}.outcome == 'failure'", retry_step.fetch('if')
       assert_equal first.fetch('uses'), retry_step.fetch('uses')
       assert_equal first.fetch('with'), retry_step.fetch('with')
-      reads = steps.select { |step| step.fetch('uses', '').start_with?('actions/download-artifact@') && step.fetch('with').fetch('name') == "pins-#{version}" }
+      selector = version == 'named' ? 'name' : 'pattern'
+      assert_includes first.fetch('with').fetch(selector), "pins-#{version}-${{ matrix.runner }}"
+      assert_equal true, first.fetch('with').fetch('merge-multiple') if version == 'pattern'
+      reads = steps.select { |step| step.fetch('uses', '').start_with?('actions/download-artifact@') && step.fetch('with')[selector] == first.fetch('with').fetch(selector) }
       assert_equal 2, reads.length
       wait = steps[steps.index(retry_step) - 1]
       assert_equal retry_step.fetch('if'), wait.fetch('if')
@@ -93,9 +96,10 @@ class ActionPinsTest
     verify = steps.find { |step| step['name'] == 'Verify exact restored bytes' }
     assert_equal false, !!verify['continue-on-error']
     assert_equal nil, verify['if']
-    assert_includes verify.fetch('run'), 'cmp pin-payload/expected.txt downloaded-v6/expected.txt'
-    assert_includes verify.fetch('run'), 'cmp pin-payload/expected.txt downloaded-v7/expected.txt'
-    raise 'verification precedes retry' unless steps.index(verify) > steps.index(steps.find { |step| step['id'] == 'retry_download_v7' })
+    assert_includes verify.fetch('run'), 'cmp pin-payload/expected.txt downloaded-named/expected.txt'
+    assert_includes verify.fetch('run'), 'cmp pin-payload/expected.txt downloaded-pattern/expected.txt'
+    assert_includes verify.fetch('run'), 'cmp pin-payload/second.txt downloaded-pattern/second.txt'
+    raise 'verification precedes retry' unless steps.index(verify) > steps.index(steps.find { |step| step['id'] == 'retry_download_pattern' })
   end
 end
 

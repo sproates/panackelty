@@ -28,3 +28,12 @@ tests can also appear. A successful run does not print those records.
 
 See the [nightly investigation](../../../docs/roadmap/records/nightly-launch-resilience.md)
 for the evidence and remaining uncertainty.
+
+Failure traces also contain the child's process-group/session snapshots and the
+parent's group-assignment errno. These are failure-time observations, not a
+transactional view of kernel state. Original errno remains authoritative.
+
+For the affected compiler-explanation fixture, select `process_launch_trial=true`
+and `process_launch_mode=explanations`. This runs three complete selected fixture
+trials (source, compilation and saved execution), preserving any failure across
+the batch and uploading the trace and outputs. It does not retry until success.

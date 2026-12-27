@@ -39,6 +39,11 @@ on:
         description: Diagnose process launches on Linux and macOS without retries
         type: boolean
         default: false
+      process_launch_mode:
+        description: Workload for process_launch_trial
+        type: choice
+        options: [stress, explanations]
+        default: stress
       incremental_cache_trial:
         description: Run only the bounded cold/warm compiler cache experiment
         type: boolean
@@ -248,9 +253,12 @@ jobs:
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build observed host launcher
         run: make native build/experiments/process-launch
+      - name: Verify launch failure diagnostics
+        run: sh tests/experiments/process_launch/check.sh "$PWD/build/experiments/process-launch"
       - name: Verify transient installer downloads
         run: node --test tests/installer_retry.test.cjs
       - name: Exercise launches without retry
+        if: inputs.process_launch_mode != 'explanations'
         shell: bash
         run: |
           mkdir -p build/process-launch
@@ -270,6 +278,15 @@ jobs:
           wait "$second" || status=1
           cat build/process-launch/*.log
           exit "$status"
+      - name: Prepare affected compiler fixture
+        if: inputs.process_launch_mode == 'explanations'
+        run: make build/bootstrap/stage2/compiler.bc package-tool
+      - name: Exercise affected source and saved-bytecode fixture
+        if: inputs.process_launch_mode == 'explanations'
+        env:
+          PANACKELTY_STDLIB_PATH: ${{ github.workspace }}/src/stdlib
+          PANACK_TEST_COMPILER: ${{ github.workspace }}/build/bootstrap/stage2/compiler.bc
+        run: sh tests/experiments/process_launch/proofs.sh
       - name: Preserve observations
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

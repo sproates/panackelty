@@ -568,15 +568,19 @@ static void hc_free_strings(char **items)
 /* Failure-only diagnostics are separate from HostError and captured streams.
  * Never record paths, argv or environment values. The parent writes the trace;
  * the post-fork child uses only the existing async-signal-safe launch calls. */
-static void hc_process_launch_trace(int stage, int error, pid_t child)
+typedef struct { int error, stage; pid_t group, session; } HcProcessLaunchError;
+
+static void hc_process_launch_trace(HcProcessLaunchError failure, pid_t child, int parent_group_error)
 {
     const char *path = getenv("PANACK_PROCESS_LAUNCH_TRACE");
     if (!path || !*path) return;
+    int stage = failure.stage;
     const char *names[] = {"unknown", "setpgid", "chdir", "stdin", "stdout", "stderr", "execve"};
     if (stage < 1 || stage > 6) stage = 0;
-    char line[160];
-    int length = snprintf(line, sizeof(line), "process-launch pid=%ld child=%ld stage=%s errno=%d\n",
-                          (long)getpid(), (long)child, names[stage], error);
+    char line[256];
+    int length = snprintf(line, sizeof(line), "process-launch pid=%ld child=%ld child_pgid=%ld child_sid=%ld parent_group_errno=%d stage=%s errno=%d\n",
+                          (long)getpid(), (long)child, (long)failure.group,
+                          (long)failure.session, parent_group_error, names[stage], failure.error);
     int fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600);
     if (fd < 0) return;
     struct stat info;
@@ -732,7 +736,7 @@ static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated
         goto finish;
     }
     if (child == 0) {
-        struct { int error, stage; } child_error = {0, 1};
+        HcProcessLaunchError child_error = { .stage = 1 };
         /* Parent and child both establish the group before exec. Darwin can
          * report EPERM for overlapping identical assignments. Accept only
          * that error, and only after verifying the required postcondition. */
@@ -760,6 +764,10 @@ static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated
             execve(argv[0], argv, env);
             child_error.error = errno; child_error.stage = 6;
         }
+        /* Failure-only snapshots; retain the original errno. These calls are
+         * async-signal-safe and add no work to successful launches. */
+        child_error.group = getpgrp();
+        child_error.session = getsid(0);
         ssize_t ignored;
         do { ignored = write(pipes[3][1], &child_error, sizeof(child_error)); }
         while (ignored < 0 && errno == EINTR);
@@ -767,7 +775,7 @@ static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated
         _exit(127);
     }
     /* Child also sets its group before exec; this closes the parent-side race. */
-    (void)setpgid(child, child);
+    int parent_group_error = setpgid(child, child) < 0 ? errno : 0;
     hc_close(&pipes[0][0]);
     hc_close(&pipes[1][1]);
     hc_close(&pipes[2][1]);
@@ -858,14 +866,14 @@ static Value *hc_process(VM *vm, const char *operation, Value **a, bool isolated
                         goto finish;
                     }
                 } else if (i == 3) {
-                    struct { int error, stage; } child_error;
+                    HcProcessLaunchError child_error;
                     if ((size_t)n != sizeof(child_error)) {
                         problem = "io_error";
                         goto finish;
                     }
                     memcpy(&child_error, chunk, sizeof(child_error));
                     error = child_error.error;
-                    hc_process_launch_trace(child_error.stage, error, child);
+                    hc_process_launch_trace(child_error, child, parent_group_error);
                     problem = "launch_failed";
                     goto finish;
                 } else {

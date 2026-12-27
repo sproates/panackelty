@@ -135,6 +135,16 @@ repetitions = batch.fetch('steps').find { |step| step.fetch('run', '').include?(
 abort 'crawler reproduction masks a failure' unless repetitions && !repetitions['continue-on-error'] && repetitions.fetch('run').include?('set -o pipefail')
 abort 'crawler reproduction unexpectedly selects full verification' if batch.fetch('steps').any? { |step| step.fetch('run', '').match?(/make (check|functional|unit)(\s|$)/) }
 puts 'Focused crawler reproduction excludes unrelated workloads and preserves failures.'
+mode = inputs.fetch('process_launch_mode')
+abort 'launch reproduction modes changed' unless mode.fetch('options') == %w[stress explanations] && mode.fetch('default') == 'stress'
+launch = jobs.fetch('process_launch')
+steps = launch.fetch('steps')
+stress = steps.find { |step| step['name'] == 'Exercise launches without retry' }
+proofs = steps.find { |step| step['name'] == 'Exercise affected source and saved-bytecode fixture' }
+abort 'launch modes overlap' unless stress.fetch('if') == "inputs.process_launch_mode != 'explanations'" && proofs.fetch('if') == "inputs.process_launch_mode == 'explanations'"
+abort 'launch fixture failure is ignored' if proofs['continue-on-error']
+abort 'launch fixture runner changed' unless proofs.fetch('run') == 'sh tests/experiments/process_launch/proofs.sh'
+abort 'launch trace is lost on failure' unless steps.find { |step| step['name'] == 'Preserve observations' }.fetch('if') == 'always()'
 RUBY
 
 ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY'

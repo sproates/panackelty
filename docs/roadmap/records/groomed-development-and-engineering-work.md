@@ -365,6 +365,12 @@ checks and Marketplace publication are not claimed. Compiler diagnostics, naviga
 completion remain separate follow-ups; a language server and formatter are
 outside this basic-support slice. The core repository owns grammar maintenance.
 
+Marketplace preparation is recorded in [the release guide](../../../editors/vscode/RELEASE.md).
+The 0.1.0 candidate has user-facing listing copy, a changelog and isolated VSIX
+installation/update checks. Publisher ownership, publication approval and actual
+Marketplace installation/update delivery remain publication gates; a local
+synthetic-version upgrade is not evidence of Marketplace auto-updates.
+
 ### Technical showcase programs
 
 <a id="rm-55"></a>

@@ -1,6 +1,6 @@
 # Tests
 
-VS Code support has an isolated [extension test suite](../editors/vscode/README.md#maintain-and-test).
+VS Code support has an isolated [extension test suite](../editors/vscode/DEVELOPING.md#maintain-and-test).
 Run `npm test` in `editors/vscode` for TextMate scope checks and source-corpus
 tokenization, then package and run `npm run test:editor` for VSIX installation
 and real editing behaviour. These checks do not build the compiler or run full

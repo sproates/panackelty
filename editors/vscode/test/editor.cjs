@@ -33,6 +33,11 @@ async function type(text) { await change('type', { text }); }
 exports.run = async () => {
   const extension = vscode.extensions.getExtension('sproates.panackelty');
   assert(extension, 'packaged extension was not discovered');
+  assert.equal(extension.packageJSON.version, process.env.PANACKELTY_EDITOR_EXPECT_VERSION);
+  for (const file of ['language-configuration.json', 'syntaxes/panackelty.tmLanguage.json']) {
+    assert.deepEqual(fs.readFileSync(path.join(extension.extensionPath, file)), fs.readFileSync(path.join(process.env.PANACKELTY_EDITOR_SOURCE_ROOT, file)), 'installed payload differs: ' + file);
+  }
+  assert.equal(vscode.workspace.getConfiguration('editor', { languageId: 'panackelty' }).get('tabSize'), 4, 'user indentation preference lost');
   assert.equal(extension.packageJSON.main, undefined, 'runtime code unexpectedly packaged');
   assert(!extension.extensionPath.includes('/editors/vscode'), 'test must use the installed VSIX');
   assert(!fs.existsSync(path.join(extension.extensionPath, 'node_modules')));

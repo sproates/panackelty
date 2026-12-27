@@ -1,5 +1,11 @@
 # Tests
 
+VS Code support has an isolated [extension test suite](../editors/vscode/README.md#maintain-and-test).
+Run `npm test` in `editors/vscode` for TextMate scope checks and source-corpus
+tokenization, then package and run `npm run test:editor` for VSIX installation
+and real editing behaviour. These checks do not build the compiler or run full
+validation. Node is used here for VS Code’s own extension/test ecosystem.
+
 `sh tests/developer_tools.sh` checks the complete developer-tools project from
 source and verified saved bytecode, pattern cases, package relocation, discovery
 bounds, subprocess streams/termination and repeat/changed/failing builds. It is

@@ -1,0 +1,165 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Panackelty",
+  "scopeName": "source.panackelty",
+  "patterns": [
+    {
+      "include": "#code"
+    }
+  ],
+  "repository": {
+    "code": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "name": "storage.type.panackelty",
+          "match": "\\b(?:record|enum|type|impl)\\b"
+        },
+        {
+          "name": "storage.modifier.panackelty",
+          "match": "\\b(?:pub|pure|async|mut|opaque)\\b"
+        },
+        {
+          "name": "keyword.control.panackelty",
+          "match": "\\b(?:if|else|match|for|in|while|return|break|continue|or|await)\\b"
+        },
+        {
+          "name": "keyword.other.panackelty",
+          "match": "\\b(?:import|as|where)\\b"
+        },
+        {
+          "name": "constant.language.boolean.panackelty",
+          "match": "\\b(?:true|false)\\b"
+        },
+        {
+          "name": "support.type.panackelty",
+          "match": "\\b(?:Nat|Int|Dec|Rat|Str|Bool|Unit|Void|Bytes|Path|Duration|Instant|Option|Result|Array|Map|Set|Fn|PureFn|AsyncFn|WorkerEndpoint)\\b"
+        },
+        {
+          "name": "constant.numeric.panackelty",
+          "match": "(?<![A-Za-z_0-9])[0-9]+(?:\\.[0-9]+)?"
+        },
+        {
+          "name": "entity.name.function.panackelty",
+          "match": "\\b[A-Za-z_][A-Za-z_0-9]*(?=\\s*\\()"
+        },
+        {
+          "name": "entity.name.type.panackelty",
+          "match": "\\b[A-Z][A-Za-z_0-9]*\\b"
+        },
+        {
+          "name": "variable.other.panackelty",
+          "match": "\\b[A-Za-z_][A-Za-z_0-9]*\\b"
+        },
+        {
+          "name": "keyword.operator.panackelty",
+          "match": "\\+=|-=|\\*=|/=|%=|\\+\\+|--|=>|->|<-|\\?\\?|\\.\\.|==|!=|<=|>=|&&|\\|\\||[=+*/%<>!@-]"
+        },
+        {
+          "name": "punctuation.separator.panackelty",
+          "match": "[.,;:]"
+        },
+        {
+          "name": "punctuation.section.panackelty",
+          "match": "[{}\\[\\]()]"
+        }
+      ]
+    },
+    "comments": {
+      "name": "comment.line.double-slash.panackelty",
+      "begin": "//",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.comment.panackelty"
+        }
+      },
+      "end": "$"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.panackelty",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "include": "#string-content"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.panackelty",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "include": "#string-content"
+            }
+          ]
+        }
+      ]
+    },
+    "string-content": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.panackelty",
+          "match": "\\\\(?!\\$\\{)."
+        },
+        {
+          "include": "#interpolation"
+        }
+      ]
+    },
+    "interpolation": {
+      "name": "meta.embedded.expression.panackelty",
+      "begin": "\\$\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.begin.panackelty"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.end.panackelty"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#interpolation-braces"
+        },
+        {
+          "include": "#code"
+        }
+      ],
+      "contentName": "meta.interpolation.panackelty"
+    },
+    "interpolation-braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.block.begin.panackelty"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.block.end.panackelty"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#interpolation-braces"
+        },
+        {
+          "include": "#code"
+        }
+      ]
+    }
+  }
+}

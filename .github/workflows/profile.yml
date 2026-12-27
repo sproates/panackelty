@@ -5,6 +5,10 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
+      editor_support:
+        description: Check only the standalone VS Code extension
+        type: boolean
+        default: false
       crawl_batch_trial:
         description: Reproduce only crawler batch contracts on Linux x86-64
         type: boolean
@@ -45,7 +49,7 @@ permissions:
 
 jobs:
   crawl_batch:
-    if: ${{ inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
+    if: ${{ !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
     name: Crawl batch reproduction (Linux x86-64)
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -77,7 +81,7 @@ jobs:
           if-no-files-found: warn
 
   focused:
-    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -139,7 +143,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -181,7 +185,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -225,7 +229,7 @@ jobs:
           if-no-files-found: warn
 
   process_launch:
-    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Process launch diagnosis (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -275,7 +279,7 @@ jobs:
           if-no-files-found: warn
 
   crawl_regression:
-    if: ${{ !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
+    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
     name: Crawl regression (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -313,7 +317,7 @@ jobs:
           if-no-files-found: warn
 
   runtime_groups:
-    if: ${{ !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
+    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
     name: Runtime groups (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -371,3 +375,40 @@ jobs:
           name: runtime-validation-${{ matrix.target }}-${{ github.run_id }}
           path: runtime-validation/
           if-no-files-found: error
+
+  editor:
+    if: inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial
+    name: VS Code extension (${{ matrix.runner }}, ${{ matrix.version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+        version: ['1.96.4', stable]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Record tested revision and validate workflow
+        run: |
+          git rev-parse HEAD
+          sh tests/workflow_yaml.sh
+      - name: Install locked editor tooling
+        run: npm ci --ignore-scripts --prefix editors/vscode
+      - name: Test grammar and package extension
+        run: |
+          npm test --prefix editors/vscode
+          npm run package --prefix editors/vscode
+      - name: Exercise installed extension in an isolated editor
+        env:
+          VSCODE_TEST_VERSION: ${{ matrix.version }}
+        run: |
+          if [ "${{ runner.os }}" = Linux ]; then
+            xvfb-run -a npm run test:editor --prefix editors/vscode
+          else
+            npm run test:editor --prefix editors/vscode
+          fi

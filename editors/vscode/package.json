@@ -1,0 +1,73 @@
+{
+  "name": "panackelty",
+  "displayName": "Panackelty",
+  "description": "Syntax highlighting and basic editing support for Panackelty.",
+  "version": "0.1.0",
+  "publisher": "sproates",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "panackelty",
+    "panack"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sproates/panackelty.git",
+    "directory": "editors/vscode"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "panackelty",
+        "aliases": [
+          "Panackelty",
+          "panackelty"
+        ],
+        "extensions": [
+          ".panack"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "panackelty",
+        "scopeName": "source.panackelty",
+        "path": "./syntaxes/panackelty.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[panackelty]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 2
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/grammar.test.cjs",
+    "package": "vsce package --no-dependencies --out panackelty-0.1.0.vsix",
+    "test:editor": "node test/run-editor.cjs"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "4.0.0",
+    "@vscode/vsce": "4.1.1",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.1"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "11.0.26"
+    }
+  }
+}

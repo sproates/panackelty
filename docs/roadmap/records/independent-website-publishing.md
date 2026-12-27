@@ -83,6 +83,13 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **VS Code support, GI#139, 27 December 2026:** when the extension has an
+  approved public distribution, the website maintainer should link it from
+  installation and getting-started guidance. Core supplies the grammar, VSIX
+  build/install guide and explicit basic-support limits. Do not advertise a
+  Marketplace listing, language server or additional platform acceptance before
+  those exist. No article or website publication is authorised here.
+
 - **HTTPS error reporting, GI#586, 26 December 2026:** after a release containing
   this change, the website maintainer should update the HTTP-client reference
   and package-diagnostic examples for `TlsVerificationFailure`, exhaustive-match

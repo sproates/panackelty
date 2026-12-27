@@ -102,9 +102,18 @@ abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').
 abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
 abort 'runtime group selection changed' unless inputs.fetch('runtime_group').fetch('options') == %w[all html foundations handles] && inputs.fetch('runtime_group').fetch('default') == 'all'
 jobs = profile.fetch('jobs')
+abort 'editor checks are not opt-in' unless inputs.fetch('editor_support').fetch('default') == false
+(jobs.keys - ['editor']).each do |name|
+  abort "editor selection starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.editor_support')
+end
+editor = jobs.fetch('editor')
+abort 'editor selection is missing' unless editor.fetch('if').include?('inputs.editor_support &&')
+abort 'editor platform coverage changed' unless editor.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+abort 'editor checks invoke product validation' if editor.fetch('steps').any? { |step| step.fetch('run', '').include?('make ') }
+
 job = jobs.fetch('runtime_groups')
 abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -118,7 +127,7 @@ puts 'Runtime profile selection and evidence contracts passed.'
 batch = jobs.fetch('crawl_batch')
 abort 'crawler reproduction is not opt-in' unless inputs.fetch('crawl_batch_trial').fetch('default') == false
 abort 'crawler reproduction changed platform' unless batch.fetch('runs-on') == 'ubuntu-22.04'
-abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
 (jobs.keys - ['crawl_batch']).each do |name|
   abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
 end

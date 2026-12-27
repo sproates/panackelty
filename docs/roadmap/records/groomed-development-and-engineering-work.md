@@ -352,13 +352,18 @@ acceptance requirements for this synchronous experiment.
 
 Work record: [#139](https://github.com/sproates/panackelty/issues/139).
 
-No dedicated editor extension or grammar package was found in the tracked tree
-during grooming. Select one editor before implementation, then deliver file
-recognition, highlighting, comments, bracket pairing and indentation with
-installation instructions. Validate current lexical examples and incomplete
-code. Compiler-backed diagnostics, navigation, hover and completion follow
-separate assessment; a language server, formatter and marketplace release are
-not prerequisites.
+VS Code was selected on 27 December 2026. The first implementation is a
+declarative extension in `editors/vscode`, with `.panack` recognition, TextMate
+highlighting, line comments, delimiter pairing and indentation. It includes
+VSIX packaging and installation instructions, focused grammar/corpus tests and
+real-editor acceptance in disposable profiles. Source syntax follows alpha.19.
+
+PR #983 delivers the implementation on integration. Local acceptance passes on
+macOS with VS Code 1.96.4 and 1.147.0; focused hosted acceptance passes on Linux
+and macOS with the minimum and current stable editors. Windows editor-host
+checks and Marketplace publication are not claimed. Compiler diagnostics, navigation, hover and
+completion remain separate follow-ups; a language server and formatter are
+outside this basic-support slice. The core repository owns grammar maintenance.
 
 ### Technical showcase programs
 

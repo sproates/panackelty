@@ -114,7 +114,7 @@ jobs:
           openssl version
           curl-config --version
       - name: Build focused prerequisites
-        run: make -j2 native build/tools/panack-packages.bc build/vm/http_fixture
+        run: make -j2 native package-tool build/vm/http_fixture
       - name: Verify HTTPS reporting contracts
         run: sh tests/http_tls_reporting.sh
       - name: Check documentation and workflow contracts

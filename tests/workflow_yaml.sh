@@ -311,6 +311,7 @@ abort 'focused HTTPS reporting must be manual only' unless focused.fetch('if') =
 abort 'HTTPS platforms changed' unless focused.fetch('strategy').fetch('matrix').fetch('os') == %w[ubuntu-22.04 macos-15]
 commands = focused.fetch('steps').map { |step| step.fetch('run', '') }.join("\n")
 abort 'focused HTTPS checks missing' unless commands.include?('sh tests/http_tls_reporting.sh')
+abort 'focused HTTPS project coordinator missing' unless commands.include?('make -j2 native package-tool build/vm/http_fixture')
 abort 'focused HTTPS job invokes broad validation' if commands.match?(/make\s+(?:check(?:\s|$)|functional|release-smoke)/)
 puts 'Focused HTTPS reporting route passed.'
 RUBY

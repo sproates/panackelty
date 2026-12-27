@@ -358,9 +358,10 @@ highlighting, line comments, delimiter pairing and indentation. It includes
 VSIX packaging and installation instructions, focused grammar/corpus tests and
 real-editor acceptance in disposable profiles. Source syntax follows alpha.19.
 
-The implementation is ready for integration; local acceptance passes on macOS
-with VS Code 1.96.4 and 1.147.0. Linux/Windows editor-host checks and Marketplace
-publication are not claimed. Compiler diagnostics, navigation, hover and
+PR #983 delivers the implementation on integration. Local acceptance passes on
+macOS with VS Code 1.96.4 and 1.147.0; focused hosted acceptance passes on Linux
+and macOS with the minimum and current stable editors. Windows editor-host
+checks and Marketplace publication are not claimed. Compiler diagnostics, navigation, hover and
 completion remain separate follow-ups; a language server and formatter are
 outside this basic-support slice. The core repository owns grammar maintenance.
 

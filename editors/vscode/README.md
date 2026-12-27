@@ -63,10 +63,16 @@ After packaging, run the real editor acceptance suite:
 npm run test:editor
 ```
 
-The test downloads VS Code 1.96.4 to check the declared minimum editor generation,
+The test caches VS Code 1.96.4 under the repository’s `build/vscode-test` directory
+to check the declared minimum editor generation,
 installs the built VSIX into a disposable profile, and exercises file recognition,
 comments, pairing and indentation. It does not change your normal settings or
 extensions. Linux needs a graphical session, or `xvfb-run -a npm run test:editor`.
+Set `VSCODE_TEST_VERSION=stable` to test the current stable editor. Hosted checks
+use the manual **Validation profile** workflow with only `editor_support=true`;
+that route tests the minimum and current stable editors on Linux and macOS and
+excludes compiler/runtime validation.
+
 To test an existing VS Code executable, for example on macOS:
 
 ```sh
@@ -86,4 +92,6 @@ other editors too. No language-server implementation is included in this slice.
 
 Acceptance for this first version passed in VS Code 1.96.4 and 1.147.0 on
 macOS arm64. The test profile disables startup pages and AI panes so they cannot
-steal editor focus. Linux and Windows editor-host acceptance has not yet run.
+steal editor focus. Focused hosted acceptance also passes on Linux and macOS
+with the minimum and current stable editors. Windows editor-host acceptance has
+not yet run.

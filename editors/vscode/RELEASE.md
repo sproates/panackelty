@@ -1,19 +1,17 @@
-# VS Code Marketplace release preparation
+# VS Code Marketplace release
 
 ## Candidate
 
 - Extension: **Panackelty**, version **0.1.0**.
-- Proposed publisher and identifier: **sproates** / **sproates.panackelty**.
+- Publisher and identifier: **sproates** / **sproates.panackelty**.
 - Category: Programming Languages. Licence: MIT.
 - Syntax baseline: Panackelty alpha.19; minimum VS Code: 1.96.
 - Listing copy: [README.md](README.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Repository, issue tracker and language homepage are declared in `package.json`.
 
-This is preparation, not a publication record. The listing describes the intended
-Marketplace installation flow; that flow is not available until publication.
-Publisher ownership/access must be verified in Marketplace management before
-upload. A manifest publisher name alone does not establish permission or reserve
-an extension identifier.
+The approved 0.1.0 package was uploaded on 27 December 2026 under the verified
+publisher owner. Marketplace verification and public installation acceptance
+remain pending; the upload alone does not establish public availability.
 
 The extension can be released independently of the language toolchain. Grammar
 and language-configuration changes follow the core syntax and editor acceptance
@@ -84,5 +82,26 @@ The lifecycle checks passed on macOS arm64 in VS Code 1.96.4 and 1.147.0,
 including actual editor checks after upgrade and before reinstall. The shipped
 grammar and language configuration are byte-identical to PR #983, whose focused
 Linux/macOS editor acceptance is reused. Package inventory and documentation
-checks pass. No full verification or publication has run. Publisher access and
-post-publication Marketplace delivery remain unverified.
+checks pass. No full verification ran.
+
+## Publication evidence, 27 December 2026
+
+Publisher ownership was verified in Marketplace management as Ian Sproates,
+publisher ID `sproates`, using the owner's personal Microsoft account. The owner
+approved publication and the required publisher agreement. No publishing token
+or automated publishing credentials were created.
+
+The exact package prepared at source commit
+`8fb5f51a3c64caa1a671609a611e6d3bf837d484` was uploaded as public version 0.1.0.
+Marketplace reports its SHA-256 as
+`23c4a9a9cb8d706512319363a35cebba2906bf3b3464ff14b460f9a938266e65`,
+matching the validated local artifact.
+
+The dashboard currently reports **Verifying**. An initial public listing request
+returned 404 and an isolated VS Code 1.147.0 install by identifier reported that
+the extension was not found. Repeat those delivery checks after verification;
+these results do not invalidate the existing local VSIX acceptance.
+
+Public listing: [Panackelty](https://marketplace.visualstudio.com/items?itemName=sproates.panackelty).
+Windows editor acceptance and an update from a previously published Marketplace
+version remain unverified.

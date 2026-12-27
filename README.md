@@ -74,6 +74,9 @@ for examples.
 Available for Ubuntu 22.04+ x86-64 and macOS 15+ Apple silicon. This is a developer preview:
 source APIs and bytecode may change between releases.
 
+For VS Code file recognition, highlighting and editing shortcuts, install the
+[Panackelty extension](editors/vscode/README.md).
+
 1. [Install the release](docs/guides/INSTALLATION.md), with checksum verification.
 2. [Take the language tour](docs/guides/LANGUAGE_TOUR.md) and run the examples.
 3. [Use the toolchain](docs/guides/TOOLCHAIN.md) to check, compile and explain programs.

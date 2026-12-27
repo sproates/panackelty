@@ -2,6 +2,10 @@
 
 ## Start writing Panackelty
 
+VS Code users can install the [Panackelty language extension](../../editors/vscode/README.md)
+for highlighting, comment shortcuts, bracket pairing and indentation. The
+extension is packaged separately from the language toolchain.
+
 For installations using management protocol 2, the
 [shared-manager migration guide](../internals/SHARED_MANAGER_FOUNDATION.md#migration-and-recovery)
 explains upgrading an existing managed installation and recovering interruptions.

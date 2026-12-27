@@ -20,7 +20,7 @@ async function main() {
       'extensions.ignoreRecommendations': true,
       'workbench.editor.enablePreview': false
     }));
-    const executable = process.env.VSCODE_EXECUTABLE_PATH || await downloadAndUnzipVSCode('1.96.4');
+    const executable = process.env.VSCODE_EXECUTABLE_PATH || await downloadAndUnzipVSCode(process.env.VSCODE_TEST_VERSION || '1.96.4');
     const isolation = ['--user-data-dir', path.join(temporary, 'user'), '--extensions-dir', path.join(temporary, 'extensions')];
     const [cli, ...args] = resolveCliArgsFromVSCodeExecutablePath(executable);
     const installed = spawnSync(cli, [...args, ...isolation, '--install-extension', vsix, '--force'], { encoding: 'utf8' });

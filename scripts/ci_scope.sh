@@ -67,10 +67,13 @@ else
     base=$(git merge-base "$1" "$2" 2>/dev/null) || full
     head=$2
 fi
-# This explicit release exception checks the whole candidate tree, rather than
-# relying on the PR diff or its ancestry. Local dirty work always uses normal
-# classification; uncommitted changes cannot inherit the exception.
-if [[ "$worktree" == 0 ]] && [[ $(git show "$head:VERSION" 2>/dev/null) == 0.1.0-alpha.19 ]]; then
+# Apply the release exception only when introducing alpha.19. Subsequent changes
+# based on that release use normal classification, even while VERSION is unchanged.
+# The release candidate still receives the complete pinned-tree scope check.
+# Local dirty work cannot inherit this committed release exception.
+if [[ "$worktree" == 0 ]] &&
+   [[ $(git show "$head:VERSION" 2>/dev/null) == 0.1.0-alpha.19 ]] &&
+   [[ $(git show "$base:VERSION" 2>/dev/null) != 0.1.0-alpha.19 ]]; then
     bash "$script_dir/alpha19_release_scope.sh" "$head" >&2 || exit 1
     route=maintenance
     add_component release-maintenance

@@ -298,3 +298,19 @@ end
 end
 puts 'Independent HTTP publication gates passed.'
 RUBY
+
+ruby - ".github/workflows/http-tls.yml" <<'RUBY'
+require 'yaml'
+workflow = YAML.load_file(ARGV[0])
+events = workflow.fetch('on', workflow[true])
+abort 'HTTPS reporting needs manual dispatch' unless events.key?('workflow_dispatch')
+jobs = workflow.fetch('jobs')
+abort 'manual HTTPS reporting enters broad PR routing' unless jobs.fetch('changes').fetch('if') == "github.event_name == 'pull_request'"
+focused = jobs.fetch('reporting')
+abort 'focused HTTPS reporting must be manual only' unless focused.fetch('if') == "github.event_name == 'workflow_dispatch'"
+abort 'HTTPS platforms changed' unless focused.fetch('strategy').fetch('matrix').fetch('os') == %w[ubuntu-22.04 macos-15]
+commands = focused.fetch('steps').map { |step| step.fetch('run', '') }.join("\n")
+abort 'focused HTTPS checks missing' unless commands.include?('sh tests/http_tls_reporting.sh')
+abort 'focused HTTPS job invokes broad validation' if commands.match?(/make\s+(?:check(?:\s|$)|functional|release-smoke)/)
+puts 'Focused HTTPS reporting route passed.'
+RUBY

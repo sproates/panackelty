@@ -1,7 +1,7 @@
 {
   "name": "panackelty",
   "displayName": "Panackelty",
-  "description": "Syntax highlighting and basic editing support for Panackelty.",
+  "description": "Panackelty language support: syntax highlighting, comments, bracket pairing and indentation.",
   "version": "0.1.0",
   "publisher": "sproates",
   "license": "MIT",
@@ -56,8 +56,9 @@
   },
   "scripts": {
     "test": "node --test test/grammar.test.cjs",
-    "package": "vsce package --no-dependencies --out panackelty-0.1.0.vsix",
-    "test:editor": "node test/run-editor.cjs"
+    "package": "vsce package --no-dependencies",
+    "test:editor": "node test/run-editor.cjs",
+    "test:release": "node test/release.cjs"
   },
   "devDependencies": {
     "@vscode/test-electron": "4.0.0",
@@ -69,5 +70,9 @@
     "@vscode/vsce": {
       "minimatch": "11.0.26"
     }
+  },
+  "homepage": "https://panackelty.com/",
+  "bugs": {
+    "url": "https://github.com/sproates/panackelty/issues"
   }
 }

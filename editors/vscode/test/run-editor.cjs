@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const assert = require('node:assert/strict');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -6,7 +7,8 @@ const { runTests, downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath
 
 async function main() {
   const root = path.resolve(__dirname, '..');
-  const vsix = path.join(root, 'panackelty-0.1.0.vsix');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json')));
+  const vsix = path.join(root, manifest.name + '-' + manifest.version + '.vsix');
   if (!fs.existsSync(vsix)) throw new Error('Run npm run package first.');
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'panackelty-editor-'));
   try {
@@ -18,21 +20,49 @@ async function main() {
       'workbench.startupEditor': 'none',
       'chat.disableAIFeatures': true,
       'extensions.ignoreRecommendations': true,
-      'workbench.editor.enablePreview': false
+      'workbench.editor.enablePreview': false,
+      '[panackelty]': { 'editor.tabSize': 4 }
     }));
     const executable = process.env.VSCODE_EXECUTABLE_PATH || await downloadAndUnzipVSCode({ version: process.env.VSCODE_TEST_VERSION || '1.96.4', cachePath: path.resolve(root, '../../build/vscode-test') });
     const isolation = ['--user-data-dir', path.join(temporary, 'user'), '--extensions-dir', path.join(temporary, 'extensions')];
-    const [cli, ...args] = resolveCliArgsFromVSCodeExecutablePath(executable);
-    const installed = spawnSync(cli, [...args, ...isolation, '--install-extension', vsix, '--force'], { encoding: 'utf8' });
-    if (installed.status !== 0) throw new Error(`VSIX installation failed: ${installed.error || installed.stdout + installed.stderr}`);
-    console.log(installed.stdout);
+    const [cliPath, ...args] = resolveCliArgsFromVSCodeExecutablePath(executable);
+    function cli(...command) {
+      const result = spawnSync(cliPath, [...args, ...isolation, ...command], { encoding: 'utf8' });
+      if (result.status !== 0) throw new Error(result.error || result.stdout + result.stderr);
+      return result.stdout;
+    }
+    const identity = manifest.publisher + '.' + manifest.name;
+    function expectVersion(version) {
+      const lines = cli('--list-extensions', '--show-versions').split(/\r?\n/).filter(line => line.startsWith(identity + '@'));
+      assert.deepEqual(lines, version ? [identity + '@' + version] : []);
+      const settings = JSON.parse(fs.readFileSync(path.join(userSettings, 'settings.json')));
+      assert.equal(settings['[panackelty]']['editor.tabSize'], 4, 'installation changed user preference');
+    }
+    console.log(cli('--install-extension', vsix));
+    expectVersion(manifest.version);
+    if (process.env.PANACKELTY_EDITOR_UPGRADE_FIXTURE) {
+      cli('--uninstall-extension', identity);
+      expectVersion(null);
+      cli('--install-extension', process.env.PANACKELTY_EDITOR_UPGRADE_FIXTURE);
+      expectVersion('0.0.0');
+      cli('--install-extension', vsix);
+      expectVersion(manifest.version);
+    }
     await runTests({
       vscodeExecutablePath: executable,
       extensionDevelopmentPath: path.join(__dirname, 'host'),
       extensionTestsPath: path.join(__dirname, 'editor.cjs'),
-      extensionTestsEnv: { PANACKELTY_EDITOR_TEST_ROOT: workspace },
+      extensionTestsEnv: { PANACKELTY_EDITOR_TEST_ROOT: workspace, PANACKELTY_EDITOR_EXPECT_VERSION: manifest.version, PANACKELTY_EDITOR_SOURCE_ROOT: root },
       launchArgs: [workspace, ...isolation, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust', '--disable-gpu']
     });
+    expectVersion(manifest.version);
+    if (process.env.PANACKELTY_EDITOR_UPGRADE_FIXTURE) {
+      cli('--install-extension', vsix, '--force');
+      expectVersion(manifest.version);
+      cli('--uninstall-extension', identity);
+      expectVersion(null);
+      console.log('VSIX lifecycle: fresh install, synthetic 0.0.0 upgrade, reinstall, preference preservation and uninstall passed.');
+    }
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }

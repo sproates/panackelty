@@ -5,6 +5,10 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
+      native_failure_capture:
+        description: Check native runtime failure capture only on Linux and macOS
+        type: boolean
+        default: false
       editor_support:
         description: Check only the standalone VS Code extension
         type: boolean
@@ -53,8 +57,47 @@ permissions:
   contents: read
 
 jobs:
+  native_failure_capture:
+    if: ${{ inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    name: Native failure capture (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Record tested revision
+        run: git rev-parse HEAD
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Check workflow and documentation contracts
+        run: |
+          sh tests/workflow_yaml.sh
+          sh tests/unit/harness/layout.sh
+          sh tests/native_headers.sh
+          make docs
+      - name: Check native failure capture and surrounding lifetimes
+        run: |
+          make -j2 native-module-build native-fault-build
+          build/vm/test_modules failure-capture
+          build/fault/test_faults failure-capture
+          build/vm/test_modules task-core
+          build/vm/test_modules host-closures
+      - name: Check instrumented failure capture
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          make -j2 BUILD_DIR=build/failure-sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build native-fault-build
+          build/failure-sanitize/vm/test_modules failure-capture
+          build/failure-sanitize/fault/test_faults failure-capture
+
   crawl_batch:
-    if: ${{ !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
+    if: ${{ !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
     name: Crawl batch reproduction (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -96,7 +139,7 @@ jobs:
           if-no-files-found: warn
 
   focused:
-    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -158,7 +201,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -200,7 +243,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -244,7 +287,7 @@ jobs:
           if-no-files-found: warn
 
   process_launch:
-    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Process launch diagnosis (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -311,7 +354,7 @@ jobs:
           if-no-files-found: warn
 
   crawl_regression:
-    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
+    if: ${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
     name: Crawl regression (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -349,7 +392,7 @@ jobs:
           if-no-files-found: warn
 
   runtime_groups:
-    if: ${{ !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
+    if: ${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
     name: Runtime groups (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -409,7 +452,7 @@ jobs:
           if-no-files-found: error
 
   editor:
-    if: inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial
+    if: '!inputs.native_failure_capture && inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial'
     name: VS Code extension (${{ matrix.runner }}, ${{ matrix.version }})
     strategy:
       fail-fast: false

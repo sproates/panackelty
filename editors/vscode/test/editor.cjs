@@ -88,7 +88,21 @@ exports.run = async () => {
   fs.writeFileSync(imported, 'value = 1');
   const document = await vscode.workspace.openTextDocument(file);
   await vscode.window.showTextDocument(document);
-  await vscode.commands.executeCommand('panackelty.checkProject');
+  const observed = new Promise((resolve, reject) => {
+    const subscription = vscode.languages.onDidChangeDiagnostics(() => {
+      if (vscode.languages.getDiagnostics(document.uri).some(d => d.source === 'Panackelty')) {
+        clearTimeout(timer); subscription.dispose(); resolve();
+      }
+    });
+    const timer = setTimeout(() => {
+      subscription.dispose();
+      const output = vscode.workspace.textDocuments.filter(d => d.uri.scheme === 'output').map(d => d.getText()).join('\n');
+      reject(new Error('No compiler diagnostics delivered: ' + output));
+    }, 10000);
+  });
+  // Attach rejection handling immediately while the command is still running.
+  const command = vscode.commands.executeCommand('panackelty.checkProject');
+  await Promise.all([command, observed]);
   const problems = vscode.languages.getDiagnostics(document.uri).filter(d => d.source === 'Panackelty');
   assert.equal(problems.length, 1);
   assert.equal(problems[0].message, 'unknown name missing');

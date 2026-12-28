@@ -102,6 +102,19 @@ abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').
 abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
 abort 'runtime group selection changed' unless inputs.fetch('runtime_group').fetch('options') == %w[all html foundations handles] && inputs.fetch('runtime_group').fetch('default') == 'all'
 jobs = profile.fetch('jobs')
+abort 'source replay is not opt-in' unless inputs.fetch('source_map_replay').fetch('default') == false
+(jobs.keys - ['source_map_replay']).each do |name|
+  abort "source replay starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.source_map_replay')
+end
+replay = jobs.fetch('source_map_replay')
+abort 'source replay platform coverage changed' unless replay.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+abort 'source replay must be explicit' unless replay.fetch('if').include?('inputs.source_map_replay &&')
+abort 'source replay assertions missing' unless replay.fetch('steps').any? { |step| step['run'] == 'sh tests/source_map_replay.sh' && !step['if'] && !step['continue-on-error'] }
+focused_source_checks = File.read('tests/source_map_replay.sh')
+%w[compiler_source_maps_unit.panack compiler_source_maps_cli.panack typed_source_origins.cjs project_source_maps.sh project_stdin.sh].each do |check|
+  abort "source replay omits #{check}" unless focused_source_checks.include?(check)
+end
+abort 'source replay runs full verification' if focused_source_checks.match?(/make\s+(?:check|compiler-check|bootstrap-check)/)
 abort 'failure capture is not opt-in' unless inputs.fetch('native_failure_capture').fetch('default') == false
 (jobs.keys - ['native_failure_capture']).each do |name|
   abort "failure capture starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.native_failure_capture')
@@ -125,7 +138,7 @@ abort 'editor checks invoke product validation' if editor.fetch('steps').any? { 
 
 job = jobs.fetch('runtime_groups')
 abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -144,7 +157,7 @@ contracts = batch.fetch('steps').find { |step| step.fetch('run', '').include?('s
 abort 'crawler source/saved pacing contracts missing' unless contracts && !contracts.key?('if')
 prerequisites = batch.fetch('steps').find { |step| step.fetch('name', '') == 'Build crawler fixture prerequisites' }
 abort 'crawler clock fault-test prerequisite missing' unless prerequisites.fetch('run').include?('native-fault-build')
-abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
 (jobs.keys - ['crawl_batch']).each do |name|
   abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
 end

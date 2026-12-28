@@ -2504,6 +2504,19 @@ limits, stable-tree assumptions, compatibility and partial output handling.
 The old test-only JSON/checksum sidecar and compiler adapter are removed; the
 native observer now exercises these public commands against actual VM PCs.
 
+Project lookup reuses the resolved-package loader and its preparation context.
+`project_source_maps.panack` wraps the existing canonical map in a
+`PANACKPROJECTMAP1` envelope containing a length-prefixed normalized resolved
+project followed by the map bytes. Normalization sorts packages, edges and
+exports, makes paths relative to the source root, and removes physical root
+identity numbers. The foreign envelope is compared, never decoded.
+
+Repeated numeric frame selectors share one replay and one native inspection.
+Inspection checks that function order agrees with the emitted origin table before
+indices are used. The batch renderer validates every coordinate first, preserves
+input order, uses declaration bindings for display names and bounds output.
+Standalone map serialization and executable bytecode are unchanged.
+
 ## Interactive compiler explanations and complete origins
 
 `tools/explain/main.panack` consumes the existing explained loader, checked body

@@ -144,3 +144,35 @@ coordinator still needs explicit tests for streaming stdout/stderr, argument
 boundaries, stdin, forwarded signals, descriptor inheritance, private temporary
 files and cleanup. The proof supports reusing v10 maps and capture without a
 bytecode migration; it does not close batch 2 or GI#136.
+
+## Project replay and batched frame lookup, 29 December 2026
+
+The next implementation adds project-aware mapped compilation and lookup through
+`--project`, using the normal resolved descriptor and package preparation context.
+Repeated `--frame FUNCTION_INDEX PC` arguments resolve up to 32 captured
+coordinates from one replay. Exact artifact, source closure and normalized
+resolved-graph identity must match before any frame is rendered. Invalid later
+frames produce no partial trace. The [source-map guide](../../guides/SOURCE_MAPS.md#projects-and-captured-frames)
+describes the commands, bounds and relocation contract.
+
+Focused acceptance covers mapped/ordinary byte equality, imported declarations,
+whole-stack order, one native inspection for 2 and 32 frames, invalid coordinates,
+oversized output, relocation, changed source, changed unused exports, corrupt
+artifacts/maps and missing locks without automatic preparation. Existing named
+and reverse lookup checks remain in the selected suite. The native capture from
+PR #992 is unchanged; its Linux/macOS normal and instrumented evidence is reused.
+No full verification is required for this compiler/launcher boundary.
+
+Ordinary execution does not enter this path. A batched lookup still pays for one
+local compilation; it removes repeated compilation per frame rather than claiming
+a generally faster compiler. This is not runtime performance acceptance.
+
+The private capture transport, artifact ownership across nested invocations,
+source/saved run coordination, process lifecycle and automatic diagnostic examples
+remain open. This delivery does not complete GI#136 or allocate a release.
+
+Local acceptance passes: 82 source-map unit assertions, 57 existing CLI cases,
+eight project-launcher scenarios, typed-origin contracts and launcher stdin
+controls. Workflow/layout and documentation checks also pass. The dedicated
+`source_map_replay` profile selects only these checks on Linux and macOS; all
+other profile jobs are excluded. Hosted results are recorded in the delivery PR.

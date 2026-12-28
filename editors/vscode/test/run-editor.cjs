@@ -9,7 +9,8 @@ async function main() {
   const root = path.resolve(__dirname, '..');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json')));
   const vsix = path.join(root, manifest.name + '-' + manifest.version + '.vsix');
-  if (!fs.existsSync(vsix)) throw new Error('Run npm run package first.');
+  const installSource = process.env.PANACKELTY_EDITOR_INSTALL_SOURCE || vsix;
+  if (!process.env.PANACKELTY_EDITOR_INSTALL_SOURCE && !fs.existsSync(vsix)) throw new Error('Run npm run package first.');
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'panackelty-editor-'));
   try {
     const workspace = path.join(temporary, 'workspace');
@@ -53,14 +54,14 @@ if (source.includes('missing')) {
       const settings = JSON.parse(fs.readFileSync(path.join(userSettings, 'settings.json')));
       assert.equal(settings['[panackelty]']['editor.tabSize'], 4, 'installation changed user preference');
     }
-    console.log(cli('--install-extension', vsix));
+    console.log(cli('--install-extension', installSource));
     expectVersion(manifest.version);
     if (process.env.PANACKELTY_EDITOR_UPGRADE_FIXTURE) {
       cli('--uninstall-extension', identity);
       expectVersion(null);
       cli('--install-extension', process.env.PANACKELTY_EDITOR_UPGRADE_FIXTURE);
-      expectVersion('0.0.0');
-      cli('--install-extension', vsix);
+      expectVersion(process.env.PANACKELTY_EDITOR_UPGRADE_VERSION || '0.0.0');
+      cli('--install-extension', installSource);
       expectVersion(manifest.version);
     }
     await runTests({
@@ -72,11 +73,11 @@ if (source.includes('missing')) {
     });
     expectVersion(manifest.version);
     if (process.env.PANACKELTY_EDITOR_UPGRADE_FIXTURE) {
-      cli('--install-extension', vsix, '--force');
+      cli('--install-extension', installSource, '--force');
       expectVersion(manifest.version);
       cli('--uninstall-extension', identity);
       expectVersion(null);
-      console.log('VSIX lifecycle: fresh install, synthetic 0.0.0 upgrade, reinstall, preference preservation and uninstall passed.');
+      console.log('VSIX lifecycle: fresh install, selected previous-version upgrade, reinstall, preference preservation and uninstall passed.');
     }
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });

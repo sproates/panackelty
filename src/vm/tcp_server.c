@@ -379,6 +379,7 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
         }
     }
     server->template_vm = *vm;
+    server->template_vm.failure = NULL; /* Never share a listener's failure buffer. */
     server->template_vm.filesystem_stages = NULL;
     server->template_vm.gzip_streams = NULL;
     server->template_vm.http_streams = NULL;

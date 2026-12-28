@@ -160,6 +160,13 @@ full random-language generation and a second execution engine are outside scope.
 
 Work record: [#136](https://github.com/sproates/panackelty/issues/136).
 
+28 December implementation: [bounded native failure capture](runtime-failure-capture.md)
+retains instruction/call coordinates before cleanup, including suspended
+completion and nested-bytecode ownership. This is an internal foundation;
+source/saved diagnostics, the reporting channel and source-map integration remain
+open. The [assessment](https://github.com/sproates/panackelty/pull/991) proposes
+the following integration batch. No release allocation has been made.
+
 Production source positions, instruction mappings and validated sidecar lookup
 are available through U2. Automatic runtime error integration remains open; build
 on the [mapping foundation](current-status-and-grooming-2026-10-01.md#source-to-bytecode-mapping-foundation-u1-and-u2-done)

@@ -61,6 +61,8 @@ typedef struct {
     size_t coverage_function, coverage_pending_pc;
     bool coverage_pending;
     size_t pc, stack_count, stack_capacity, local_count, local_capacity;
+    size_t failure_pc;
+    bool failure_pc_valid;
     Value **stack;
     Local *locals;
     Value **local_slots;
@@ -76,6 +78,8 @@ struct VMExecution {
     Value **constants;
     size_t constant_count;
     size_t frame_count, frame_capacity;
+    Function *failure_function;
+    size_t failure_pc, failure_depth;
     VMExecutionStatus status;
     Value *result;
     size_t exit_status;
@@ -494,8 +498,44 @@ static void coverage_complete_pending(VMExecution *execution)
 
 static bool tcp_complete_push(VMExecution *execution, Value *result);
 
+static bool failure_append(VMExecution *execution, Function *function, size_t pc)
+{
+    VMFailure *failure = execution->vm->failure;
+    Program *program = execution->vm->program;
+    if (!program || !function || pc >= function->ins_count) return false;
+    for (size_t i = 0; i < program->count; i++) {
+        if (&program->functions[i] != function) continue;
+        if (failure->count == VM_FAILURE_FRAMES) failure->truncated = true;
+        else failure->frames[failure->count++] = (VMFailureFrame){i, pc};
+        return true;
+    }
+    return false;
+}
+
+static void failure_capture(VMExecution *execution)
+{
+    VMFailure *failure = execution->vm->failure;
+    if (!failure || failure->captured || !execution->vm->error) return;
+    failure->captured = true;
+    /* The dispatch origin survives a popped return frame or a partially pushed
+     * callee. Neither case can be reconstructed by subtracting one from pc. */
+    if (execution->failure_function)
+        failure->origin_available = failure_append(execution, execution->failure_function, execution->failure_pc);
+    size_t depth = execution->failure_depth;
+    if (depth > execution->frame_count) depth = execution->frame_count + 1;
+    size_t visited = 1;
+    while (depth > 1) {
+        if (visited++ == VM_FAILURE_FRAMES) { failure->truncated = true; break; }
+        Frame *frame = &execution->frames[--depth - 1];
+        if (frame->failure_pc_valid) failure_append(execution, frame->function, frame->failure_pc);
+    }
+}
+
 static void frames_clear(VMExecution *execution)
 {
+    failure_capture(execution);
+    execution->failure_function = NULL;
+    execution->failure_depth = 0;
     vm_schema_handle_release(execution->tcp_result);
     execution->tcp_result = NULL;
     execution->http_result_operation = 0;
@@ -1289,6 +1329,8 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         Frame *frame = &execution->frames[execution->frame_count - 1];
         Function *function = frame->function;
         if (frame->pc >= function->ins_count) {
+            execution->failure_function = NULL;
+            execution->failure_depth = execution->frame_count;
             vm->error = "VM trap: function did not return";
             break;
         }
@@ -1298,6 +1340,13 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
         bool coverage_branched = false;
         if (vm->coverage) vm_coverage_attempt(vm->coverage, coverage_function, coverage_pc);
         Instruction *instruction = &function->ins[frame->pc++];
+        if (vm->failure) {
+            frame->failure_pc = coverage_pc;
+            frame->failure_pc_valid = true;
+            execution->failure_function = function;
+            execution->failure_pc = coverage_pc;
+            execution->failure_depth = execution->frame_count;
+        }
         Value *a = NULL, *b = NULL, *v = NULL;
         size_t index, start, end;
         switch (instruction->op) {
@@ -2141,9 +2190,11 @@ static VMExecution *execution_create_captured(VM *vm, Function *function, Value 
         *error = "VM invocation is already active";
         return NULL;
     }
+    if (vm->failure) *vm->failure = (VMFailure){0};
     VMExecution *execution = calloc(1, sizeof(VMExecution));
     if (!execution) {
         *error = "native VM out of memory";
+        if (vm->failure) vm->failure->captured = true;
         return NULL;
     }
     *execution = (VMExecution){.vm = vm, .embedded = true, .status = VM_YIELDED,
@@ -2265,6 +2316,7 @@ bool vm_execution_destroy(VMExecution *execution)
 Value *execute(VM *vm, Function *function, Value **arguments)
 {
     if (vm->execution) return NULL;
+    if (vm->failure) *vm->failure = (VMFailure){0};
     VMExecution execution = {.vm = vm, .status = VM_YIELDED};
     struct VMHttpRuntime runtime = {.owner = &execution};
     bool owns_runtime = vm->http_runtime == NULL;
@@ -2284,7 +2336,14 @@ Value *execute(VM *vm, Function *function, Value **arguments)
 #endif
                 if (execution.status == VM_EXITED || runtime.exit_requested) http_runtime_stop(&runtime);
                 http_runtime_pump(&runtime, 1024, execution.status == VM_YIELDED ? 0 : 1);
-                if (runtime.error) { vm->error = runtime.error; break; }
+                if (runtime.error) {
+                    /* A separately executed handler failed, not the last
+                     * instruction dispatched by this waiting owner. */
+                    execution.failure_function = NULL;
+                    execution.failure_depth = 0;
+                    vm->error = runtime.error;
+                    break;
+                }
             }
             bool active = owns_runtime && http_runtime_active(&runtime);
             if (execution.status == VM_COMPLETED || execution.status == VM_EXITED || runtime.exit_requested) {

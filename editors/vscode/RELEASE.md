@@ -2,15 +2,16 @@
 
 ## Candidate
 
-- Extension: **Panackelty**, version **0.2.0** (unpublished).
+- Extension: **Panackelty**, version **0.2.0** (published and verified).
 - Publisher and identifier: **sproates** / **sproates.panackelty**.
 - Category: Programming Languages. Licence: MIT.
 - Syntax baseline: Panackelty alpha.19; minimum VS Code: 1.96.
 - Listing copy: [README.md](README.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Repository, issue tracker and language homepage are declared in `package.json`.
 
-The current 0.2.0 candidate adds explicit compiler checks and has not been
-approved for Marketplace publication. See [the diagnostic contract](DIAGNOSTICS.md).
+The owner approved 0.2.0 publication on 28 December 2026. The exact package was
+uploaded under publisher sproates; public listing, installation and explicit
+upgrade acceptance passed. See [the diagnostic contract](DIAGNOSTICS.md).
 
 The earlier approved 0.1.0 package was published on 27 December 2026 under the verified
 publisher owner. Marketplace verification, the public listing and installation
@@ -118,3 +119,37 @@ Marketplace verification was still pending and are resolved.
 Public listing: [Panackelty](https://marketplace.visualstudio.com/items?itemName=sproates.panackelty).
 Windows editor acceptance and an update from a previously published Marketplace
 version remain unverified.
+
+## Version 0.2.0 publication, 28 December 2026
+
+Source commit: `44d843de54ea2e96e7347b7c67e9c0b25922a69e`.
+Uploaded VSIX SHA-256:
+`3bffe2f816707460d548fd96538541d804b91ade61c705e029a5c23e45c41a3b`.
+
+The adapter, grammar, language configuration and manifest match the implementation
+accepted by PR #987, with all four hosted minimum/stable Linux/macOS editor jobs
+passing at `7b7a2dfc730a6bfe8015a89ffb02f5c91f6eac42`. Those results are reused.
+The publication changes finalise the changelog and extend the isolated acceptance
+runner to select a real prior Marketplace version and the public installation
+source. No compiler/runtime changes or full verification are involved.
+
+Before uploading, installation of Marketplace `sproates.panackelty@0.1.0`
+followed by an upgrade to the exact local 0.2.0 VSIX passed in VS Code 1.151.1
+on macOS arm64. The runner verified exact installed adapter/grammar bytes,
+Check project and imported diagnostics, Unicode navigation, stale-diagnostic
+clearing, dirty-file refusal, normal editing, preference preservation, reinstall
+and uninstall. The package inventory contains only the documented 11 files.
+
+Safari publisher management confirmed the personal publisher owner and accepted
+the upload. Marketplace verification completed on 28 December. The public listing
+returns HTTP 200 and shows 0.2.0, Check project and the expected publisher and
+repository links. Registry metadata reports the exact SHA-256 above.
+
+Fresh installation by identifier passed. Installing the explicitly pinned
+Marketplace 0.1.0, then installing the unversioned identifier, retained 0.1.0
+despite the CLI reporting 0.2.0 installed. The version assertion caught this;
+that upgrade attempt did not pass. Explicitly requesting
+`sproates.panackelty@0.2.0` passed the complete Marketplace-sourced lifecycle:
+fresh install, 0.1.0 upgrade, installed editor/diagnostic checks, exact payload
+bytes, preference preservation, reinstall and uninstall, in VS Code 1.151.1 on
+macOS arm64. Background automatic updates and Windows remain unverified.

@@ -1847,6 +1847,12 @@ void state_cell_contracts(void);
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "tcp-zero-grace")) {
+        extern void tcp_zero_grace_contracts(void);
+        tcp_zero_grace_contracts();
+        puts("native zero-grace readiness contracts: ok (20 cases)");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "failure-capture")) {
         extern void failure_capture_contracts(void);
         extern void async_failure_capture_contracts(void);

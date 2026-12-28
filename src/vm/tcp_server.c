@@ -22,6 +22,10 @@
 #include <unistd.h>
 #endif
 
+#ifdef PANACK_TCP_TEST_OBSERVER
+#include PANACK_TCP_TEST_OBSERVER
+#endif
+
 #define SERVER_CLIENTS 256
 #define SERVER_CONCURRENCY 32
 #define SERVER_BYTES (1024 * 1024)
@@ -716,6 +720,9 @@ void tcp_server_poll(VMTcpServer *server, unsigned max_wait_ms)
     if (until - now < wait) {
         wait = (unsigned)(until - now);
     }
+#ifdef PANACK_TCP_TEST_OBSERVER
+    tcp_test_before_poll(fds, count);
+#endif
     int ready = poll(fds, count, (int)wait);
     if (ready < 0) {
         if (errno != EINTR) {

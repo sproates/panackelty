@@ -70,6 +70,12 @@ Linux and macOS, excluding the broader profiles. The first Linux sanitizer build
 exposed a GCC `-O1` format-truncation warning in the existing argument-order test;
 its name buffer now accommodates the full printed integer range. The argument
 tests run in both normal and instrumented profiles, without suppressing warnings.
+The subsequent macOS run passed capture but exposed a zero-time poll assumption
+in the existing zero-grace TCP fixture. Its test-only observer now waits for the
+listener and writer to be ready before the scenario's single combined poll;
+it consumes neither event. Production builds omit the observer. The original
+immediate-completion and two-cancelled-client assertions remain, with a focused
+20-case normal/instrumented selection. No server shutdown logic changes.
 Use the same two focused commands against an address/undefined-sanitized build
 for lifetime validation. No compiler rebuild, full verification or source-map
 rerun is required to establish these native contracts. Existing source-map
@@ -87,3 +93,54 @@ There is no website change: no new user-facing command or diagnostic is shipped.
 The following batch must still establish the private record format, source/saved
 artifact association, bounded rendering, project-aware replay, process lifecycle
 and debugging-guide examples before GI#136 can be completed.
+
+## Integration proof, 28 December 2026
+
+The bounded follow-up used native capture from `e819db34` and the existing local
+v10 compiler/source-map commands. A temporary C probe linked the production VM
+objects, attached `VMFailure`, executed saved artifacts once and wrote captured
+coordinates to a separate owner-only, close-on-exec file. It did not replace the
+interpreter, step instructions, rerun the application to recover a stack or
+change the source-map implementation. This is investigation evidence, not a
+shipped coordinator or a new permanent acceptance suite.
+
+| Existing fixture | Captured instruction | Validated location |
+| --- | --- | --- |
+| `tests/experiments/source_mapping/fixtures/nested.panack` | `nested:4`; caller `main:5` | `2:3`, `items[indices[index]]`; caller `4:29`, `nested([7], [2], 0)` |
+| `tests/experiments/source_mapping/fixtures/imported.panack` | `$module1_imported_pick:2`; caller `main:3` | `project/lib/pick.panack:2:3`, `items[index]`; caller `2:29`, `imported_pick([7], 2)` |
+| `tests/experiments/source_mapping/fixtures/generic.panack` | `pick_generic:2`; caller `main:8` | `3:3`, `items[index]`, retaining code-point offsets after the Unicode comment |
+
+Each fixture exited 1 and produced identical stdout/stderr through ordinary
+source execution, native saved-bytecode execution and capture-enabled execution.
+`examples/async_console_input.panack` retained stdin and output: input `abc`
+produced `Received 3 characters.` and no failure record. Terminating that
+capture-enabled invocation while it awaited stdin retained SIGTERM status 143.
+This establishes the direct native runner's behaviour. It does not establish
+signal forwarding, cleanup or stderr ordering in the proposed coordinator.
+
+Existing `locate` validated each artifact/map pair before returning the expected
+expression. The proof invoked individual lookups; production must refactor that
+operation to validate once and resolve every recorded frame from the same view.
+The emitted imported name differs from the source selector
+`project/lib/pick.panack:imported_pick`. Resolve numeric function indices through
+the validated emitted artifact and `SourceMapView`; never derive a source path or
+declaration name by manipulating the runtime symbol.
+
+One concrete integration gap remains before public command work: the resolved
+project route accepts ordinary compile/run options, whereas mapped compilation
+uses the standalone source loader and a binding graph without resolved package
+dependencies. Reusing `load_project_for_source_map(entry)` for a manifest project
+would lose its package-resolution context. The existing
+`load_project_package_sources` already enables bounded loading and retains that
+context. Wire it into mapped emission and replay through the resolved descriptor,
+and verify artifact equality
+against ordinary project compilation. Include a locked local dependency and its
+source changes in that acceptance. Do not silently fall back to standalone
+compilation or fetch dependencies during diagnostic rendering.
+
+Recommended order: project-aware mapped compile/replay and one validated
+multi-frame lookup, then the private trace channel and run coordinator. The
+coordinator still needs explicit tests for streaming stdout/stderr, argument
+boundaries, stdin, forwarded signals, descriptor inheritance, private temporary
+files and cleanup. The proof supports reusing v10 maps and capture without a
+bytecode migration; it does not close batch 2 or GI#136.

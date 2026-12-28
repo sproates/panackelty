@@ -89,6 +89,7 @@ jobs:
           build/fault/test_faults failure-capture
           build/vm/test_modules task-core
           build/vm/test_modules host-closures
+          build/vm/test_modules tcp-zero-grace
       - name: Check instrumented failure capture
         env:
           UBSAN_OPTIONS: halt_on_error=1
@@ -96,6 +97,7 @@ jobs:
           make -j2 BUILD_DIR=build/failure-sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build native-fault-build
           build/failure-sanitize/vm/test_modules failure-capture
           build/failure-sanitize/vm/test_modules arguments
+          build/failure-sanitize/vm/test_modules tcp-zero-grace
           build/failure-sanitize/fault/test_faults failure-capture
 
   crawl_batch:

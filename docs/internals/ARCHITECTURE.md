@@ -1,5 +1,12 @@
 # Panackelty architecture
 
+The native VM supports optional caller-owned `VMFailure` storage for bounded
+instruction/call coordinates captured before trap cleanup. It retains no Values
+or borrowed frame pointers and distinguishes nested-artifact coordinates from
+the enclosing Program. Public source diagnostics and report transport remain
+separate integration work; see the
+[capture contract](../roadmap/records/runtime-failure-capture.md).
+
 [Application runtime acquisition](RUNTIME_ACQUISITION_DISCOVERY.md) inspects the
 manifest requirement before acquisition, then restores and compiles with that
 exact retained runtime. Protected invocation prevents retirement while the

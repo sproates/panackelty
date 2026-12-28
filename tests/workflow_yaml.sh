@@ -102,6 +102,18 @@ abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').
 abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
 abort 'runtime group selection changed' unless inputs.fetch('runtime_group').fetch('options') == %w[all html foundations handles] && inputs.fetch('runtime_group').fetch('default') == 'all'
 jobs = profile.fetch('jobs')
+abort 'failure capture is not opt-in' unless inputs.fetch('native_failure_capture').fetch('default') == false
+(jobs.keys - ['native_failure_capture']).each do |name|
+  abort "failure capture starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.native_failure_capture')
+end
+capture = jobs.fetch('native_failure_capture')
+abort 'failure capture platform coverage changed' unless capture.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+abort 'failure capture must be explicitly selected' unless capture.fetch('if').include?('inputs.native_failure_capture &&')
+capture_steps = capture.fetch('steps')
+%w[build/vm/test_modules build/fault/test_faults build/failure-sanitize/vm/test_modules build/failure-sanitize/fault/test_faults].each do |binary|
+  abort "missing capture assertions for #{binary}" unless capture_steps.any? { |step| step.fetch('run', '').lines.map(&:strip).include?("#{binary} failure-capture") && !step['if'] && !step['continue-on-error'] }
+end
+abort 'failure capture invokes full validation' if capture_steps.any? { |step| step.fetch('run', '').match?(/make (check|functional|unit|native-sanitize)(\s|$)/) }
 abort 'editor checks are not opt-in' unless inputs.fetch('editor_support').fetch('default') == false
 (jobs.keys - ['editor']).each do |name|
   abort "editor selection starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.editor_support')
@@ -113,7 +125,7 @@ abort 'editor checks invoke product validation' if editor.fetch('steps').any? { 
 
 job = jobs.fetch('runtime_groups')
 abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -132,7 +144,7 @@ contracts = batch.fetch('steps').find { |step| step.fetch('run', '').include?('s
 abort 'crawler source/saved pacing contracts missing' unless contracts && !contracts.key?('if')
 prerequisites = batch.fetch('steps').find { |step| step.fetch('name', '') == 'Build crawler fixture prerequisites' }
 abort 'crawler clock fault-test prerequisite missing' unless prerequisites.fetch('run').include?('native-fault-build')
-abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
 (jobs.keys - ['crawl_batch']).each do |name|
   abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
 end

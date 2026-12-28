@@ -1540,7 +1540,8 @@ static void resumable_frames(void)
     }
     code[DEPTH - 1][1].op = resumable_trap ? OP_MATCH_FAIL : OP_RETURN;
     Program program = {.functions = functions, .count = DEPTH};
-    VM vm = {.program = &program};
+    VMFailure failure = {0};
+    VM vm = {.program = &program, .failure = &failure};
     const char *error;
     VMExecution *run = vm_execution_create(&vm, functions, &operand, NULL, NULL, &error);
     if (run) {
@@ -1552,6 +1553,13 @@ static void resumable_frames(void)
         }
         if (fault_triggered()) {
             assert(status == VM_TRAPPED && vm.error);
+            size_t instruction = steps - 1;
+            size_t expected_function = instruction < 2 * DEPTH
+                ? instruction / 2 : 3 * DEPTH - 2 - instruction;
+            size_t expected_pc = instruction < 2 * DEPTH ? instruction % 2 : 2;
+            assert(failure.origin_available && failure.count);
+            assert(failure.frames[0].function == expected_function);
+            assert(failure.frames[0].instruction == expected_pc);
         } else if (resumable_stop) {
             assert(status == VM_YIELDED && operand->refs == DEPTH + 1);
         } else if (resumable_trap) {
@@ -1559,9 +1567,15 @@ static void resumable_frames(void)
         } else {
             assert(status == VM_COMPLETED && vm_execution_result(run) == operand);
         }
+        assert(failure.captured == (status == VM_TRAPPED));
+        for (size_t i = 0; i < failure.count; i++) {
+            assert(failure.frames[i].function < DEPTH);
+            assert(failure.frames[i].instruction < 3);
+        }
         assert(vm_execution_destroy(run));
     } else {
         assert(fault_triggered() && error);
+        assert(failure.captured && !failure.count);
     }
     assert(!vm.execution && operand->refs == 1);
 }
@@ -2998,6 +3012,7 @@ static void typed_nested_allocations(void)
 {
     unsigned mode = typed_nested_fault_mode / 2;
     TypedNestedFixture f;
+    VMFailure failure = {0};
     VM vm = {0};
     Value *argument = NULL, *inputs[2] = {NULL, NULL}, *result = NULL;
     if (!typed_nested_fixture_init(&f, (typed_nested_fault_mode & 1) != 0)) {
@@ -3012,12 +3027,16 @@ static void typed_nested_allocations(void)
     if (!argument || !inputs[0] || !inputs[1]) { assert(fault_triggered()); goto done; }
     char *arguments[] = {"inherited"}, *environment[] = {"CHILD=value"};
     vm = (VM){.program = &f.program, .argc = 1, .argv = arguments,
-        .environment = environment, .env_count = 1};
+        .environment = environment, .env_count = 1, .failure = &failure};
     result = execute(&vm, &f.functions[1], inputs);
     if (!fault_triggered()) {
         if (mode == 5 || mode >= 7) assert(!result && vm.error);
         else assert(result && result->kind == V_VOID && !vm.error);
+        if (mode == 5) assert(failure.captured && failure.nested_depth == 1 && failure.count);
+        if (mode >= 7) assert(failure.captured && !failure.nested_depth && failure.count == 1);
+        if (result) assert(!failure.captured);
     }
+    if (!result) assert(failure.captured);
     assert(vm.argv == arguments && vm.argc == 1 && vm.environment == environment && vm.env_count == 1);
     assert(!vm.execution && !vm.digests && !vm.gzip_streams && !vm.http_runtime);
  done:
@@ -3760,6 +3779,22 @@ static void crawl_pacing_clock_contracts(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "failure-capture")) {
+        operand = value_size(42);
+        assert(operand);
+        sweep("failure capture completion", resumable_frames);
+        resumable_stop = true;
+        sweep("failure capture cancellation", resumable_frames);
+        resumable_stop = false;
+        resumable_trap = true;
+        sweep("failure capture trap", resumable_frames);
+        release(operand);
+        for (typed_nested_fault_mode = 10; typed_nested_fault_mode < 18; typed_nested_fault_mode++)
+            sweep("failure capture nested artifact", typed_nested_allocations);
+        assert(fault_live() == 0);
+        puts("native failure capture allocation faults: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "host-process")) {
         host_failures();
         assert(!fault_live() && !fault_descriptors() && !fault_children());

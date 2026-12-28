@@ -18,6 +18,23 @@
 
 typedef struct VMExecution VMExecution;
 
+enum { VM_FAILURE_FRAMES = 32 };
+typedef struct {
+    size_t function, instruction;
+} VMFailureFrame;
+/* Optional caller-owned storage. No source text, values or borrowed pointers.
+ * Frames are innermost first. If origin_available is false, any recorded frames
+ * are callers only, not the failing instruction. nested_depth > 0 identifies a
+ * different artifact,
+ * whose coordinates MUST NOT be resolved against the enclosing Program.
+ * A fresh invocation resets storage; busy/rejected re-entry leaves it intact.
+ * Storage must outlive the execution and must not be shared across active VMs. */
+typedef struct {
+    VMFailureFrame frames[VM_FAILURE_FRAMES];
+    size_t count, nested_depth;
+    bool captured, truncated, origin_available;
+} VMFailure;
+
 typedef struct VM {
     Program *program;
     int argc;
@@ -26,6 +43,7 @@ typedef struct VM {
     char **environment;
     const char *error;
     VMFaultKind fault_kind;
+    VMFailure *failure;
     VMExecution *execution;
     struct VMFilesystemStages *filesystem_stages;
     struct VMGzipStreams *gzip_streams;

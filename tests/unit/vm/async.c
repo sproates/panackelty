@@ -460,8 +460,41 @@ static void timer_contracts(void)
     release(result);
 }
 
+void async_failure_capture_contracts(void)
+{
+    VMFailure failure = {0};
+    VM vm = {.program = &async_program, .failure = &failure};
+    const char *error = NULL;
+    Value *input = value_bool(false);
+    /* This native fixture has two actual await frames. Rejecting the delivered
+     * result must retain both await PCs after the frames have been cleared. */
+    AsyncHost host = {.result = value_size(7)};
+    assert(host.result);
+    host.execution = vm_execution_create_async(&vm, &async_functions[0], &input,
+                                               reentrant_read, &host, &error);
+    assert(host.execution && vm_execution_advance(host.execution, 100) == VM_WAITING);
+    assert(vm_execution_complete_read(host.execution, host.result));
+    assert(vm_execution_advance(host.execution, 100) == VM_TRAPPED);
+    assert(failure.captured && failure.count == 2 && !failure.truncated);
+    assert(failure.frames[0].function == 1 && failure.frames[0].instruction == 1);
+    assert(failure.frames[1].function == 0 && failure.frames[1].instruction == 1);
+    assert(vm_execution_destroy(host.execution));
+    release(host.result);
+
+    /* A task template cannot borrow its parent's writable failure storage. */
+    VMFailure saved = failure;
+    VMTasks *tasks = vm_tasks_create(&vm, 1, 1, &error);
+    assert(tasks);
+    VMTaskId task = vm_tasks_spawn(tasks, (VMTaskId){0}, &async_functions[0], &input,
+                                  UINT64_MAX, &error);
+    assert(task.slot && vm_tasks_pump(tasks, 0, 100));
+    assert(vm_tasks_destroy(tasks));
+    assert(!memcmp(&saved, &failure, sizeof(saved)));
+}
+
 void async_contracts(void)
 {
+    async_failure_capture_contracts();
     timer_contracts();
     immediate_host_reads();
     shared_booleans_survive_wait_and_cancellation();

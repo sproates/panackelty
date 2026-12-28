@@ -11,6 +11,21 @@ The optional fourth argument injects an `EIO` failure at `setpgid`, `chdir`,
 not stress measurements. `check.sh` covers all stages and verifies that trace
 failures do not change the public launch error or captured stderr.
 
+Additional deterministic modes exercise launch ordering: `group-race` forces
+child EPERM before a delayed parent assignment (the old dual-writer launch
+fails); `inherited-gate` retains another writer descriptor; `group-absent`
+falsely acknowledges group creation; `group-error-after-assignment` preserves a
+genuine error despite correct membership. `group-cancel` and `group-timeout`
+stop admission before execution. These are fault/ordering tests, not natural
+kernel-race reproductions. The probe records execution attempts so failure
+checks can also prove the command never ran. `group-ready` is the diagnostic
+stage for acknowledgement or child membership failures.
+
+Focused process/descendant and fault checks are `build/vm/test_modules process-io`,
+`build/fault/test_faults host-process` and `build/fault/test_faults process-io`.
+Build their prerequisites with `make native-module-build native-fault-build`.
+Both hosted process-launch modes run these checks before their selected trial.
+
 The manual **Validation profile** workflow's `process_launch_trial` input runs
 10,000 native launches and two concurrent batches of 2,500 launcher executions
 on each supported hosted runner family. It uploads logs even after failure.

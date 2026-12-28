@@ -183,7 +183,14 @@ void process_async_contracts(void)
     VMProcess *retained[4];
     for (size_t i = 0; i < 4; i++) {
         retained[i] = process_async_start(&vm, args, true);
-        assert(retained[i]); process_async_wait(retained[i]);
+        assert(retained[i]);
+    }
+    /* Launch all workers before waiting: inherited setup descriptors must not
+     * make concurrent process admission depend on another child's exec. */
+    for (size_t i = 0; i < 4; i++) {
+        process_async_wait(retained[i]);
+        result = process_async_result(retained[i]);
+        assert(result && !strcmp(result->as.named.name, "Ok"));
     }
     process = process_async_start(&vm, args, true);
     assert(process && process_async_poll(process));

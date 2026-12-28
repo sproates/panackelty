@@ -51,7 +51,7 @@ void fault_process_group(int mode) { process_group_mode = mode; }
 int fault_setpgid(pid_t pid, pid_t group)
 {
     if (!process_group_mode) return setpgid(pid, group);
-    if (pid != 0) return 0; /* Make the child outcome deterministic. */
+    /* The parent owns group establishment; the child only waits and verifies. */
     if (process_group_mode != 2 && setpgid(pid, group)) return -1;
     errno = process_group_mode == 3 ? EIO : EPERM;
     return -1;

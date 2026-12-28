@@ -3212,28 +3212,30 @@ the diagnostic stage and errno while preserving `launch_failed`, captured stderr
 and failure status. Missing executables and unusable, symlinked or FIFO trace
 destinations are covered. Successful launches do not create a trace. The
 [nightly investigation](../docs/roadmap/records/nightly-launch-resilience.md)
-retains the evidence: recurring macOS errors remain unexplained by the earlier
-postcondition fix. The manual stress probe is supplementary, not proof that the
-intermittent fault is absent.
+retains the historical evidence and its limits. The manual stress probe is
+supplementary, not proof that an intermittent kernel fault is absent.
 
-The native fault suite deterministically exercises a child process-group assignment
+The native fault suite deterministically exercises a parent process-group assignment
 that reports EPERM after establishing the requested group. Launch continues only
 when that postcondition is true; EPERM with the wrong group and EIO with the correct
 group still return launch_failed with their original native error. Tests check
-payload delivery, resource cleanup and error preservation. This covers the macOS
-concurrent setpgid failure mode without relying on probabilistic runner timing.
+payload delivery, resource cleanup and error preservation. The parent is now the
+only group writer. The child waits for an explicit acknowledgement, verifies its
+membership and then executes. Group setup failure, cancellation and expiration
+before acknowledgement cannot execute the command.
 
 Reference: [independent Darwin setpgid reproducer](https://www.mail-archive.com/bug-bash@gnu.org/msg36424.html).
-This establishes a matching failure mode, not the errno of earlier Panack nightly
-failures. The old logs only retained the launch_failed category. The harness and
-package Git diagnostics now retain native error numbers for future investigation.
-The regression failed against the original implementation and passes with the
-postcondition check. A local 3,000-launch timing probe did not reproduce the race;
-the automated regression therefore uses deterministic syscall fault injection.
-
-Performance: the normal successful launch adds no syscall. Only an EPERM result
-checks the existing process group; there is no retry loop, sleep or timeout change.
-Existing process timeout/descendant cleanup functional coverage remains applicable.
+The 27 December trace establishes child-side setpgid EPERM, but does not retain
+the later group/session fields. A forced child denial before parent completion
+fails with the old dual assignment and passes with the ordered setup. This
+demonstrates the ordering weakness without claiming the original kernel cause.
+The launch gate also passes with an extra inherited writer descriptor, so it
+cannot deadlock waiting for EOF. Negative controls verify absent groups, genuine
+errors, cancellation and deadline expiry with zero execution attempts. Four
+process-service workers now start before any is awaited. Existing timeout,
+output-limit and cancellation tests prove descendant cleanup, and fault sweeps
+cover all five pipe acquisitions. The extra acknowledgement has a bounded local
+timing comparison in the investigation record; no command retry is introduced.
 
 ### Async temporary-resource ownership
 

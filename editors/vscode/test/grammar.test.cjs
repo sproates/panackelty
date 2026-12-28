@@ -83,7 +83,7 @@ test('language configuration has only supported comment and delimiter forms', ()
   assert(!inc.test('// main {'));
   assert(!inc.test('main(): Void {}'));
   assert(new RegExp(config.indentationRules.decreaseIndentPattern).test('  } else {'));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).main, undefined);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).main, './src/extension.cjs');
 });
 test('all tracked Panackelty source files tokenize without truncation', () => {
   const repo = path.resolve(root, '../..');

@@ -19,6 +19,9 @@ try {
   delete manifest.devDependencies;
   delete manifest.overrides;
   delete manifest.scripts;
+  delete manifest.main;
+  delete manifest.contributes.commands;
+  delete manifest.contributes.configuration;
   fs.writeFileSync(path.join(fixture, 'package.json'), JSON.stringify(manifest));
   fs.writeFileSync(path.join(fixture, 'README.md'), '# Synthetic update-test fixture\nNever publish.\n');
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(fixture, 'LICENSE'));

@@ -1,8 +1,8 @@
 {
   "name": "panackelty",
   "displayName": "Panackelty",
-  "description": "Panackelty language support: syntax highlighting, comments, bracket pairing and indentation.",
-  "version": "0.1.0",
+  "description": "Panackelty syntax highlighting, editing support and project compiler diagnostics.",
+  "version": "0.2.0",
   "publisher": "sproates",
   "license": "MIT",
   "engines": {
@@ -22,7 +22,11 @@
   },
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true
+      "supported": "limited",
+      "description": "Syntax support works; Check project requires workspace trust.",
+      "restrictedConfigurations": [
+        "panackelty.compilerPath"
+      ]
     },
     "virtualWorkspaces": true
   },
@@ -52,10 +56,29 @@
         "editor.insertSpaces": true,
         "editor.tabSize": 2
       }
+    },
+    "commands": [
+      {
+        "command": "panackelty.checkProject",
+        "title": "Check project",
+        "category": "Panackelty",
+        "enablement": "isWorkspaceTrusted"
+      }
+    ],
+    "configuration": {
+      "title": "Panackelty",
+      "properties": {
+        "panackelty.compilerPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the panack executable. Empty uses ~/.local/bin/panack when present, then PATH."
+        }
+      }
     }
   },
   "scripts": {
-    "test": "node --test test/grammar.test.cjs",
+    "test": "node --test test/*.test.cjs",
     "package": "vsce package --no-dependencies",
     "test:editor": "node test/run-editor.cjs",
     "test:release": "node test/release.cjs"
@@ -74,5 +97,9 @@
   "homepage": "https://panackelty.com/",
   "bugs": {
     "url": "https://github.com/sproates/panackelty/issues"
-  }
+  },
+  "main": "./src/extension.cjs",
+  "extensionKind": [
+    "workspace"
+  ]
 }

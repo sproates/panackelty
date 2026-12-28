@@ -15,9 +15,24 @@ async function main() {
     const workspace = path.join(temporary, 'workspace');
     const userSettings = path.join(temporary, 'user', 'User');
     fs.mkdirSync(workspace);
+    const compiler = path.join(temporary, 'fake compiler');
+    fs.writeFileSync(compiler, '#!' + process.execPath + '\n' + `
+const fs = require('node:fs'), path = require('node:path');
+if (process.argv[2] !== 'check' || process.argv[3] !== '--project') process.exit(9);
+const root = path.dirname(process.argv[4]);
+const file = path.join(root, 'src', 'main.panack');
+const source = fs.readFileSync(file, 'utf8');
+if (source.includes('missing')) {
+ const column = Array.from(source.slice(0, source.indexOf('missing'))).length + 1;
+ console.error('error: ' + file + ':1:' + column + ': unknown name missing');
+ console.error(path.join(root, 'src', 'imported.panack') + ':1:1: imported error');
+ process.exitCode = 1;
+}
+`, {mode: 0o700});
     fs.mkdirSync(userSettings, { recursive: true });
     fs.writeFileSync(path.join(userSettings, 'settings.json'), JSON.stringify({
       'workbench.startupEditor': 'none',
+      'panackelty.compilerPath': compiler,
       'chat.disableAIFeatures': true,
       'extensions.ignoreRecommendations': true,
       'workbench.editor.enablePreview': false,

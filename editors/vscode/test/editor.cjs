@@ -34,11 +34,11 @@ exports.run = async () => {
   const extension = vscode.extensions.getExtension('sproates.panackelty');
   assert(extension, 'packaged extension was not discovered');
   assert.equal(extension.packageJSON.version, process.env.PANACKELTY_EDITOR_EXPECT_VERSION);
-  for (const file of ['language-configuration.json', 'syntaxes/panackelty.tmLanguage.json']) {
+  for (const file of ['language-configuration.json', 'syntaxes/panackelty.tmLanguage.json', 'src/extension.cjs', 'src/check.cjs']) {
     assert.deepEqual(fs.readFileSync(path.join(extension.extensionPath, file)), fs.readFileSync(path.join(process.env.PANACKELTY_EDITOR_SOURCE_ROOT, file)), 'installed payload differs: ' + file);
   }
   assert.equal(vscode.workspace.getConfiguration('editor', { languageId: 'panackelty' }).get('tabSize'), 4, 'user indentation preference lost');
-  assert.equal(extension.packageJSON.main, undefined, 'runtime code unexpectedly packaged');
+  assert.equal(extension.packageJSON.main, './src/extension.cjs');
   assert(!extension.extensionPath.includes('/editors/vscode'), 'test must use the installed VSIX');
   assert(!fs.existsSync(path.join(extension.extensionPath, 'node_modules')));
   assert(!fs.existsSync(path.join(extension.extensionPath, 'test')));
@@ -76,5 +76,36 @@ exports.run = async () => {
   interpolation.selection = new vscode.Selection(0, 13, 0, 13);
   await type('(');
   assert.equal(interpolation.document.getText(), 'message = "${()}"');
+  // Exercise the installed command and real VS Code diagnostics, not only a mock API.
+  await vscode.workspace.saveAll(false);
+  const root = process.env.PANACKELTY_EDITOR_TEST_ROOT;
+  fs.mkdirSync(path.join(root, 'src'));
+  fs.writeFileSync(path.join(root, 'panack.json'), '{}');
+  const source = 'text = "😀"; missing';
+  const file = path.join(root, 'src', 'main.panack');
+  const imported = path.join(root, 'src', 'imported.panack');
+  fs.writeFileSync(file, source);
+  fs.writeFileSync(imported, 'value = 1');
+  const document = await vscode.workspace.openTextDocument(file);
+  await vscode.window.showTextDocument(document);
+  await vscode.commands.executeCommand('panackelty.checkProject');
+  const problems = vscode.languages.getDiagnostics(document.uri).filter(d => d.source === 'Panackelty');
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].message, 'unknown name missing');
+  assert.equal(problems[0].range.start.character, source.indexOf('missing'), 'Unicode position must be UTF-16');
+  const importedUri = vscode.Uri.file(imported);
+  assert.equal(vscode.languages.getDiagnostics(importedUri).length, 1, 'secondary unprefixed header lost');
+  await vscode.window.showTextDocument(document, { selection: problems[0].range });
+  assert.equal(vscode.window.activeTextEditor.selection.start.character, source.indexOf('missing'));
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(document.uri, new vscode.Range(0, 0, 0, source.length), 'main(): Void {}');
+  await vscode.workspace.applyEdit(edit);
+  assert.equal(vscode.languages.getDiagnostics(document.uri).length, 0, 'stale diagnostics survived editing');
+  await vscode.commands.executeCommand('panackelty.checkProject');
+  assert.equal(vscode.languages.getDiagnostics(importedUri).length, 0, 'dirty check must not recreate disk diagnostics');
+  await document.save();
+  await vscode.commands.executeCommand('panackelty.checkProject');
+  assert.equal(vscode.languages.getDiagnostics(importedUri).length, 0, 'successful check retained old errors');
+  console.log('Installed Check project: command, primary/imported errors, Unicode navigation, edit invalidation and successful recheck passed.');
   console.log('Installed VSIX: language recognition, comments, pairing, comment suppression, interpolation and indentation passed.');
 };

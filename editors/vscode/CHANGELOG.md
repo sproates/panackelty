@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (unpublished)
+
+- Add **Panackelty: Check project** with clickable compiler errors and full output.
+- Convert Unicode source columns to editor positions and include imported errors.
+- Require trusted, saved projects; support cancellation and clear stale results.
+
 ## 0.1.0
 
 Initial release of basic Panackelty support for VS Code:

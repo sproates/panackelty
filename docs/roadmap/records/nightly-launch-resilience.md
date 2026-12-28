@@ -320,3 +320,48 @@ A passing bounded reproduction does not close this intermittent macOS issue.
 Use the richer record at its next occurrence to distinguish group/session state
 from parent assignment failure before changing process semantics. No arbitrary
 command retries, ignored EPERM errors or weakened cleanup are introduced.
+
+## 28 December: crawler pacing observation failure
+
+[Nightly 52285848277](https://github.com/sproates/panackelty/actions/runs/52285848277)
+actually tested `34d87a3d71346b74ce7660f1a1d05c96dbe0b982`, as recorded by its
+source-resolution job and evidence summary. The workflow revision reported by
+the run API is not that tested revision. The macOS runtime lane failed in
+`crawl-batch`, phase `saved-contracts`, with
+`retry_checks: retry bypassed shared site pacing`. The source case passed.
+This is distinct from the 27 December TLS expectation and nested-launch failures.
+The previous launch investigation remains open; this change does not claim to
+resolve it or establish whole-nightly acceptance.
+
+The failing assertion combined completion, request count and a server-observed
+45 ms minimum gap for a 50 ms client admission interval. The archived message
+did not retain those values, so it cannot establish which subcondition failed.
+Inspection found that server observation latency can compress the measured gap:
+the first request can consume its admission interval before the server records
+it, leaving the following retry legitimately close to that observation.
+
+A local controlled reproduction delayed only the first server observation by
+100 ms. The unchanged pacing implementation completed all three requests, while
+the old assertion failed with `complete=true requests=3 minimum_gap_ns=37685000`.
+The ordinary local source/saved/native suite passed before this perturbation.
+This establishes a false-failure mechanism, not proof of the unrecorded timing
+values in the hosted failure.
+
+Retry, concurrent-site and cross-origin pacing assertions now measure elapsed
+time around the client sequence: three 50 ms admissions require at least 100 ms,
+three 100 ms admissions at least 200 ms, and two 80 ms admissions at least 80 ms.
+Completion, exact request counts, robots decisions and sink accounting remain
+checked. Server gaps remain diagnostic values. Both ordinary and delayed-server
+retry cases run in source and saved bytecode.
+
+Separate native controlled-clock assertions check every admission boundary,
+including one nanosecond early, millisecond rounding, two callers sharing a gate,
+non-reserving repeated waits and late starts. They exercise the production gate
+through the existing test-only syscall wrapper. Production code, timeout limits
+and retry policy are unchanged. Failure messages now retain completion, counts,
+client elapsed time and server gaps instead of conflating them.
+
+The opt-in crawler profile runs the complete focused batch suite on Linux and
+macOS, including the clock tests; existing Linux contention trials remain.
+Acceptance is recorded in the delivery PR. Existing successful nightly lanes are
+reused; no full verification or whole-nightly rerun is required for this change.

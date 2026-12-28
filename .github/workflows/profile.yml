@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       crawl_batch_trial:
-        description: Reproduce only crawler batch contracts on Linux x86-64
+        description: Check crawler batch pacing and contracts on Linux and macOS
         type: boolean
         default: false
       runtime_groups_trial:
@@ -55,8 +55,12 @@ permissions:
 jobs:
   crawl_batch:
     if: ${{ !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
-    name: Crawl batch reproduction (Linux x86-64)
-    runs-on: ubuntu-22.04
+    name: Crawl batch reproduction (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -66,13 +70,19 @@ jobs:
         run: |
           git rev-parse HEAD
           uname -a
-          test "$(uname -m)" = x86_64
       - name: Install native dependencies
+        if: runner.os == 'Linux'
         timeout-minutes: 5
         run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build crawler fixture prerequisites
-        run: make -j2 native native-module-build package-tool build/vm/http_client
+        run: make -j2 native native-module-build native-fault-build package-tool build/vm/http_client
+      - name: Check source and saved crawl contracts including delayed observation
+        shell: bash
+        run: |
+          set -o pipefail
+          sh tests/crawl_batch.sh 2>&1 | tee crawl-batch-contracts.log
       - name: Reproduce native crawler scheduling under contention
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -o pipefail
@@ -81,7 +91,7 @@ jobs:
         if: always()
         uses: ./.github/actions/upload-with-diagnostics
         with:
-          name: crawl-batch-${{ github.run_id }}
+          name: crawl-batch-${{ matrix.runner }}-${{ github.run_id }}
           path: crawl-batch-*.log
           if-no-files-found: warn
 

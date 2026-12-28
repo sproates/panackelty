@@ -10,6 +10,7 @@
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
+#include "crawl_registry.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
@@ -3711,8 +3712,58 @@ static void named_storage_allocation_boundaries(void)
     }
 }
 
+static void crawl_pacing_clock_contracts(void)
+{
+    fault_reset(0);
+    VMSchemaType types[] = {
+        {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_PARAMETER, 0, 0, 0, 0}, {SCHEMA_PARAMETER, 1, 0, 0, 0},
+        {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 2}};
+    uint32_t arguments[] = {0, 1}, binders[] = {2}, payloads[] = {2, 3};
+    VMSchemaRecord record = {SCHEMA_TOOLCHAIN, "", "", "core.panack", "Result", 0, 0, 0, false};
+    VMSchemaInput input = {&record, 1, types, 5, arguments, 2, NULL, 0, binders, 1};
+    VMSchemaEnum group = {0, 0, 2};
+    VMSchemaVariant choices[] = {{"Ok", 0, 1}, {"Error", 1, 1}};
+    VMSchemaVariants variants = {&group, 1, choices, 2, payloads, 2};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    VMSchemaStatus status;
+    VMSchemaFunctions functions = {0};
+    VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, &functions, &variants, &status);
+    VMSchemaHandle *result = NULL;
+    assert(owner && vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &result) == SCHEMA_OK);
+    VM vm = {.crawl_pacing = vm_crawl_pacing_create()};
+    assert(vm.crawl_pacing);
+    VM peer = {.crawl_pacing = vm.crawl_pacing};
+    Value *args[] = {value_data(V_STR, (const uint8_t *)"origin", 6), value_size(50)};
+    /* Repeated waits reserve nothing; rounding must never admit a nanosecond early.
+     * A late caller starts a fresh interval, rather than consuming an old slot. */
+    const uint64_t ticks[] = {1000000000, 1000000000, 1000000001, 1049999999,
+        1050000000, 1099999999, 1100000000, 1300000000, 1349999999, 1350000000};
+    const size_t waits[] = {0, 50, 50, 1, 0, 1, 0, 0, 1, 0};
+    for (size_t i = 0; i < sizeof(ticks)/sizeof(*ticks); i++) {
+        fault_monotonic_time(ticks[i]);
+        Value *observed = vm_crawl_pacing_call(i % 2 ? &peer : &vm, args, result);
+        size_t wait = SIZE_MAX;
+        assert(observed && !strcmp(observed->as.named.name, "Ok"));
+        assert(value_index(observed->as.named.values[0], &wait) && wait == waits[i]);
+        release(observed);
+    }
+    release(args[0]); release(args[1]);
+    vm_crawl_pacing_destroy(vm.crawl_pacing);
+    vm_schema_handle_release(result); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    fault_reset(0);
+    assert(!fault_live());
+    puts("crawl pacing exact clock boundaries: ok");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "crawl-pacing"))) {
+        crawl_pacing_clock_contracts();
+        if (argc == 2) return 0;
+    }
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "constructors"))) {
         named_storage_allocation_boundaries();
         const size_t counts[] = {0, 1, 8, 9, 16};

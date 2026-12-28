@@ -258,6 +258,12 @@ uses captured selectors in both source and verified saved-bytecode execution.
 
 Concurrent crawling adds a two-request HTTP rendezvous, serial-sink and one-finalisation checks, ordered reports, 1/16-context boundaries, partial-admission rollback, completed-peer preservation, deadline/uncertain-write cases, typed signature negatives, verifier mutations and two-request cancellation with descriptor balance.
 
+Pacing checks use client elapsed time for complete retry/batch sequences rather
+than server receipt gaps. A deliberately delayed first server observation covers
+the former false failure. The native fault-test clock checks exact admission
+boundaries, nanosecond rounding, shared callers, repeated waits and late callers
+without depending on host scheduling. Server gaps remain failure diagnostics.
+
 The linked-page gate adds URL resolution/identity and frontier bound assertions, a 512-URL duplicate/drain workload, cyclic source/saved traversal, explicit capacity stop, later-page partial output, redirect refusal and relocated package resolution.
 
 The source crawl bridge adds ordinary/saved invocation, async sink outcomes,

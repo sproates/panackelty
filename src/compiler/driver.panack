@@ -24,7 +24,7 @@ import project/src/compiler/source_inventory::{run_inventory_command}
 import project/src/compiler/module_emission::{ModuleIdentity}
 import project/src/compiler/loader::{
   LoadedProject, LoadedProjectSources, ProjectPreparationContext, load_project_sources, load_project_package_sources,
-  check_project_sources_cached, load_project_package_for_check,
+  check_project_sources, check_project_sources_cached, load_project_package_for_check,
   load_project_explained, load_project_for_source_map
 }
 import project/src/project_model/package_project::{ManifestDependencyProject}
@@ -37,6 +37,9 @@ pub import project/src/compiler/types::{Diagnostic}
 import project/src/compiler/diagnostics::{diagnostic_with_source}
 import project/src/compiler/source_maps::{serialize_source_map_view, source_map_location_view, source_map_reverse_view, SourceMapFunctionSelector, source_map_escape, source_map_destination_available, source_map_matches, source_map_write, source_snapshots_unchanged, source_map_function_selector}
 import project/src/compiler/module_bindings::{source_module_identity, source_package_module_identity}
+pub import project/src/compiler/source_maps::{SourceMapFrame}
+import project/src/compiler/source_maps::{source_map_frames_view}
+import project/src/compiler/project_source_maps::{source_map_project_context, source_map_project_envelope}
 import project/src/compiler/project_frontend::{check_project_preparation}
 
 // The command boundary owns host I/O and user-visible status. Pure compiler passes
@@ -124,7 +127,7 @@ report_driver_error(message: Str): Nat {
 }
 
 pure driver_usage(): Str {
-  "usage: panack coverage-run ARTIFACT.bc INVENTORY RAW [arguments...]\n       panack coverage-session DIRECTORY ARTIFACT INVENTORY [ARTIFACT INVENTORY ...] -- [arguments...]\n       panack coverage-aggregate --source SOURCE INVENTORY [--source SOURCE INVENTORY ...] --session DIRECTORY [--session DIRECTORY ...]\n       panack coverage-report SOURCE.panack --inventory FILE --coverage RAW\n       panack inventory SOURCE.panack -o FILE [--include SOURCE.panack]\n       panack inventory-check SOURCE.panack --inventory FILE [--include SOURCE.panack]\n       panack FILE | panack {check,compile,run,disasm} FILE\n       panack {check,compile} --incremental SOURCE.panack [-o FILE]\n       panack compile --incremental --project panack.json [-o FILE]\n       panack check --project panack.json\n       panack compile --project panack.json [-o FILE]\n       panack run --project panack.json [arguments...]\n       panack explain SOURCE.panack --function NAME [--type-at LINE COLUMN]\n       panack compile SOURCE.panack -o ARTIFACT.bc --source-map MAP\n       panack locate ARTIFACT.bc --source SOURCE.panack --source-map MAP --function NAME --instruction PC"
+  "usage: panack coverage-run ARTIFACT.bc INVENTORY RAW [arguments...]\n       panack coverage-session DIRECTORY ARTIFACT INVENTORY [ARTIFACT INVENTORY ...] -- [arguments...]\n       panack coverage-aggregate --source SOURCE INVENTORY [--source SOURCE INVENTORY ...] --session DIRECTORY [--session DIRECTORY ...]\n       panack coverage-report SOURCE.panack --inventory FILE --coverage RAW\n       panack inventory SOURCE.panack -o FILE [--include SOURCE.panack]\n       panack inventory-check SOURCE.panack --inventory FILE [--include SOURCE.panack]\n       panack FILE | panack {check,compile,run,disasm} FILE\n       panack {check,compile} --incremental SOURCE.panack [-o FILE]\n       panack compile --incremental --project panack.json [-o FILE]\n       panack check --project panack.json\n       panack compile --project panack.json [-o FILE]\n       panack run --project panack.json [arguments...]\n       panack explain SOURCE.panack --function NAME [--type-at LINE COLUMN]\n       panack compile SOURCE.panack -o ARTIFACT.bc --source-map MAP\n       panack locate ARTIFACT.bc --source SOURCE.panack --source-map MAP --function NAME --instruction PC\n       panack compile --project panack.json -o ARTIFACT.bc --source-map MAP\n       panack locate --project panack.json ARTIFACT.bc --source-map MAP --frame FUNCTION_INDEX PC [--frame FUNCTION_INDEX PC ...]"
 }
 
 run_manifest_command(arguments: [Str]): Nat {
@@ -132,6 +135,10 @@ run_manifest_command(arguments: [Str]): Nat {
 }
 
 run_resolved_project_command(arguments: [Str], cache_enabled: Bool): Nat {
+  if arguments.len() >= 3 && arguments[1] == "--resolved-project" &&
+    (arguments[0] == "locate" || (arguments[0] == "compile" && source_map_argument_present(arguments))) {
+    return run_resolved_source_map_command(arguments)
+  }
   if arguments.len() < 3 || arguments[1] != "--resolved-project" {
     report_driver_error("internal project commands require --resolved-project DESCRIPTOR")
   } else {
@@ -683,7 +690,8 @@ pub record SourceMapArguments {
   instruction: Nat,
   module_name: Str,
   line: Nat,
-  column: Nat
+  column: Nat,
+  frames: [SourceMapFrame]
 }
 
 pub pure source_map_instruction(text: Str): Option[Nat] {
@@ -716,6 +724,7 @@ pub pure source_map_arguments(values: [Str], locating: Bool): SourceMapArguments
   mut line: Nat = 0
   mut column: Nat = 0
   mut valid: Bool = values.len() >= 2
+  mut frames: [SourceMapFrame] = []
 
   if valid {
     if locating {
@@ -731,7 +740,18 @@ pub pure source_map_arguments(values: [Str], locating: Bool): SourceMapArguments
     } else {
       option: Str = values[index]
       value: Str = values[index + 1]
-      if locating && option == "--source-file" && module_name == "" {
+      if locating && option == "--frame" && index + 2 < values.len() && frames.len() < 32 {
+        function_index = source_map_instruction(value)
+        instruction_index = source_map_instruction(values[index + 2])
+        match function_index {
+          None() => { valid = false },
+          Some(function) => match instruction_index {
+            None() => { valid = false },
+            Some(pc) => { frames = frames.append(SourceMapFrame(function, pc)) }
+          }
+        }
+        index = index + 1
+      } else if locating && option == "--source-file" && module_name == "" {
         module_name = value
       } else if locating && option == "--source-at" && line == 0 && index + 2 < values.len() {
         line = source_map_instruction(value).value_or(0)
@@ -783,7 +803,8 @@ pub pure source_map_arguments(values: [Str], locating: Bool): SourceMapArguments
   mut pc: Nat = 0
   if locating {
     reverse = module_name != "" || line > 0
-    valid = valid && if reverse { module_name != "" && line > 0 && column > 0 && function_name == "" && instruction == None() }
+    valid = valid && if frames.len() > 0 { !reverse && function_name == "" && instruction == None() }
+      else if reverse { module_name != "" && line > 0 && column > 0 && function_name == "" && instruction == None() }
       else { function_name != "" && instruction != None() }
     match instruction {
       Some(value) => {
@@ -792,95 +813,141 @@ pub pure source_map_arguments(values: [Str], locating: Bool): SourceMapArguments
       None() => {}
     }
   }
-  SourceMapArguments(valid, source, artifact, sidecar, function_name, pc, module_name, line, column)
+  SourceMapArguments(valid, source, artifact, sidecar, function_name, pc, module_name, line, column, frames)
+}
+
+source_map_usage(): Nat {
+  report_driver_error("source-map usage: compile SOURCE.panack -o ARTIFACT.bc --source-map MAP | locate ARTIFACT.bc --source SOURCE.panack --source-map MAP (--function NAME --instruction PC | --source-file MODULE --source-at LINE COLUMN | --frame FUNCTION_INDEX PC ...); use --project panack.json instead of the source for project commands")
 }
 
 run_source_map_command(values: [Str], locating: Bool): Nat {
-  args: SourceMapArguments = source_map_arguments(values, locating)
+  args = source_map_arguments(values, locating)
+  if !args.valid { return source_map_usage() }
+  entry = path_support.resolve(args.source)
+  loaded = load_project_for_source_map(entry)
+  root = driver_project_root(entry)
+  stdlib_root = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
+  context = ProjectPreparationContext(root, stdlib_root, source_module_identity(entry, root, stdlib_root),
+    false, std_package_filesystem.FilesystemRootIdentity(0, 0), [])
+  run_loaded_source_map(args, locating, loaded, context, bytes())
+}
 
-  if !args.valid {
-    report_driver_error("source-map usage: compile SOURCE.panack -o ARTIFACT.bc --source-map MAP | locate ARTIFACT.bc --source SOURCE.panack --source-map MAP (--function NAME --instruction PC | --source-file MODULE --source-at LINE COLUMN)")
-  } else {
-    entry: Str = path_support.resolve(args.source)
-    artifact_path: Str = path_support.resolve(args.artifact)
-    map_path: Str = path_support.resolve(args.sidecar)
-    if !locating && (artifact_path == map_path ||
-      !source_map_destination_available(artifact_path) ||
-      !source_map_destination_available(map_path)) {
-      report_driver_error("source-map compilation requires two distinct, nonexistent output files")
+read_source_map_project(descriptor_path: Str): Result[ResolvedProject, Str] {
+  path <- std_path.from_text(descriptor_path) or problem { return Error("resolved project descriptor path is invalid") }
+  metadata <- std_filesystem.metadata(path) or problem { return Error("cannot read resolved project descriptor") }
+  if metadata.kind != RegularFile() || metadata.size > 1048576 {
+    return Error("resolved project descriptor is not a bounded regular file")
+  }
+  data <- std_filesystem.read(path, 1048576) or problem { return Error("cannot read resolved project descriptor") }
+  project <- parse_resolved_project(data) or problem {
+    offset = problem.offset
+    return Error("invalid resolved project descriptor at byte ${offset}: " + problem.message)
+  }
+  Ok(project)
+}
+
+run_resolved_source_map_command(values: [Str]): Nat {
+  locating = values[0] == "locate"
+  if locating && values.len() < 4 { return source_map_usage() }
+  project <- read_source_map_project(values[2]) or problem { return report_driver_error(problem) }
+  root <- driver_validate_resolved_project(project) or problem { return report_driver_error(problem) }
+  entry = match root.entry {
+    None() => { return report_driver_error("project source maps require an application entry") },
+    Some(value) => value
+  }
+  mut forwarded = if locating { ["locate", values[3], "--source", entry] } else { ["compile", entry] }
+  first: Nat = if locating { 4 } else { 3 }
+  for index in first..values.len() { forwarded = forwarded.append(values[index]) }
+  args = source_map_arguments(forwarded, locating)
+  if !args.valid { return source_map_usage() }
+  dependencies = driver_resolved_dependency_edges(project)
+  source = load_project_package_sources(entry, root.source_root, root.package_root,
+    root.identity, root.name, root.version, dependencies)
+  loaded = check_project_sources(source)
+  run_loaded_source_map(args, locating, loaded, source.context,
+    source_map_project_context(project, root.source_root))
+}
+
+run_loaded_source_map(args: SourceMapArguments, locating: Bool, loaded: LoadedProject,
+  context: ProjectPreparationContext, project_context: Bytes): Nat {
+  entry = path_support.resolve(args.source)
+  artifact_path = path_support.resolve(args.artifact)
+  map_path = path_support.resolve(args.sidecar)
+  if !locating && (artifact_path == map_path || !source_map_destination_available(artifact_path) ||
+    !source_map_destination_available(map_path)) {
+    return report_driver_error("source-map compilation requires two distinct, nonexistent output files")
+  }
+  prepared <- check_project_preparation(loaded, context) or diagnostics {
+    message = diagnostic_messages(diagnostics, loaded.sources)
+    return report_driver_error(if locating { "cannot validate the source map: " + message } else { message })
+  }
+  root = context.project_root
+  stdlib_root = context.stdlib_root
+  graph = loaded_package_binding_graph(loaded.modules, root, stdlib_root, context.package_confined,
+    context.package_root_identity, context.dependencies)
+  emitted <- compile_checked_typed_modules_with_sources(graph, loaded.modules,
+    context.entry) or problem { return report_driver_error(problem) }
+  mapped <- inspect_typed_source_map(emitted) or problem { return report_driver_error(problem) }
+  artifact = emitted.bytes
+  raw_sidecar: Bytes = serialize_source_map_view(loaded, mapped, artifact, entry, root, stdlib_root)
+  sidecar = if project_context.length() == 0 { raw_sidecar } else { source_map_project_envelope(project_context, raw_sidecar) }
+  valid: Bool = sidecar.length() > 0 &&
+    source_snapshots_unchanged(loaded)
+  if locating {
+    if !valid {
+      report_driver_error("cannot validate the source map: source changed or replay exceeded the supported limits")
+    } else if !source_map_matches(artifact_path, artifact) {
+      report_driver_error("cannot validate the compiled artifact at " + artifact_path + "; compile the source and map together again")
+    } else if !source_map_matches(map_path, sidecar) {
+      report_driver_error("cannot validate the source map at " + map_path + "; compile the source and map together again")
+    } else if args.frames.len() > 0 {
+      rendered <- source_map_frames_view(loaded, mapped, args.frames, root, stdlib_root) or problem {
+        return report_driver_error(problem)
+      }
+      print(rendered)
+      0
+    } else if args.module_name != "" {
+      print(source_map_reverse_view(loaded, mapped, args.module_name, args.line, args.column, root, stdlib_root, context.entry))
+      0
     } else {
-      loaded: LoadedProject = load_project_for_source_map(entry)
-      prepared: PreparedProject = prepare_loaded_project(entry, loaded)
-      if !prepared.valid {
-        if locating {
-          report_driver_error("cannot validate the source map: " + prepared.message)
-        } else {
-          report_driver_error(prepared.message)
+      match source_map_function_selector(loaded, args.function_name, entry, root, stdlib_root) {
+        Error(message) => if message.starts_with_at("unknown function selector ", 0) {
+          print("source-map: unavailable")
+          0
+        } else { report_driver_error(message) },
+        Ok(function) => {
+          selected_name = if mapped.profile == "local-replay-v10" {
+            if mapped.names.has(function.identity) { mapped.names.get(function.identity) } else { "" }
+          } else { function.emitted_name }
+          print(source_map_location_view(loaded, mapped, selected_name, function.display_name,
+            args.instruction, root, stdlib_root))
+          0
         }
+      }
+    }
+  } else {
+    if !valid {
+      report_driver_error("source-map limit exceeded, invalid artifact, or source changed during compilation")
+    } else {
+      if !source_map_destination_available(artifact_path) ||
+        !source_map_destination_available(map_path) {
+        report_driver_error("source-map output appeared during compilation")
       } else {
-        root: Str = driver_project_root(entry)
-        stdlib_root: Str = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
-        graph = loaded_package_binding_graph(loaded.modules, root, stdlib_root, false,
-          std_package_filesystem.FilesystemRootIdentity(0, 0), [])
-        emitted <- compile_checked_typed_modules_with_sources(graph, loaded.modules,
-          source_module_identity(entry, root, stdlib_root)) or problem { return report_driver_error(problem) }
-        mapped <- inspect_typed_source_map(emitted) or problem { return report_driver_error(problem) }
-        artifact = emitted.bytes
-        sidecar: Bytes = serialize_source_map_view(loaded, mapped, artifact, entry, root, stdlib_root)
-        valid: Bool = sidecar.length() > 0 &&
-          source_snapshots_unchanged(loaded)
-        if locating {
-          if !valid {
-            report_driver_error("cannot validate the source map: source changed or replay exceeded the supported limits")
-          } else if !source_map_matches(artifact_path, artifact) {
-            report_driver_error("cannot validate the compiled artifact at " + artifact_path + "; compile the source and map together again")
-          } else if !source_map_matches(map_path, sidecar) {
-            report_driver_error("cannot validate the source map at " + map_path + "; compile the source and map together again")
-          } else if args.module_name != "" {
-            print(source_map_reverse_view(loaded, mapped, args.module_name, args.line, args.column, root, stdlib_root, source_module_identity(entry, root, stdlib_root)))
-            0
-          } else {
-            match source_map_function_selector(loaded, args.function_name, entry, root, stdlib_root) {
-              Error(message) => if message.starts_with_at("unknown function selector ", 0) {
-                print("source-map: unavailable")
-                0
-              } else { report_driver_error(message) },
-              Ok(function) => {
-                selected_name = if mapped.profile == "local-replay-v10" {
-                  if mapped.names.has(function.identity) { mapped.names.get(function.identity) } else { "" }
-                } else { function.emitted_name }
-                print(source_map_location_view(loaded, mapped, selected_name, function.display_name,
-                  args.instruction, root, stdlib_root))
-                0
-              }
-            }
-          }
+        // The first write can reveal directory-symlink or case aliases.
+        if !source_map_write(artifact_path, artifact) ||
+          !source_map_destination_available(map_path) || !source_map_write(
+          map_path,
+          sidecar
+        ) ||
+          !source_map_matches(
+          artifact_path,
+          artifact
+        ) || !source_map_matches(map_path, sidecar) {
+          report_driver_error("could not write source-map output pair; discard any partial output")
         } else {
-          if !valid {
-            report_driver_error("source-map limit exceeded, invalid artifact, or source changed during compilation")
-          } else {
-            if !source_map_destination_available(artifact_path) ||
-              !source_map_destination_available(map_path) {
-              report_driver_error("source-map output appeared during compilation")
-            } else {
-              // The first write can reveal directory-symlink or case aliases.
-              if !source_map_write(artifact_path, artifact) ||
-                !source_map_destination_available(map_path) || !source_map_write(
-                map_path,
-                sidecar
-              ) ||
-                !source_map_matches(
-                artifact_path,
-                artifact
-              ) || !source_map_matches(map_path, sidecar) {
-                report_driver_error("could not write source-map output pair; discard any partial output")
-              } else {
-                print("wrote " + args.artifact)
-                print("wrote source map " + args.sidecar)
-                0
-              }
-            }
-          }
+          print("wrote " + args.artifact)
+          print("wrote source map " + args.sidecar)
+          0
         }
       }
     }

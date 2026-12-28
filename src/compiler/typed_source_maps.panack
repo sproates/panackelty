@@ -25,6 +25,7 @@ pub pure typed_inspection_view(artifact: TypedMappedArtifact, data: Bytes): Resu
   mut selected: Option[Str] = None()
   mut start: Nat = 0
   mut lines: Nat = 0
+  mut function_index: Nat = 0
   for index in 0..data.length() {
     if data.at(index) == 10 {
       row = byte_buffer.slice(data, start, index).decode_utf8()
@@ -41,6 +42,10 @@ pub pure typed_inspection_view(artifact: TypedMappedArtifact, data: Bytes): Resu
         }
         closing = match end { Some(value) => value, None() => { return Error("invalid typed inspection function") } }
         name = row.slice(10, closing)
+        if function_index >= artifact.sources.len() || artifact.sources[function_index].name != name {
+          return Error("typed inspection function order mismatch")
+        }
+        function_index = function_index + 1
         if !expected.has(name) || instructions.has(name) || !row.starts_with_at("|", closing + 1) {
           return Error("unexpected typed inspection function")
         }

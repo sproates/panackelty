@@ -271,7 +271,7 @@ case "${1-}" in
     require_package_tool
     exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"
     ;;
-  check|compile|run)
+  check|compile|run|locate)
     command=$1
     if [ "${2-}" = "--project" ]; then
       project=${3-}
@@ -330,7 +330,7 @@ case "${1-}" in
       trap - 0 HUP INT TERM
       exit "$status"
     fi
-    if [ "$command" != compile ]; then
+    if [ "$command" != compile ] && [ "$command" != locate ]; then
       case "${2-}" in
         *.bc)
           artifact=$2

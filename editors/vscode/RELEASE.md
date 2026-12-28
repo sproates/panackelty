@@ -2,14 +2,17 @@
 
 ## Candidate
 
-- Extension: **Panackelty**, version **0.1.0**.
+- Extension: **Panackelty**, version **0.2.0** (unpublished).
 - Publisher and identifier: **sproates** / **sproates.panackelty**.
 - Category: Programming Languages. Licence: MIT.
 - Syntax baseline: Panackelty alpha.19; minimum VS Code: 1.96.
 - Listing copy: [README.md](README.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Repository, issue tracker and language homepage are declared in `package.json`.
 
-The approved 0.1.0 package was published on 27 December 2026 under the verified
+The current 0.2.0 candidate adds explicit compiler checks and has not been
+approved for Marketplace publication. See [the diagnostic contract](DIAGNOSTICS.md).
+
+The earlier approved 0.1.0 package was published on 27 December 2026 under the verified
 publisher owner. Marketplace verification, the public listing and installation
 by identifier have passed the focused acceptance described below.
 
@@ -24,12 +27,12 @@ Follow [the maintenance guide](DEVELOPING.md), then:
 ```sh
 npm run package
 npm run test:release
-shasum -a 256 panackelty-0.1.0.vsix
+shasum -a 256 panackelty-0.2.0.vsix
 ```
 
 These commands run from `editors/vscode`. The VSIX must contain only its manifest,
-language configuration, grammar, README, changelog and licence, plus the two VSIX
-container metadata files. Development instructions, tests and dependencies are
+language configuration, grammar, src/extension.cjs, src/check.cjs, README,
+changelog, diagnostic contract and licence, plus the VSIX container metadata. Development instructions, tests and dependencies are
 excluded. Record the source commit and SHA-256 with the publication approval.
 Use that exact VSIX for upload; rebuilding invalidates the artifact hash.
 
@@ -40,9 +43,9 @@ synthetic version 0.0.0. It never publishes that fixture or modifies the real
 manifest. It checks:
 
 1. Fresh installation of the candidate and its reported identifier/version.
-2. Removal, installation of the older fixture, then normal upgrade to 0.1.0.
+2. Removal, installation of the older fixture, then normal upgrade to the candidate version.
 3. Actual editor behaviour after upgrade and byte equality of the installed
-   grammar/configuration with the candidate source, before any reinstall.
+   grammar/configuration and compiler adapter with the candidate source, before any reinstall.
 4. Explicit same-version reinstall without a duplicate active extension.
 5. Preservation of a user-set four-space indentation preference throughout.
 6. Final uninstall and absence from the installed-extension list.

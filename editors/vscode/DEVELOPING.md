@@ -44,8 +44,8 @@ To test an existing VS Code executable, for example on macOS:
 VSCODE_EXECUTABLE_PATH="/Applications/Visual Studio Code.app/Contents/MacOS/Code" npm run test:editor
 ```
 
-The packaged extension contains only its manifest, grammar, language
-configuration, documentation and licence. Node dependencies and test drivers are
+The packaged extension contains its manifest, grammar, language configuration,
+compiler-check adapter, documentation and licence. Node dependencies and test drivers are
 build/test tooling and are excluded from the VSIX. The packaging tool and its
 minimatch override are pinned in the manifest and lockfile; verify the packaged file inventory when updating them.
 
@@ -68,3 +68,9 @@ See [release preparation](RELEASE.md) for publication boundaries and acceptance.
 older VSIX, reinstall, installed payloads, user preferences and uninstall using a
 disposable profile. It accepts the same `VSCODE_TEST_VERSION` and
 `VSCODE_EXECUTABLE_PATH` overrides as `test:editor`.
+
+## Compiler diagnostics
+
+See [the assessed contract and acceptance boundaries](DIAGNOSTICS.md). Run
+`PANACK_EDITOR_COMPILER=/absolute/path/to/panack npm test` to exercise the
+published compiler alongside the isolated editor tests. No compiler build is needed.

@@ -36,19 +36,39 @@ part of Panackelty’s syntax.
 To check or run a program, install the [Panackelty toolchain](https://panackelty.com/)
 and use `panack check` or `panack run` in the terminal.
 
+## Check a project
+
+Install the Panackelty toolchain, open your project folder and save your edits.
+Run **Panackelty: Check project** from the Command Palette. Errors appear in the
+Problems panel: select one to jump to its source location. The Panackelty Output
+channel retains the complete compiler output, including errors without a location.
+
+The command uses the nearest `panack.json` above the active file, within its
+workspace folder. With several workspace folders and no active project it asks
+which folder to check. It checks the project's entry and imports. No check runs
+automatically on open or save; editing clears stale results until you check again.
+
+Check project requires a trusted workspace and a Linux or macOS Panackelty
+installation on the extension host. Set **Panackelty: Compiler Path** to an
+absolute executable path if needed; otherwise it uses `~/.local/bin/panack`
+when available, then PATH. You can cancel a running check from its progress
+notification. Checks stop after two minutes or 2 MiB of compiler output.
+
 ## Scope
 
-This extension provides lexical highlighting and editing configuration. It does
-not run your program or start a language server. Compiler diagnostics, completion,
-hover, navigation and formatting are not included.
+This extension provides lexical highlighting, editing configuration and explicit
+project checks with clickable compiler errors. It does not run your program or
+start a language server. Completion, hover, symbol navigation and formatting are
+not included.
 
 Capitalised user-defined names receive type-like colouring by convention;
 highlighting does not establish that a type exists or that a program is valid.
 Indentation follows delimiters and does not reformat complete expressions.
 
-The extension contains no runtime JavaScript, telemetry or network client.
-It works without a Panackelty installation and supports untrusted and virtual
-workspaces. VS Code 1.96 or newer is required.
+Syntax support works without a Panackelty installation, including in untrusted
+and virtual workspaces. The Check project command launches the installed compiler
+only when explicitly requested in a trusted filesystem workspace. There is no
+telemetry. VS Code 1.96 or newer is required.
 
 ## Feedback
 

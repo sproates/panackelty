@@ -64,6 +64,12 @@ build/fault/test_faults failure-capture
 ```
 
 The capture assertions also run through the existing complete native suites.
+The manual Validation profile's `native_failure_capture=true` selection runs
+these focused tests, surrounding lifecycle checks and instrumented capture on
+Linux and macOS, excluding the broader profiles. The first Linux sanitizer build
+exposed a GCC `-O1` format-truncation warning in the existing argument-order test;
+its name buffer now accommodates the full printed integer range. The argument
+tests run in both normal and instrumented profiles, without suppressing warnings.
 Use the same two focused commands against an address/undefined-sanitized build
 for lifetime validation. No compiler rebuild, full verification or source-map
 rerun is required to establish these native contracts. Existing source-map

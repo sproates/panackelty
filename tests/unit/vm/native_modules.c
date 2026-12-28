@@ -1471,7 +1471,7 @@ static void call_argument_buffers_preserve_order(void)
     for (size_t indirect = 0; indirect < 2; indirect++) {
         for (size_t test = 0; test < sizeof(counts) / sizeof(*counts); test++) {
             size_t count = counts[test], used = 0;
-            char names[255][8];
+            char names[255][32]; /* Also fits the full size_t range under GCC -O1. */
             char *params[255];
             Instruction code[258] = {0};
             if (indirect) code[used++] = (Instruction){.op = OP_CONST,

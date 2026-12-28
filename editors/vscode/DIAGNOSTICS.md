@@ -46,9 +46,10 @@ The normal project's dependency/preparation behaviour remains the CLI's own.
 Only one invocation runs at a time. Cancellation, a two-minute deadline and a
 2 MiB combined-output limit terminate its process group and report the failure.
 The Output channel retains compiler output; the Problems collection replaces old
-results after each check. Document edits/saves and workspace source/manifest file
-changes clear diagnostics and invalidate an in-flight result. Diagnostics are
-not a live type-checking service and do not monitor external dependency trees.
+results after each check. Editor document edits/saves and file rename/delete operations clear diagnostics
+and invalidate an in-flight result. Metadata-only document notifications do not. Diagnostics are
+not a live type-checking service: changes made outside the editor to closed files
+or external dependency trees require another explicit check.
 A fresh successful check clears previous errors. No executable runs in Restricted
 Mode, and virtual workspace files are not passed to a host process.
 

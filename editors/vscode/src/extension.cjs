@@ -13,10 +13,10 @@ exports.activate = context => {
     revision++;
     diagnostics.clear();
   }
-  const watcher = vscode.workspace.createFileSystemWatcher('**/*.{panack,json}');
-  context.subscriptions.push(diagnostics, output, watcher,
-    watcher.onDidChange(invalidate), watcher.onDidCreate(invalidate), watcher.onDidDelete(invalidate),
-    vscode.workspace.onDidChangeTextDocument(event => invalidate(event.document.uri)),
+  context.subscriptions.push(diagnostics, output,
+    vscode.workspace.onDidChangeTextDocument(event => {
+      if (event.contentChanges.length) invalidate(event.document.uri);
+    }),
     vscode.workspace.onDidSaveTextDocument(document => invalidate(document.uri)),
     vscode.workspace.onDidDeleteFiles(event => event.files.forEach(invalidate)),
     vscode.workspace.onDidRenameFiles(event => event.files.forEach(file => { invalidate(file.oldUri); invalidate(file.newUri); })),

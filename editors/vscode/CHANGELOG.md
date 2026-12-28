@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unpublished)
+## 0.2.0
 
 - Add **Panackelty: Check project** with clickable compiler errors and full output.
 - Convert Unicode source columns to editor positions and include imported errors.

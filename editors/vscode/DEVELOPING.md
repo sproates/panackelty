@@ -74,3 +74,19 @@ disposable profile. It accepts the same `VSCODE_TEST_VERSION` and
 See [the assessed contract and acceptance boundaries](DIAGNOSTICS.md). Run
 `PANACK_EDITOR_COMPILER=/absolute/path/to/panack npm test` to exercise the
 published compiler alongside the isolated editor tests. No compiler build is needed.
+
+To verify an upgrade from the previously published release, without changing your
+normal editor profile:
+
+```sh
+PANACKELTY_EDITOR_UPGRADE_FIXTURE=sproates.panackelty@0.1.0 \
+PANACKELTY_EDITOR_UPGRADE_VERSION=0.1.0 npm run test:editor
+```
+
+This installs the published 0.1.0 as the old version and upgrades to the local
+candidate VSIX before exercising it. After publication, add
+`PANACKELTY_EDITOR_INSTALL_SOURCE=sproates.panackelty@0.2.0` to obtain the candidate
+from Marketplace instead. Specify the candidate version because installing the
+unversioned identifier can retain the explicitly pinned old version. The runner checks the installed version and exact
+adapter/grammar bytes against the checkout; it does not treat a successful
+installation command alone as acceptance.

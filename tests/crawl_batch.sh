@@ -32,6 +32,8 @@ project=tests/fixtures/crawl_batch/panack.json
 "$panack" compile --project tests/fixtures/html_live/panack.json -o "$work/server.bc" > /dev/null
 "$panack" compile --project "$project" -o "$work/contracts.bc" > /dev/null
 "$vm" check "$work/contracts.bc" > /dev/null
+phase=pacing-clock-contracts
+"${PANACK_NATIVE_FAULT_TEST:-build/fault/test_faults}" crawl-pacing
 closed_port=$("$ports" port)
 port=$("$ports" port)
 while [ "$closed_port" = "$port" ]; do closed_port=$("$ports" port); done

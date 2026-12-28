@@ -2,6 +2,7 @@ import crawl/run as crawl
 import crawl/report as reports
 import stdlib/encoding/utf8 as utf8
 import stdlib/state/async as state
+import stdlib/time/async as time
 
 async counter(base: Str, path: Str): Result[Nat, Str] {
   response <- await crawl.client.get(base + path) or problem { return Error(problem.render()) }
@@ -115,10 +116,15 @@ pub async checks(base: Str): Result[Unit, Str] {
   if untouched != 1 { return Error("out-of-scope destination contacted") }
   await reset(base) or return
   retry_url <- crawl.urls.resolve(root, "/scope-start?retry")
+  retry_started <- await time.now() or problem { return Error("clock") }
   retried <- await crawl.run(@page, crawl.Request(retry_url, "", (), policy(scope)), @discard, @finish, limits)
+  retry_finished <- await time.now() or problem { return Error("clock") }
+  retry_elapsed = retry_finished.difference(retry_started).as_nanoseconds()
   retry_count <- await counter(base, "/scope-count")
   gap <- await counter(base, "/scope-gap")
-  if !reports.complete(retried) || retry_count != 2 || gap < 60000000 { return Error("destination retry/pacing policy lost") }
+  if !reports.complete(retried) || retry_count != 2 || retry_elapsed < 80000000 {
+    return Error("destination retry/pacing: complete=${reports.complete(retried)} requests=${retry_count} elapsed_ns=${retry_elapsed} server_gap_ns=${gap}")
+  }
   cycle <- crawl.urls.resolve(root, "/scope-start?cycle")
   unmanaged <- crawl.scopes.unmanaged([root, other])
   match await crawl.fetch(crawl.Request(cycle, "", (), policy(unmanaged))) {

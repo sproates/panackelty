@@ -263,6 +263,10 @@ async main(): Unit {
     Ok(())
   })
   retry_response = async (request: http.Request, response: http.ResponseWriter): Result[Unit, Str] => {
+    prior = await state.read(retry_state)
+    if request.query == "delayed-observation" && prior.count == 0 {
+      await time.sleep(time.milliseconds(100)) or problem { return Error("timer") }
+    }
     now <- await time.now() or problem { return Error("clock") }
     current = await state.update(retry_state, pure (prior: Pace): Pace => {
       gap = now.difference(prior.last).as_nanoseconds()

@@ -126,7 +126,12 @@ abort 'runtime timing evidence missing on failure' unless archive && archive['if
 puts 'Runtime profile selection and evidence contracts passed.'
 batch = jobs.fetch('crawl_batch')
 abort 'crawler reproduction is not opt-in' unless inputs.fetch('crawl_batch_trial').fetch('default') == false
-abort 'crawler reproduction changed platform' unless batch.fetch('runs-on') == 'ubuntu-22.04'
+abort 'crawler reproduction must cover Linux and macOS' unless batch.fetch('runs-on') == '${{ matrix.runner }}' &&
+  batch.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+contracts = batch.fetch('steps').find { |step| step.fetch('run', '').include?('sh tests/crawl_batch.sh') }
+abort 'crawler source/saved pacing contracts missing' unless contracts && !contracts.key?('if')
+prerequisites = batch.fetch('steps').find { |step| step.fetch('name', '') == 'Build crawler fixture prerequisites' }
+abort 'crawler clock fault-test prerequisite missing' unless prerequisites.fetch('run').include?('native-fault-build')
 abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
 (jobs.keys - ['crawl_batch']).each do |name|
   abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')

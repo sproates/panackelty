@@ -784,6 +784,14 @@ no operating-system authority. File-I/O conformance covers UTF-8 text, arbitrary
 bytes, missing and denied paths, missing parents, invalid text, and embedded-NUL
 rejection before host APIs can silently truncate a path.
 
+Native subprocess launch has one process-group owner: the parent establishes
+the child's group while the child waits on a private acknowledgement pipe.
+After checking cancellation and the original deadline, the parent sends one
+byte; the child verifies group membership before directory/stream setup and
+execution. EOF is not permission, and unrelated inherited pipe writers cannot
+delay a byte acknowledgement. Setup failures keep the child from executing;
+existing group termination and child reaping retain descendant cleanup.
+
 The standard library under `src/stdlib` has an implicit core and explicit
 modules with a convenience `prelude.panack`. Canonical `Option` and `Result`
 are portable enums loaded by every source compilation. Sorting and literal

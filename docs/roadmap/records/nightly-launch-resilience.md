@@ -365,3 +365,64 @@ The opt-in crawler profile runs the complete focused batch suite on Linux and
 macOS, including the clock tests; existing Linux contention trials remain.
 Acceptance is recorded in the delivery PR. Existing successful nightly lanes are
 reused; no full verification or whole-nightly rerun is required for this change.
+
+## 28 December: single-owner process-group setup
+
+The remaining launch investigation starts from the 27 December child-side
+`setpgid` EPERM above, not the unrelated crawler timing assertion. The richer
+28 December trace contains only the expected injected group failures; it does
+not supply new observations of the intermittent launch failure. Earlier large
+stress probes are reused rather than repeated as a substitute for a diagnosis.
+
+The launcher had two competing group assignments, one in each process. Its
+child-side EPERM guard checked membership immediately. If the parent had not
+finished assignment, that check could not establish the postcondition and the
+child exited before the parent completed. The independent
+[Darwin overlap report](https://www.mail-archive.com/bug-bash%40gnu.org/msg36424.html)
+supports testing this ordering, but does not establish the kernel cause of the
+Panackelty run. The historical log lacks the later group/session fields.
+
+The controlled `group-race` probe returns child EPERM and delays the parent's
+assignment by 30 ms. Against `49c315df`, all three launches fail with child
+EPERM and parent ESRCH: the child has already exited. The ordered implementation
+passes all three. This is a deterministic fault-and-ordering reproduction, not
+a natural reproduction or proof of the underlying Darwin kernel defect.
+
+The parent now exclusively establishes the child's group. The child waits on a
+private pipe for an explicit byte, verifies that it leads the requested group,
+then performs the existing directory/stream setup and execution. Parent-side
+EPERM is accepted only if membership is already correct; other errors fail with
+their original errno. Cancellation and the original deadline are checked before
+acknowledgement. Failure cleanup kills the child/group and reaps the child before
+closing the gate, so failure cannot grant execution accidentally.
+
+Using a byte matters: concurrent forked children may inherit another launch's
+writer descriptor. Waiting for EOF could deadlock those launches. An extra-writer
+regression verifies progress without EOF, and the process-service contract starts
+all four workers before awaiting any. Missing membership, genuine setup errors,
+cancellation and deadline expiry have zero execution attempts. Existing descendant
+cleanup tests cover cancellation, timeout and output limits. The test-only
+`host-process` selector covers all five pipe acquisitions, group postconditions,
+allocation/syscall failure cleanup and clocks without running the whole fault suite.
+
+The existing error pipe and public `HostError` are unchanged. The opt-in trace adds
+`group-ready` for acknowledgement/membership failures; successful launches still
+write no diagnostic file. The existing thread-local SIGPIPE handling is shared
+by stdin writes and the acknowledgement. No command retry, arbitrary production
+sleep, new session, permission bypass or relaxed timeout is introduced.
+
+Local acceptance passes the diagnostic/ordering regressions, process I/O and
+descendant contracts, process fault checks, and three complete selected
+`cli_explanations_proofs` source/compile/saved trials. A 1,000-launch native probe
+has no failures. In three interleaved 200-launch comparisons on this Mac, elapsed
+seconds are 0.55/0.26/0.28 before and 0.38/0.24/0.24 after. This small check shows
+no visible regression; it is not a throughput improvement claim or whole-project
+performance measurement. The handshake adds a pipe and acknowledgement operations.
+
+The existing opt-in `process_launch_trial`, mode `explanations`, runs the ordering,
+process cleanup and selected compiler-fixture checks on Linux/macOS. Final hosted
+evidence is recorded in the delivery PR. No full verification is required. The
+competing child assignment is removed, but attribution of the historical kernel
+denial remains limited by the original logs; a future failure must be classified
+by its new stage rather than assumed to be the same defect. Website impact: none;
+this restores existing launch/isolation behaviour on `next`, with no new public API.

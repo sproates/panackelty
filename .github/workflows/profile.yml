@@ -262,9 +262,14 @@ jobs:
         run: |
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build observed host launcher
-        run: make native build/experiments/process-launch
+        run: make -j2 native native-module-build native-fault-build build/experiments/process-launch
       - name: Verify launch failure diagnostics
         run: sh tests/experiments/process_launch/check.sh "$PWD/build/experiments/process-launch"
+      - name: Verify process isolation and failure cleanup
+        run: |
+          build/vm/test_modules process-io
+          build/fault/test_faults host-process
+          build/fault/test_faults process-io
       - name: Verify transient installer downloads
         run: node --test tests/installer_retry.test.cjs
       - name: Exercise launches without retry

@@ -1610,8 +1610,8 @@ static void host_failures(void)
 
     const char *calls[] = {"clock_gettime", "pipe", "fork", "poll", "read", "write"};
     for (size_t i = 0; i < sizeof(calls) / sizeof(*calls); i++) {
-        size_t occurrences = !strcmp(calls[i], "pipe")            ? 4
-                             : !strcmp(calls[i], "clock_gettime") ? 2
+        size_t occurrences = !strcmp(calls[i], "pipe")            ? 5
+                             : !strcmp(calls[i], "clock_gettime") ? 3
                                                                   : 1;
         for (size_t occurrence = 1; occurrence <= occurrences; occurrence++) {
             size_t baseline = fault_live();
@@ -3760,6 +3760,12 @@ static void crawl_pacing_clock_contracts(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "host-process")) {
+        host_failures();
+        assert(!fault_live() && !fault_descriptors() && !fault_children());
+        puts("host process/group/clock fault contracts: ok");
+        return 0;
+    }
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "crawl-pacing"))) {
         crawl_pacing_clock_contracts();
         if (argc == 2) return 0;

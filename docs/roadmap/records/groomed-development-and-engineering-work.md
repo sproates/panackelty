@@ -159,6 +159,13 @@ full random-language generation and a second execution engine are outside scope.
 **RM#50: Source-aware runtime errors** · [GI#136: Source-aware runtime errors](https://github.com/sproates/panackelty/issues/136).
 
 Work record: [#136](https://github.com/sproates/panackelty/issues/136).
+The [28 December bounded assessment](source-aware-runtime-errors-design.md)
+is complete. It proposes retaining failure coordinates before VM cleanup and
+joining them to existing validated source maps, without changing v10 bytecode.
+Implementation remains open: two planned PRs, with a third only if project-aware
+replay or run coordination needs separate integration; 3–6 engineering days
+provisionally. The proposed explicit diagnostic mode and implementation scope
+are not yet shipped or allocated to a release.
 
 Production source positions, instruction mappings and validated sidecar lookup
 are available through U2. Automatic runtime error integration remains open; build

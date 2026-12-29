@@ -1085,6 +1085,10 @@ GI#106 test-speed milestone.
 
 <a id="release-direction-alpha16-through-alpha20"></a>
 
+GI#136 / RM#50: the first opt-in source-aware runtime diagnostic delivery is complete.
+See the [accepted scope, rollout policy and evidence](docs/roadmap/records/source-aware-runtime-errors-design.md).
+Release allocation remains unassigned.
+
 ## Released baseline and future alpha releases
 
 Alpha.16 and alpha.17 are published and verified. Alpha.16 delivered VM/compiler

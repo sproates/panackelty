@@ -1,195 +1,147 @@
-# Source-aware runtime errors: bounded implementation assessment
+# Source-aware runtime errors: accepted first delivery
 
-28 December 2026. [GI#136](https://github.com/sproates/panackelty/issues/136).
-Assessment against `ade061fec6ad663831bfa8d64f432e4ae681157f` on `next`.
+29 December 2026. [GI#136](https://github.com/sproates/panackelty/issues/136)
+and RM#50. This reconciles the 28 December assessment in PR #991 with the
+implementation delivered by PRs #992, #993 and #994. The original assessment
+remains in PR history; its proposed effort and outstanding integration work are
+superseded by this acceptance record.
 
-The first delivery should identify the expression that trapped and the calls
-which led to it, for source execution and saved bytecode. The existing source-map
-foundation can provide the locations. The missing work is retaining trustworthy
-runtime coordinates through failure and joining them to those maps.
+## Outcome and initial rollout
 
-This is a proposed implementation design, not a delivered feature or a release
-allocation. The assessment is complete; implementation remains open. The issue's
-original description predates production instruction mappings and needs to be
-read alongside this record.
+The first delivery is complete on integration of this acceptance record.
+`panack run --source-errors` identifies a runtime trap's source expression and
+retained call frames for standalone source, saved bytecode and projects.
+[The runtime guide](../../guides/RUNTIME_ERRORS.md) documents complete commands,
+argument separation, fallback, privacy and cost.
 
-## What exists
+Keep this initial delivery **opt-in**. Ordinary runs retain their existing path.
+This is the initial product policy, not a claim that optional diagnostics must
+remain optional forever. Source execution prepares a map before running, and a
+captured failure requires local compilation-scale validation. The measurements
+below do not justify adding those costs to every ordinary invocation.
 
-| Evidence | Consequence for this work |
+Default activation and map/cache integration are optional follow-ups, not
+unfinished acceptance gates for GI#136's first delivery. Revisit them when a
+specific proposal supplies representative cold/warm project and saved-tool costs,
+cache identity/invalidation guarantees and a user-visible benefit. No numeric
+performance target or optimisation programme is introduced by this acceptance.
+
+No release is allocated. The website should publish the runtime guide's command,
+rollout policy and limitations with the release which contains this feature.
+The release documentation owner should verify those commands against that release;
+this record does not authorise publishing development-only commands today.
+
+## Delivered architecture and boundaries
+
+- The VM retains at most 32 innermost-first instruction coordinates before
+  cleanup. Capture keeps no Values, argument strings or pointers into freed
+  frames. Missing origins and truncation are explicit.
+- The native application runner owns private staging, one application execution
+  and failure-only replay. Original stdout/stderr remain streaming; stdin,
+  arguments, exit status and native signal identity are preserved.
+- An owner-only descriptor carries a versioned record of at most 298 bytes,
+  bound to the executed artifact. It becomes close-on-exec before application
+  code runs. It contains numeric coordinates, not source paths or read requests.
+- Replay validates the exact executable/map/source closure and resolved project
+  graph once, then resolves all frames together. The complete batch is rejected
+  for invalid coordinates or identity. Rendered context is capped at 32 KiB and
+  replay at 60 seconds. The application is never rerun to recover a trace.
+- Missing or invalid optional metadata preserves the original failure. Successful
+  executions do not replay. Maps contain source text and remain private; normal
+  completion and handled termination clean up. SIGKILL cannot run cleanup.
+
+The existing v10 executable format and bytecode verification are unchanged.
+A returned `Error` remains an ordinary value. This feature introduces neither
+exceptions nor a debugger. Retained await frames are supported; independent
+worker/HTTP-handler reports and cross-worker causal history are not. Coordinates
+from separately invoked bytecode with unavailable artifact ownership are labelled
+unavailable, never resolved using the parent's map. These are explicit first-
+delivery limits, not silently completed capabilities.
+
+Portable source identifiers are not guaranteed clickable editor paths. Translating
+them through a validated local project root belongs to a separate editor task.
+No remote symbol service, variable inspection or coverage-report dependency.
+
+## Acceptance evidence reused
+
+| Delivered boundary | Evidence |
 | --- | --- |
-| [Source-map contract](../../guides/SOURCE_MAPS.md), `src/compiler/source_maps.panack`, `typed_source_maps.panack` | Explicit v10 mapping and local replay already exist. Reuse their source identity, Unicode coordinates, bounds, lowering reasons and exact-pair validation. |
-| `src/compiler/driver.panack`, `driver_use_artifact` | Source runs call `std_host.run`; ordinary and cached compilation need not generate maps. |
-| `src/vm/builtins_vm.c` | Nested execution forwards `child.error`, then frees the child's Program. A borrowed Function pointer cannot survive that boundary. |
-| `src/vm/execute.c`, `Frame`, `vm_execution_advance`, completion functions | The PC advances before dispatch. Terminal paths clear frames, including asynchronous completion failures. Capturing a stack afterwards is too late; blindly subtracting one from every PC is insufficient for entry/return failures. |
-| `src/vm/main.c` and `vm.h` | The public failure is currently a static error message. Preserve that message, failure classification and exit behaviour. |
-| `src/compiler/coverage.panack` and VM coverage fields | Coverage shares instruction/source identities but collects execution events and pending completion. It is optional and must not be required for diagnostics. |
-| [Native mapping observer](../../../tests/experiments/source_mapping/README.md) | Existing fixtures independently locate actual traps in local/imported/generic/nested/callback code. The observer is test-only and records coordinates before advancing; it is not a production stack API. |
+| Capture before cleanup, suspended completion, nested ownership, allocation failures and lifetimes | [#992 focused Linux/macOS normal and sanitizer run](https://github.com/sproates/panackelty/actions/runs/52402654079) |
+| Project maps, exact artifact/source/dependency identity, relocation and one-pass frame lookup | [#993 focused Linux/macOS run](https://github.com/sproates/panackelty/actions/runs/52405946357) |
+| Private transport and source/saved/project execution, imported/generic traps, await, fallback, signals, cleanup and installed layout | [#994 focused Linux/macOS and sanitizer run](https://github.com/sproates/panackelty/actions/runs/52414967976) |
 
-The [validation profile](../../../tests/VALIDATION_PROFILE.md) records typed map
-replay, exact mapped/ordinary artifact equality and negative lookup cases. These
-are reusable acceptance evidence for unchanged mapping behaviour, not evidence
-that runtime integration or async capture already works. No new runtime tests or
-performance measurements were run for this documentation assessment.
+The final implementation head is `072f19b798a14ac960aedaa28ecbd052842807d1`,
+merged as `7b8dd6e68cd3e1b104e811a92939e509aa748466` with an identical tree.
+#994 includes 12 record-parser assertions, 18 coordinator scenarios, 82 map
+assertions and 57 existing CLI checks, plus native descriptor/encoding contracts,
+protected-entry regressions and sanitizer coverage of the writer, actual VM
+entry and coordinator. Invalid metadata never authorises unchecked bytecode.
+The [implementation record](runtime-failure-capture.md) describes the boundaries
+and intermediate evidence in detail.
 
-## Proposed user experience
+This completion batch changes informational documentation only. It reuses the
+implementation evidence, checks the documentation and verifies unchanged product
+files against `next`. No full verification or repeat native/compiler suite.
 
-Keep the original error first, then add a bounded location and call context:
+## Bounded cost observations
 
-```text
-error: VM trap: index out of bounds
-  at project/lib/items.panack:12:7 in lookup
-  called from project/main.panack:8:3 in main
-```
+Measured on this development Mac, arm64, macOS 26.5, using the final local native
+VM, coordinator and candidate compiler from #994. Four sequential rounds used
+`/usr/bin/time -p`, fresh output paths for compilation, and the same precompiled
+artifacts for native execution and replay. Each phase's exit status was checked.
+Preparation fixtures were compiled before timing, so **none of these observations
+is a cold filesystem/toolchain-cache measurement**. First-round and subsequent
+results are retained separately. The initial measurement harness required fixes
+to remove existing map outputs and use the documented `locate` argument order;
+failed attempts are excluded, not reported as successful observations.
 
-This illustrates the shape, not a promised literal trap string. Preserve the
-actual existing message verbatim. Label lowered instructions and unavailable
-locations honestly. Multiple origins remain multiple origins; do not select an
-arbitrary one. Use the existing diagnostic escaping and code-point coordinates.
-Portable `project/` identifiers are not necessarily editor-resolvable paths;
-clickable local paths require an explicit validated project-root translation.
-No VS Code extension or debugger change is required in this slice.
+Fixtures: a one-frame empty-list index trap in `main`; a non-tail-recursive
+40-level call chain ending in the same trap, capped at 32 retained frames; and
+the existing 500,000-call `add` success control. These isolate frame-count and
+preparation costs. They do not represent large applications or dependency-heavy
+projects; project correctness is covered by the reused integration evidence.
 
-Proposed first commands:
+Seconds, median of rounds 2–4:
 
-```sh
-panack run --source-errors program.panack -- application-arguments
-panack compile program.panack -o program.bc --source-map program.pmap
-panack run --source-errors program.bc --source program.panack --source-map program.pmap -- application-arguments
-```
+| Phase | One-frame failure | 32-frame failure | Call-heavy success |
+| --- | ---: | ---: | ---: |
+| Ordinary compilation | 0.07 | 0.07 | 0.06 |
+| Mapped compilation | 0.12 | 0.12 | 0.12 |
+| Native execution | <0.01 | <0.01 | 0.08 |
+| Validated replay and rendering | 0.13 | 0.13 | Not invoked |
+| Source diagnostic end-to-end | 0.29 | 0.30 | 0.21 |
+| Saved diagnostic end-to-end | 0.16 | 0.18 | 0.09 |
 
-Use an explicit diagnostic mode initially because validated mapping has
-compilation-scale cost. Ordinary runs retain their current execution route.
-This is a proposed rollout choice, not a permanent requirement to opt in. Making
-source diagnostics the default should follow measured successful-run costs and
-cache integration, rather than silently adding replay to every invocation.
+The native trap readings round to 0.00s; they are not zero-cost claims. Separate
+phase measurements and end-to-end observations are not additive accounting.
+Raw wall-time samples, first round followed by rounds 2–4:
 
-The same mode should support `run --project panack.json`; its map preparation
-must use the resolved dependency identities used to produce that artifact.
-Existing standalone `locate` support does not establish this project-descriptor
-integration. Include a locked dependency project in acceptance.
-
-## Capture before cleanup
-
-Introduce a bounded, allocation-independent failure snapshot owned by the VM,
-with at most 32 frame coordinates and an explicit truncation flag. Coordinates
-identify the artifact, function index and actual executing instruction index;
-include a validity flag and a boundary kind. Retain no Values, arguments, locals
-or pointers into freed execution frames. Cap rendering to 32 KiB and indicate
-truncation. These are proposed limits to test, not measured memory costs.
-
-Keep a diagnostic current-instruction coordinate on the frame when enabled.
-Record caller call sites explicitly before pushing a callee, and preserve an
-await site's coordinate while suspended. Capture before every trapping cleanup
-path, including asynchronous completion and synchronous `execute` teardown.
-A failure before the first instruction has no instruction location. A failure
-while installing a callee belongs to the caller's call instruction. Do not
-attribute allocation or verification failure to an unrelated last instruction.
-
-The innermost failure wins. Nested bytecode execution must transfer owned bounded
-coordinates before freeing its Program, with a distinct artifact boundary.
-Coordinates for a child artifact must never be looked up in the compiler's map.
-Raw numeric coordinates can survive teardown; function names must be resolved
-against the correct verified artifact or copied with an explicit size bound.
-Initialisation and `VM child = *vm` copies must reset diagnostic ownership and
-avoid shared mutable storage between invocations.
-
-A trapped suspended invocation can show its retained frames and await site.
-Separate worker/HTTP-handler executions get their own failure record. Their
-launching task is not a synchronous caller; stop at a labelled execution boundary
-unless a real retained parent relationship exists. Do not change worker Result
-contracts, convert ordinary domain errors into traps, or make handled failures
-fatal to obtain a trace. A cross-worker causal history is outside this delivery.
-
-## Connect the record to source
-
-Use a private, versioned diagnostic channel between the native VM and a run
-coordinator. Keep program stdout/stderr streaming unchanged; never parse program
-stderr for machine records. The coordinator owns the artifact and a private
-record destination, starts one VM execution, and renders source context after a
-trap. Reuse the launcher's native process-management machinery where its I/O and
-signal contracts fit; do not add a second general subprocess framework.
-
-For source mode, prepare the artifact and map together using the existing mapped
-compiler, then execute those exact bytes. For saved mode, retain the explicitly
-supplied artifact/map/source inputs. After a failure, validate the complete pair
-once using existing local replay, then resolve all recorded coordinates in that
-single view. Do not invoke `locate` and recompile separately for every frame.
-Never rerun the application to reconstruct the failure.
-
-This chooses a separate execution/reporting boundary over making fatal VM traps
-catchable by ordinary Panackelty code. The current `std_host.run` cannot return a
-structured failure to the compiler: it propagates the trap. Adding a public
-catch operation would change language behaviour and is outside this work.
-
-Before implementation expands beyond the native snapshot, prove the coordinator
-preserves stdin, interleaved stdout/stderr, arguments, exit/signal status and
-cleanup. Its private channel must not leak to application subprocesses. Validate
-record version, byte limit, frame count, artifact selection, function and PC
-bounds, duplicate terminal records and truncation before lookup. Use a private
-invocation directory or descriptor; never discover a neighbouring trace or map.
-Do not take source paths or read instructions from the record.
-
-Source attribution continues to require the exact artifact, canonical map,
-compiler and captured source closure. Existing map bounds are 1 MiB per source,
-8 MiB/256 files per closure and 16 MiB per map. Preserve full-pair local replay;
-a checksum alone does not establish attribution. Reuse the existing source
-reread check and explain its non-atomic snapshot limit. A private temporary map
-contains full source text, so use restrictive permissions and remove it on
-normal exit and handled interruption.
-
-Missing, stripped, stale, malformed or oversized diagnostic metadata leaves the
-original runtime failure and status intact, with one bounded explanation that
-source context is unavailable. A lookup/compiler failure must not replace the
-application's error or status. A successful program must not become a failure
-because optional diagnostic output failed. Invalid executable bytecode still
-fails its existing decoder/verifier checks before execution.
-
-No executable-bytecode format change is needed: instruction identities already
-exist and metadata remains separate. Keep v10 bytes and verification unchanged.
-The private failure-record format needs its own version and rejection tests.
-Changes to mapped emission or deterministic identities discovered during
-implementation would require a fresh compatibility assessment.
-
-## Delivery and effort boundary
-
-| Batch | Deliverable and focused evidence | Provisional effort |
-| --- | --- | --- |
-| 1 | Native bounded snapshot and private record writer; direct/nested/callback/imported/generic traps, pre-entry failure, unwind, OOM, truncation, async completion and lifetime tests | 1 PR, 1–2 engineering days |
-| 2 | Source/saved/project coordination, one replay per failure, fallback and process lifecycle; complete source/saved examples and debugging guide | 1 PR, 2–3 engineering days |
-
-Allow a third PR, up to one further engineering day, only if project dependency
-mapping or the coordinator needs a distinct reviewed integration. Total estimate
-is 3–6 engineering days including focused tests and documentation, not elapsed CI
-time or an unattended commitment. Confidence is medium: capture points are
-visible, but project-aware replay and coordinator lifecycle need a small proof.
-Do not treat the older 1–2 PR estimate as a reason to hide those dependencies.
-
-Time-box that proof to two hours at the start of batch 2: one source trap, one
-saved trap, a project import, and stdin/signal preservation. Stop and revise the
-design if these require a new general execution API, foreign-map decoder or
-bytecode migration. Do not enter an open-ended architecture or optimisation pass.
-
-## Acceptance and performance
-
-| Risk | Required evidence |
+| Fixture / phase | Samples (seconds) |
 | --- | --- |
-| Wrong expression or call site | Literal independent expected spans for nested/imported/generic/closure calls, a branch and Unicode; compare source and saved executions of identical artifact bytes. |
-| Frames lost at suspension or cleanup | Native tests for a trap after await, an asynchronous completion failure, teardown/OOM and separate handler/worker boundaries; targeted memory instrumentation. |
-| Wrong artifact or source | Reuse map mutation fixtures; add trace-to-wrong-artifact, stale source/core/import, absent map, stripped map, relocation, malformed trace and locked-project dependency cases. |
-| Changed program behaviour | Preserve original error text, status, stdout/stderr, stdin and signals; ordinary Result errors remain values; successful execution and disabled diagnostics remain unchanged. |
-| Metadata hazards | Bound frame/output sizes, reject invalid coordinates, escape control characters, never read metadata-supplied paths, verify temporary/channel cleanup and descriptor inheritance. |
-| Repeated compilation or runtime overhead | Compare disabled/enabled success on a call-heavy fixture, failure with one versus 32 frames, cold/warm source runs and saved runs. Report mapping, execution and replay separately; successful disabled runs must do no mapping, tracing allocation or replay. |
+| One / ordinary compile | 0.07, 0.07, 0.07, 0.08 |
+| One / mapped compile | 0.12, 0.12, 0.12, 0.14 |
+| One / native | 0.00, 0.00, 0.00, 0.00 |
+| One / replay | 0.14, 0.12, 0.13, 0.13 |
+| One / source total | 0.46, 0.29, 0.24, 0.31 |
+| One / saved total | 0.18, 0.18, 0.12, 0.16 |
+| Deep / ordinary compile | 0.08, 0.07, 0.07, 0.08 |
+| Deep / mapped compile | 0.12, 0.13, 0.12, 0.12 |
+| Deep / native | 0.00, 0.00, 0.00, 0.00 |
+| Deep / replay | 0.14, 0.13, 0.14, 0.13 |
+| Deep / source total | 0.29, 0.30, 0.30, 0.31 |
+| Deep / saved total | 0.16, 0.18, 0.18, 0.18 |
+| Success / ordinary compile | 0.07, 0.06, 0.07, 0.06 |
+| Success / mapped compile | 0.13, 0.13, 0.12, 0.12 |
+| Success / native | 0.10, 0.08, 0.08, 0.08 |
+| Success / source total | 0.24, 0.23, 0.21, 0.21 |
+| Success / saved total | 0.09, 0.09, 0.09, 0.09 |
 
-Reuse existing compiler/source-map results where code is unchanged. Run the
-changed native tests and affected self-hosted map/driver suites, the source-map
-observer when attribution changes, and focused Linux/macOS hosted checks. Add
-launcher/project fixtures and a relocated installed-layout smoke test for batch
-2. Do not run full verification by default or weaken assertions to reduce cost.
-There is no claimed numeric performance acceptance threshold yet; present
-comparable timings before deciding whether to enable diagnostics by default.
+The earlier five-round #994 exact-head control measured ordinary/source diagnostic
+medians of 0.15/0.21s and ordinary/saved diagnostic medians of 0.08/0.08s. This
+repeat's 0.08/0.09s saved comparison illustrates coarse measurement variation;
+it is not evidence of a precise percentage regression. The useful conclusion is
+that mapping and replay are material costs, and 32 frames do not cause 32 replays.
+Existing one-inspection assertions independently establish the latter contract.
 
-Update the debugging guide and command documentation with implementation, then
-record the website follow-up before release. This assessment changes no shipped
-command or website claim. Debuggers, breakpoints, variable inspection, full async
-history, remote symbol services and a new coverage-report format remain outside
-GI#136's first delivery.
+The stopping decision is to accept the working explicit mode with these costs
+and limits, not to tune it indefinitely or claim default-on performance acceptance.

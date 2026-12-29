@@ -158,33 +158,23 @@ full random-language generation and a second execution engine are outside scope.
 
 **RM#50: Source-aware runtime errors** · [GI#136: Source-aware runtime errors](https://github.com/sproates/panackelty/issues/136).
 
-Work record: [#136](https://github.com/sproates/panackelty/issues/136).
-The [28 December bounded assessment](source-aware-runtime-errors-design.md)
-is complete. It proposes retaining failure coordinates before VM cleanup and
-joining them to existing validated source maps, without changing v10 bytecode.
-Implementation remains open: two planned PRs, with a third only if project-aware
-replay or run coordination needs separate integration; 3–6 engineering days
-provisionally. The proposed explicit diagnostic mode and implementation scope
-are not yet shipped or allocated to a release.
+**Done: first opt-in delivery, 29 December 2026.** Native capture (#992),
+project-aware replay (#993) and automatic runtime diagnostics (#994) are merged.
+`panack run --source-errors` identifies the failing source expression and retained
+call frames for standalone source, saved bytecode and projects. The original
+error, application I/O, exit status and signals are preserved.
 
-28 December implementation: [bounded native failure capture](runtime-failure-capture.md)
-retains instruction/call coordinates before cleanup, including suspended
-completion and nested-bytecode ownership. This is an internal foundation;
-source/saved diagnostics, the reporting channel and source-map integration remain
-open. The [assessment](https://github.com/sproates/panackelty/pull/991) proposes
-the following integration batch. No release allocation has been made.
+The [reconciled design and acceptance](source-aware-runtime-errors-design.md)
+records the initial opt-in policy, measured costs and explicit boundaries.
+[The runtime guide](../../guides/RUNTIME_ERRORS.md) provides usage and fallback
+examples. Focused Linux/macOS and sanitizer evidence is reused; the completion
+batch changes documentation only. No bytecode migration or release allocation.
 
-Production source positions, instruction mappings and validated sidecar lookup
-are available through U2. Automatic runtime error integration remains open; build
-on the [mapping foundation](current-status-and-grooming-2026-10-01.md#source-to-bytecode-mapping-foundation-u1-and-u2-done)
-for one bounded trap and call-context slice, assessing reuse with coverage
-metadata where semantics agree. This is the first source-aware debugging-support
-delivery: explain what failed, identify the source expression and show useful
-call context. Validate these diagnostics through the debugging tutorial.
-Acceptance includes imported/generic code, nested calls, an
-async boundary and safe fallback for absent or mismatched source snapshots.
-Preserve error meaning and bytecode safety. A debugger and full async history
-are separate; report publication is not a prerequisite.
+Default-on diagnostics and cache integration are optional follow-ups, not open
+acceptance gates for this first delivery. Separate worker/handler reports,
+unregistered nested-artifact attribution, a debugger and full async causal
+history are outside its accepted scope. Website documentation follows the release
+which includes the feature; it is not published ahead of that release.
 
 ### Learning path and technical documentation
 

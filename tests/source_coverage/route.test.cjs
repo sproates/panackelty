@@ -18,7 +18,7 @@ test('docs and workflow routes skip policy; uncertain routes fail closed',()=>{
 test('Check has no collection job or result dependency',()=>{
   const workflow=fs.readFileSync('.github/workflows/check.yml','utf8');
   assert.doesNotMatch(workflow,/^  source_coverage:|source_coverage_baseline|CI_SOURCE_COLLECTION|source_coverage_refresh/m);
-  assert.match(workflow,/needs: \[changes, test_run, next_smoke, source_policy_tests, workflow_validation\]/);
+  assert.match(workflow,/needs: \[changes, test_run, next_smoke, source_policy_tests, workflow_validation, alpha20_promotion\]/);
   assert.match(workflow,/CI_SOURCE_POLICY_RESULT: \$\{\{ needs.source_policy_tests.result \}\}/);
 });
 test('weekly scheduler dispatches exact next workflow; collection is manual and pinned',async()=>{

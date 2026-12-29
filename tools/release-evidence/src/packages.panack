@@ -5,6 +5,21 @@ pub import stdlib/json as json
 
 pub pure select(run_id: Str, attempt: Str, commit: Str, target: Str,
   run: json.Value, jobs: json.Value, artifacts: json.Value): Result[metadata.Selected, Str] {
+  select_profile(run_id,attempt,commit,target,run,jobs,artifacts,false)
+}
+
+pub pure candidate(run_id: Str, attempt: Str, commit: Str, target: Str,
+  run: json.Value, jobs: json.Value, artifacts: json.Value): Result[metadata.Selected, Str] {
+  if run_id != "52592928089" || attempt != "1"
+    || commit != "c7da7b75fce308b51c7941ad02074f7af0143ad6" {
+    return Error("unreviewed alpha.20 package producer")
+  }
+  select_profile(run_id,attempt,commit,target,run,jobs,artifacts,true)
+}
+
+pure select_profile(run_id: Str, attempt: Str, commit: Str, target: Str,
+  run: json.Value, jobs: json.Value, artifacts: json.Value,
+  candidate: Bool): Result[metadata.Selected, Str] {
   if !policy.decimal(run_id) || run_id == "0" || !policy.decimal(attempt)
     || attempt == "0" || !policy.hexadecimal(commit, 40) {
     return Error("invalid package request identity")
@@ -15,12 +30,12 @@ pub pure select(run_id: Str, attempt: Str, commit: Str, target: Str,
   metadata.same_id(run, "id", run_id) or return
   metadata.same_id(run, "run_attempt", attempt) or return
   metadata.expect(run, "head_sha", commit) or return
-  metadata.expect(run, "path", ".github/workflows/release.yml") or return
+  metadata.expect(run, "path", if candidate { ".github/workflows/profile.yml" } else { ".github/workflows/release.yml" }) or return
   metadata.expect(run, "event", "workflow_dispatch") or return
-  metadata.expect(run, "head_branch", "main") or return
+  branch = if candidate { "release/alpha20-packages" } else { "main" }; metadata.expect(run, "head_branch", branch) or return
   metadata.expect(run, "status", "completed") or return
   conclusion <- metadata.text(run, "conclusion")
-  if conclusion != "success" && conclusion != "failure" {
+  if conclusion != "success" && (candidate || conclusion != "failure") {
     return Error("unsupported package run conclusion")
   }
   for key in ["repository", "head_repository"] {
@@ -29,7 +44,8 @@ pub pure select(run_id: Str, attempt: Str, commit: Str, target: Str,
   }
 
   listed_jobs <- metadata.pages(jobs, "jobs")
-  job <- metadata.named(listed_jobs, "Package (${target})")
+  runner = if target == "linux-x86_64" { "ubuntu-22.04" } else { "macos-15" }
+  job <- metadata.named(listed_jobs, if candidate { "Unpublished candidate packages / Candidate package (${runner})" } else { "Package (${target})" })
   metadata.same_id(job, "run_id", run_id) or return
   metadata.same_id(job, "run_attempt", attempt) or return
   metadata.expect(job, "head_sha", commit) or return
@@ -37,7 +53,7 @@ pub pure select(run_id: Str, attempt: Str, commit: Str, target: Str,
   metadata.expect(job, "conclusion", "success") or return
   raw_labels <- metadata.get(job, "labels")
   labels <- metadata.array(raw_labels)
-  runner = if target == "linux-x86_64" { "ubuntu-22.04" } else { "macos-15" }
+
   mut hosted = false
   for label in labels {
     if label == json.Value.String("self-hosted") { return Error("self-hosted package producer") }
@@ -51,6 +67,7 @@ pub pure select(run_id: Str, attempt: Str, commit: Str, target: Str,
     required = required.append("Build versioned browser-runtime dependency bundle")
   }
   required = required.append("Verify native release asset set").append("Retain validated release assets")
+  if candidate { required = ["Check package workflow contracts", "Build and accept unpublished packages", "Retain accepted archives and provenance"] }
   mut previous: Nat = 0
   for name in required {
     step <- metadata.named(steps, name)
@@ -62,13 +79,13 @@ pub pure select(run_id: Str, attempt: Str, commit: Str, target: Str,
   }
 
   listed_artifacts <- metadata.pages(artifacts, "artifacts")
-  artifact <- metadata.named(listed_artifacts, "release-package-${target}-${run_id}-${attempt}")
+  artifact <- metadata.named(listed_artifacts, if candidate { "candidate-package-${runner}-${run_id}-${attempt}" } else { "release-package-${target}-${run_id}-${attempt}" })
   expired <- metadata.get(artifact, "expired")
   if expired != json.Value.Boolean(false) { return Error("expired package artifact") }
   workflow_run <- metadata.get(artifact, "workflow_run")
   metadata.same_id(workflow_run, "id", run_id) or return
   metadata.expect(workflow_run, "head_sha", commit) or return
-  metadata.expect(workflow_run, "head_branch", "main") or return
+  metadata.expect(workflow_run, "head_branch", branch) or return
   size <- metadata.identifier(artifact, "size_in_bytes")
   if size.parse_nat() > 1073741824 { return Error("package artifact size limit") }
   digest <- metadata.text(artifact, "digest")

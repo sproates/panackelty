@@ -152,7 +152,7 @@ abort 'editor checks invoke product validation' if editor.fetch('steps').any? { 
 
 job = jobs.fetch('runtime_groups')
 abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -171,7 +171,7 @@ contracts = batch.fetch('steps').find { |step| step.fetch('run', '').include?('s
 abort 'crawler source/saved pacing contracts missing' unless contracts && !contracts.key?('if')
 prerequisites = batch.fetch('steps').find { |step| step.fetch('name', '') == 'Build crawler fixture prerequisites' }
 abort 'crawler clock fault-test prerequisite missing' unless prerequisites.fetch('run').include?('native-fault-build')
-abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
 (jobs.keys - ['crawl_batch']).each do |name|
   abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
 end
@@ -206,7 +206,7 @@ abort 'public HTTP route rebuilds the toolchain' if public_commands.match?(/\bma
 pilot = jobs.fetch('release_pilot')
 abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
 abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot && !inputs.http_release) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
-abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "(always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))) && !(github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'release/alpha20-promotion')"
 abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
 abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
 %w[published installed].each do |name|
@@ -447,4 +447,57 @@ abort 'candidate retention changed' unless steps[retain].fetch('with')['retentio
 text = File.read('.github/workflows/candidate-packages.yml') + File.read('scripts/candidate_packages.sh')
 abort 'candidate can publish or sign' if text.match?(/contents: write|secrets\.|release_macos_package|gh release (create|upload)|make check/)
 puts 'Unpublished candidate isolation, platform, retention and permission contracts passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+profile = YAML.load_file('.github/workflows/profile.yml')
+inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('inputs')
+abort 'promotion route not opt-in' unless inputs.fetch('alpha20_promotion')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'alpha20_promotion'
+  abort "promotion starts #{name}" unless job.fetch('if').include?('!inputs.alpha20_promotion')
+end
+workflow = YAML.load_file('.github/workflows/alpha20-promotion.yml')
+abort 'promotion can publish' unless workflow['permissions'] == {'contents'=>'read','actions'=>'read'}
+abort 'promotion has automatic triggers' unless workflow.fetch('on',workflow[true]).keys == ['workflow_call']
+job = workflow.fetch('jobs').fetch('acceptance')
+abort 'promotion uses signing secrets' if job['environment']
+abort 'promotion platform coverage changed' unless job.fetch('strategy').fetch('matrix').fetch('include').map{|p|p['target']}.sort == %w[linux-x86_64 macos-arm64]
+text = File.read('.github/workflows/alpha20-promotion.yml')
+abort 'promotion builds or publishes' if text.match?(/make (check|package|native)|secrets\.|contents: write|gh release/)
+%w[tests/alpha20_promotion.sh tests/release_package_acquire.sh tests/runtime_release_evidence.sh].each {|p| abort "missing #{p}" unless text.include?(p)}
+release = YAML.load_file('.github/workflows/release.yml')
+preflight = release.fetch('jobs').fetch('prerequisites').fetch('steps').find{|s|s['name']=='Check archive reuse inputs before validation'}
+%w[52573270382 52592928089 runtime-editor-v1].each {|v| abort "alpha20 fallback guard missing #{v}" unless preflight.fetch('run').include?(v)}
+puts 'Alpha.20 read-only promotion, platform and no-fresh-fallback contracts passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+workflow=YAML.load_file('.github/workflows/check.yml')
+jobs=workflow.fetch('jobs')
+selector=jobs.fetch('changes').fetch('steps').find{|s|s['name']=='Select validation route'}
+%w[release/alpha20-promotion sproates/panackelty alpha20_promotion_scope.sh].each {|value| abort "unbounded promotion selector #{value}" unless selector.fetch('run').include?(value)}
+%w[package test].each do |name|
+  job=jobs.fetch(name)
+  abort 'promotion gate has no acceptance dependency' unless job.fetch('needs').include?('alpha20_promotion')
+  step=job.fetch('steps').find{|s|s['name']=='Require accepted alpha.20 promotion'}
+  abort 'promotion gate does not require success' unless step && step['if']=="needs.changes.outputs.route == 'alpha20-promotion'" && step.fetch('run').include?('test "$PROMOTION_RESULT" = success') && step.fetch('env')['PROMOTION_RESULT']=='${{ needs.alpha20_promotion.result }}'
+end
+acceptance=jobs.fetch('alpha20_promotion')
+abort 'gate checks virtual merge instead of PR head' unless acceptance.fetch('with')['source_sha']=='${{ github.event.pull_request.head.sha }}'
+abort 'gate can publish' unless acceptance['permissions']=={'contents'=>'read','actions'=>'read'}
+%w[package_build test_run source_policy_tests].each {|name| abort 'broad job loses full-only route' unless jobs.fetch(name).fetch('if').include?("route == 'full'")}
+puts 'Alpha.20 PR gates retain required names and require authenticated focused acceptance.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+{'native-filesystem.yml'=>'filesystem','http-tls.yml'=>'tls','installed-toolchains.yml'=>'installed','http-tool-release.yml'=>'contracts','value-depth.yml'=>'depth','bytecode-fuzz.yml'=>'fuzz'}.each do |file,name|
+  job=YAML.load_file('.github/workflows/'+file).fetch('jobs').fetch(name)
+  guard=job.fetch('if')
+  %w[github.event_name github.base_ref github.head_ref release/alpha20-promotion].each {|part| abort "#{file} can rebuild during promotion" unless guard.include?(part)}
+end
+puts 'Previously accepted native jobs are excluded only from the bounded main-promotion PR.'
 RUBY

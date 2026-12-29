@@ -48,7 +48,7 @@ jobs:
           printf 'Selected route: **%s**. Product fixtures run only for the full route; workflow-only changes use Check and Pinned action contracts.\n' "$route" >> "$GITHUB_STEP_SUMMARY"
   tls:
     needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.route == 'full'
+    if: (needs.changes.result == 'success' && needs.changes.outputs.route == 'full') && !(github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'release/alpha20-promotion')
     strategy:
       fail-fast: false
       matrix:

@@ -44,7 +44,7 @@ require 'nightly full validation'
 require 'Executed: failed'
 require 'Coverage percentages are informational'
 # Reporting must run after failures and include the actual result of each job.
-for text in 'needs: [changes, workflow_validation, source_policy_tests, next_smoke, test_run, package_build, test, package]' \
+for text in 'needs: [changes, workflow_validation, source_policy_tests, next_smoke, test_run, package_build, test, package, alpha20_promotion]' \
     'CI_SOURCE_POLICY_RESULT: ${{ needs.source_policy_tests.result }}' \
     'CI_PACKAGE_GATE_RESULT: ${{ needs.package.result }}' \
     'name: Source coverage report-integrity checks'; do

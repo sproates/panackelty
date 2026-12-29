@@ -29,6 +29,7 @@ permissions:
   contents: read
 jobs:
   fuzz:
+    if: github.event_name != 'pull_request' || github.base_ref != 'main' || github.head_ref != 'release/alpha20-promotion'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

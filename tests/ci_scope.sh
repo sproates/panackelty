@@ -44,6 +44,30 @@ reject_docs() {
     grep -F "$1" "$work/output" >/dev/null || { cat "$work/output"; fail "missing diagnostic: $1"; }
 }
 fixture
+printf '# Changelog\n\nPublished alpha.20.\n' > CHANGELOG.md
+commit; route docs
+# Only exact published-default substitutions qualify; logic/mode changes do not.
+fixture
+mkdir -p scripts docs/guides tests
+for file in scripts/install.sh tests/release_installer.sh docs/guides/INSTALLATION.md; do
+    printf 'version=0.1.0-alpha.19\n' > "$file"
+done
+chmod +x scripts/install.sh
+commit; base=$head
+for file in scripts/install.sh tests/release_installer.sh docs/guides/INSTALLATION.md; do
+    printf 'version=0.1.0-alpha.20\n' > "$file"
+done
+commit; route workflow
+printf 'changed_logic=true\n' >> scripts/install.sh
+commit; route full
+fixture
+mkdir scripts
+printf 'version=0.1.0-alpha.19\n' > scripts/install.sh
+commit; base=$head
+printf 'version=0.1.0-alpha.20\n' > scripts/install.sh
+chmod +x scripts/install.sh
+commit; route full
+fixture
 printf '\nNext step\n' >> ROADMAP.md
 commit; route docs
 bash "$root/scripts/check_docs.sh" >/dev/null
@@ -187,7 +211,7 @@ ln -s ARCHITECTURE.md ROADMAP.md
 commit; route full
 reject_docs 'symlink document'
 # Unknown, packaged, executable, specification and policy changes stay full.
-for path in README.md SPEC.md VERSION CHANGELOG.md \
+for path in README.md SPEC.md VERSION \
     tests/functional/input.md \
     'notes with spaces.md' $'notes\nnewline.md'; do
     fixture
@@ -599,8 +623,8 @@ awk '
 /^  (package_build|next_smoke|test_run):$/ { gate=0; heavy=1; next }
 /^  workflow_validation:$/ { gate=0; heavy=0; workflow=1; next }
 /^  [a-z_]+:$/ { gate=0; heavy=0; workflow=0 }
-gate && name=="package:" && /^    needs: \[changes, package_build, workflow_validation\]$/ { dependencies++ }
-gate && name=="test:" && /^    needs: \[changes, test_run, next_smoke, source_policy_tests, workflow_validation\]$/ { dependencies++ }
+gate && name=="package:" && /^    needs: \[changes, package_build, workflow_validation, alpha20_promotion\]$/ { dependencies++ }
+gate && name=="test:" && /^    needs: \[changes, test_run, next_smoke, source_policy_tests, workflow_validation, alpha20_promotion\]$/ { dependencies++ }
 gate && /^    if: always\(\)$/ { guards++ }
 gate && /^    timeout-minutes: 2$/ { bounds++ }
 heavy && /^    needs: changes$/ { work_dependencies++ }

@@ -122,3 +122,11 @@ scenarios, project stdin, browser inventory, evidence rejection/identical-tree
 fixtures, workflow contracts and documentation links pass. Read-only acquisition
 verified all eight historical producer identities. Final hosted acceptance is
 recorded in [PR #998](https://github.com/sproates/panackelty/pull/998); the local results do not claim hosted completion.
+
+## Promotion preparation
+
+The [alpha.20 promotion record](ALPHA20_PROMOTION.md) defines the reviewed producer
+and exact-byte reuse path, rejection boundaries and proposed release inputs.
+Main promotion and publication remain separately subject to approval. The accepted
+native provenance, browser artifact and VSIX are preserved; no product rebuild or
+full verification is proposed for this handover.

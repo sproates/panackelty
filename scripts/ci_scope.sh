@@ -80,8 +80,29 @@ fi
 count=0
 position_mode=commit
 [[ "$worktree" == 1 ]] && position_mode=worktree
+# Published alpha.20 default promotion changes no installer logic. Compare the
+# complete files, not just changed lines; any other edit retains product checks.
+installer_default_only() {
+    [[ "$worktree" == 0 ]] || return 1
+    case "$1" in
+        scripts/install.sh|tests/release_installer.sh|docs/guides/INSTALLATION.md) ;;
+        *) return 1 ;;
+    esac
+    old_mode=$(git ls-tree "$base" -- "$1" | cut -d ' ' -f 1)
+    case "$old_mode" in 100644|100755) ;; *) return 1 ;; esac
+    [[ "$old_mode" == "$(git ls-tree "$head" -- "$1" | cut -d ' ' -f 1)" ]] || return 1
+    git show "$base:$1" > "$files.before" 2>/dev/null || return 1
+    git show "$head:$1" > "$files.after" 2>/dev/null || return 1
+    sed 's/alpha\.19/alpha.20/g' "$files.before" | cmp -s - "$files.after"
+}
+trap 'rm -f "$files" "$files.before" "$files.after"' EXIT
 while IFS= read -r -d '' path; do
-    if [[ "$path" == README.md ]] && ci_readme_informational_only "$base" "$head" "$position_mode"; then
+    installer_default=0
+    if installer_default_only "$path"; then
+        component=workflow
+        workflow_change=1
+        installer_default=1
+    elif [[ "$path" == README.md ]] && ci_readme_informational_only "$base" "$head" "$position_mode"; then
         component=documentation
     elif ci_doc_links_only "$base" "$head" "$path" "$position_mode"; then
         component=documentation
@@ -99,7 +120,9 @@ while IFS= read -r -d '' path; do
     for revision in "$base" "$head"; do
         entry=$(git --literal-pathspecs ls-tree "$revision" -- "$path") || full
         mode=${entry%% *}
-        if [[ -n "$mode" && "$mode" != 100644 ]]; then route=full; fi
+        if [[ -n "$mode" && "$mode" != 100644 ]]; then
+            [[ "$installer_default" == 1 && "$mode" == 100755 ]] || route=full
+        fi
     done
     if [[ "$worktree" == 1 ]]; then
         entry=$(git --literal-pathspecs ls-files --stage -- "$path") || full

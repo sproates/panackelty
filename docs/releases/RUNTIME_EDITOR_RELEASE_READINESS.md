@@ -1,6 +1,6 @@
 # Runtime diagnostics and editor release readiness
 
-29 December 2026. Planning only: no release version, publication, default-pin
+29 December 2026. Preparation only: no release version, publication, default-pin
 change or full verification is authorised by this record. The next numeric native
 version would be alpha.20, but that is not a new allocation of the former
 alpha.18–20 roadmap scope. VS Code 0.3.0 remains an unpublished candidate.
@@ -107,18 +107,15 @@ use explicitly scoped release checks rather than claiming full nightly acceptanc
    mapped source/saved/project examples with that actual seed. Seed regeneration
    is now prepared with matching stages two through four; final version and pin
    selection remain outstanding.
-2. **Make validation reuse concrete before dispatch.** The current Release
-   workflow accepts either fresh complete validation or a verified original
-   Release producer with the matching profile/environment/input inventory. Empty
-   evidence inputs select fresh complete validation. Focused profile jobs and a
-   failed nightly are not accepted producers, and alpha.19's one-off maintenance
-   exception has been retired. Add an explicitly scoped, fail-closed release
-   route which binds the reviewed component evidence plus the remaining focused
-   checks to the exact candidate and new seed. This is now implemented locally as
-   `runtime-editor-v1`; hosted producer and live consumer acceptance remain pending.
-   Preserve negative/mismatched-input
-   tests. Do not relabel partial evidence as complete-native validation, forge a
-   receipt, silently bypass the gate or dispatch the fresh path under this plan.
+2. **Make validation reuse concrete before dispatch.** The separate
+   `runtime-editor-v1` route is implemented and locally checked. It binds reviewed
+   component evidence and fresh focused seed checks to the exact candidate tree.
+   Hosted producer and live consumer acceptance remain pending. The complete
+   profile remains the default and empty evidence inputs still select fresh full
+   validation there; explicitly select the focused profile and producer pair for
+   this release. A failed nightly is not an accepted producer. Do not relabel
+   partial evidence as complete-native validation, forge a receipt, bypass the
+   gate or dispatch the fresh path under this plan.
 3. **Build fresh release artifacts and verify them.** Compiler, VM and library
    inputs changed, so alpha.19 archives are not reusable artifacts. Build Linux
    x86-64 and macOS arm64 archives and the browser dependency bundle once for the

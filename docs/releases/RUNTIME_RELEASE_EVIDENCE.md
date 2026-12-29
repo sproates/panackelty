@@ -75,6 +75,27 @@ skipped steps; self-hosted runners; duplicate jobs; stale/future evidence; malfo
 JSON; changed metadata on recheck; network failure; and an incorrect consumer
 checkout. Existing complete-evidence and transport tests remain applicable.
 
+Local preparation passed on 29 December:
+
+- Four-stage seed regeneration, with stages two through four byte-identical;
+  a second regeneration confirmed the committed fixed point.
+- Actual-seed source-map unit checks (82), CLI checks (57), runtime-diagnostic
+  scenarios (18), and project stdin/cache/failure controls.
+- Browser inventory after correcting the missing failure-report files. The first
+  combined candidate invocation failed here; its preceding successful checks are
+  reused, and the corrected inventory check passed separately.
+- Scope and acquisition fixtures, including identical-tree promotion, followed
+  by a valid acquisition after all rejection cases. GitHub is substituted only
+  at the network boundary; the Panackelty parser/policy and Git comparisons run.
+- Existing complete-evidence eligibility and transport regressions, workflow
+  contracts, shell syntax, Panackelty compilation and documentation/link checks.
+- Authenticated, read-only retrieval of all seven real component producers using
+  the verified `sproates` identity. All required platform/editor jobs passed.
+
+Changes are committed locally on `feature/runtime-release-evidence`; nothing has
+been pushed or published. No full verification ran. The Mac's stable installation
+and release/default pins are unchanged.
+
 The live component audit is read-only. New Linux/macOS candidate jobs and live
 consumer acquisition remain pending until this workflow is available in GitHub.
 GitHub must recognise the new manual workflow before it can be dispatched; a

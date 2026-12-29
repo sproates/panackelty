@@ -1,0 +1,63 @@
+name: Runtime release evidence
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  scope:
+    name: Verify runtime release scope
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install evidence reader
+        run: |
+          reader_home="$RUNNER_TEMP/evidence-reader"
+          mkdir "$reader_home"
+          HOME="$reader_home" sh scripts/install.sh --version 0.1.0-alpha.19 --no-configure-path --bin-dir "$reader_home/bin"
+          echo "PANACK_RELEASE_PANACK=$reader_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
+      - name: Verify scoped baseline and component evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sh scripts/runtime_release_scope.sh
+          sh scripts/runtime_release_evidence.sh components "$RUNNER_TEMP/component-evidence"
+          sh tests/runtime_release_scope.sh
+          sh tests/runtime_release_evidence.sh
+          sh tests/workflow_yaml.sh
+      - name: Retain component evidence audit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-component-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/component-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
+  candidate:
+    needs: scope
+    name: Runtime release candidate (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Verify candidate seed and runtime diagnostics
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sh scripts/runtime_release_check.sh

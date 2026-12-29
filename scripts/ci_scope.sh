@@ -97,9 +97,11 @@ installer_default_only() {
 }
 trap 'rm -f "$files" "$files.before" "$files.after"' EXIT
 while IFS= read -r -d '' path; do
+    installer_default=0
     if installer_default_only "$path"; then
         component=workflow
         workflow_change=1
+        installer_default=1
     elif [[ "$path" == README.md ]] && ci_readme_informational_only "$base" "$head" "$position_mode"; then
         component=documentation
     elif ci_doc_links_only "$base" "$head" "$path" "$position_mode"; then
@@ -118,7 +120,9 @@ while IFS= read -r -d '' path; do
     for revision in "$base" "$head"; do
         entry=$(git --literal-pathspecs ls-tree "$revision" -- "$path") || full
         mode=${entry%% *}
-        if [[ -n "$mode" && "$mode" != 100644 ]]; then route=full; fi
+        if [[ -n "$mode" && "$mode" != 100644 ]]; then
+            [[ "$installer_default" == 1 && "$mode" == 100755 ]] || route=full
+        fi
     done
     if [[ "$worktree" == 1 ]]; then
         entry=$(git --literal-pathspecs ls-files --stage -- "$path") || full

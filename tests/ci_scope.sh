@@ -52,6 +52,7 @@ mkdir -p scripts docs/guides tests
 for file in scripts/install.sh tests/release_installer.sh docs/guides/INSTALLATION.md; do
     printf 'version=0.1.0-alpha.19\n' > "$file"
 done
+chmod +x scripts/install.sh
 commit; base=$head
 for file in scripts/install.sh tests/release_installer.sh docs/guides/INSTALLATION.md; do
     printf 'version=0.1.0-alpha.20\n' > "$file"

@@ -6,11 +6,12 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
 archive=$(CDPATH= cd -- "$(dirname -- "$1")" && pwd -P)/$(basename -- "$1")
 version=0.1.0-alpha.20
 work=$(mktemp -d "${TMPDIR:-/tmp}/candidate-install.XXXXXXXX")
+phase=archive
 pid=
 cleanup() {
   status=$?
   if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi
-  if [ "$status" != 0 ]; then for log in "$work"/*.log; do [ ! -f "$log" ] || cat "$log" >&2; done; fi
+  if [ "$status" != 0 ]; then echo "FAILED phase=$phase status=$status" >&2; for log in "$work"/*.log; do if [ -f "$log" ]; then printf "Log: %s\n" "${log##*/}" >&2; cat "$log" >&2; fi; done; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -56,12 +57,16 @@ HOME="$work/upgrade home"; export HOME; mkdir "$HOME"
 sh "$root/scripts/install.sh" --version 0.1.0-alpha.19 --bin-dir "$HOME/.local/bin" --no-configure-path > "$work/alpha19.log" 2>&1
 panack=$HOME/.local/bin/panack
 "$panack" --version | grep -Fx 'panack 0.1.0-alpha.19 (bytecode 10)'
+phase=published-alpha18-acquisition
 "$panack" toolchain install 0.1.0-alpha.18 > "$work/alpha18.log" 2>&1
+phase=published-http-install
 "$panack" update http-server --version 0.1.0 > "$work/http-install.log" 2>&1
+phase=retained-http-registry
 manager=$HOME/.local/opt/panackelty-installer
 registry() { printf '%s/generations/%s/registry\n' "$manager" "$(cat "$manager/active")"; }
 awk '$1=="http-server" {print}' "$(registry)" > "$work/http-before"
 test -s "$work/http-before"
+phase=candidate-upgrade
 install_candidate
 "$panack" --version | grep -Fx "panack $version (bytecode 10)"
 check_http() {
@@ -79,13 +84,16 @@ port=$("$root/build/vm/http_client" port)
 curl --noproxy '*' --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 --max-time 2 "http://127.0.0.1:$port/" > "$work/body"
 cmp "$work/site/index.html" "$work/body"
 kill "$pid"; wait "$pid"; pid=
+phase=rollback
 "$panack" toolchain rollback > "$work/rollback.log" 2>&1
 "$panack" --version | grep -Fx 'panack 0.1.0-alpha.19 (bytecode 10)'
 check_http
+phase=reselection
 "$panack" toolchain use "$version" > "$work/reselect.log" 2>&1
 "$panack" --version | grep -Fx "panack $version (bytecode 10)"
 check_http
 echo 'PASS published alpha.19 upgrade, rollback, reselection and retained HTTP 0.1.0/alpha.18 dispatch and serving'
+phase=unsigned-package
 if [ "$(uname -s)" = Darwin ]; then
   # Existing installer assertions include actual unsigned package payload installation.
   (cd "$root"; PANACK_PACKAGE_TEST_RUNTIME="$runtime" sh tests/macos_installer.sh)

@@ -19,7 +19,7 @@ validates every existing lock without changing its bytes. Published HTTP server
 0.1.0 and its alpha.18 runtime pin remain unchanged; these are separate release
 inputs from the bundled tool's development manifest.
 
-Installer defaults, download URLs, browser pins and website references continue to
+Installer defaults, download URLs and website references continue to
 select published artifacts. They must change only after public bytes are verified.
 
 ## Reused and fresh evidence

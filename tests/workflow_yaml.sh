@@ -397,6 +397,8 @@ release = YAML.load_file('.github/workflows/release.yml')
 input = release.fetch('on',release[true]).fetch('workflow_dispatch').fetch('inputs').fetch('validation_profile')
 abort 'profile selection is ambiguous' unless input.fetch('default') == 'complete' && input.fetch('options') == %w[complete runtime-editor-v1]
 selector = release.fetch('jobs').fetch('validate').fetch('steps').find { |s| s['id'] == 'validation' }
+checkout = release.fetch('jobs').fetch('validate').fetch('steps').find { |s| s['name'] == 'Check out exact release source' }
+abort 'consumer cannot compare frozen baseline' unless checkout.fetch('with').fetch('fetch-depth') == 0
 abort 'focused evidence is not acquired' unless selector.fetch('run').include?('sh scripts/runtime_release_evidence.sh acquire "$VALIDATION_RUN" "$VALIDATION_ATTEMPT"')
 abort 'focused evidence has no distinct result' unless selector.fetch('run').include?('selection=mode=focused')
 puts 'Focused runtime release scope, platform and publication-isolation contracts passed.'

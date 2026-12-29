@@ -72,4 +72,7 @@ GITHUB_REF=refs/heads/next; export GITHUB_REF; reject 'non-main consumer'; GITHU
 GITHUB_SHA=wrong; export GITHUB_SHA; reject 'wrong checkout'; GITHUB_SHA="$commit"; export GITHUB_SHA
 GITHUB_REPOSITORY=foreign/repo; export GITHUB_REPOSITORY; reject 'wrong consumer'; GITHUB_REPOSITORY=sproates/panackelty; export GITHUB_REPOSITORY
 if sh scripts/runtime_release_evidence.sh acquire '' '' "$work/result" > "$work/log" 2>&1; then exit 1; fi
+# Prove the negative cases restored a usable fixture and the checkout stayed fixed.
+acquire || { cat "$work/log" >&2; exit 1; }
+rm -r "$work/result"
 printf 'Runtime release evidence: valid acquisition and all negative cases passed.\n'

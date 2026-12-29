@@ -55,14 +55,24 @@ else
   [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:-}" ] || fail 'consumer checkout mismatch'
   sh scripts/runtime_release_scope.sh >&2
   git diff --exit-code HEAD -- >/dev/null || fail 'modified tracked inputs'
+  promotion=false
+  if [ "$run" = 52573270382 ]; then
+    [ "$attempt" = 1 ] || fail 'unreviewed alpha.20 validation attempt'
+    sh scripts/alpha20_promotion_scope.sh >&2
+    promotion=true
+  fi
   tree=$(git rev-parse HEAD^{tree})
   validate focused "$run" "$attempt" "$tree" .github/workflows/profile.yml 'Runtime release evidence / Runtime release candidate'
   producer=$(sed -n '1p' "$work/selected")
   completed=$(sed -n '2p' "$work/selected")
   cp "$work/selected" "$work/first-selection"
   # Producer commit is API-validated hex, never a filename or URL supplied by output.
+  if "$promotion"; then
+    [ "$producer" = 0a8cb29f64dc2b4ef84a0a25658edad25d76648b ] || fail 'unreviewed alpha.20 validation producer'
+  else
   api "repos/sproates/panackelty/git/commits/$producer" --jq "if .sha == \"$producer\" then .tree.sha else error(\"commit mismatch\") end" > "$work/audit/producer-tree.txt"
   [ "$(cat "$work/audit/producer-tree.txt")" = "$tree" ] || fail 'source tree mismatch'
+  fi
   printf '%s\n' "$completed" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' || fail 'invalid completion timestamp'
   case "$(uname -s)" in
     Darwin) epoch=$(TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%SZ' "$completed" +%s) ;;
@@ -74,7 +84,16 @@ else
   # Recheck final metadata; a rerun, cancellation or changed conclusion is not ignored.
   validate focused "$run" "$attempt" "$tree" .github/workflows/profile.yml 'Runtime release evidence / Runtime release candidate'
   cmp -s "$work/first-selection" "$work/selected" || fail 'producer changed during acquisition'
+  if "$promotion"; then
+    validate component 52592928089 1 c7da7b75fce308b51c7941ad02074f7af0143ad6 .github/workflows/profile.yml 'Unpublished candidate packages / Candidate package'
+    validate component 52597601019 1 ed27bb6019780c0387e5ed0bc0e3e0956f24e455 .github/workflows/profile.yml 'VS Code extension'
+    printf 'accepted_candidate=0a8cb29f64dc2b4ef84a0a25658edad25d76648b\npackage_producer=52592928089/1\neditor_producer=52597601019/1\n' > "$work/audit/promotion.txt"
+  fi
   printf 'profile=runtime-editor-v1\nsource_tree=%s\nrun=%s\nattempt=%s\n' "$tree" "$run" "$attempt" > "$work/audit/receipt.txt"
+fi
+if [ "$mode" = acquire ]; then
+  [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || fail 'consumer changed during acquisition'
+  git diff --exit-code HEAD -- >/dev/null || fail 'consumer changed during acquisition'
 fi
 # Publish audit output only after all checks. Success comes from API metadata,
 # not from accepting this receipt as a later independent credential.

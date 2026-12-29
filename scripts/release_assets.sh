@@ -8,6 +8,7 @@ case "$version" in *[!0-9a-z.-]*|'') fail 'invalid version' ;; esac
 printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$' || fail 'invalid version'
 case "$source_commit" in *[!0-9a-f]*|'') fail 'invalid source commit' ;; esac
 printf '%s\n' "$source_commit" | grep -Eq '^[0-9a-f]{40}$' || fail 'invalid source commit'
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
 cd "$directory"
 digest() {
     if command -v sha256sum >/dev/null 2>&1; then sum=$(sha256sum "$1") || fail "cannot hash $1";
@@ -27,7 +28,20 @@ check_provenance() {
     regular "$1.provenance"
     expect_field "$1.provenance" archive "$1"
     expect_field "$1.provenance" sha256 "$(digest "$1")"
-    expect_field "$1.provenance" source_commit "$source_commit"
+    actual_source=$(awk -F= '$1=="source_commit" {print $2}' "$1.provenance")
+    if [ "$actual_source" != "$source_commit" ] && [ "$version" = 0.1.0-alpha.20 ]; then
+        expect_field "$1.provenance" source_commit c7da7b75fce308b51c7941ad02074f7af0143ad6
+        # Keep original provenance. Only this reviewed release may use these bytes.
+        case "$1" in
+          panackelty-0.1.0-alpha.20-linux-x86_64.tar.gz) expected=2423b33de59404b41d2e07cf70496f8890a597e438c5063d620df42422e519f3 ;;
+          panackelty-0.1.0-alpha.20-macos-arm64.tar.gz) expected=6bd764f2cb35e7683cd855e831bbf86dd7859748bf7e071e06f3547a9422d856 ;;
+          *) fail 'unreviewed promoted asset' ;;
+        esac
+        [ "$(digest "$1")" = "$expected" ] || fail 'promoted archive differs from accepted bytes'
+        sh "$root/scripts/alpha20_promotion_scope.sh" "$source_commit" || fail 'unreviewed promotion inputs'
+    else
+        expect_field "$1.provenance" source_commit "$source_commit"
+    fi
 }
 case "$mode" in
     native-macos) targets=macos-arm64; count=3 ;;
@@ -42,6 +56,9 @@ for target in $targets; do
 done
 if [ "$mode" = complete ] || [ "$mode" = native-linux ]; then
     check_digest "panackelty-browser-runtime-$version.tar.gz"
+    if [ "$version" = 0.1.0-alpha.20 ]; then
+        [ "$(digest "panackelty-browser-runtime-$version.tar.gz")" = a0863f6470deb69d02b75f87760961e687d77e15a1ad22fa95050e3b0cfe6794 ] || fail 'browser bundle differs from accepted bytes'
+    fi
 fi
 if [ "$mode" = complete ]; then
     package=panackelty-$version-macos-arm64.pkg

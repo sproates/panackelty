@@ -34,12 +34,13 @@ emit(value: json.Value): Result[Unit,Str] {
 }
 
 run(arguments: [Str]): Result[Unit,Str] {
-  if arguments.len() == 8 && arguments[0] == "package-select" {
+  if arguments.len() == 8 && (arguments[0] == "package-select" || arguments[0] == "candidate-package-select") {
     run_info <- read_json(arguments[5])
     jobs <- read_json(arguments[6])
     artifacts <- read_json(arguments[7])
-    selected <- packages.select(arguments[1], arguments[2], arguments[3], arguments[4],
-      run_info, jobs, artifacts)
+    selected <- if arguments[0] == "candidate-package-select" {
+      packages.candidate(arguments[1],arguments[2],arguments[3],arguments[4],run_info,jobs,artifacts)
+    } else { packages.select(arguments[1],arguments[2],arguments[3],arguments[4],run_info,jobs,artifacts) }
     print(selected.artifact)
     print(selected.digest)
     print(selected.completed)

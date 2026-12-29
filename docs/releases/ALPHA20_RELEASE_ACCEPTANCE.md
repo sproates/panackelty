@@ -35,8 +35,8 @@ other edits or file-mode changes retain the ordinary validation route. Changelog
 prose is classified as informational documentation. Published installation checks
 exercise the current commands and defaults on Linux and macOS before merge.
 
-VS Code 0.3.0 Marketplace acceptance and website promotion are recorded separately
-as they complete. Browser publication does not itself deploy the playground to the
+VS Code 0.3.0 Marketplace acceptance is complete. Website promotion is tracked
+in website PR #98. Browser publication does not itself deploy the playground to the
 website. The independent HTTP server remains 0.1.0 with its retained alpha.18 runtime.
 
 ## Editor delivery
@@ -48,3 +48,14 @@ metadata reports the accepted VSIX SHA-256
 The initial public-install attempt while processing was pending returned not found;
 that attempt is not counted as acceptance. The unchanged package is used for the
 subsequent Marketplace-sourced installation and real 0.2.0 upgrade checks.
+
+The Marketplace-sourced fresh install and explicit 0.2.0-to-0.3.0 upgrade passed
+in VS Code 1.151.1 on macOS arm64, including exact payload, editing, compiler/runtime
+diagnostics and lifecycle checks. See the [editor publication record](../../editors/vscode/RELEASE.md#version-030-publication-30-december-2026).
+
+Published installation run [52635025223](https://github.com/sproates/panackelty/actions/runs/52635025223)
+passed Ubuntu 22.04, Ubuntu 24.04 and macOS 15. Earlier run 52634564200 passed both
+Linux jobs, but macOS release discovery received HTTP 403 after successful archive
+installation and source/bytecode execution. The hosted test now authenticates
+only this repository API with its read-only job token and prohibits redirects.
+Downloads remain anonymous; installer behaviour and assertions are unchanged.

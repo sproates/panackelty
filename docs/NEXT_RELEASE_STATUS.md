@@ -5,9 +5,10 @@ reused accepted packages and focused evidence; no full verification ran. The sig
 macOS installer and public assets passed verification. This Mac now runs alpha.20.
 Browser 0.6.0 is published from its accepted artifact.
 
-Installer defaults and documentation are being promoted to alpha.20. VS Code 0.3.0
-is public and Marketplace delivery checks are underway; website promotion follows
-public editor acceptance. Main-to-next reconciliation remains a separate follow-up.
+Installer defaults and documentation select alpha.20 on integration of this change.
+Published installation passed Ubuntu 22.04/24.04 and macOS 15. VS Code 0.3.0 is public,
+with its actual 0.2.0 upgrade accepted. Website promotion is tracked by website PR #98.
+Main-to-next reconciliation remains a separate follow-up.
 
 GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
 terminal execution and clickable workspace locations. See the

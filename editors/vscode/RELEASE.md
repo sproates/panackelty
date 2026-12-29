@@ -2,7 +2,7 @@
 
 ## Candidate
 
-- Extension: **Panackelty**, version **0.3.0** (unpublished candidate).
+- Extension: **Panackelty**, version **0.3.0** (published 30 December 2026, local time).
 - Publisher and identifier: **sproates** / **sproates.panackelty**.
 - Category: Programming Languages. Licence: MIT.
 - Syntax baseline: Panackelty alpha.19; minimum VS Code: 1.96.
@@ -202,3 +202,21 @@ No compiler, runtime, extension implementation or full verification changes.
 Public 0.3.0 installation, Marketplace processing and delivery of updates remain
 pending publication approval and a publicly verified supporting toolchain.
 Background automatic updates and Windows acceptance remain unverified.
+
+## Version 0.3.0 publication, 30 December 2026
+
+The accepted VSIX was uploaded through Safari under the verified personal
+`sproates` publisher. Marketplace verification completed, and public metadata
+reports SHA-256 `2d9a214ad8b4f9d86ef4efef0718ab098e25014abbaa0124ab7244e202451c63`.
+The initial installation attempt while processing was pending returned not found;
+that is not counted as acceptance.
+
+After verification, installation of public `sproates.panackelty@0.3.0` and an
+explicit upgrade from actual Marketplace 0.2.0 passed in VS Code 1.151.1 on macOS
+arm64. The unchanged lifecycle runner checked exact installed payload bytes,
+language/editing behaviour, Check project and Unicode navigation, runtime command
+arguments, interactive input, retained failure output and Ctrl+C, preference
+preservation, reinstall and uninstall. Disposable profiles were removed.
+Original minimum/stable Linux/macOS implementation evidence is reused. Windows
+and background automatic updates remain unverified. No VSIX rebuild or full
+verification ran.

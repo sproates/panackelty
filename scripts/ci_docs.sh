@@ -5,7 +5,7 @@ ci_informational_doc() {
     case "$1" in
         docs/reference/README.md|docs/guides/README.md|docs/design/README.md) return 0 ;;
         docs/reference/*.md|docs/guides/*.md|docs/design/*.md) return 1 ;;
-        LICENSE|README.md|CHANGELOG.md|ROADMAP.md|ARCHITECTURE.md|SELF_HOSTING.md|RELEASE_POLICY.md|docs/internals/ARCHITECTURE.md|docs/internals/SELF_HOSTING.md|docs/releases/RELEASE_POLICY.md|docs/README.md|docs/NEXT_RELEASE_STATUS.md|docs/CONTRIBUTOR_CODING_STANDARD.md|docs/MODULE_PACKAGE_DESIGN.md|docs/SOURCE_COVERAGE_BASELINE.md|docs/ROADMAP_PROCESS.md|docs/internals/*.md|docs/history/*.md|docs/roadmap/*.md|docs/releases/*.md|docs/assets/README.md|tests/README.md|tests/COVERAGE.md|tests/VALIDATION_PROFILE.md|CONTRIBUTING.md|SECURITY.md|docs/roadmap/ROADMAP_PROCESS.md|.github/pull_request_template.md) return 0 ;;
+        LICENSE|README.md|CHANGELOG.md|editors/vscode/RELEASE.md|ROADMAP.md|ARCHITECTURE.md|SELF_HOSTING.md|RELEASE_POLICY.md|docs/internals/ARCHITECTURE.md|docs/internals/SELF_HOSTING.md|docs/releases/RELEASE_POLICY.md|docs/README.md|docs/NEXT_RELEASE_STATUS.md|docs/CONTRIBUTOR_CODING_STANDARD.md|docs/MODULE_PACKAGE_DESIGN.md|docs/SOURCE_COVERAGE_BASELINE.md|docs/ROADMAP_PROCESS.md|docs/internals/*.md|docs/history/*.md|docs/roadmap/*.md|docs/releases/*.md|docs/assets/README.md|tests/README.md|tests/COVERAGE.md|tests/VALIDATION_PROFILE.md|CONTRIBUTING.md|SECURITY.md|docs/roadmap/ROADMAP_PROCESS.md|.github/pull_request_template.md) return 0 ;;
         *) return 1 ;;
     esac
 }

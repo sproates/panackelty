@@ -108,4 +108,6 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("unsupported repair remains explicit", boundaries(), "unsupported boundary mismatch")]
 }
 
-main(): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }
+pub run_tests(validation_arguments: [Str]): Unit { if testing.report(cases()) > 0 { host.exit(1) }; () }
+
+main(): Unit { run_tests(host.arguments()) }

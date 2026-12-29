@@ -170,7 +170,7 @@ pure tag_name_null(): Bool {
   false
 }
 
-main(): Unit {
+pub run_tests(validation_arguments: [Str]): Unit {
   if testing.report(cases()) > 0 { host.exit(1) }
   ()
 }
@@ -223,3 +223,5 @@ pure indexed_unicode_boundary(): Bool {
   parsed <- html.parse(source, { ..structure.options(), diagnostics: 0 }) or problem { return false }
   parsed.nodes[5].attributes == [html.Attribute(html.Namespace.NoNamespace(), "", "a", "x"), html.Attribute(html.Namespace.NoNamespace(), "", "éé", "y"), html.Attribute(html.Namespace.NoNamespace(), "", "long", "z")] && parsed.diagnostic_count == 1
 }
+
+main(): Unit { run_tests(host.arguments()) }

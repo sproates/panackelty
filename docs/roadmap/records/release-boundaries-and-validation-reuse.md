@@ -2,6 +2,16 @@
 
 # Independent tool releases and validation reuse
 
+**Current status, 24 December 2026:** the independent HTTP pilot is now a published,
+accepted tool. HTTP server 0.1.0 installation, serving, updates, repair, rollback
+and uninstall pass on Linux/macOS with the alpha.19 manager and retained alpha.18.
+Installer defaults and website promotion are complete. Development reconciliation
+is delivered on integration of the [release reconciliation](../../releases/ALPHA19_RELEASE_ACCEPTANCE.md#development-branch-reconciliation).
+The dated checkpoints below preserve the path to delivery; their earlier HTTP
+publication blockers are resolved. Generic validation/archive-reuse live acceptance
+still needs an ordinary qualifying producer; no full run is started solely to
+manufacture evidence. Matched startup measurements and wider GI#106 remain open.
+
 23 December 2026. Delivery plan under GI#106 / RM#123. No release allocation is
 made. The initial analysis was documentation only; the owner subsequently selected
 the first implementation batch below, with focused checks and no full verification.
@@ -389,9 +399,10 @@ release validation. It pins one source archive across jobs, verifies all uploade
 asset digests and refuses existing tags/releases. Manual dispatch defaults to an
 unpublished rehearsal. The integration's focused fixtures use candidate tooling;
 the live rehearsal passed on alpha.18 and HTTP 0.1.0 is now published. Stock
-alpha.18 rejects GitHub's signed asset redirect, so public consumer acceptance
-still needs a corrected manager release. The [incident and focused candidate
-acceptance](../../releases/HTTP_0_1_0_ACCEPTANCE.md) distinguish these outcomes.
+alpha.18 rejects GitHub's signed asset redirect. Alpha.19 corrects this, and
+public consumer acceptance passed on Linux/macOS with retained alpha.18.
+The [incident and public acceptance record](../../releases/HTTP_0_1_0_ACCEPTANCE.md)
+distinguishes these outcomes from the earlier pilot.
 
 For implementation, use focused workflow/selection tests and small fixture
 artifacts while developing reuse. Preserve the full coverage obligation for new

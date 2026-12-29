@@ -19,6 +19,7 @@ static atomic_bool triggered;
 static _Atomic(const char *) syscall_name;
 static atomic_size_t syscall_at, syscall_seen;
 static atomic_int syscall_error;
+static atomic_uint_fast64_t monotonic_time;
 static atomic_bool descriptors[4096];
 static atomic_size_t descriptor_count, child_count;
 static atomic_bool pause_fstat, fstat_paused;
@@ -50,7 +51,7 @@ void fault_process_group(int mode) { process_group_mode = mode; }
 int fault_setpgid(pid_t pid, pid_t group)
 {
     if (!process_group_mode) return setpgid(pid, group);
-    if (pid != 0) return 0; /* Make the child outcome deterministic. */
+    /* The parent owns group establishment; the child only waits and verifies. */
     if (process_group_mode != 2 && setpgid(pid, group)) return -1;
     errno = process_group_mode == 3 ? EIO : EPERM;
     return -1;
@@ -60,6 +61,7 @@ void fault_reset(size_t allocation)
 {
     pthread_once(&fork_lock_once, register_fork_lock);
     process_group_mode = 0;
+    monotonic_time = 0;
     attempts = 0;
     fail_at = allocation;
     triggered = false;
@@ -202,9 +204,21 @@ static bool syscall_fails(const char *name)
     return true;
 }
 
+void fault_monotonic_time(uint64_t nanoseconds)
+{
+    monotonic_time = nanoseconds;
+}
+
 int fault_clock_gettime(clockid_t clock, struct timespec *value)
 {
-    return syscall_fails("clock_gettime") ? -1 : clock_gettime(clock, value);
+    if (syscall_fails("clock_gettime")) return -1;
+    uint64_t tick = monotonic_time;
+    if (clock == CLOCK_MONOTONIC && tick) {
+        value->tv_sec = (time_t)(tick / 1000000000);
+        value->tv_nsec = (long)(tick % 1000000000);
+        return 0;
+    }
+    return clock_gettime(clock, value);
 }
 
 int fault_pipe(int fds[2])

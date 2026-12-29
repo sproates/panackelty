@@ -10,6 +10,7 @@
 #include "typed_http_fixture.h"
 #include "typed_http_transport_fixture.h"
 #include "console_write.h"
+#include "crawl_registry.h"
 #include "typed_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
@@ -1539,7 +1540,8 @@ static void resumable_frames(void)
     }
     code[DEPTH - 1][1].op = resumable_trap ? OP_MATCH_FAIL : OP_RETURN;
     Program program = {.functions = functions, .count = DEPTH};
-    VM vm = {.program = &program};
+    VMFailure failure = {0};
+    VM vm = {.program = &program, .failure = &failure};
     const char *error;
     VMExecution *run = vm_execution_create(&vm, functions, &operand, NULL, NULL, &error);
     if (run) {
@@ -1551,6 +1553,13 @@ static void resumable_frames(void)
         }
         if (fault_triggered()) {
             assert(status == VM_TRAPPED && vm.error);
+            size_t instruction = steps - 1;
+            size_t expected_function = instruction < 2 * DEPTH
+                ? instruction / 2 : 3 * DEPTH - 2 - instruction;
+            size_t expected_pc = instruction < 2 * DEPTH ? instruction % 2 : 2;
+            assert(failure.origin_available && failure.count);
+            assert(failure.frames[0].function == expected_function);
+            assert(failure.frames[0].instruction == expected_pc);
         } else if (resumable_stop) {
             assert(status == VM_YIELDED && operand->refs == DEPTH + 1);
         } else if (resumable_trap) {
@@ -1558,9 +1567,15 @@ static void resumable_frames(void)
         } else {
             assert(status == VM_COMPLETED && vm_execution_result(run) == operand);
         }
+        assert(failure.captured == (status == VM_TRAPPED));
+        for (size_t i = 0; i < failure.count; i++) {
+            assert(failure.frames[i].function < DEPTH);
+            assert(failure.frames[i].instruction < 3);
+        }
         assert(vm_execution_destroy(run));
     } else {
         assert(fault_triggered() && error);
+        assert(failure.captured && !failure.count);
     }
     assert(!vm.execution && operand->refs == 1);
 }
@@ -1609,8 +1624,8 @@ static void host_failures(void)
 
     const char *calls[] = {"clock_gettime", "pipe", "fork", "poll", "read", "write"};
     for (size_t i = 0; i < sizeof(calls) / sizeof(*calls); i++) {
-        size_t occurrences = !strcmp(calls[i], "pipe")            ? 4
-                             : !strcmp(calls[i], "clock_gettime") ? 2
+        size_t occurrences = !strcmp(calls[i], "pipe")            ? 5
+                             : !strcmp(calls[i], "clock_gettime") ? 3
                                                                   : 1;
         for (size_t occurrence = 1; occurrence <= occurrences; occurrence++) {
             size_t baseline = fault_live();
@@ -2997,6 +3012,7 @@ static void typed_nested_allocations(void)
 {
     unsigned mode = typed_nested_fault_mode / 2;
     TypedNestedFixture f;
+    VMFailure failure = {0};
     VM vm = {0};
     Value *argument = NULL, *inputs[2] = {NULL, NULL}, *result = NULL;
     if (!typed_nested_fixture_init(&f, (typed_nested_fault_mode & 1) != 0)) {
@@ -3011,12 +3027,16 @@ static void typed_nested_allocations(void)
     if (!argument || !inputs[0] || !inputs[1]) { assert(fault_triggered()); goto done; }
     char *arguments[] = {"inherited"}, *environment[] = {"CHILD=value"};
     vm = (VM){.program = &f.program, .argc = 1, .argv = arguments,
-        .environment = environment, .env_count = 1};
+        .environment = environment, .env_count = 1, .failure = &failure};
     result = execute(&vm, &f.functions[1], inputs);
     if (!fault_triggered()) {
         if (mode == 5 || mode >= 7) assert(!result && vm.error);
         else assert(result && result->kind == V_VOID && !vm.error);
+        if (mode == 5) assert(failure.captured && failure.nested_depth == 1 && failure.count);
+        if (mode >= 7) assert(failure.captured && !failure.nested_depth && failure.count == 1);
+        if (result) assert(!failure.captured);
     }
+    if (!result) assert(failure.captured);
     assert(vm.argv == arguments && vm.argc == 1 && vm.environment == environment && vm.env_count == 1);
     assert(!vm.execution && !vm.digests && !vm.gzip_streams && !vm.http_runtime);
  done:
@@ -3711,8 +3731,80 @@ static void named_storage_allocation_boundaries(void)
     }
 }
 
+static void crawl_pacing_clock_contracts(void)
+{
+    fault_reset(0);
+    VMSchemaType types[] = {
+        {SCHEMA_CORE, SCHEMA_NAT, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_CORE, SCHEMA_STR, VM_SCHEMA_CLOSED, 0, 0},
+        {SCHEMA_PARAMETER, 0, 0, 0, 0}, {SCHEMA_PARAMETER, 1, 0, 0, 0},
+        {SCHEMA_NOMINAL, 0, VM_SCHEMA_CLOSED, 0, 2}};
+    uint32_t arguments[] = {0, 1}, binders[] = {2}, payloads[] = {2, 3};
+    VMSchemaRecord record = {SCHEMA_TOOLCHAIN, "", "", "core.panack", "Result", 0, 0, 0, false};
+    VMSchemaInput input = {&record, 1, types, 5, arguments, 2, NULL, 0, binders, 1};
+    VMSchemaEnum group = {0, 0, 2};
+    VMSchemaVariant choices[] = {{"Ok", 0, 1}, {"Error", 1, 1}};
+    VMSchemaVariants variants = {&group, 1, choices, 2, payloads, 2};
+    VMSchemaBudget *budget = vm_schema_budget_create(SIZE_MAX);
+    VMSchemaStatus status;
+    VMSchemaFunctions functions = {0};
+    VMSchemaOwner *owner = vm_schema_owner_create_full(budget, &input, &functions, &variants, &status);
+    VMSchemaHandle *result = NULL;
+    assert(owner && vm_schema_resolve(owner, 4, VM_SCHEMA_CLOSED, NULL, 0, &result) == SCHEMA_OK);
+    VM vm = {.crawl_pacing = vm_crawl_pacing_create()};
+    assert(vm.crawl_pacing);
+    VM peer = {.crawl_pacing = vm.crawl_pacing};
+    Value *args[] = {value_data(V_STR, (const uint8_t *)"origin", 6), value_size(50)};
+    /* Repeated waits reserve nothing; rounding must never admit a nanosecond early.
+     * A late caller starts a fresh interval, rather than consuming an old slot. */
+    const uint64_t ticks[] = {1000000000, 1000000000, 1000000001, 1049999999,
+        1050000000, 1099999999, 1100000000, 1300000000, 1349999999, 1350000000};
+    const size_t waits[] = {0, 50, 50, 1, 0, 1, 0, 0, 1, 0};
+    for (size_t i = 0; i < sizeof(ticks)/sizeof(*ticks); i++) {
+        fault_monotonic_time(ticks[i]);
+        Value *observed = vm_crawl_pacing_call(i % 2 ? &peer : &vm, args, result);
+        size_t wait = SIZE_MAX;
+        assert(observed && !strcmp(observed->as.named.name, "Ok"));
+        assert(value_index(observed->as.named.values[0], &wait) && wait == waits[i]);
+        release(observed);
+    }
+    release(args[0]); release(args[1]);
+    vm_crawl_pacing_destroy(vm.crawl_pacing);
+    vm_schema_handle_release(result); vm_schema_owner_release(owner);
+    assert(!vm_schema_budget_used(budget)); vm_schema_budget_release(budget);
+    fault_reset(0);
+    assert(!fault_live());
+    puts("crawl pacing exact clock boundaries: ok");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "failure-capture")) {
+        operand = value_size(42);
+        assert(operand);
+        sweep("failure capture completion", resumable_frames);
+        resumable_stop = true;
+        sweep("failure capture cancellation", resumable_frames);
+        resumable_stop = false;
+        resumable_trap = true;
+        sweep("failure capture trap", resumable_frames);
+        release(operand);
+        for (typed_nested_fault_mode = 10; typed_nested_fault_mode < 18; typed_nested_fault_mode++)
+            sweep("failure capture nested artifact", typed_nested_allocations);
+        assert(fault_live() == 0);
+        puts("native failure capture allocation faults: ok");
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "host-process")) {
+        host_failures();
+        assert(!fault_live() && !fault_descriptors() && !fault_children());
+        puts("host process/group/clock fault contracts: ok");
+        return 0;
+    }
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "crawl-pacing"))) {
+        crawl_pacing_clock_contracts();
+        if (argc == 2) return 0;
+    }
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "constructors"))) {
         named_storage_allocation_boundaries();
         const size_t counts[] = {0, 1, 8, 9, 16};

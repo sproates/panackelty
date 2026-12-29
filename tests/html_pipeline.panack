@@ -94,7 +94,7 @@ pure construction(): Bool {
   Error(cap) <- slots.construction(33, 0, 16777216, 32) { return cap == slots.Problem.NodeLimit() }
   false
 }
-main(): Unit {
+pub run_tests(validation_arguments: [Str]): Unit {
   failures = testing.report([
     testing.expect("text runs preserve semantic boundaries", boundaries(), "text boundaries"),
     testing.expect("attribute runs preserve delimiters and diagnostics", attributes(), "attributes"),
@@ -105,3 +105,5 @@ main(): Unit {
   if failures > 0 { host.exit(1) }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

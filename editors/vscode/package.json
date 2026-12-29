@@ -1,0 +1,119 @@
+{
+  "name": "panackelty",
+  "displayName": "Panackelty",
+  "description": "Panackelty editing, compiler checks and runtime source diagnostics.",
+  "version": "0.3.0",
+  "publisher": "sproates",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "panackelty",
+    "panack"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sproates/panackelty.git",
+    "directory": "editors/vscode"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Syntax support works; checking and running programs require workspace trust.",
+      "restrictedConfigurations": [
+        "panackelty.compilerPath"
+      ]
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "panackelty",
+        "aliases": [
+          "Panackelty",
+          "panackelty"
+        ],
+        "extensions": [
+          ".panack"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "panackelty",
+        "scopeName": "source.panackelty",
+        "path": "./syntaxes/panackelty.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[panackelty]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 2
+      }
+    },
+    "commands": [
+      {
+        "command": "panackelty.checkProject",
+        "title": "Check project",
+        "category": "Panackelty",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "panackelty.runSourceDiagnostics",
+        "title": "Run with source diagnostics",
+        "category": "Panackelty",
+        "enablement": "isWorkspaceTrusted"
+      }
+    ],
+    "configuration": {
+      "title": "Panackelty",
+      "properties": {
+        "panackelty.compilerPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the panack executable. Empty uses ~/.local/bin/panack when present, then PATH."
+        },
+        "panackelty.runtimeArguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Arguments passed to Run with source diagnostics. Each entry is one argument, including spaces or empty strings."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "package": "vsce package --no-dependencies",
+    "test:editor": "node test/run-editor.cjs",
+    "test:release": "node test/release.cjs"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "4.0.0",
+    "@vscode/vsce": "4.1.1",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.1"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "11.0.26"
+    }
+  },
+  "homepage": "https://panackelty.com/",
+  "bugs": {
+    "url": "https://github.com/sproates/panackelty/issues"
+  },
+  "main": "./src/extension.cjs",
+  "extensionKind": [
+    "workspace"
+  ]
+}

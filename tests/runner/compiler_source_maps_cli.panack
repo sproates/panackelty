@@ -83,10 +83,10 @@ main(): Void {
       results = results.append(map_command("mapped artifact executes", ["run", artifact], 0, "1\n7\nx\n", ""))
       results = results.append(map_command("ordinary source executes", ["run", source], 0, "1\n7\nx\n", ""))
       lookup: [Str] = map_lookup(artifact, source, sidecar, "project/library.panack:pick", "2")
-      expected: Str = "source-map: lowered\nfunction: project/library.panack:pick\ninstruction: 2\nfile: project/library.panack\nrange: 85..97\nstart: 3:47\nend: 3:59\nexpression: items[index]\nreason: typed lowering\n"
+      expected: Str = "source-map: lowered\nfunction: project/library.panack:pick\ninstruction: 2\nfile: project/library.panack\nlocation: project/library.panack:3:47\nrange: 85..97\nstart: 3:47\nend: 3:59\nexpression: items[index]\nreason: typed lowering\n"
       results = results.append(map_command("imported generic exact location", lookup, 0, expected, ""))
       results = results.append(map_command("lowered condition attribution", map_lookup(artifact, source, sidecar, "project/library.panack:choose", "1"), 0,
-        "source-map: lowered\nfunction: project/library.panack:choose\ninstruction: 1\nfile: project/library.panack\nrange: 135..159\nstart: 4:36\nend: 4:60\nexpression: if flag { 1 } else { 2 }\nreason: typed lowering\n", ""))
+        "source-map: lowered\nfunction: project/library.panack:choose\ninstruction: 1\nfile: project/library.panack\nlocation: project/library.panack:4:36\nrange: 135..159\nstart: 4:36\nend: 4:60\nexpression: if flag { 1 } else { 2 }\nreason: typed lowering\n", ""))
       for point in ["4", "4294967295"] {
         results = results.append(map_command("unmapped or out-of-range PC", map_lookup(artifact, source, sidecar, "project/library.panack:pick", point), 0, "source-map: unavailable\n", ""))
       }
@@ -138,10 +138,10 @@ main(): Void {
       results = results.append(map_command("staged mapped artifact executes", ["run", identity_artifact], 0, "11\n22\n", ""))
       results = results.append(map_command("qualified left identity location",
         map_lookup(identity_artifact, source, identity_map, "project/library.panack:duplicate", "0"), 0,
-        "source-map: lowered\nfunction: project/library.panack:duplicate\ninstruction: 0\nfile: project/library.panack\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 11\nreason: typed lowering\n", ""))
+        "source-map: lowered\nfunction: project/library.panack:duplicate\ninstruction: 0\nfile: project/library.panack\nlocation: project/library.panack:1:29\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 11\nreason: typed lowering\n", ""))
       results = results.append(map_command("qualified right identity location",
         map_lookup(identity_artifact, source, identity_map, "project/right.panack:duplicate", "0"), 0,
-        "source-map: lowered\nfunction: project/right.panack:duplicate\ninstruction: 0\nfile: project/right.panack\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 22\nreason: typed lowering\n", ""))
+        "source-map: lowered\nfunction: project/right.panack:duplicate\ninstruction: 0\nfile: project/right.panack\nlocation: project/right.panack:1:29\nrange: 28..30\nstart: 1:29\nend: 1:31\nexpression: 22\nreason: typed lowering\n", ""))
       results = results.append(map_command("ambiguous bare function rejected",
         map_lookup(identity_artifact, source, identity_map, "duplicate", "0"), 1, "", "ambiguous function selector duplicate"))
       results = results.append(map_command("wrong module identity rejected",

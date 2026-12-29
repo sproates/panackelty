@@ -111,10 +111,12 @@ run(wrong: Bool): Result[Nat, Str] {
   Ok(failures)
 }
 
-main(): Unit {
-  arguments = host.arguments()
+pub run_tests(validation_arguments: [Str]): Unit {
+  arguments = validation_arguments
   if arguments.len() > 1 || (arguments.len() == 1 && arguments[0] != "--wrong") { host.exit(2) }
   failures <- run(arguments.len() == 1) or problem { host.stderr(problem); host.exit(1) }
   if failures > 0 { host.exit(1) }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

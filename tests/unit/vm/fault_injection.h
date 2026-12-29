@@ -41,6 +41,8 @@ void *fault_realloc(void *pointer, size_t size);
 void fault_free(void *pointer);
 char *fault_strdup(const char *text);
 int fault_clock_gettime(clockid_t clock, struct timespec *value);
+/* Test-only frozen monotonic clock; zero restores the operating-system clock. */
+void fault_monotonic_time(uint64_t nanoseconds);
 int fault_pipe(int descriptors[2]);
 pid_t fault_fork(void);
 void fault_process_group(int mode);

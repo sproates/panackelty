@@ -13,6 +13,7 @@ vm_files='disassemble.c disassemble.h native_registry.inc digest.c digest.h gzip
 # Cooperative worker/crawl execution is part of the VM even when the consumer
 # rejects native host capabilities. Keep both implementations and declarations.
 vm_files="$vm_files worker_group.c worker_group.h worker_queue.c worker_queue.h worker_service.c worker_service.h worker_wait.c worker_wait.h crawl_delivery.c crawl_delivery.h crawl_emitter.c crawl_emitter.h crawl_invocation.c crawl_invocation.h crawl_registry.c crawl_registry.h crawl_run.c crawl_run.h crawl_schedule.c crawl_schedule.h"
+vm_files="$vm_files failure_report.c failure_report.h"
 for file in $vm_files; do cp "$root/src/vm/$file" "$out/vm/$file"; done
 # Reject an incomplete source bundle before publishing it. Every local header
 # included by a bundled source must be present, including transitive includes.

@@ -11,10 +11,11 @@ PANACKELTY_COMPILE_CACHE_DIR="$work/compile-cache"
 export PANACKELTY_COMPILE_CACHE_DIR
 panack=${PANACK_BIN:-./bin/panack}
 vm=${PANACK_VM:-./panack-vm}
-"$panack" tests/html_page_structure.panack > "$work/source.out"
-"$panack" compile tests/html_page_structure.panack -o "$work/page.bc" > /dev/null
+. tests/html_validation.sh
+html_test_source html_page_structure > "$work/source.out"
+html_test_compile html_page_structure "$work/page.bc" > /dev/null
 "$vm" check "$work/page.bc" > /dev/null
-"$panack" run "$work/page.bc" > "$work/bytecode.out"
+html_test_saved html_page_structure "$work/page.bc" > "$work/bytecode.out"
 cmp "$work/source.out" "$work/bytecode.out"
 grep -qx 'tests: 6, failures: 0' "$work/source.out"
 printf '%s\n' 'HTML page structure: generated complete-tree matrix passed in source and saved v10.'

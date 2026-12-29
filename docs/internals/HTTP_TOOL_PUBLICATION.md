@@ -6,11 +6,11 @@ ownership-capable toolchain and does not rebuild the language, native archives o
 macOS installer. The public command remains `panack http-server`; users opt in
 through the [official update route](INDEPENDENT_HTTP_TOOL.md).
 
-HTTP server 0.1.0 is public. Stock alpha.18 rejects GitHub's signed asset redirect,
-so installation is not yet accepted. The focused correction and publication
-evidence are in the [first-release record](../releases/HTTP_0_1_0_ACCEPTANCE.md).
-A corrected package-manager release is needed; do not rerun full language
-validation solely to clear this prerequisite.
+HTTP server 0.1.0 is public and installation is accepted on Linux/macOS with the
+alpha.19 manager and retained alpha.18 runtime. Stock alpha.18 rejects GitHub's
+signed asset redirect; the correction and publication evidence are in the
+[first-release record](../releases/HTTP_0_1_0_ACCEPTANCE.md). No full language
+validation was repeated for this publication.
 
 ## Inputs and acceptance
 

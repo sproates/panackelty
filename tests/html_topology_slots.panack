@@ -165,7 +165,9 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("topology slot snapshots across both sides of growth boundaries", boundary_snapshots(), "boundary snapshot mismatch")]
 }
 
-main(): Unit {
+pub run_tests(validation_arguments: [Str]): Unit {
   if testing.report(cases()) > 0 { host.exit(1) }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

@@ -5,6 +5,12 @@ GitHub metadata. Manual releases can reuse matching complete-validation evidence
 and original native archives. Fresh validation and builds remain the defaults.
 A local receipt file on its own is never permission to publish.
 
+The separate [runtime/editor preparation profile](../../docs/releases/RUNTIME_RELEASE_EVIDENCE.md)
+binds reviewed component runs and fresh seed checks to a frozen product baseline.
+It is explicitly selected as `runtime-editor-v1`, never as complete validation.
+Its manual producer cannot publish; missing or mismatched evidence fails without
+falling back to a full run. The complete-validation rules below are unchanged.
+
 The policy and metadata interpretation are written in Panackelty. Shell adapters
 handle Git, operating-system inventory, the GitHub CLI and archive operations.
 Use a trusted installed alpha.17 toolchain for acquisition and focused tests.

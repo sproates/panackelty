@@ -5,10 +5,43 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
-      runtime_groups_trial:
-        description: Measure only complete HTML document, recovery and worker/crawl suites
+      alpha20_promotion:
+        description: Check alpha.20 artifact/evidence reuse without building, signing or publishing
         type: boolean
         default: false
+      candidate_packages:
+        description: Build unpublished alpha.20 archives and check installed upgrades only
+        type: boolean
+        default: false
+      runtime_release_evidence:
+        description: Verify the scoped runtime release seed and existing evidence only
+        type: boolean
+        default: false
+      source_map_replay:
+        description: Check source maps and automatic runtime diagnostics only
+        type: boolean
+        default: false
+      native_failure_capture:
+        description: Check native runtime failure capture only on Linux and macOS
+        type: boolean
+        default: false
+      editor_support:
+        description: Check only the standalone VS Code extension
+        type: boolean
+        default: false
+      crawl_batch_trial:
+        description: Check crawler batch pacing and contracts on Linux and macOS
+        type: boolean
+        default: false
+      runtime_groups_trial:
+        description: Measure selected complete HTML and worker/crawl groups
+        type: boolean
+        default: false
+      runtime_group:
+        description: Complete group selection (html excludes worker/crawl suites)
+        type: choice
+        options: ['all', 'html', 'foundations', 'handles']
+        default: all
       runtime_workers:
         description: Maximum concurrent runtime suites
         type: choice
@@ -26,6 +59,11 @@ on:
         description: Diagnose process launches on Linux and macOS without retries
         type: boolean
         default: false
+      process_launch_mode:
+        description: Workload for process_launch_trial
+        type: choice
+        options: [stress, explanations]
+        default: stress
       incremental_cache_trial:
         description: Run only the bounded cold/warm compiler cache experiment
         type: boolean
@@ -35,8 +73,120 @@ permissions:
   contents: read
 
 jobs:
+  source_map_replay:
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    name: Source maps and runtime diagnostics (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Record tested revision
+        run: git rev-parse HEAD
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Check workflow and documentation contracts
+        run: |
+          sh tests/workflow_yaml.sh
+          sh tests/unit/harness/layout.sh
+          make docs
+      - name: Check project source maps and captured frame batches
+        run: sh tests/source_map_replay.sh
+      - name: Check private reporting and runtime coordination
+        run: sh tests/runtime_diagnostics_check.sh
+  native_failure_capture:
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    name: Native failure capture (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Record tested revision
+        run: git rev-parse HEAD
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Check workflow and documentation contracts
+        run: |
+          sh tests/workflow_yaml.sh
+          sh tests/unit/harness/layout.sh
+          sh tests/native_headers.sh
+          make docs
+      - name: Check native failure capture and surrounding lifetimes
+        run: |
+          make -j2 native-module-build native-fault-build
+          build/vm/test_modules failure-capture
+          build/vm/test_modules arguments
+          build/fault/test_faults failure-capture
+          build/vm/test_modules task-core
+          build/vm/test_modules host-closures
+          build/vm/test_modules tcp-zero-grace
+      - name: Check instrumented failure capture
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          make -j2 BUILD_DIR=build/failure-sanitize CFLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined' native-module-build native-fault-build
+          build/failure-sanitize/vm/test_modules failure-capture
+          build/failure-sanitize/vm/test_modules arguments
+          build/failure-sanitize/vm/test_modules tcp-zero-grace
+          build/failure-sanitize/fault/test_faults failure-capture
+
+  crawl_batch:
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
+    name: Crawl batch reproduction (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Record source and architecture
+        run: |
+          git rev-parse HEAD
+          uname -a
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Build crawler fixture prerequisites
+        run: make -j2 native native-module-build native-fault-build package-tool build/vm/http_client
+      - name: Check source and saved crawl contracts including delayed observation
+        shell: bash
+        run: |
+          set -o pipefail
+          sh tests/crawl_batch.sh 2>&1 | tee crawl-batch-contracts.log
+      - name: Reproduce native crawler scheduling under contention
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -o pipefail
+          sh tests/crawl_batch_reproduce.sh 2>&1 | tee crawl-batch-contention.log
+      - name: Preserve reproduction evidence
+        if: always()
+        uses: ./.github/actions/upload-with-diagnostics
+        with:
+          name: crawl-batch-${{ matrix.runner }}-${{ github.run_id }}
+          path: crawl-batch-*.log
+          if-no-files-found: warn
+
   focused:
-    if: ${{ !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -98,7 +248,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -140,7 +290,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -184,7 +334,7 @@ jobs:
           if-no-files-found: warn
 
   process_launch:
-    if: ${{ !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Process launch diagnosis (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -202,10 +352,18 @@ jobs:
         run: |
           sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Build observed host launcher
-        run: make native build/experiments/process-launch
+        run: make -j2 native native-module-build native-fault-build build/experiments/process-launch
+      - name: Verify launch failure diagnostics
+        run: sh tests/experiments/process_launch/check.sh "$PWD/build/experiments/process-launch"
+      - name: Verify process isolation and failure cleanup
+        run: |
+          build/vm/test_modules process-io
+          build/fault/test_faults host-process
+          build/fault/test_faults process-io
       - name: Verify transient installer downloads
         run: node --test tests/installer_retry.test.cjs
       - name: Exercise launches without retry
+        if: inputs.process_launch_mode != 'explanations'
         shell: bash
         run: |
           mkdir -p build/process-launch
@@ -225,6 +383,15 @@ jobs:
           wait "$second" || status=1
           cat build/process-launch/*.log
           exit "$status"
+      - name: Prepare affected compiler fixture
+        if: inputs.process_launch_mode == 'explanations'
+        run: make build/bootstrap/stage2/compiler.bc package-tool
+      - name: Exercise affected source and saved-bytecode fixture
+        if: inputs.process_launch_mode == 'explanations'
+        env:
+          PANACKELTY_STDLIB_PATH: ${{ github.workspace }}/src/stdlib
+          PANACK_TEST_COMPILER: ${{ github.workspace }}/build/bootstrap/stage2/compiler.bc
+        run: sh tests/experiments/process_launch/proofs.sh
       - name: Preserve observations
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -234,7 +401,7 @@ jobs:
           if-no-files-found: warn
 
   crawl_regression:
-    if: ${{ !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
     name: Crawl regression (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -272,7 +439,7 @@ jobs:
           if-no-files-found: warn
 
   runtime_groups:
-    if: ${{ inputs.runtime_groups_trial }}
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
     name: Runtime groups (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -288,6 +455,7 @@ jobs:
     timeout-minutes: ${{ inputs.runtime_workers == '1' && 150 || 90 }}
     env:
       RUNTIME_VALIDATION_JOBS: ${{ inputs.runtime_workers }}
+      RUNTIME_VALIDATION_GROUP: ${{ inputs.runtime_group }}
       RUNTIME_VALIDATION_REUSE: ${{ inputs.runtime_reuse && '1' || '0' }}
       VALIDATION_PROFILE_FILE: ${{ github.workspace }}/runtime-validation/profile.tsv
       PANACK_VALIDATION_CALLS: ${{ github.workspace }}/runtime-validation/calls
@@ -318,6 +486,7 @@ jobs:
             echo "runner_image=${ImageOS:-unknown}"
             echo "runner_image_version=${ImageVersion:-unknown}"
             echo "workers=$RUNTIME_VALIDATION_JOBS"
+            echo "group=$RUNTIME_VALIDATION_GROUP"
             echo "reuse=$RUNTIME_VALIDATION_REUSE"
             cc --version
           } > runtime-validation/environment.txt
@@ -328,3 +497,63 @@ jobs:
           name: runtime-validation-${{ matrix.target }}-${{ github.run_id }}
           path: runtime-validation/
           if-no-files-found: error
+
+  editor:
+    if: '!inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial'
+    name: VS Code extension (${{ matrix.runner }}, ${{ matrix.version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+        version: ['1.96.4', stable]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Record tested revision and validate workflow
+        run: |
+          git rev-parse HEAD
+          sh tests/workflow_yaml.sh
+      - name: Install locked editor tooling
+        run: npm ci --ignore-scripts --prefix editors/vscode
+      - name: Test grammar and package extension
+        run: |
+          npm test --prefix editors/vscode
+          npm run package --prefix editors/vscode
+      - name: Exercise installed extension in an isolated editor
+        env:
+          VSCODE_TEST_VERSION: ${{ matrix.version }}
+        run: |
+          if [ "${{ runner.os }}" = Linux ]; then
+            xvfb-run -a npm run test:editor --prefix editors/vscode
+          else
+            npm run test:editor --prefix editors/vscode
+          fi
+
+  runtime_release_evidence:
+    if: ${{ !inputs.alpha20_promotion && !inputs.candidate_packages && inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    name: Runtime release evidence
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/runtime-release.yml
+
+  candidate_packages:
+    if: ${{ !inputs.alpha20_promotion && inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    name: Unpublished candidate packages
+    permissions:
+      contents: read
+    uses: ./.github/workflows/candidate-packages.yml
+
+  alpha20_promotion:
+    if: ${{ inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    name: Alpha.20 promotion acceptance
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/alpha20-promotion.yml

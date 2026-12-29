@@ -10,6 +10,7 @@
 #include "crawl_invocation.h"
 #include "typed_native.h"
 #include "crawl_registry.h"
+#include "render.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -1074,6 +1075,17 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     size_t baseline = http_probe_descriptors();
     Value *check_url = value_data(V_STR, (const uint8_t *)base, strlen(base));
     Value *checked = execute(&vm, crawl_function(&loaded, "checks"), &check_url);
+    if (!checked || vm.error || strcmp(checked->as.named.name, "Ok")) {
+        Buffer detail = {0};
+        fprintf(stderr, "crawl-batch checks failed: VM=%s; result=",
+                vm.error ? vm.error : "no VM error");
+        if (checked && render(&detail, checked, false))
+            fwrite(detail.data, 1, detail.length, stderr);
+        else
+            fputs(checked ? "<unrenderable>" : "<missing>", stderr);
+        fputc('\n', stderr);
+        free(detail.data);
+    }
     assert(checked && !vm.error && !strcmp(checked->as.named.name, "Ok"));
     release(checked); release(check_url);
     assert(http_probe_descriptors() == baseline);

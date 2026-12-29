@@ -1,20 +1,71 @@
-24 December: [alpha.19 correction](docs/releases/ALPHA19_RELEASE_ACCEPTANCE.md)
-is prepared for approval to fix official HTTP downloads and draft publication.
-Unchanged component evidence is reused; fresh archive/installer and released
-consumer acceptance remain required. It is not yet published.
+28 December: [single-owner process-group setup](docs/roadmap/records/nightly-launch-resilience.md#28-december-single-owner-process-group-setup) removes competing parent/child assignments. A controlled ordering reproduction fails against the old implementation and passes with a parent-established group and explicit child acknowledgement. Focused checks retain cancellation, deadlines, descendant cleanup, genuine failures and concurrent-launch progress. The historical kernel denial cannot be fully attributed from its old trace; this is not a whole-nightly success claim. No full verification or website change.
 
-RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) makes the signed, notarised Installer package a mandatory publication asset. Credentials are provisioned. The unpublished package passed notarisation, clean-VM graphical installation, fresh-Terminal discovery, two-user execution and repeat/removal/reinstall preservation. Final release bytes and cross-version interoperability remain open. No release is published.
+28 December: the [nightly crawl-pacing investigation](docs/roadmap/records/nightly-launch-resilience.md#28-december-crawler-pacing-observation-failure) reproduces a false server-gap assertion with delayed observation. The correction checks client elapsed time and exact native admission boundaries, retains request/robots/accounting checks, and adds focused Linux/macOS acceptance. Production pacing is unchanged. The separate process-launch follow-up is recorded above; no full verification or new whole-nightly timing claim is made. This test-only correction has no website impact.
+
+GI#139: VS Code extension **0.2.0 is published**, adding explicit **Check project** with clickable compiler diagnostics. The [diagnostic-output assessment](editors/vscode/DIAGNOSTICS.md) documents the text format, Unicode positions, project selection and failure handling. Public listing, fresh installation and an explicit Marketplace upgrade from 0.1.0 passed on macOS arm64; [publication evidence](editors/vscode/RELEASE.md#version-020-publication-28-december-2026) records the pinned-version caveat and reused Linux/macOS checks. No full language verification ran. Website guidance can link to the existing Marketplace listing without changing its URL; no website publication is part of this release.
+
+GI#139 / RM#54: basic VS Code support is implemented in [the editor extension](editors/vscode/README.md), delivered by [PR #983](https://github.com/sproates/panackelty/pull/983) on integration. It provides alpha.19 syntax highlighting and editing configuration with standalone VSIX packaging. TextMate scope tests, all 1,079 tracked source files and isolated installed-editor acceptance on macOS (VS Code 1.96.4 and 1.147.0) pass. No compiler/runtime changes or full verification. Focused hosted minimum/stable editor acceptance passes on Linux/macOS. Marketplace publication, Windows editor-host acceptance and richer language-server features remain separate.
+
+**Marketplace follow-up, 27 December 2026:** the owner-approved VS Code extension
+0.1.0 is publicly available under publisher `sproates`. Marketplace verification,
+the public listing and isolated installation by identifier in VS Code 1.147.0 on
+macOS arm64 passed, including the existing editor behaviour checks. The
+[release record](editors/vscode/RELEASE.md#publication-evidence-27-december-2026)
+records the exact artifact, reused validation and remaining platform/update
+limits. Website installation guidance can now link to the listing; this record
+does not authorise website publication.
+
+GI#586: [PR #982](https://github.com/sproates/panackelty/pull/982) delivers HTTPS error reporting on integration. `TlsVerificationFailure` now distinguishes certificate/trust verification from other TLS failures across HTTP clients and streams. Package downloads use a specific verification diagnostic; default TLS rendering omits raw native text. Existing exhaustive enum matches need the additional case. Focused local real-TLS, package-acquisition and unit checks pass. The PR records the final Linux/macOS acceptance; integration requires those focused jobs to pass. The manual HTTP workflow builds the package coordinator and runs only the affected reporting checks. No full verification ran. Release allocation remains unassigned.
+
+**Current completion, 24 December 2026:** independent HTTP server 0.1.0 is
+published and accepted on Linux/macOS. Alpha.19 installer defaults and website
+promotion are complete through core PR #974 and website PR #97. The
+[development reconciliation](docs/releases/ALPHA19_RELEASE_ACCEPTANCE.md#development-branch-reconciliation)
+brings the released baseline into next on integration, preserves later acceptance
+work and retires the temporary maintenance-validation exception. Historical
+checkpoints below do not reopen completed release gates.
+
+26 December: the [bounded HTTP startup comparison](docs/roadmap/records/http-startup-comparison.md)
+records published bundled/independent launches and direct VM controls. Independent
+managed dispatch adds about 0.32–0.46 seconds to local repeat-launch readiness
+medians. The measurement task is complete; optimisation and GI#106 acceptance
+remain open. No production behaviour or release allocation changes.
+
+The selected follow-up consolidates duplicate checks within application admission
+without reusing verdicts across mutation/lease gates. Ten interleaved local pairs
+show independent readiness medians of 0.600 seconds before and 0.525 seconds after.
+This bounded optimisation is integrated through PR #977; GI#106 remains open and
+no release allocation changes.
+
+26 December: the [bounded validation-speed investigation](docs/history/performance/VALIDATION_COST_DIAGNOSIS_2026_12.md)
+identifies remaining serial HTML preparation as the next substantial reuse
+candidate. Successful archived runtime profiles are 43m05s Linux and 61m39s
+macOS; no full validation is launched for the diagnosis. The proposed scope is
+the eight costly serial HTML groups, preserving assertions and the established
+two-worker limit. One complete local tree-suite pair improves from 236.91s to
+182.72s with the existing per-entry cache and unchanged outcomes. This is
+feasibility evidence, not an integrated harness change. The complete
+under-30-minute goal and GI#106 remain open.
+
+The [eight-suite implementation](docs/history/performance/HTML_FOUNDATION_VALIDATION_REUSE.md) moves references, text, script, open tags, tree, topology, attributes and page structure into the two-worker pool. Seventeen existing programs join shared compilation; standalone entry points, mutable-fixture invalidation and all assertions are retained. A passing local two-worker pair takes 254.41s with standalone programs and 93.62s with shared preparation (63.2% less elapsed time). Focused hosted acceptance passed all 36 selected HTML leaves on Linux/macOS. PR #979 is merged. This is focused evidence, not a new whole-validation timing claim.
+
+The [bounded handle-suite follow-up](docs/history/performance/HTML_HANDLE_VALIDATION_REUSE.md) shares ownership preparation and schedules five independent groups with the existing two-worker limit. The complete local pair passes in 241.95s before and 133.18s after (45.0% less elapsed time; 16.9% less combined CPU). All five groups pass focused Linux/macOS acceptance. Assertions and project/privacy boundaries are retained. PR #980 merged at `791ea55b`; whole-validation acceptance remains open.
+
+The [bounded nested-runner diagnosis](docs/history/performance/NATIVE_ORACLE_RUNNER_DIAGNOSIS_2026_12.md) preserves all 646 assertions and rejects a broad disposable-cache change: local elapsed time is 178.19s without it and 179.86s with it. The temporary observer is removed. The follow-up passes all three complete CLI groups in 89.40s but finds no useful shared-preparation change: the proof group spends 15.02s in subprocesses and only 0.12s matching output. This bounded investigation stops without code changes; the next scheduled nightly profile will guide further work. No full verification ran and GI#106 remains open.
+
+RM#163 / RM#120: the [macOS release-delivery integration](docs/internals/MACOS_RELEASE_DELIVERY.md) supplies the signed, notarised Installer package. Alpha.17 and alpha.19 final package acceptance is complete; clean-VM and published-package evidence is retained in the release records.
 
 23 December 2026: [alpha.18 native maintenance release](docs/releases/ALPHA18_RELEASE_ACCEPTANCE.md)
 is published, supplying independent HTTP ownership/recovery support and promoting
 the publication workflow. The release reuses unchanged alpha.17 core evidence and
 passed fresh native archive and signed-installer acceptance without full verification.
-HTTP 0.1.0 is now published, but stock alpha.18 rejects GitHub's signed download
-redirect. A focused package-manager correction passed candidate public-asset
-lifecycle checks; corrected toolchain publication and stock consumer acceptance
-remain open. See the [HTTP release record](docs/releases/HTTP_0_1_0_ACCEPTANCE.md). Website/native default-pin
-follow-up and main-to-next reconciliation remain explicit; the browser stays on
-alpha.17 and future language work remains unallocated. GI#106 remains open.
+24 December: [alpha.19](docs/releases/ALPHA19_RELEASE_ACCEPTANCE.md) corrects
+alpha.18's signed-download limitation. HTTP 0.1.0 passes public installation,
+serving, recovery, rollback and uninstall on Linux/macOS using the published
+alpha.19 manager with retained alpha.18. No full verification ran. See the
+[HTTP release record](docs/releases/HTTP_0_1_0_ACCEPTANCE.md). Website/native default
+promotion is complete; reconciliation is delivered by this integration. The browser
+stays on alpha.17 and future language work remains unallocated. GI#106 remains open.
 
 Alpha.17 planning reconciliation preserves the unique scope/install/HTML records from PRs #787, #788 and #790 and supersedes those stale proposals on validated integration. See the [provenance and current-contract map](docs/roadmap/records/alpha17-planning-reconciliation.md). Remaining release gates are unchanged.
 
@@ -1008,13 +1059,14 @@ capability-checked toolchain transitions. The
 ownership/dispatch, retained-copy lifecycle and migration checks. The recovery
 follow-up reconstructs lost HTTP payload copies from the exact official source
 and retained toolchain, requiring the original complete revision pin before
-activation. HTTP 0.1.0 publication is complete; released-manager installation
-acceptance and matched startup measurements remain open. Published alpha.17 is unchanged.
+activation. HTTP 0.1.0 publication and released-manager installation acceptance
+are complete; matched startup measurements remain open. Published alpha.17 is unchanged.
 The [publication integration](docs/internals/HTTP_TOOL_PUBLICATION.md) provides
 source assembly, Linux/macOS acceptance and create-only release publication using
 a published toolchain. Its live rehearsal passed on published alpha.18 and the
 owner approved HTTP 0.1.0 publication. The first real download exposed the signed
-redirect limitation recorded above; candidate success does not close that gate.
+redirect limitation recorded above; published alpha.19 and the Linux/macOS
+consumer checks subsequently closed that installation gate.
 
 RM#154: Faster coverage is complete for alpha.15. PR#644 delivers local preparation reuse and PR#645 hosted persistence. Matched local acceptance shows 88.70% faster repeats and 88.75% faster reporting changes; cold/dependency regressions are 0.65%/2.35%, within the agreed 10% limit. Hosted collection fell from 30m22s to 3m35s with all 29 preparations reused and 31 fresh sessions per run. [Evidence and limitations](docs/history/performance/COVERAGE_PERFORMANCE_BASELINE.md#final-acceptance-28-october-2026). Cold preparation remains slow; redesign is outside this completed optimisation.
 
@@ -1032,6 +1084,10 @@ GI#106 test-speed milestone.
 - [Decision and completion process](docs/roadmap/ROADMAP_PROCESS.md)
 
 <a id="release-direction-alpha16-through-alpha20"></a>
+
+GI#136 / RM#50: the first opt-in source-aware runtime diagnostic delivery is complete.
+See the [accepted scope, rollout policy and evidence](docs/roadmap/records/source-aware-runtime-errors-design.md).
+Release allocation remains unassigned.
 
 ## Released baseline and future alpha releases
 

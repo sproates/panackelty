@@ -23,6 +23,8 @@ Value *builtins_vm_call(VM *vm, const char *name, Value **a)
             return NULL;
         }
         VM child = *vm;
+        VMFailure child_failure = {0};
+        child.failure = vm->failure ? &child_failure : NULL;
         child.filesystem_stages = NULL;
         child.gzip_streams = NULL;
         child.http_streams = NULL;
@@ -43,6 +45,10 @@ Value *builtins_vm_call(VM *vm, const char *name, Value **a)
         if (!vm_coverage_run_close(child.coverage_run)) vm_coverage_gap(vm->coverage);
         if (!result) {
             vm->error = child.error;
+            if (vm->failure && child_failure.captured) {
+                *vm->failure = child_failure;
+                if (vm->failure->nested_depth < SIZE_MAX) vm->failure->nested_depth++;
+            }
             free_program(&nested);
             return NULL;
         }
@@ -78,6 +84,8 @@ Value *builtins_vm_call(VM *vm, const char *name, Value **a)
             arguments[i] = (char *)argument->as.bytes.data;
         }
         VM child = *vm;
+        VMFailure child_failure = {0};
+        child.failure = vm->failure ? &child_failure : NULL;
         child.filesystem_stages = NULL;
         child.gzip_streams = NULL;
         child.http_streams = NULL;
@@ -101,6 +109,10 @@ Value *builtins_vm_call(VM *vm, const char *name, Value **a)
         if (!vm_coverage_run_close(child.coverage_run)) vm_coverage_gap(vm->coverage);
         if (!result) {
             vm->error = child.error;
+            if (vm->failure && child_failure.captured) {
+                *vm->failure = child_failure;
+                if (vm->failure->nested_depth < SIZE_MAX) vm->failure->nested_depth++;
+            }
             free_program(&nested);
             return NULL;
         }

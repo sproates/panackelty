@@ -2,7 +2,7 @@ import "parser.panack"::{parse_response}
 import "transport.panack"::{exchange}
 import "types.panack"::{HttpError.ConnectFailure, HttpError.DnsFailure,
   HttpError.InvalidLimits, HttpError.InvalidUrl, HttpError.LimitExceeded,
-  HttpError.ProtocolError, HttpError.TlsFailure, HttpError.Timeout,
+  HttpError.ProtocolError, HttpError.TlsFailure, HttpError.TlsVerificationFailure, HttpError.Timeout,
   HttpError.TransportFailure, HttpError.UnsupportedHost}
 import stdlib/bytes as byte_buffer
 
@@ -198,7 +198,8 @@ pub pure parse_url(url: Str): Result[ParsedUrl,HttpError] {
 pub pure transport_error(message: Str): HttpError {
   if message == "HTTP DNS failed" { DnsFailure() }
   else if message == "HTTP connection failed" { ConnectFailure() }
-  else if message == "HTTP TLS verification failed" || message == "HTTP TLS failed" { TlsFailure() }
+  else if message == "HTTP TLS verification failed" { TlsVerificationFailure() }
+  else if message == "HTTP TLS failed" { TlsFailure() }
   else if message == "HTTP transport timed out" { Timeout() }
   else if message == "HTTP response limit exceeded" { LimitExceeded("response") }
   else { TransportFailure("HTTP transport failed") }

@@ -1,0 +1,41 @@
+name: Unpublished candidate packages
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Candidate package (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check package workflow contracts
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sh tests/workflow_yaml.sh
+          sh tests/runtime_release_scope.sh
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Build and accept unpublished packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/candidate_packages.sh
+      - name: Retain accepted archives and provenance
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-package-${{ matrix.runner }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/candidate-assets/
+          if-no-files-found: error
+          retention-days: 30

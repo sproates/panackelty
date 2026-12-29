@@ -279,3 +279,150 @@ final nightly results are tracked in
 [PR #824](https://github.com/sproates/panackelty/pull/824). Those checks gate
 integration of the mitigation and diagnostics; they do not close the unresolved
 macOS launch investigation.
+
+## 27 December: TLS expectations and confirmed launch stage
+
+[Nightly 52093696073](https://github.com/sproates/panackelty/actions/runs/52093696073)
+tested `371bae8321fb971b8109099c7723e9454e40f017`. All three runtime lanes
+failed before the functional HTML groups, so their partial durations cannot
+measure the savings from PRs #979 and #980.
+
+The HTTP-stream error contract still expected the old TLS explanations and raw
+native details after PR #982 deliberately changed default rendering. Both TLS
+expectations are corrected against the implementation. The existing complete
+358-assertion stdlib error-contract probe joins `http_tls_reporting.sh`; omitting
+that consumer from focused acceptance allowed the mismatch to reach nightly.
+The correction changes test expectations, not production TLS behaviour.
+
+The macOS nested runner separately failed the saved `cli_explanations_proofs`
+case with `launch_failed` / errno 1. Its failure trace contains two `setpgid`
+EPERM records, compared with one in the Linux trace where the nested runner
+passed. Expected negative tests also emit records, so the trace is not an
+assertion-failure count. It establishes process-group setup as the relevant
+stage, but does not prove the cause of the denial. The existing postcondition
+guard was present in this revision; reapplying it would not fix the failure.
+
+Failure records now include the child's process-group and session snapshots and
+the parent's process-group assignment errno. Snapshots are collected only after
+failure using async-signal-safe calls; original errno, error handling, execution
+ordering, successful-launch work and descendant cleanup are preserved. The trace
+still excludes executable paths, arguments and environment contents. Injection
+contracts cover all six launch stages, trace fields, privacy and unusable trace
+destinations.
+
+The manual Validation profile workflow accepts `process_launch_trial=true` with
+`process_launch_mode=explanations`. It runs three complete source/compile/saved
+trials of the affected fixture on Linux/macOS with the prepared stage-two
+compiler. Every failed trial keeps the job failed, even if later trials pass.
+The default stress mode is retained. Neither mode runs full verification.
+
+A passing bounded reproduction does not close this intermittent macOS issue.
+Use the richer record at its next occurrence to distinguish group/session state
+from parent assignment failure before changing process semantics. No arbitrary
+command retries, ignored EPERM errors or weakened cleanup are introduced.
+
+## 28 December: crawler pacing observation failure
+
+[Nightly 52285848277](https://github.com/sproates/panackelty/actions/runs/52285848277)
+actually tested `34d87a3d71346b74ce7660f1a1d05c96dbe0b982`, as recorded by its
+source-resolution job and evidence summary. The workflow revision reported by
+the run API is not that tested revision. The macOS runtime lane failed in
+`crawl-batch`, phase `saved-contracts`, with
+`retry_checks: retry bypassed shared site pacing`. The source case passed.
+This is distinct from the 27 December TLS expectation and nested-launch failures.
+The previous launch investigation remains open; this change does not claim to
+resolve it or establish whole-nightly acceptance.
+
+The failing assertion combined completion, request count and a server-observed
+45 ms minimum gap for a 50 ms client admission interval. The archived message
+did not retain those values, so it cannot establish which subcondition failed.
+Inspection found that server observation latency can compress the measured gap:
+the first request can consume its admission interval before the server records
+it, leaving the following retry legitimately close to that observation.
+
+A local controlled reproduction delayed only the first server observation by
+100 ms. The unchanged pacing implementation completed all three requests, while
+the old assertion failed with `complete=true requests=3 minimum_gap_ns=37685000`.
+The ordinary local source/saved/native suite passed before this perturbation.
+This establishes a false-failure mechanism, not proof of the unrecorded timing
+values in the hosted failure.
+
+Retry, concurrent-site and cross-origin pacing assertions now measure elapsed
+time around the client sequence: three 50 ms admissions require at least 100 ms,
+three 100 ms admissions at least 200 ms, and two 80 ms admissions at least 80 ms.
+Completion, exact request counts, robots decisions and sink accounting remain
+checked. Server gaps remain diagnostic values. Both ordinary and delayed-server
+retry cases run in source and saved bytecode.
+
+Separate native controlled-clock assertions check every admission boundary,
+including one nanosecond early, millisecond rounding, two callers sharing a gate,
+non-reserving repeated waits and late starts. They exercise the production gate
+through the existing test-only syscall wrapper. Production code, timeout limits
+and retry policy are unchanged. Failure messages now retain completion, counts,
+client elapsed time and server gaps instead of conflating them.
+
+The opt-in crawler profile runs the complete focused batch suite on Linux and
+macOS, including the clock tests; existing Linux contention trials remain.
+Acceptance is recorded in the delivery PR. Existing successful nightly lanes are
+reused; no full verification or whole-nightly rerun is required for this change.
+
+## 28 December: single-owner process-group setup
+
+The remaining launch investigation starts from the 27 December child-side
+`setpgid` EPERM above, not the unrelated crawler timing assertion. The richer
+28 December trace contains only the expected injected group failures; it does
+not supply new observations of the intermittent launch failure. Earlier large
+stress probes are reused rather than repeated as a substitute for a diagnosis.
+
+The launcher had two competing group assignments, one in each process. Its
+child-side EPERM guard checked membership immediately. If the parent had not
+finished assignment, that check could not establish the postcondition and the
+child exited before the parent completed. The independent
+[Darwin overlap report](https://www.mail-archive.com/bug-bash%40gnu.org/msg36424.html)
+supports testing this ordering, but does not establish the kernel cause of the
+Panackelty run. The historical log lacks the later group/session fields.
+
+The controlled `group-race` probe returns child EPERM and delays the parent's
+assignment by 30 ms. Against `49c315df`, all three launches fail with child
+EPERM and parent ESRCH: the child has already exited. The ordered implementation
+passes all three. This is a deterministic fault-and-ordering reproduction, not
+a natural reproduction or proof of the underlying Darwin kernel defect.
+
+The parent now exclusively establishes the child's group. The child waits on a
+private pipe for an explicit byte, verifies that it leads the requested group,
+then performs the existing directory/stream setup and execution. Parent-side
+EPERM is accepted only if membership is already correct; other errors fail with
+their original errno. Cancellation and the original deadline are checked before
+acknowledgement. Failure cleanup kills the child/group and reaps the child before
+closing the gate, so failure cannot grant execution accidentally.
+
+Using a byte matters: concurrent forked children may inherit another launch's
+writer descriptor. Waiting for EOF could deadlock those launches. An extra-writer
+regression verifies progress without EOF, and the process-service contract starts
+all four workers before awaiting any. Missing membership, genuine setup errors,
+cancellation and deadline expiry have zero execution attempts. Existing descendant
+cleanup tests cover cancellation, timeout and output limits. The test-only
+`host-process` selector covers all five pipe acquisitions, group postconditions,
+allocation/syscall failure cleanup and clocks without running the whole fault suite.
+
+The existing error pipe and public `HostError` are unchanged. The opt-in trace adds
+`group-ready` for acknowledgement/membership failures; successful launches still
+write no diagnostic file. The existing thread-local SIGPIPE handling is shared
+by stdin writes and the acknowledgement. No command retry, arbitrary production
+sleep, new session, permission bypass or relaxed timeout is introduced.
+
+Local acceptance passes the diagnostic/ordering regressions, process I/O and
+descendant contracts, process fault checks, and three complete selected
+`cli_explanations_proofs` source/compile/saved trials. A 1,000-launch native probe
+has no failures. In three interleaved 200-launch comparisons on this Mac, elapsed
+seconds are 0.55/0.26/0.28 before and 0.38/0.24/0.24 after. This small check shows
+no visible regression; it is not a throughput improvement claim or whole-project
+performance measurement. The handshake adds a pipe and acknowledgement operations.
+
+The existing opt-in `process_launch_trial`, mode `explanations`, runs the ordering,
+process cleanup and selected compiler-fixture checks on Linux/macOS. Final hosted
+evidence is recorded in the delivery PR. No full verification is required. The
+competing child assignment is removed, but attribution of the historical kernel
+denial remains limited by the original logs; a future failure must be classified
+by its new stage rather than assumed to be the same defect. Website impact: none;
+this restores existing launch/isolation behaviour on `next`, with no new public API.

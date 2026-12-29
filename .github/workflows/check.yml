@@ -25,7 +25,7 @@ jobs:
   workflow_validation:
     name: Workflow configuration validation (${{ matrix.runner }})
     needs: changes
-    if: needs.changes.result == 'success' && (needs.changes.outputs.route == 'workflow' || needs.changes.outputs.route == 'maintenance') && !cancelled()
+    if: needs.changes.result == 'success' && needs.changes.outputs.route == 'workflow' && !cancelled()
     strategy:
       fail-fast: false
       matrix:
@@ -34,17 +34,6 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Check maintenance scope and original evidence
-        if: needs.changes.outputs.route == 'maintenance'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          bash tests/alpha19_release_scope.sh
-          sh scripts/alpha19_release_evidence.sh "$SOURCE"
-
       - name: Validate workflow YAML syntax and structure
         run: sh tests/workflow_yaml.sh
       - name: Run workflow and repository layout contracts
@@ -100,10 +89,18 @@ jobs:
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           CI_SOURCE_EVENT: ${{ github.event_name }}
           CI_SOURCE_BASE: ${{ github.event.pull_request.base.ref }}
+          CI_SOURCE_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          CI_SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           CI_SOURCE_REF: ${{ github.ref }}
         shell: bash
         run: |
-          plan=$(bash scripts/ci_scope.sh --plan "$CI_BASE_SHA" "$CI_HEAD_SHA")
+          if [ "$CI_SOURCE_EVENT" = pull_request ] && [ "$CI_SOURCE_BASE" = main ] && [ "$CI_SOURCE_HEAD_REF" = release/alpha20-promotion ]; then
+            test "$CI_SOURCE_REPOSITORY" = sproates/panackelty
+            sh scripts/alpha20_promotion_scope.sh "$CI_HEAD_SHA"
+            plan=route=alpha20-promotion
+          else
+            plan=$(bash scripts/ci_scope.sh --plan "$CI_BASE_SHA" "$CI_HEAD_SHA")
+          fi
           printf '%s\n' "$plan" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$plan" >> "$GITHUB_STEP_SUMMARY"
           next_integration=$(sh scripts/ci_next_integration.sh "$CI_SOURCE_EVENT" "$CI_SOURCE_BASE" "$CI_SOURCE_REF")
@@ -119,6 +116,16 @@ jobs:
             git diff --check "$base" "$CI_HEAD_SHA" --
           fi
           bash scripts/check_docs.sh
+
+  alpha20_promotion:
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.route == 'alpha20-promotion' && !cancelled()
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/alpha20-promotion.yml
+    with:
+      source_sha: ${{ github.event.pull_request.head.sha }}
 
   package_build:
     needs: changes
@@ -330,7 +337,7 @@ jobs:
   # normal cancellation, so a superseded PR update does not wait for old builds.
   package:
     name: Package (${{ matrix.target }})
-    needs: [changes, package_build, workflow_validation]
+    needs: [changes, package_build, workflow_validation, alpha20_promotion]
     if: always()
     runs-on: ubuntu-22.04
     timeout-minutes: 2
@@ -340,7 +347,14 @@ jobs:
         target: [linux-x86_64, macos-arm64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Require accepted alpha.20 promotion
+        if: needs.changes.outputs.route == 'alpha20-promotion'
+        env:
+          SCOPE_RESULT: ${{ needs.changes.result }}
+          PROMOTION_RESULT: ${{ needs.alpha20_promotion.result }}
+        run: test "$SCOPE_RESULT" = success && test "$PROMOTION_RESULT" = success
       - name: Report validation result
+        if: needs.changes.outputs.route != 'alpha20-promotion'
         env:
           CI_SCOPE_RESULT: ${{ needs.changes.result }}
           CI_SCOPE_ROUTE: ${{ needs.changes.outputs.route }}
@@ -352,13 +366,20 @@ jobs:
         run: sh scripts/ci_package_gate.sh
 
   test:
-    needs: [changes, test_run, next_smoke, source_policy_tests, workflow_validation]
+    needs: [changes, test_run, next_smoke, source_policy_tests, workflow_validation, alpha20_promotion]
     if: always()
     runs-on: ubuntu-22.04
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Require accepted alpha.20 promotion
+        if: needs.changes.outputs.route == 'alpha20-promotion'
+        env:
+          SCOPE_RESULT: ${{ needs.changes.result }}
+          PROMOTION_RESULT: ${{ needs.alpha20_promotion.result }}
+        run: test "$SCOPE_RESULT" = success && test "$PROMOTION_RESULT" = success
       - name: Report validation result
+        if: needs.changes.outputs.route != 'alpha20-promotion'
         env:
           CI_SCOPE_RESULT: ${{ needs.changes.result }}
           CI_SCOPE_ROUTE: ${{ needs.changes.outputs.route }}
@@ -369,6 +390,7 @@ jobs:
           CI_WORKFLOW_RESULT: ${{ needs.workflow_validation.result }}
         run: sh scripts/ci_gate.sh
       - name: Require applicable source coverage policy checks
+        if: needs.changes.outputs.route != 'alpha20-promotion'
         env:
           CI_SCOPE_ROUTE: ${{ needs.changes.outputs.route }}
           CI_SOURCE_POLICY_RESULT: ${{ needs.source_policy_tests.result }}
@@ -376,13 +398,21 @@ jobs:
 
   validation_report:
     name: Validation evidence summary
-    needs: [changes, workflow_validation, source_policy_tests, next_smoke, test_run, package_build, test, package]
+    needs: [changes, workflow_validation, source_policy_tests, next_smoke, test_run, package_build, test, package, alpha20_promotion]
     if: always()
     runs-on: ubuntu-22.04
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Summarise accepted promotion evidence
+        if: needs.changes.outputs.route == 'alpha20-promotion'
+        env:
+          PROMOTION_RESULT: ${{ needs.alpha20_promotion.result }}
+        run: |
+          test "$PROMOTION_RESULT" = success
+          echo 'Alpha.20: authenticated validation and original native artifact reuse passed on Linux/macOS. No rebuild or full verification.' >> "$GITHUB_STEP_SUMMARY"
       - name: Summarise executed, inapplicable and deferred validation
+        if: needs.changes.outputs.route != 'alpha20-promotion'
         env:
           CI_SCOPE_RESULT: ${{ needs.changes.result }}
           CI_SCOPE_ROUTE: ${{ needs.changes.outputs.route }}

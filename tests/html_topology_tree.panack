@@ -231,7 +231,9 @@ pub pure cases(): [testing.TestResult] {
    testing.expect("tree validates all link fields and detached components", corrupt(), "corruption mismatch"),
    testing.expect("tree operations fail atomically at every move work boundary", budgets(), "budget mismatch")]
 }
-main(): Unit {
+pub run_tests(validation_arguments: [Str]): Unit {
   if testing.report(cases()) > 0 { host.exit(1) }
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

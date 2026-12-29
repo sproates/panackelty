@@ -10,6 +10,7 @@ permissions:
   contents: read
 jobs:
   depth:
+    if: github.event_name != 'pull_request' || github.base_ref != 'main' || github.head_ref != 'release/alpha20-promotion'
     strategy:
       fail-fast: false
       matrix:

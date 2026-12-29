@@ -100,7 +100,7 @@ awk '
     END { exit !(bundle > 0 && validation > bundle) }
 ' .github/workflows/release.yml || fail 'browser bundle check must precede complete validation'
 contains .github/workflows/release.yml 'needs: validate'
-contains .github/workflows/release.yml 'make package'
+contains .github/workflows/release.yml 'run: make package'
 contains .github/workflows/release.yml 'target: linux-x86_64
             runner: ubuntu-22.04'
 contains .github/workflows/release.yml 'target: macos-arm64
@@ -167,7 +167,7 @@ contains .github/workflows/check.yml 'name: Source coverage report-integrity che
 contains .github/workflows/check.yml 'tests/source_coverage/manifest.test.cjs'
 contains .github/workflows/check.yml 'tests/source_coverage/release_gate.test.cjs'
 contains .github/workflows/check.yml 'tests/source_coverage/route.test.cjs'
-contains .github/workflows/check.yml 'needs: [changes, test_run, next_smoke, source_policy_tests, workflow_validation]'
+contains .github/workflows/check.yml 'needs: [changes, test_run, next_smoke, source_policy_tests, workflow_validation, alpha20_promotion]'
 contains .github/workflows/check.yml 'name: Workflow configuration validation'
 contains .github/workflows/check.yml "needs.changes.outputs.route == 'workflow'"
 contains .github/workflows/check.yml 'timeout-minutes: 5'

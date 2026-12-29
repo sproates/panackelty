@@ -158,19 +158,23 @@ full random-language generation and a second execution engine are outside scope.
 
 **RM#50: Source-aware runtime errors** · [GI#136: Source-aware runtime errors](https://github.com/sproates/panackelty/issues/136).
 
-Work record: [#136](https://github.com/sproates/panackelty/issues/136).
+**Done: first opt-in delivery, 29 December 2026.** Native capture (#992),
+project-aware replay (#993) and automatic runtime diagnostics (#994) are merged.
+`panack run --source-errors` identifies the failing source expression and retained
+call frames for standalone source, saved bytecode and projects. The original
+error, application I/O, exit status and signals are preserved.
 
-Production source positions, instruction mappings and validated sidecar lookup
-are available through U2. Automatic runtime error integration remains open; build
-on the [mapping foundation](current-status-and-grooming-2026-10-01.md#source-to-bytecode-mapping-foundation-u1-and-u2-done)
-for one bounded trap and call-context slice, assessing reuse with coverage
-metadata where semantics agree. This is the first source-aware debugging-support
-delivery: explain what failed, identify the source expression and show useful
-call context. Validate these diagnostics through the debugging tutorial.
-Acceptance includes imported/generic code, nested calls, an
-async boundary and safe fallback for absent or mismatched source snapshots.
-Preserve error meaning and bytecode safety. A debugger and full async history
-are separate; report publication is not a prerequisite.
+The [reconciled design and acceptance](source-aware-runtime-errors-design.md)
+records the initial opt-in policy, measured costs and explicit boundaries.
+[The runtime guide](../../guides/RUNTIME_ERRORS.md) provides usage and fallback
+examples. Focused Linux/macOS and sanitizer evidence is reused; the completion
+batch changes documentation only. No bytecode migration or release allocation.
+
+Default-on diagnostics and cache integration are optional follow-ups, not open
+acceptance gates for this first delivery. Separate worker/handler reports,
+unregistered nested-artifact attribution, a debugger and full async causal
+history are outside its accepted scope. Website documentation follows the release
+which includes the feature; it is not published ahead of that release.
 
 ### Learning path and technical documentation
 
@@ -352,13 +356,24 @@ acceptance requirements for this synchronous experiment.
 
 Work record: [#139](https://github.com/sproates/panackelty/issues/139).
 
-No dedicated editor extension or grammar package was found in the tracked tree
-during grooming. Select one editor before implementation, then deliver file
-recognition, highlighting, comments, bracket pairing and indentation with
-installation instructions. Validate current lexical examples and incomplete
-code. Compiler-backed diagnostics, navigation, hover and completion follow
-separate assessment; a language server, formatter and marketplace release are
-not prerequisites.
+VS Code support is delivered in `editors/vscode`: syntax highlighting and
+editing configuration, Marketplace releases 0.1.0 and 0.2.0, and Check project
+with clickable compiler errors. Existing installation, upgrade and isolated-editor
+evidence is recorded in [the release guide](../../../editors/vscode/RELEASE.md).
+
+The 0.3.0 candidate adds **Run with source diagnostics** for projects and standalone
+files, interactive terminal input and Ctrl+C, retained output, and clickable
+workspace locations. The [integration assessment](../../../editors/vscode/RUNTIME_DIAGNOSTICS.md)
+records source-root translation, trust, stale-location handling and older-toolchain
+compatibility. The CLI adds a single escaped location line; bytecode and source-map
+identity are unchanged. Focused editor and map/coordinator evidence is recorded
+in the delivery PR, reusing #994's unchanged native acceptance.
+
+Candidate publication requires a separate decision and clear toolchain requirements:
+alpha.19 does not support source diagnostics. No release allocation or live website
+change. Windows toolchain execution, a language server, completion, hover, symbol
+navigation and formatting remain separate follow-ups. The core repository owns
+extension and grammar maintenance.
 
 ### Technical showcase programs
 

@@ -1,5 +1,13 @@
 # Specification coverage
 
+GI#136 native failure capture has focused `failure-capture` selections in the
+native module and allocation-fault binaries. They cover bounded instruction/call
+coordinates, pre-entry and call-setup failure, sticky/reset behaviour, async
+completion, nested-bytecode lifetime and separate task ownership. Normal and
+address/undefined-sanitized runs pass. These are internal capture contracts;
+source-map integration and public diagnostics remain open. See the
+[implementation record](../docs/roadmap/records/runtime-failure-capture.md).
+
 Release-efficiency tooling has focused checks separate from language validation.
 `tests/release_evidence.sh` exercises receipt identity, producer/profile, exact
 check coverage, expiry, malformed types/JSON, UTF-8 and input bounds. It does not
@@ -34,19 +42,24 @@ rollback and uninstall. The manual Installed toolchain checks `release_pilot`
 mode runs these on Linux/macOS without core builds. See the
 [timing and acceptance record](../docs/roadmap/records/release-boundaries-and-validation-reuse.md#first-implementation-batch-23-december-2026).
 
-HTML document, end-tag recovery and worker/crawler validation now use the
+HTML document, end-tag recovery, foundation and worker/crawler validation use the
 [bounded group runner](README.md#html-and-crawler-validation-scheduling).
 All behavioural assertions, corpora, error paths and oracle mutations are
-retained. A single prepared HTML program imports 36 test modules; every selected
-suite executes separately through source and saved bytecode. The catalogue,
+retained. A single prepared HTML program imports 54 test/generator/ownership modules.
+CLI cases execute separately through source and saved bytecode; native ownership
+consumes its typed result, and privacy retains both compile-failure checks. The catalogue,
 product and identifier application matrices execute from prepared bytecode,
 with explicit source success/failure integration cases. Direct leaf scripts
 and `RUNTIME_VALIDATION_PREPARED=0` retain standalone HTML entry-point compilation
-for relevant compiler investigations. Scheduling contracts check all 34 units exactly once, serial and
+for relevant compiler investigations. Scheduling contracts check all 46 units exactly once, serial and
 parallel operation, failure propagation and cache/fixture isolation. Real-compiler
 contracts prove that alternating entry points can reuse compilation while changed
 dependencies and invalid programs remain observable. These are harness changes,
 not additional parser conformance or language coverage claims.
+The eight foundation suites share immutable programs and generators. Their
+changed generated reference fixture is still compiled independently, while
+real-site projects keep their project source/saved checks. Explicit `html` and
+`foundations` selections have independent inventories and failure tests.
 
 Developer-tools acceptance covers configurable `*`/`?`/`**` matching, sorted
 include/exclude discovery and symlink/limit policy; subprocess arguments, streams,
@@ -131,6 +144,13 @@ core leases, versioned dispatch, conflicting release identity and retry,
 interrupted completion and stale-reader/legacy-installer races. See the
 [scope and limits](../docs/internals/SHARED_MANAGER_FOUNDATION.md). It uses real
 installed artifacts in temporary homes; published-version interoperability remains a release gate.
+
+`application_admission.sh` exercises the adapter without bootstrap filtering:
+current and distinct pinned generations, malformed/duplicate/oversized registries
+with correct digests, damaged digests and legacy storage. Protocol-3 fault
+injection changes the registry after initial admission and requires fresh
+refusal under invocation/listing and mutation gates. This covers the removal of
+duplicate checks within a phase without caching results across those gates.
 
 Application installation has [focused acceptance](../docs/internals/APPLICATION_INSTALLATION.md)
 for local/HTTPS archives, publisher locks, command collisions, failed publication,
@@ -245,6 +265,12 @@ checking snapshot isolation and frame-owned lifetime. The catalogue example
 uses captured selectors in both source and verified saved-bytecode execution.
 
 Concurrent crawling adds a two-request HTTP rendezvous, serial-sink and one-finalisation checks, ordered reports, 1/16-context boundaries, partial-admission rollback, completed-peer preservation, deadline/uncertain-write cases, typed signature negatives, verifier mutations and two-request cancellation with descriptor balance.
+
+Pacing checks use client elapsed time for complete retry/batch sequences rather
+than server receipt gaps. A deliberately delayed first server observation covers
+the former false failure. The native fault-test clock checks exact admission
+boundaries, nanosecond rounding, shared callers, repeated waits and late callers
+without depending on host scheduling. Server gaps remain failure diagnostics.
 
 The linked-page gate adds URL resolution/identity and frontier bound assertions, a 512-URL duplicate/drain workload, cyclic source/saved traversal, explicit capacity stop, later-page partial output, redirect refusal and relocated package resolution.
 
@@ -2061,7 +2087,12 @@ fixture through both source execution and saved bytecode. It covers successful
 and non-2xx responses, repeated headers, informational responses, chunked and
 close framing, truncated and conflicting response framing, body limits, URL
 validation, deadlines, trusted TLS, host-name verification and untrusted
-certificate rejection. Its local CA is selected with `CURL_CA_BUNDLE`; peer and
+certificate rejection. GI#586 additionally checks non-verification handshake
+failure with a certificate-free test peer, the package stream verification
+category, crawler non-retry classification, and safe TLS rendering. Both client
+facades retain source/saved checks; `tests/package_https.sh` checks the specific
+verification diagnostic and unchanged credential-redaction expectations against
+its documentation snapshot. Its local CA is selected with `CURL_CA_BUNDLE`; peer and
 host verification stay enabled. It also installs into an isolated temporary
 prefix and checks the installed package in source and saved-bytecode mode. The
 script is part of the functional suite. `tests/unit/vm/http.c` rejects malformed
@@ -3189,28 +3220,30 @@ the diagnostic stage and errno while preserving `launch_failed`, captured stderr
 and failure status. Missing executables and unusable, symlinked or FIFO trace
 destinations are covered. Successful launches do not create a trace. The
 [nightly investigation](../docs/roadmap/records/nightly-launch-resilience.md)
-retains the evidence: recurring macOS errors remain unexplained by the earlier
-postcondition fix. The manual stress probe is supplementary, not proof that the
-intermittent fault is absent.
+retains the historical evidence and its limits. The manual stress probe is
+supplementary, not proof that an intermittent kernel fault is absent.
 
-The native fault suite deterministically exercises a child process-group assignment
+The native fault suite deterministically exercises a parent process-group assignment
 that reports EPERM after establishing the requested group. Launch continues only
 when that postcondition is true; EPERM with the wrong group and EIO with the correct
 group still return launch_failed with their original native error. Tests check
-payload delivery, resource cleanup and error preservation. This covers the macOS
-concurrent setpgid failure mode without relying on probabilistic runner timing.
+payload delivery, resource cleanup and error preservation. The parent is now the
+only group writer. The child waits for an explicit acknowledgement, verifies its
+membership and then executes. Group setup failure, cancellation and expiration
+before acknowledgement cannot execute the command.
 
 Reference: [independent Darwin setpgid reproducer](https://www.mail-archive.com/bug-bash@gnu.org/msg36424.html).
-This establishes a matching failure mode, not the errno of earlier Panack nightly
-failures. The old logs only retained the launch_failed category. The harness and
-package Git diagnostics now retain native error numbers for future investigation.
-The regression failed against the original implementation and passes with the
-postcondition check. A local 3,000-launch timing probe did not reproduce the race;
-the automated regression therefore uses deterministic syscall fault injection.
-
-Performance: the normal successful launch adds no syscall. Only an EPERM result
-checks the existing process group; there is no retry loop, sleep or timeout change.
-Existing process timeout/descendant cleanup functional coverage remains applicable.
+The 27 December trace establishes child-side setpgid EPERM, but does not retain
+the later group/session fields. A forced child denial before parent completion
+fails with the old dual assignment and passes with the ordered setup. This
+demonstrates the ordering weakness without claiming the original kernel cause.
+The launch gate also passes with an extra inherited writer descriptor, so it
+cannot deadlock waiting for EOF. Negative controls verify absent groups, genuine
+errors, cancellation and deadline expiry with zero execution attempts. Four
+process-service workers now start before any is awaited. Existing timeout,
+output-limit and cancellation tests prove descendant cleanup, and fault sweeps
+cover all five pipe acquisitions. The extra acknowledgement has a bounded local
+timing comparison in the investigation record; no command retry is introduced.
 
 ### Async temporary-resource ownership
 

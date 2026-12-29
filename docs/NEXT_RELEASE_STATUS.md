@@ -1,5 +1,47 @@
 # Next release status
 
+The [alpha.20 candidate](releases/ALPHA20_RELEASE_CANDIDATE.md) is prepared with
+version-only project pins, regenerated locks and release notes. Alpha.19 remains
+the published release and installer default. No publication or full verification
+is authorised.
+
+PR #997's seed and evidence route passed focused Linux/macOS acceptance and live
+read-only acquisition. This batch reuses its unchanged compiler/runtime/seed
+checks. #998 passed final candidate metadata/integration checks; #999 accepted
+native archives, installation, upgrade/rollback and retained HTTP dispatch. Browser
+#22 accepted the matching 0.6.0 playground. VS Code 0.3.0 is packaged and its real
+0.2.0 upgrade passed on minimum/stable macOS editors; existing Linux evidence is
+reused. The candidate and editor release records retain artifact hashes and limits.
+
+Remaining: approved main promotion and exact-artifact reuse, signed/notarised
+macOS acceptance, native/browser/editor publication and website promotion last.
+The macOS unsigned payload checks do not establish signing or Gatekeeper acceptance.
+
+GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
+terminal execution and clickable workspace locations. See the
+[editor integration contract](../editors/vscode/RUNTIME_DIAGNOSTICS.md). An additive
+source-map location line supports navigation without changing bytecode or map
+identity. Publication and release allocation remain separate; alpha.19 is detected
+as unsupported before application execution. Focused evidence is recorded in the
+delivery PR; existing #994 runtime evidence is reused.
+
+
+GI#136 / RM#50: the first source-aware runtime diagnostic delivery is complete.
+PRs #992–#994 deliver bounded native capture, project-aware replay and automatic
+source/saved/project diagnostics through `run --source-errors`. The initial
+policy remains opt-in: ordinary runs keep their existing path. Default activation
+and cache integration are follow-ups rather than completion gates. See the
+[accepted design and cost evidence](roadmap/records/source-aware-runtime-errors-design.md),
+[runtime guide](guides/RUNTIME_ERRORS.md) and
+[implementation record](roadmap/records/runtime-failure-capture.md).
+Focused Linux/macOS checks and sanitizers passed on the implementation revision;
+this completion batch reuses them and checks documentation only. No full
+verification, release allocation or website publication.
+
+GI#139 / RM#54: basic VS Code support is implemented in [the editor extension](../editors/vscode/README.md), delivered by [PR #983](https://github.com/sproates/panackelty/pull/983) on integration. It provides alpha.19 syntax highlighting and editing configuration with standalone VSIX packaging. TextMate scope tests, all 1,079 tracked source files and isolated installed-editor acceptance on macOS (VS Code 1.96.4 and 1.147.0) pass. No compiler/runtime changes or full verification. Focused hosted minimum/stable editor acceptance passes on Linux/macOS. Marketplace publication, Windows editor-host acceptance and richer language-server features remain separate.
+
+GI#586: [PR #982](https://github.com/sproates/panackelty/pull/982) delivers HTTPS error reporting on integration. `TlsVerificationFailure` now distinguishes certificate/trust verification from other TLS failures across HTTP clients and streams. Package downloads use a specific verification diagnostic; default TLS rendering omits raw native text. Existing exhaustive enum matches need the additional case. Focused local real-TLS, package-acquisition and unit checks pass. The PR records the final Linux/macOS acceptance; integration requires those focused jobs to pass. The manual HTTP workflow builds the package coordinator and runs only the affected reporting checks. No full verification ran. Release allocation remains unassigned.
+
 ## Alpha.19 and independent HTTP installation accepted
 
 [Alpha.19](releases/ALPHA19_RELEASE_ACCEPTANCE.md) was published on 24 December
@@ -10,8 +52,12 @@ unchanged component validation was reused and no full verification ran.
 HTTP server 0.1.0 now passes real public installation, serving, recovery, rollback
 and uninstall on Linux and macOS with the alpha.19 manager and retained alpha.18
 runtime. This Mac's stable installation is alpha.19, with older releases retained.
-Website/default-pin promotion and main-to-next release reconciliation remain
-separate follow-ups. The browser remains alpha.17; unrelated future scope is unallocated.
+Website/default-pin promotion is complete through core PR #974 and website PR #97.
+The live website selects alpha.19 and documents both maintenance releases.
+Main-to-next reconciliation is complete on integration of this change, preserving
+the later public-HTTP acceptance harness and retiring the one-off alpha.19
+validation exception. The browser remains alpha.17; unrelated future scope is unallocated.
+See the [reconciliation record](releases/ALPHA19_RELEASE_ACCEPTANCE.md#development-branch-reconciliation).
 
 ## Alpha.18 native maintenance release published
 
@@ -35,6 +81,22 @@ will be selected explicitly. See the [current planning record](roadmap/records/n
 The alpha.17 completion evidence and dated allocation history below remain intact.
 
 ## Release efficiency work, 23 December 2026
+
+**Current position, 26 December:** the independent HTTP application is published
+and functionally accepted, including command migration and recovery. The
+[bounded startup comparison](roadmap/records/http-startup-comparison.md) is complete:
+local repeat-launch readiness medians are 0.56–0.73 seconds independently installed
+and 0.24–0.27 seconds bundled. Direct VM controls point to managed dispatch as the
+next optimisation target. Performance is not accepted and GI#106 remains open.
+The selected follow-up removes duplicate generation/registry checks within each
+application-admission phase, retaining fresh validation at mutation and lease
+gates. Its interleaved local comparison improves independent readiness medians
+from 0.600 to 0.525 seconds, with 35 fewer external utility calls. The bounded
+change is integrated through PR #977; broader startup acceptance remains open.
+The generic release-reuse rehearsal still needs an eligible producer: alpha.19's
+focused release skipped complete validation and its producer capture. Do not run
+full verification solely to manufacture that evidence. Dated checkpoints below
+record the delivery sequence rather than reopening completed HTTP work.
 
 The owner selected the validation-reuse rules and independent HTTP application
 pilot from the [release boundary plan](roadmap/records/release-boundaries-and-validation-reuse.md).
@@ -63,7 +125,7 @@ blank evidence inputs run fresh checks, while an explicit run/attempt must pass
 authenticated acquisition before complete validation can be skipped. Invalid
 evidence stops the release. Reuse audits cannot become fresh producer records.
 Focused selector and workflow contracts cover this route; live reuse acceptance
-and migration of the reserved `http-server` command remain open. The native
+remains open. Reserved-command migration was subsequently delivered. The native
 archive slice now implements independent per-platform reuse from original
 successful package jobs, with exact source/digest/inventory checks, attempt-bound
 artifacts and preserved build provenance. Fresh builds remain the default;
@@ -72,9 +134,11 @@ a real producer and an authorised unpublished rehearsal. PR #963 merged as
 `4d90daf3` after focused checks on `c2500169`. An explicit `rehearsal=true` route
 now requires all producer identities, forbids fresh validation/native builds and
 excludes publication while retaining signing and complete asset verification.
-Live acceptance is blocked: the latest real release is still the older alpha.17
-producer, which lacks the new evidence. Wait for normal promotion to `main` and
-an ordinary required producer; no full run is started solely for this acceptance.
+Live acceptance was blocked at this checkpoint by the older alpha.17 producer,
+which lacked the new evidence. Promotion to `main` subsequently completed, but
+the focused alpha.18/19 releases did not create complete-validation producer
+evidence. Wait for an ordinary required producer; no full run is started solely
+for this acceptance.
 No language release or release allocation is made.
 
 The next selected task has an
@@ -87,8 +151,9 @@ return to the bundle and capability-checked installer/toolchain transitions.
 Online repair now reconstructs missing or damaged HTTP payload pairs from recorded
 official bytes and the retained toolchain, with exact original-pin admission.
 Offline repair still requires an intact copy; a missing recovery record or runtime
-stops reconstruction. Publication, live released-version acceptance and the
-documented performance work remain pending. Focused checks replace full verification
+stops reconstruction. Publication and live released-version acceptance subsequently
+completed. The startup comparison above records the outstanding performance
+limitation. Focused checks replace full verification
 for this batch; the release-evidence live rehearsal remains separately blocked.
 
 The [independent HTTP publication integration](internals/HTTP_TOOL_PUBLICATION.md)
@@ -182,6 +247,24 @@ that validation speed is the first post-release engineering priority, targeting
 complete release validation below 30 minutes without losing coverage. That goal
 requires measured feasibility work; it does not delay alpha.17 publication or
 close GI#106.
+
+26 December: the [bounded validation-cost diagnosis](history/performance/VALIDATION_COST_DIAGNOSIS_2026_12.md)
+reuses successful nightly profiles instead of launching full verification. Fresh
+runtime validation remains 43m05s on Linux and 61m39s on macOS. The existing
+34-suite pool takes 9m00s/14m02s; serial HTML groups outside it consume another
+11m25s/17m55s. The proposed next batch extends per-entry/shared preparation to
+the eight costly serial HTML groups, retaining the two-worker limit and complete
+assertions. The complete local tree-suite feasibility pair passed in 236.91s
+and 182.72s using the existing per-entry cache, with identical invocation/outcome
+inventories and output. No validation implementation is changed by this diagnosis.
+Even eliminating all serial HTML time would not meet the complete
+under-30-minute goal on macOS; GI#106 and whole-validation acceptance remain open.
+
+The [eight-suite implementation](history/performance/HTML_FOUNDATION_VALIDATION_REUSE.md) extends shared compilation from 36 to 53 programs and the bounded pool from 34 to 42 leaves. The default still runs every leaf; focused selectors cover the 36 HTML leaves or the eight newly pooled foundations. Standalone entry points, real-site project checks and mutable-reference invalidation remain. A passing local two-worker pair takes 254.41s with standalone programs and 93.62s with shared preparation (63.2% less elapsed time). Focused hosted acceptance passed all 36 selected HTML leaves on Linux/macOS. PR #979 is merged. This is focused evidence, not a new whole-validation timing claim.
+
+The [bounded handle-suite follow-up](history/performance/HTML_HANDLE_VALIDATION_REUSE.md) shares ownership preparation and schedules five independent groups with the existing two-worker limit. The complete local pair passes in 241.95s before and 133.18s after (45.0% less elapsed time; 16.9% less combined CPU). All five groups pass focused Linux/macOS acceptance. Assertions and project/privacy boundaries are retained. PR #980 merged at `791ea55b`; whole-validation acceptance remains open.
+
+The [bounded nested-runner diagnosis](history/performance/NATIVE_ORACLE_RUNNER_DIAGNOSIS_2026_12.md) preserves all 646 assertions and rejects a broad disposable-cache change: local elapsed time is 178.19s without it and 179.86s with it. The temporary observer is removed. The follow-up passes all three complete CLI groups in 89.40s but finds no useful shared-preparation change: the proof group spends 15.02s in subprocesses and only 0.12s matching output. This bounded investigation stops without code changes; the next scheduled nightly profile will guide further work. No full verification ran and GI#106 remains open.
 
 The [planning reconciliation](roadmap/records/alpha17-planning-reconciliation.md)
 preserves unique material from PRs #787, #788 and #790 and supersedes those older
@@ -591,6 +674,32 @@ it does not provide a general parser or public package. Original programme weigh
 and 0/100 whole-area acceptance remain unchanged; no release allocation is implied.
 
 ## Nightly reliability
+
+26 December: [nightly run 51931557330](https://github.com/sproates/panackelty/actions/runs/51931557330)
+tested `54ff9161` and failed the Linux package-runtime lane in
+`crawl_batch_artifact`, where the native harness expected `checks` to return Ok.
+The other Linux runtime lane and macOS runtime passed; the final summary correctly
+failed because one workload failed. Artifact upload succeeded. The assertion
+discarded the returned error, so the failing subcase and underlying cause remain
+unconfirmed. This is not evidence of a packaging or upload fault.
+
+The diagnostic follow-up prints the VM error and rendered Result before retaining
+the failing assertion, and prints bounded server/output evidence with the shell
+phase before cleanup. An invalid-URL regression requires the real error text;
+preparation-failure checks preserve the original status. No timeout, assertion or
+retry policy is relaxed. Local passing runs do not close the intermittent failure;
+The focused Linux x86-64 investigation did not reproduce the failure:
+[run 51955803512](https://github.com/sproates/panackelty/actions/runs/51955803512)
+passed three complete source/saved/native crawler fixtures on Ubuntu 22.04;
+[run 51957085753](https://github.com/sproates/panackelty/actions/runs/51957085753)
+passed three native controls and three native runs with one CPU competitor per
+logical CPU. Both used the new diagnostic; no full verification ran. The latter
+tested `f0b53295`. Workflow isolation, failure propagation and local documentation
+checks passed. The opt-in `crawl_batch_trial` profile route retains this bounded
+experiment and excludes other profiling jobs. PR #976 delivers the diagnostic
+and reproduction support, not a confirmed underlying crawler fix. The original
+nightly incident remains open pending an identified failing subcase; passing
+reruns and contention controls are not closure evidence.
 
 The [Ubuntu dependency isolation repair](roadmap/records/ci-ubuntu-dependency-isolation.md)
 addresses a separate, confirmed Linux setup failure: an unrelated runner package

@@ -1,6 +1,7 @@
 name: HTTP TLS fixtures
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - '.github/workflows/http-tls.yml'
@@ -21,11 +22,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: http-tls-${{ github.event.pull_request.number }}
+  group: http-tls-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   changes:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-22.04
     outputs:
       route: ${{ steps.scope.outputs.route }}
@@ -41,12 +43,12 @@ jobs:
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           route=$(bash scripts/ci_scope.sh "$CI_BASE_SHA" "$CI_HEAD_SHA")
-          case "$route" in docs|workflow|maintenance|full) ;; *) exit 1 ;; esac
+          case "$route" in docs|workflow|full) ;; *) exit 1 ;; esac
           echo "route=$route" >> "$GITHUB_OUTPUT"
           printf 'Selected route: **%s**. Product fixtures run only for the full route; workflow-only changes use Check and Pinned action contracts.\n' "$route" >> "$GITHUB_STEP_SUMMARY"
   tls:
     needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.route == 'full'
+    if: (needs.changes.result == 'success' && needs.changes.outputs.route == 'full') && !(github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'release/alpha20-promotion')
     strategy:
       fail-fast: false
       matrix:
@@ -85,3 +87,38 @@ jobs:
         run: sh tests/package_git.sh
       - name: Exercise installed four-source final acceptance
         run: PANACK_INSTALLED_COMMAND="$RUNNER_TEMP/relocated toolchain/bin/panack" sh tests/package_git_integration.sh
+
+  reporting:
+    if: github.event_name == 'workflow_dispatch'
+    name: Focused HTTPS reporting (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PANACKELTY_STDLIB_PATH: ${{ github.workspace }}/src/stdlib
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install native HTTP dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Record source and transport versions
+        run: |
+          git rev-parse HEAD
+          uname -a
+          openssl version
+          curl-config --version
+      - name: Build focused prerequisites
+        run: make -j2 native package-tool build/vm/http_fixture
+      - name: Verify HTTPS reporting contracts
+        run: sh tests/http_tls_reporting.sh
+      - name: Check documentation and workflow contracts
+        run: |
+          make docs
+          sh tests/workflow_yaml.sh
+          ruby tests/action_pins.rb

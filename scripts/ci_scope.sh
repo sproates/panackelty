@@ -16,13 +16,13 @@ ci_static_validation_path() {
         .github/dependabot.yml|tests/action_pins.rb|scripts/check_action_pins.rb|.github/workflows/*.yml|.github/workflows/*.yaml|\
         .github/actions/upload-with-diagnostics/action.yml|.github/actions/artifact-network/action.yml|\
         .github/actions/artifact-network/index.cjs|.github/actions/artifact-network/index.test.cjs|\
-        scripts/alpha19_release_scope.sh|scripts/alpha19_release_evidence.sh|tests/alpha19_release_scope.sh|scripts/ci_apt.sh|tests/ci_apt.sh|scripts/nightly_source.sh|tests/nightly_source.sh|scripts/ci_report.sh|scripts/ci_doc_links.awk|tests/ci_report.sh|scripts/ci_scope.sh|scripts/validate_change.sh|scripts/ci_gate.sh|scripts/ci_package_gate.sh|\
+        scripts/ci_apt.sh|tests/ci_apt.sh|scripts/nightly_source.sh|tests/nightly_source.sh|scripts/ci_report.sh|scripts/ci_doc_links.awk|tests/ci_report.sh|scripts/ci_scope.sh|scripts/validate_change.sh|scripts/ci_gate.sh|scripts/ci_package_gate.sh|\
         scripts/release_assets.sh|scripts/release_macos_package.sh|tests/release_delivery.sh|scripts/ci_next_integration.sh|scripts/source_coverage_route.cjs|scripts/release_source_coverage.cjs|\
         scripts/validation_components.sh|scripts/ci_docs.sh|scripts/check_docs.sh|\
         tests/ci_scope.sh|tests/ci_partition.sh|tests/ci_conformance.sh|\
         tests/source_coverage/route.test.cjs|tests/source_coverage/release_gate.test.cjs|tests/unit/harness/layout.sh|tests/unit/harness/release.sh|tests/workflow_yaml.sh|\
         tools/README.md|tools/release-evidence/*|tools/http-server/pilot/*|\
-        scripts/http_tool_pilot.sh|tests/http_tool_pilot.sh|scripts/http_tool_release.sh|tests/http_tool_release.sh|tests/release_evidence.sh|tests/fixtures/release_evidence/*|\
+        scripts/http_tool_pilot.sh|tests/http_tool_pilot.sh|scripts/http_tool_release.sh|tests/http_tool_release.sh|tests/http_published_install.sh|tests/release_evidence.sh|tests/fixtures/release_evidence/*|\
         scripts/release_evidence_capture.sh|scripts/release_evidence_fetch.sh|scripts/release_validation_select.sh|tests/release_evidence_transport.sh|scripts/release_package_acquire.sh|tests/release_package_acquire.sh)
             return 0 ;;
         *) return 1 ;;
@@ -39,8 +39,6 @@ emit() {
         printf 'components=%s\n' "${components:1:${#components}-2}"
         if [[ "$route" == docs ]]; then
             printf 'checks=documents,links,whitespace\n'
-        elif [[ "$route" == maintenance ]]; then
-            printf 'checks=pinned-source,original-run-evidence,workflow-contracts,documents,links,whitespace\n'
         elif [[ "$route" == workflow ]]; then
             printf 'checks=workflow-syntax,workflow-contracts,documents,links,whitespace\n'
         else
@@ -66,19 +64,6 @@ else
     valid_revision "$1" && valid_revision "$2" || full
     base=$(git merge-base "$1" "$2" 2>/dev/null) || full
     head=$2
-fi
-# Apply the release exception only when introducing alpha.19. Subsequent changes
-# based on that release use normal classification, even while VERSION is unchanged.
-# The release candidate still receives the complete pinned-tree scope check.
-# Local dirty work cannot inherit this committed release exception.
-if [[ "$worktree" == 0 ]] &&
-   [[ $(git show "$head:VERSION" 2>/dev/null) == 0.1.0-alpha.19 ]] &&
-   [[ $(git show "$base:VERSION" 2>/dev/null) != 0.1.0-alpha.19 ]]; then
-    bash "$script_dir/alpha19_release_scope.sh" "$head" >&2 || exit 1
-    route=maintenance
-    add_component release-maintenance
-    emit
-    exit 0
 fi
 files=$(mktemp)
 trap 'rm "$files"' EXIT

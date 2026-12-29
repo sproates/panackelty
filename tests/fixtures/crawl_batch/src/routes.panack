@@ -376,15 +376,18 @@ pub async site_checks(base: Str): Result[Unit,Str] {
     else { n = await state.update(total,pure (v: Nat): Nat => v+1) }
     Ok(())
   }
+  spacing_started <- await time.now() or problem { return Error("clock") }
   results <- await crawl.batch(@site_page,[crawl.Request(paced,"",(),policy),crawl.Request(paced,"",(),policy),
     crawl.Request(paced,"",(),policy),crawl.Request(denied,"",(),policy),crawl.Request(redirected,"",(),policy)],
     sink,@finish,crawl.Limits(1048576,65536,4096,65536,5000))
+  spacing_finished <- await time.now() or problem { return Error("clock") }
+  spacing_elapsed = spacing_finished.difference(spacing_started).as_nanoseconds()
   for result in results { if !reports.complete(result) { return Error("site batch incomplete") } }
   after <- await counter_value(base,"/pace-count")
   minimum <- await counter_value(base,"/pace-minimum")
   blocked <- await counter_value(base,"/denied-count")
-  if after != before+3 || minimum < 60000000 || blocked != 0 || await state.read(total) != 3 || await state.read(skipped) != 2 {
-    return Error("site spacing or robots skip accounting failed")
+  if after != before+3 || spacing_elapsed < 200000000 || blocked != 0 || await state.read(total) != 3 || await state.read(skipped) != 2 {
+    return Error("site spacing/accounting: before=${before} after=${after} blocked=${blocked} elapsed_ns=${spacing_elapsed} server_gap_ns=${minimum}")
   }
   slow_site <- await crawl.sites.load(root,crawl.sites.Policy("Panackelty",500,3000))
   slow = crawl.FetchPolicy(3000,4096,4096,crawl.RedirectPolicy.Refuse(),Some(crawl.scopes.single(slow_site)),crawl.RetryPolicy.Never())
@@ -575,13 +578,22 @@ pub async retry_checks(base: Str): Result[Unit, Str] {
   root <- crawl.urls.parse(base)
   site <- await crawl.sites.load(root, crawl.sites.Policy("Panackelty", 50, 2000))
   managed = crawl.FetchPolicy(3000, 4096, 4096, crawl.RedirectPolicy.Refuse(), Some(crawl.scopes.single(site)), retry)
-  await reset_retries(base) or return
-  report <- await crawl.run(@redirect_page, crawl.Request(flaky, "", (), managed), @ignore_status, @finish,
-    crawl.Limits(65536, 65536, 1024, 16384, 4000))
-  counter10 <- await counter_value(base, "/retry-count")
-  counter11 <- await counter_value(base, "/retry-gap")
-  if !reports.complete(report) || counter10 != 3 || counter11 < 45000000 {
-    return Error("retry bypassed shared site pacing")
+  // Server receipt gaps can shrink when its first handler is delayed. The client
+  // must still consume two 50 ms intervals for three admissions. Exact per-slot
+  // boundaries are also tested with the native gate's controlled clock.
+  for probe_query in ["", "?delayed-observation"] {
+    await reset_retries(base) or return
+    paced_probe_url <- crawl.urls.parse(base + "/retry-flaky" + probe_query)
+    pacing_started <- await time.now() or problem { return Error("clock") }
+    report <- await crawl.run(@redirect_page, crawl.Request(paced_probe_url, "", (), managed), @ignore_status, @finish,
+      crawl.Limits(65536, 65536, 1024, 16384, 4000))
+    pacing_finished <- await time.now() or problem { return Error("clock") }
+    pacing_elapsed = pacing_finished.difference(pacing_started).as_nanoseconds()
+    counter10 <- await counter_value(base, "/retry-count")
+    counter11 <- await counter_value(base, "/retry-gap")
+    if !reports.complete(report) || counter10 != 3 || pacing_elapsed < 100000000 {
+      return Error("retry pacing ${probe_query}: complete=${reports.complete(report)} requests=${counter10} elapsed_ns=${pacing_elapsed} server_gap_ns=${counter11}")
+    }
   }
   denied <- crawl.urls.parse(base + "/robots-redirect")
   skipped <- await crawl.run(@site_page, crawl.Request(denied, "", (),
@@ -627,7 +639,7 @@ pure retry_policy_checks(): Result[Unit, Str] {
   for kind in [crawl.client.HttpError.DnsFailure(), crawl.client.HttpError.ConnectFailure(), crawl.client.HttpError.TransportFailure("reset")] {
     if !retry_contract.transient_error(kind) { return Error("transient transport classification failed") }
   }
-  for kind in [crawl.client.HttpError.TlsFailure(), crawl.client.HttpError.Timeout(), crawl.client.HttpError.Cancelled(),
+  for kind in [crawl.client.HttpError.TlsVerificationFailure(), crawl.client.HttpError.TlsFailure(), crawl.client.HttpError.Timeout(), crawl.client.HttpError.Cancelled(),
     crawl.client.HttpError.InvalidLimits(), crawl.client.HttpError.InvalidUrl("bad"), crawl.client.HttpError.ProtocolError("bad"),
     crawl.client.HttpError.LimitExceeded("body"), crawl.client.HttpError.UnsupportedHost(), crawl.client.HttpError.InvalidRequest(),
     crawl.client.HttpError.InvalidResponse(), crawl.client.HttpError.UnsupportedMethod("POST"),

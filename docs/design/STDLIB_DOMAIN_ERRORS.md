@@ -337,13 +337,12 @@ not an application matching API. This is a VM implementation change, without a
 new intrinsic signature, compiler seed or bytecode version. Numeric compatibility
 streams and the legacy exchange transport retain their previous strings.
 
-For example, a hostname mismatch is rendered as:
+For example, a verification failure is rendered as:
 
-> Cannot read the HTTP stream: the server’s TLS identity or certificate could not be verified. Use the native details to identify whether the hostname, certificate or trust configuration needs correcting.
-> Native details: HTTP TLS verification failed
-> libcurl error 60: [the TLS backend's specific hostname-mismatch explanation]
+> Cannot read the HTTP stream: the server certificate or TLS trust configuration could not be verified. Check the hostname, certificate chain and trusted certificate authorities; the precise cause may be unavailable.
 
-The bracketed line describes variable native output, not literal emitted text.
+The original libcurl detail remains available in `native` for explicit inspection.
+The renderer does not append it automatically.
 Verification remains enabled. No speculative clock advice or unsafe retry promise
 is added. WriteFailed warns that some request bytes may already have been sent.
 Errors do not close a stream automatically; close it when finished, except that
@@ -430,3 +429,17 @@ unknown and unproved recursive edges do not gain local permission.
 Both HTTP clients and a routed server now pass focused disassembly checks.
 Final local make check passed in 674s (22 November), plus relocated acceptance.
 No bytecode format or native ABI changes were needed.
+
+## HTTPS classification follow-up (GI#586)
+
+HTTP package callers now receive `TlsVerificationFailure` for certificate or
+trust verification failures and `TlsFailure` for other TLS connection failures.
+Both client facades and the streaming API preserve this distinction. Package
+downloads explain the verification category without claiming a particular
+certificate defect or advising users to disable verification.
+
+TLS stream `render()` uses controlled wording and does not append native text.
+The original bounded diagnostic remains in `HttpStreamError.native` for explicit
+inspection; it may contain sensitive or untrusted text and should not be logged
+automatically. Other stream error rendering is unchanged. Native verification
+settings, bytecode and intrinsic signatures are unchanged.

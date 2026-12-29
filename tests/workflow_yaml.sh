@@ -100,9 +100,59 @@ inputs = events.fetch('workflow_dispatch').fetch('inputs')
 abort 'runtime measurement is not opt-in' unless inputs.fetch('runtime_groups_trial').fetch('default') == false
 abort 'unbounded runtime worker choices' unless inputs.fetch('runtime_workers').fetch('options') == %w[1 2 3 4]
 abort 'runtime profile default differs from the group runner' unless inputs.fetch('runtime_workers').fetch('default') == '2'
+abort 'runtime group selection changed' unless inputs.fetch('runtime_group').fetch('options') == %w[all html foundations handles] && inputs.fetch('runtime_group').fetch('default') == 'all'
 jobs = profile.fetch('jobs')
+abort 'release evidence is not opt-in' unless inputs.fetch('runtime_release_evidence').fetch('default') == false
+(jobs.keys - ['runtime_release_evidence']).each do |name|
+  abort "release evidence starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_release_evidence')
+end
+release_evidence = jobs.fetch('runtime_release_evidence')
+abort 'wrong reusable evidence workflow' unless release_evidence.fetch('uses') == './.github/workflows/runtime-release.yml'
+abort 'release evidence is not explicitly selected' unless release_evidence.fetch('if').include?('inputs.runtime_release_evidence &&')
+abort 'release evidence privileges changed' unless release_evidence.fetch('permissions') == {'contents'=>'read', 'actions'=>'read'}
+abort 'source replay is not opt-in' unless inputs.fetch('source_map_replay').fetch('default') == false
+(jobs.keys - ['source_map_replay']).each do |name|
+  abort "source replay starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.source_map_replay')
+end
+replay = jobs.fetch('source_map_replay')
+abort 'source replay platform coverage changed' unless replay.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+abort 'source replay must be explicit' unless replay.fetch('if').include?('inputs.source_map_replay &&')
+abort 'source replay assertions missing' unless replay.fetch('steps').any? { |step| step['run'] == 'sh tests/source_map_replay.sh' && !step['if'] && !step['continue-on-error'] }
+abort 'runtime diagnostics assertions missing' unless replay.fetch('steps').any? { |step| step['run'] == 'sh tests/runtime_diagnostics_check.sh' && !step['if'] && !step['continue-on-error'] }
+diagnostic_checks = File.read('tests/runtime_diagnostics_check.sh')
+%w[runtime-diagnostics-native-check runtime_failure_reports.panack runtime_diagnostics.sh protected_entry.sh fsanitize=address,undefined].each do |check|
+  abort "runtime diagnostics omit #{check}" unless diagnostic_checks.include?(check)
+end
+abort 'runtime diagnostics run full verification' if diagnostic_checks.match?(/make\s+(?:check|compiler-check|bootstrap-check)/)
+focused_source_checks = File.read('tests/source_map_replay.sh')
+%w[compiler_source_maps_unit.panack compiler_source_maps_cli.panack typed_source_origins.cjs project_source_maps.sh project_stdin.sh].each do |check|
+  abort "source replay omits #{check}" unless focused_source_checks.include?(check)
+end
+abort 'source replay runs full verification' if focused_source_checks.match?(/make\s+(?:check|compiler-check|bootstrap-check)/)
+abort 'failure capture is not opt-in' unless inputs.fetch('native_failure_capture').fetch('default') == false
+(jobs.keys - ['native_failure_capture']).each do |name|
+  abort "failure capture starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.native_failure_capture')
+end
+capture = jobs.fetch('native_failure_capture')
+abort 'failure capture platform coverage changed' unless capture.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+abort 'failure capture must be explicitly selected' unless capture.fetch('if').include?('inputs.native_failure_capture &&')
+capture_steps = capture.fetch('steps')
+%w[build/vm/test_modules build/fault/test_faults build/failure-sanitize/vm/test_modules build/failure-sanitize/fault/test_faults].each do |binary|
+  abort "missing capture assertions for #{binary}" unless capture_steps.any? { |step| step.fetch('run', '').lines.map(&:strip).include?("#{binary} failure-capture") && !step['if'] && !step['continue-on-error'] }
+end
+abort 'failure capture invokes full validation' if capture_steps.any? { |step| step.fetch('run', '').match?(/make (check|functional|unit|native-sanitize)(\s|$)/) }
+abort 'editor checks are not opt-in' unless inputs.fetch('editor_support').fetch('default') == false
+(jobs.keys - ['editor']).each do |name|
+  abort "editor selection starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.editor_support')
+end
+editor = jobs.fetch('editor')
+abort 'editor selection is missing' unless editor.fetch('if').include?('inputs.editor_support &&')
+abort 'editor platform coverage changed' unless editor.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+abort 'editor checks invoke product validation' if editor.fetch('steps').any? { |step| step.fetch('run', '').include?('make ') }
+
 job = jobs.fetch('runtime_groups')
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ inputs.runtime_groups_trial }}'
+abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -113,15 +163,50 @@ abort 'runtime measurement omits or masks assertions' unless measure && !measure
 archive = steps.find { |step| step['uses'].to_s.start_with?('actions/upload-artifact@') }
 abort 'runtime timing evidence missing on failure' unless archive && archive['if'] == 'always()'
 puts 'Runtime profile selection and evidence contracts passed.'
+batch = jobs.fetch('crawl_batch')
+abort 'crawler reproduction is not opt-in' unless inputs.fetch('crawl_batch_trial').fetch('default') == false
+abort 'crawler reproduction must cover Linux and macOS' unless batch.fetch('runs-on') == '${{ matrix.runner }}' &&
+  batch.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+contracts = batch.fetch('steps').find { |step| step.fetch('run', '').include?('sh tests/crawl_batch.sh') }
+abort 'crawler source/saved pacing contracts missing' unless contracts && !contracts.key?('if')
+prerequisites = batch.fetch('steps').find { |step| step.fetch('name', '') == 'Build crawler fixture prerequisites' }
+abort 'crawler clock fault-test prerequisite missing' unless prerequisites.fetch('run').include?('native-fault-build')
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
+(jobs.keys - ['crawl_batch']).each do |name|
+  abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
+end
+repetitions = batch.fetch('steps').find { |step| step.fetch('run', '').include?('sh tests/crawl_batch_reproduce.sh') }
+abort 'crawler reproduction masks a failure' unless repetitions && !repetitions['continue-on-error'] && repetitions.fetch('run').include?('set -o pipefail')
+abort 'crawler reproduction unexpectedly selects full verification' if batch.fetch('steps').any? { |step| step.fetch('run', '').match?(/make (check|functional|unit)(\s|$)/) }
+puts 'Focused crawler reproduction excludes unrelated workloads and preserves failures.'
+mode = inputs.fetch('process_launch_mode')
+abort 'launch reproduction modes changed' unless mode.fetch('options') == %w[stress explanations] && mode.fetch('default') == 'stress'
+launch = jobs.fetch('process_launch')
+steps = launch.fetch('steps')
+stress = steps.find { |step| step['name'] == 'Exercise launches without retry' }
+proofs = steps.find { |step| step['name'] == 'Exercise affected source and saved-bytecode fixture' }
+abort 'launch modes overlap' unless stress.fetch('if') == "inputs.process_launch_mode != 'explanations'" && proofs.fetch('if') == "inputs.process_launch_mode == 'explanations'"
+abort 'launch fixture failure is ignored' if proofs['continue-on-error']
+abort 'launch fixture runner changed' unless proofs.fetch('run') == 'sh tests/experiments/process_launch/proofs.sh'
+abort 'launch trace is lost on failure' unless steps.find { |step| step['name'] == 'Preserve observations' }.fetch('if') == 'always()'
 RUBY
 
 ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY'
 require 'yaml'
 jobs = YAML.load_file(ARGV[0]).fetch('jobs')
+public_http = jobs.fetch('public_http')
+abort 'public HTTP acceptance must be an exclusive manual route' unless public_http.fetch('if') == "github.event_name == 'workflow_dispatch' && inputs.http_release && !inputs.published_release && !inputs.release_pilot"
+abort 'public HTTP platform coverage changed' unless public_http.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+%w[published installed release_pilot].each do |name|
+  abort 'public HTTP also selects another installation suite' unless jobs.fetch(name).fetch('if').include?('!inputs.http_release')
+end
+public_commands = public_http.fetch('steps').map { |step| step['run'] }.compact.join("\n")
+abort 'public HTTP acceptance must use stock releases' unless public_commands.include?('http_published_install.sh 0.1.0-alpha.19 0.1.0 0.1.0-alpha.18')
+abort 'public HTTP route rebuilds the toolchain' if public_commands.match?(/\bmake\b/)
 pilot = jobs.fetch('release_pilot')
 abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
-abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.route == 'workflow' || needs.scope.outputs.route == 'maintenance')))"
-abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow' && needs.scope.outputs.route != 'maintenance') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot))"
+abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot && !inputs.http_release) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "(always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))) && !(github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'release/alpha20-promotion')"
 abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
 abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
 %w[published installed].each do |name|
@@ -169,10 +254,10 @@ abort 'selection failure must prevent output' unless decision.fetch('run').inclu
 abort 'fresh validation is not conditional' unless steps.fetch(validation).fetch('if') == "steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal"
 abort 'reuse needs read-only authenticated acquisition' unless jobs.fetch('validate').fetch('permissions') == {'contents' => 'read', 'actions' => 'read'}
 reader = steps.find { |step| step['name'] == 'Acquire published evidence reader' }
-abort 'reader must use pinned published toolchain without changing PATH' unless reader && reader.fetch('run').include?('scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path') && !reader.fetch('run').include?('GITHUB_PATH')
+abort 'reader must use pinned published toolchain without changing PATH' unless reader && reader.fetch('run').include?('reader_version=0.1.0-alpha.17') && reader.fetch('run').include?('reader_version=0.1.0-alpha.19') && reader.fetch('run').include?('scripts/install.sh --version "$reader_version" --no-configure-path') && !reader.fetch('run').include?('GITHUB_PATH')
 audit = steps.find { |step| step['name'] == 'Retain validation reuse audit' }
-abort 'reuse audit missing or confused with a producer' unless audit && audit.fetch('if') == "steps.validation.outputs.mode == 'reused'" && audit.fetch('with').fetch('name').start_with?('validation-reuse-audit-') && audit.fetch('with').fetch('if-no-files-found') == 'error'
-abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused|maintenance) ;; *) exit 1 ;; esac')
+abort 'reuse audit missing or confused with a producer' unless audit && audit.fetch('if') == "steps.validation.outputs.mode == 'reused' || steps.validation.outputs.mode == 'focused'" && audit.fetch('with').fetch('name').start_with?('validation-reuse-audit-') && audit.fetch('with').fetch('if-no-files-found') == 'error'
+abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused|focused) ;; *) exit 1 ;; esac')
 abort 'validation gate is bypassed' unless jobs.fetch('package').fetch('needs') == 'validate' && jobs.fetch('publish').fetch('needs').include?('validate')
 puts 'Validation reuse selection, original-producer and publication-gate contracts passed.'
 package = jobs.fetch('package')
@@ -277,34 +362,142 @@ end
 puts 'Independent HTTP publication gates passed.'
 RUBY
 
-ruby <<'RUBY'
+ruby - ".github/workflows/http-tls.yml" <<'RUBY'
 require 'yaml'
-jobs = YAML.load_file('.github/workflows/release.yml').fetch('jobs')
-steps = jobs.fetch('validate').fetch('steps')
-selection = steps.find { |s| s['id'] == 'validation' }.fetch('run')
-abort 'maintenance evidence missing before selection' unless selection.index('sh scripts/alpha19_release_evidence.sh') < selection.index('selection=mode=maintenance')
-abort 'maintenance exception not version-bound' unless selection.include?('[ "$(cat VERSION)" = 0.1.0-alpha.19 ]')
-abort 'maintenance accepts incompatible generic receipt inputs' unless selection.include?('test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"')
-abort 'maintenance mode not passed to packaging' unless jobs.fetch('validate').fetch('outputs').fetch('mode') == '${{ steps.validation.outputs.mode }}'
-build = jobs.fetch('package').fetch('steps').find { |s| s['name'] == 'Build and verify the native release package' }
-abort 'package mode is not from validation' unless build.fetch('env').fetch('VALIDATION_MODE') == '${{ needs.validate.outputs.mode }}'
-command = build.fetch('run')
-%w[alpha19_release_scope.sh quick-start http_command_ownership.sh http_release_transport.sh].each { |part| abort "missing focused acceptance: #{part}" unless command.include?(part) }
-abort 'focused branch repeats full native tests' if command.split('else').first.include?('make package')
-check = YAML.load_file('.github/workflows/check.yml').fetch('jobs').fetch('workflow_validation')
-abort 'maintenance checks not selected' unless check.fetch('if').include?("needs.changes.outputs.route == 'maintenance'")
-evidence = check.fetch('steps').find { |s| s['name'] == 'Check maintenance scope and original evidence' }
-abort 'evidence failure can be ignored' if evidence['continue-on-error']
-abort 'missing source-bound evidence' unless evidence.fetch('run').include?('sh scripts/alpha19_release_evidence.sh "$SOURCE"')
-puts 'Bounded maintenance release carry-forward and fresh archive acceptance contracts passed.'
+workflow = YAML.load_file(ARGV[0])
+events = workflow.fetch('on', workflow[true])
+abort 'HTTPS reporting needs manual dispatch' unless events.key?('workflow_dispatch')
+jobs = workflow.fetch('jobs')
+abort 'manual HTTPS reporting enters broad PR routing' unless jobs.fetch('changes').fetch('if') == "github.event_name == 'pull_request'"
+focused = jobs.fetch('reporting')
+abort 'focused HTTPS reporting must be manual only' unless focused.fetch('if') == "github.event_name == 'workflow_dispatch'"
+abort 'HTTPS platforms changed' unless focused.fetch('strategy').fetch('matrix').fetch('os') == %w[ubuntu-22.04 macos-15]
+commands = focused.fetch('steps').map { |step| step.fetch('run', '') }.join("\n")
+abort 'focused HTTPS checks missing' unless commands.include?('sh tests/http_tls_reporting.sh')
+abort 'focused HTTPS project coordinator missing' unless commands.include?('make -j2 native package-tool build/vm/http_fixture')
+abort 'focused HTTPS job invokes broad validation' if commands.match?(/make\s+(?:check(?:\s|$)|functional|release-smoke)/)
+puts 'Focused HTTPS reporting route passed.'
 RUBY
 
-ruby - '.github/workflows/installed-toolchains.yml' <<'RUBY_CHECK'
+ruby <<'RUBY'
 require 'yaml'
-job = YAML.load_file(ARGV[0]).fetch('jobs').fetch('published')
-abort 'published default promotion must depend on classification' unless job.fetch('needs') == 'scope'
-abort 'maintenance default promotion omits published installation checks' unless job.fetch('if').include?("needs.scope.outputs.route == 'maintenance'")
-commands = job.fetch('steps').map { |step| step['run'] }.compact.join("\n")
-%w[release_install_readme.sh release_installer.sh].each { |name| abort "missing #{name}" unless commands.include?(name) }
-puts 'Published installer default promotion stays focused.'
-RUBY_CHECK
+workflow = YAML.load_file('.github/workflows/runtime-release.yml')
+events = workflow.fetch('on', workflow[true])
+abort 'focused release evidence must be called explicitly' unless events.keys == ['workflow_call']
+abort 'focused evidence can publish' unless workflow.fetch('permissions') == {'contents'=>'read','actions'=>'read'}
+jobs = workflow.fetch('jobs')
+abort 'unexpected focused workload' unless jobs.keys.sort == %w[candidate scope]
+scope = jobs.fetch('scope')
+abort 'scope checkout needs frozen baseline' unless scope.fetch('steps').first.fetch('with').fetch('fetch-depth') == 0
+step = scope.fetch('steps').find { |s| s['name'] == 'Verify scoped baseline and component evidence' }
+abort 'scope can be skipped' unless step && !step['if'] && !step['continue-on-error']
+%w[scripts/runtime_release_scope.sh scripts/runtime_release_evidence.sh tests/runtime_release_scope.sh tests/runtime_release_evidence.sh tests/workflow_yaml.sh].each do |script|
+  abort "missing scope contract #{script}" unless step.fetch('run').include?(script)
+end
+candidate = jobs.fetch('candidate')
+abort 'candidate bypasses scope' unless candidate.fetch('needs') == 'scope'
+abort 'candidate platforms changed' unless candidate.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+step = candidate.fetch('steps').find { |s| s['name'] == 'Verify candidate seed and runtime diagnostics' }
+abort 'candidate checks can be skipped' unless step && !step['if'] && !step['continue-on-error'] && step.fetch('run').include?('sh scripts/runtime_release_check.sh')
+checks = File.read('scripts/runtime_release_check.sh')
+abort 'focused route starts full verification' if checks.match?(/make\s+(check|compiler-check|bootstrap-check)/)
+release = YAML.load_file('.github/workflows/release.yml')
+input = release.fetch('on',release[true]).fetch('workflow_dispatch').fetch('inputs').fetch('validation_profile')
+abort 'profile selection is ambiguous' unless input.fetch('default') == 'complete' && input.fetch('options') == %w[complete runtime-editor-v1]
+selector = release.fetch('jobs').fetch('validate').fetch('steps').find { |s| s['id'] == 'validation' }
+checkout = release.fetch('jobs').fetch('validate').fetch('steps').find { |s| s['name'] == 'Check out exact release source' }
+abort 'consumer cannot compare frozen baseline' unless checkout.fetch('with').fetch('fetch-depth') == 0
+abort 'focused evidence is not acquired' unless selector.fetch('run').include?('sh scripts/runtime_release_evidence.sh acquire "$VALIDATION_RUN" "$VALIDATION_ATTEMPT"')
+abort 'focused evidence has no distinct result' unless selector.fetch('run').include?('selection=mode=focused')
+puts 'Focused runtime release scope, platform and publication-isolation contracts passed.'
+RUBY
+
+ruby <<'RUBY'
+checks = File.read('scripts/runtime_release_check.sh')
+abort 'candidate lost metadata acceptance' unless checks.include?('sh scripts/alpha20_metadata.sh')
+abort 'candidate reuses changed product inputs' unless checks.include?('git diff --exit-code "$accepted" HEAD -- src Makefile bootstrap/compiler-v10.bc bootstrap/compiler-v10.bc.sha256')
+abort 'candidate lost versioned execution' unless checks.include?('sh tests/runtime_diagnostics.sh') && checks.include?('sh tests/project_stdin.sh')
+abort 'accepted seed checks repeated' if checks.include?('make regenerate-seed')
+puts 'Alpha.20 metadata, unchanged-product reuse and execution contracts passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+profile = YAML.load_file('.github/workflows/profile.yml')
+inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('inputs')
+abort 'candidate package route is not opt-in' unless inputs.fetch('candidate_packages')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'candidate_packages'
+  abort "candidate packages start #{name}" unless job.fetch('if').include?('!inputs.candidate_packages')
+end
+wrapper = profile.fetch('jobs').fetch('candidate_packages')
+abort 'wrong candidate workflow' unless wrapper['uses'] == './.github/workflows/candidate-packages.yml'
+abort 'candidate packages not explicit' unless wrapper.fetch('if').include?('inputs.candidate_packages &&')
+workflow = YAML.load_file('.github/workflows/candidate-packages.yml')
+abort 'candidate workflow has automatic triggers' unless workflow.fetch('on', workflow[true]).keys == ['workflow_call']
+abort 'candidate workflow has write access' unless workflow['permissions'] == {'contents'=>'read'}
+job = workflow.fetch('jobs').fetch('package')
+abort 'candidate platforms changed' unless job.fetch('strategy').fetch('matrix')['runner'] == %w[ubuntu-22.04 macos-15]
+abort 'candidate uses signing environment' if job.key?('environment')
+steps = job.fetch('steps')
+check = steps.index { |s| s['run'] == 'sh scripts/candidate_packages.sh' && !s['if'] && !s['continue-on-error'] }
+retain = steps.index { |s| s.fetch('uses','').start_with?('actions/upload-artifact@') }
+abort 'unchecked candidate artifact retained' unless check && retain && check < retain && !steps[retain]['if']
+abort 'candidate retention changed' unless steps[retain].fetch('with')['retention-days'] == 30
+text = File.read('.github/workflows/candidate-packages.yml') + File.read('scripts/candidate_packages.sh')
+abort 'candidate can publish or sign' if text.match?(/contents: write|secrets\.|release_macos_package|gh release (create|upload)|make check/)
+puts 'Unpublished candidate isolation, platform, retention and permission contracts passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+profile = YAML.load_file('.github/workflows/profile.yml')
+inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('inputs')
+abort 'promotion route not opt-in' unless inputs.fetch('alpha20_promotion')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'alpha20_promotion'
+  abort "promotion starts #{name}" unless job.fetch('if').include?('!inputs.alpha20_promotion')
+end
+workflow = YAML.load_file('.github/workflows/alpha20-promotion.yml')
+abort 'promotion can publish' unless workflow['permissions'] == {'contents'=>'read','actions'=>'read'}
+abort 'promotion has automatic triggers' unless workflow.fetch('on',workflow[true]).keys == ['workflow_call']
+job = workflow.fetch('jobs').fetch('acceptance')
+abort 'promotion uses signing secrets' if job['environment']
+abort 'promotion platform coverage changed' unless job.fetch('strategy').fetch('matrix').fetch('include').map{|p|p['target']}.sort == %w[linux-x86_64 macos-arm64]
+text = File.read('.github/workflows/alpha20-promotion.yml')
+abort 'promotion builds or publishes' if text.match?(/make (check|package|native)|secrets\.|contents: write|gh release/)
+%w[tests/alpha20_promotion.sh tests/release_package_acquire.sh tests/runtime_release_evidence.sh].each {|p| abort "missing #{p}" unless text.include?(p)}
+release = YAML.load_file('.github/workflows/release.yml')
+preflight = release.fetch('jobs').fetch('prerequisites').fetch('steps').find{|s|s['name']=='Check archive reuse inputs before validation'}
+%w[52573270382 52592928089 runtime-editor-v1].each {|v| abort "alpha20 fallback guard missing #{v}" unless preflight.fetch('run').include?(v)}
+puts 'Alpha.20 read-only promotion, platform and no-fresh-fallback contracts passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+workflow=YAML.load_file('.github/workflows/check.yml')
+jobs=workflow.fetch('jobs')
+selector=jobs.fetch('changes').fetch('steps').find{|s|s['name']=='Select validation route'}
+%w[release/alpha20-promotion sproates/panackelty alpha20_promotion_scope.sh].each {|value| abort "unbounded promotion selector #{value}" unless selector.fetch('run').include?(value)}
+%w[package test].each do |name|
+  job=jobs.fetch(name)
+  abort 'promotion gate has no acceptance dependency' unless job.fetch('needs').include?('alpha20_promotion')
+  step=job.fetch('steps').find{|s|s['name']=='Require accepted alpha.20 promotion'}
+  abort 'promotion gate does not require success' unless step && step['if']=="needs.changes.outputs.route == 'alpha20-promotion'" && step.fetch('run').include?('test "$PROMOTION_RESULT" = success') && step.fetch('env')['PROMOTION_RESULT']=='${{ needs.alpha20_promotion.result }}'
+end
+acceptance=jobs.fetch('alpha20_promotion')
+abort 'gate checks virtual merge instead of PR head' unless acceptance.fetch('with')['source_sha']=='${{ github.event.pull_request.head.sha }}'
+abort 'gate can publish' unless acceptance['permissions']=={'contents'=>'read','actions'=>'read'}
+%w[package_build test_run source_policy_tests].each {|name| abort 'broad job loses full-only route' unless jobs.fetch(name).fetch('if').include?("route == 'full'")}
+puts 'Alpha.20 PR gates retain required names and require authenticated focused acceptance.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+{'native-filesystem.yml'=>'filesystem','http-tls.yml'=>'tls','installed-toolchains.yml'=>'installed','http-tool-release.yml'=>'contracts','value-depth.yml'=>'depth','bytecode-fuzz.yml'=>'fuzz'}.each do |file,name|
+  job=YAML.load_file('.github/workflows/'+file).fetch('jobs').fetch(name)
+  guard=job.fetch('if')
+  %w[github.event_name github.base_ref github.head_ref release/alpha20-promotion].each {|part| abort "#{file} can rebuild during promotion" unless guard.include?(part)}
+end
+puts 'Previously accepted native jobs are excluded only from the bounded main-promotion PR.'
+RUBY

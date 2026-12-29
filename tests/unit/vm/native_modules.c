@@ -1471,7 +1471,7 @@ static void call_argument_buffers_preserve_order(void)
     for (size_t indirect = 0; indirect < 2; indirect++) {
         for (size_t test = 0; test < sizeof(counts) / sizeof(*counts); test++) {
             size_t count = counts[test], used = 0;
-            char names[255][8];
+            char names[255][32]; /* Also fits the full size_t range under GCC -O1. */
             char *params[255];
             Instruction code[258] = {0};
             if (indirect) code[used++] = (Instruction){.op = OP_CONST,
@@ -1847,6 +1847,20 @@ void state_cell_contracts(void);
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "tcp-zero-grace")) {
+        extern void tcp_zero_grace_contracts(void);
+        tcp_zero_grace_contracts();
+        puts("native zero-grace readiness contracts: ok (20 cases)");
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "failure-capture")) {
+        extern void failure_capture_contracts(void);
+        extern void async_failure_capture_contracts(void);
+        failure_capture_contracts();
+        async_failure_capture_contracts();
+        puts("native failure capture: ok");
+        return 0;
+    }
     if (argc == 1 || (argc == 2 && !strcmp(argv[1], "schemas"))) {
         schema_contracts();
         schema_variant_contracts();

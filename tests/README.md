@@ -1,5 +1,11 @@
 # Tests
 
+VS Code support has an isolated [extension test suite](../editors/vscode/DEVELOPING.md#maintain-and-test).
+Run `npm test` in `editors/vscode` for TextMate scope checks and source-corpus
+tokenization, then package and run `npm run test:editor` for VSIX installation
+and real editing behaviour. These checks do not build the compiler or run full
+validation. Node is used here for VS Code’s own extension/test ecosystem.
+
 `sh tests/developer_tools.sh` checks the complete developer-tools project from
 source and verified saved bytecode, pattern cases, package relocation, discovery
 bounds, subprocess streams/termination and repeat/changed/failing builds. It is
@@ -18,6 +24,17 @@ selected external utility invocations in a separate untimed run. It uses a
 disposable installed runtime; see [method and limits](../docs/internals/MANAGED_LAUNCH_PERFORMANCE.md).
 `tests/manager_permissions.sh`, included in `make manager-check`, verifies grouped
 path checks and failure refusal.
+
+`sh tests/http_startup_profile.sh BUNDLED_HOME INDEPENDENT_HOME NEW_RESULTS_DIRECTORY`
+compares published HTTP selections in disposable managed homes, with direct VM
+controls, alternating samples and a checked first HTTP response. Installation is
+outside the timed path. It also records separate component probes and untimed
+utility counts. This optional diagnostic is not a full-suite gate and sets no
+performance threshold; see [setup, results and limits](../docs/roadmap/records/http-startup-comparison.md).
+`tests/http_dispatch_profile.sh` alternates baseline and candidate adapters in one
+disposable runtime and restores its original files. `tests/application_admission.sh`,
+registered in `make manager-check`, checks malformed current/pinned registries,
+legacy admission and revalidation after mutation/lease gates are acquired.
 
 `make install-run-acceptance` joins the packaged terminal installer, fresh-shell
 PATH discovery, author/recipient project publication, stateful HTTP service and
@@ -275,13 +292,25 @@ results in the requested order, waits for every probe, and propagates failures.
 ### HTML and crawler validation scheduling
 
 `make functional-groups` prepares the native fixtures and runs the document,
-end-tag recovery and worker/crawler groups. Full `make functional` includes this
+end-tag recovery, HTML foundations and worker/crawler groups. Full `make functional` includes this
 target once. The original `sh tests/html_document.sh`, `sh tests/html_end_tags.sh`
 and `sh tests/worker_dispatch.sh` commands still run their complete groups.
 
-These groups schedule 34 independent suites/cases through one bounded Make pool.
+These groups schedule 46 independent suites/cases through one bounded Make pool.
 `RUNTIME_VALIDATION_JOBS` accepts 1 to 4 and defaults to 2. Use 1 for a serial
 comparison.
+
+Use `make functional-groups RUNTIME_VALIDATION_GROUP=html` for the 40 HTML leaves
+without workers/crawling, or `RUNTIME_VALIDATION_GROUP=foundations` for the eight
+newly pooled suites: references, text, script, open tags, tree, topology,
+attributes and page structure. The manual profiling workflow exposes the same
+selections and defaults to `all`. The tokenizer remains outside this pool.
+
+Use `RUNTIME_VALIDATION_GROUP=handles` for the five independent public-handle
+leaves: values/ownership, privacy, products, recovered preparation and sections.
+`sh tests/html_handles.sh` retains their complete standalone aggregate. The
+shared program keeps 53 CLI selectors and adds one typed native ownership entry;
+the native harness accepts that entry explicitly or standalone `main`.
 
 The four-worker hosted experiment failed at the lifetime fixture's first source
 checkpoint on Linux and did not reduce its elapsed time. Keep the default two
@@ -298,9 +327,10 @@ of startup before its row assertion. It uses prepared bytecode; the row/failure
 handshake and fixture response deadline remain unchanged.
 
 Before scheduling HTML suites, the runner compiles `html_validation.panack` once.
-This entry point imports 36 existing assertion/corpus/profile modules and selects
-one per invocation. Each suite still compares source execution with verified
-saved bytecode and checks its original counts, golden output and oracle failures.
+This entry point imports 54 assertion/corpus/profile/generator/ownership modules.
+CLI cases select one program per invocation; native ownership uses its typed entry.
+Existing source/saved comparisons, counts, golden outputs, privacy failures and
+oracle mutations are preserved.
 The bundle shares compilation, not test results or runtime state. Its artifact
 exists only inside the current run's private directory. Corpus/profile modules
 expose their existing runner with explicit arguments; their standalone `main`
@@ -312,6 +342,10 @@ Set `RUNTIME_VALIDATION_PREPARED=0` on a group run when investigating standalone
 entry-point compilation. This is useful for relevant compiler/import changes;
 ordinary parser assertion changes use the shared compilation by default. Files
 mutated by negative compiler tests are never taken from the prepared bundle.
+In particular, the references suite shares its immutable generators but still
+compiles and reruns the changed generated fixture independently. Tree-suite
+real-site projects retain their descriptor/import boundary and source/saved
+success and wrong-oracle checks. Their compilations use the per-entry cache.
 
 The catalogue, product and identifier applications each retain real project
 source execution for a successful case and an application failure. Their complete

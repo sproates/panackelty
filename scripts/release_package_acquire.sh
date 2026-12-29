@@ -43,6 +43,14 @@ observer() { env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" LC_ALL=C T
 observer compile "$root/tools/release-evidence/src/transport.panack" -o "$work/transport.bc" > "$work/compile.log" || {
     cat "$work/compile.log" >&2; exit 1;
 }
+package_commit=$commit
+selector=package-select
+if [ "$run" = 52592928089 ]; then
+    [ "$attempt" = 1 ] || fail 'unreviewed candidate attempt'
+    sh "$root/scripts/alpha20_promotion_scope.sh" "$commit"
+    package_commit=c7da7b75fce308b51c7941ad02074f7af0143ad6
+    selector=candidate-package-select
+fi
 export GH_HOST=github.com GH_PAGER=cat
 base=repos/sproates/panackelty/actions
 metadata_api() { (ulimit -f 2048; gh api "$@"); }
@@ -52,7 +60,7 @@ acquire_metadata() {
     metadata_api "$base/runs/$run/artifacts?per_page=100" --jq '[.]' > "$work/artifacts.json"
 }
 select_package() {
-    observer run "$work/transport.bc" package-select "$run" "$attempt" "$commit" "$target" \
+    observer run "$work/transport.bc" "$selector" "$run" "$attempt" "$package_commit" "$target" \
         "$work/run.json" "$work/jobs.json" "$work/artifacts.json" > "$1" || { cat "$1" >&2; exit 1; }
 }
 check_age() {

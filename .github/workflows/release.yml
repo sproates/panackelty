@@ -11,6 +11,11 @@ on:
         description: "Confirm the full 40-character main commit to release"
         required: true
         type: string
+      validation_profile:
+        description: "Complete validation or the explicit runtime/editor candidate profile"
+        type: choice
+        options: [complete, runtime-editor-v1]
+        default: complete
       validation_run:
         description: "Optional completed release run with matching validation; leave both evidence inputs blank for fresh checks"
         required: false
@@ -20,7 +25,7 @@ on:
         required: false
         type: string
       linux_package_run:
-        description: "Optional original release run for Linux archives; leave blank to rebuild"
+        description: "Original Release run or accepted alpha.20 candidate run for Linux archives"
         required: false
         type: string
       linux_package_attempt:
@@ -28,7 +33,7 @@ on:
         required: false
         type: string
       macos_package_run:
-        description: "Optional original release run for the macOS archive; leave blank to rebuild"
+        description: "Original Release run or accepted alpha.20 candidate run for the macOS archive"
         required: false
         type: string
       macos_package_attempt:
@@ -84,6 +89,8 @@ jobs:
         shell: bash
         env:
           REHEARSAL: ${{ inputs.rehearsal }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          VALIDATION_PROFILE: ${{ inputs.validation_profile }}
           VALIDATION_RUN: ${{ inputs.validation_run }}
           VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
           LINUX_RUN: ${{ inputs.linux_package_run }}
@@ -91,6 +98,16 @@ jobs:
           MACOS_RUN: ${{ inputs.macos_package_run }}
           MACOS_ATTEMPT: ${{ inputs.macos_package_attempt }}
         run: |
+          if [[ "${REQUESTED_VERSION:-}" == 0.1.0-alpha.20 || "${GITHUB_REF:-}" == refs/tags/v0.1.0-alpha.20 ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main && "$VALIDATION_PROFILE" == runtime-editor-v1 && "$VALIDATION_RUN" == 52573270382 && "$VALIDATION_ATTEMPT" == 1 && "$LINUX_RUN" == 52592928089 && "$LINUX_ATTEMPT" == 1 && "$MACOS_RUN" == 52592928089 && "$MACOS_ATTEMPT" == 1 ]] || { echo 'Alpha.20 requires its accepted validation and original package producers; no fresh fallback' >&2; exit 1; }
+          fi
+          case "${VALIDATION_PROFILE:-complete}" in
+            complete) ;;
+            runtime-editor-v1)
+              test -n "$VALIDATION_RUN" && test -n "$VALIDATION_ATTEMPT" || { echo 'Focused validation requires an explicit producer run and attempt'; exit 1; }
+              test "${REHEARSAL:-false}" != true || { echo 'Archive rehearsal uses the complete profile'; exit 1; } ;;
+            *) exit 1 ;;
+          esac
           case "${REHEARSAL:-false}" in true|false) ;; *) exit 1 ;; esac
           for target in VALIDATION LINUX MACOS; do
             run_name=${target}_RUN
@@ -105,8 +122,6 @@ jobs:
           done
 
   validate:
-    outputs:
-      mode: ${{ steps.validation.outputs.mode }}
     needs: prerequisites
     runs-on: ubuntu-22.04
     permissions:
@@ -144,10 +159,14 @@ jobs:
       - name: Acquire published evidence reader
         if: inputs.validation_run != '' || inputs.validation_attempt != ''
         shell: bash
+        env:
+          VALIDATION_PROFILE: ${{ inputs.validation_profile }}
         run: |
           runtime_home="$RUNNER_TEMP/release-evidence-runtime"
           mkdir "$runtime_home"
-          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          reader_version=0.1.0-alpha.17
+          if [ "${VALIDATION_PROFILE:-complete}" = runtime-editor-v1 ]; then reader_version=0.1.0-alpha.19; fi
+          HOME="$runtime_home" sh scripts/install.sh --version "$reader_version" --no-configure-path --bin-dir "$runtime_home/bin"
           echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
 
       - name: Select fresh or verified validation
@@ -155,17 +174,17 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VALIDATION_PROFILE: ${{ inputs.validation_profile }}
           VALIDATION_RUN: ${{ inputs.validation_run }}
           VALIDATION_ATTEMPT: ${{ inputs.validation_attempt }}
         run: |
-          if [ "$(cat VERSION)" = 0.1.0-alpha.19 ]; then
-            test -z "$VALIDATION_RUN$VALIDATION_ATTEMPT"
-            sh scripts/alpha19_release_evidence.sh > "$RUNNER_TEMP/alpha19-evidence.txt"
-            cat "$RUNNER_TEMP/alpha19-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
-            selection=mode=maintenance
-          else
+          if [ "${VALIDATION_PROFILE:-complete}" = runtime-editor-v1 ]; then
+            export PANACK_RELEASE_PANACK="$RUNNER_TEMP/release-evidence-runtime/.local/opt/panackelty-installer/current/bin/panack"
+            sh scripts/runtime_release_evidence.sh acquire "$VALIDATION_RUN" "$VALIDATION_ATTEMPT" "$RUNNER_TEMP/reused-validation"
+            selection=mode=focused
+          elif [ "${VALIDATION_PROFILE:-complete}" = complete ]; then
             selection=$(sh scripts/release_validation_select.sh "$VALIDATION_RUN" "$VALIDATION_ATTEMPT" "$RUNNER_TEMP/reused-validation")
-          fi
+          else exit 1; fi
           printf '%s\n' "$selection" >> "$GITHUB_OUTPUT"
 
       - name: Run the complete project validation
@@ -191,7 +210,7 @@ jobs:
           retention-days: 7
 
       - name: Retain validation reuse audit
-        if: steps.validation.outputs.mode == 'reused'
+        if: steps.validation.outputs.mode == 'reused' || steps.validation.outputs.mode == 'focused'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: validation-reuse-audit-${{ github.run_id }}-${{ github.run_attempt }}
@@ -205,7 +224,7 @@ jobs:
           REHEARSAL: ${{ inputs.rehearsal }}
         run: |
           if [ "${REHEARSAL:-false}" = true ]; then test "$VALIDATION_MODE" = reused; fi
-          case "$VALIDATION_MODE" in fresh|reused|maintenance) ;; *) exit 1 ;; esac
+          case "$VALIDATION_MODE" in fresh|reused|focused) ;; *) exit 1 ;; esac
 
   package:
     needs: validate
@@ -246,7 +265,7 @@ jobs:
         run: |
           runtime_home="$RUNNER_TEMP/package-evidence-runtime"
           mkdir "$runtime_home"
-          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path --bin-dir "$runtime_home/bin"
+          HOME="$runtime_home" sh scripts/install.sh --version 0.1.0-alpha.19 --no-configure-path --bin-dir "$runtime_home/bin"
           echo "PANACK_RELEASE_PANACK=$runtime_home/.local/opt/panackelty-installer/current/bin/panack" >> "$GITHUB_ENV"
 
       - name: Select fresh or verified native package
@@ -263,17 +282,7 @@ jobs:
 
       - name: Build and verify the native release package
         if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal
-        env:
-          VALIDATION_MODE: ${{ needs.validate.outputs.mode }}
-        run: |
-          if [ "$VALIDATION_MODE" = maintenance ]; then
-            bash scripts/alpha19_release_scope.sh
-            make quick-start
-            sh tests/http_command_ownership.sh
-            sh tests/http_release_transport.sh
-          else
-            make package
-          fi
+        run: make package
 
       - name: Record build provenance
         if: steps.native.outputs.mode == 'fresh' && !inputs.rehearsal
@@ -350,6 +359,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Download validated macOS runtime
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -443,6 +453,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Download this attempt's verified assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -469,6 +480,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Download validated release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -269,7 +269,8 @@ Its string payloads explain the failure; don't depend on their exact wording.
 - `UnsupportedHost`: The hostname or address isn't supported, including IPv6.
 - `DnsFailure`: The hostname couldn't be resolved.
 - `ConnectFailure`: A connection couldn't be established.
-- `TlsFailure`: TLS negotiation or certificate verification failed.
+- `TlsVerificationFailure`: The server certificate or TLS trust configuration could not be verified. This does not distinguish a hostname mismatch, an untrusted or expired certificate, or a local trust-store problem.
+- `TlsFailure`: Another TLS connection failure occurred; a verification failure has not been identified.
 - `Timeout`: The operation exceeded its deadline.
 - `ProtocolError(Str)`: The response is malformed, incomplete or ambiguously framed.
 - `LimitExceeded(Str)`: A response exceeded a size limit.
@@ -345,6 +346,15 @@ The body already ends with a newline, so printing it adds a blank line. To try
 custom limits, replace `client.get(...)` with
 `client.get_with_limits("http://127.0.0.1:8080/", client.ClientLimits(5000, 16384, 65536))`.
 
+### Migrating TLS error handling
+
+Certificate and trust verification failures now use `TlsVerificationFailure`
+in both client facades and `http/stream`. Existing exhaustive matches over
+`HttpError` need this additional case. Handle both TLS cases if the old handler
+was intended to cover every TLS failure. Neither category is a reason to disable
+certificate verification or to retry automatically. The native transport and
+its verification settings are unchanged.
+
 ## Alpha.16: detailed errors
 
 ### HttpClientError
@@ -360,6 +370,9 @@ record HttpClientError {
 - `kind`: the [HttpError](#httperror) category for control flow.
 - `transport`: the underlying transport failure when one is available, including
   TLS details. URL, limit and protocol errors may have no transport error.
+  Native diagnostic text is available through `transport.native` for explicit
+  inspection. Treat it as potentially sensitive, untrusted diagnostic text; do
+  not print it automatically. TLS `render()` messages use controlled wording.
 - `endpoint`: the scheme, host and port as text when the URL was parsed and a
   request attempted. It excludes the request path and query.
 

@@ -406,7 +406,7 @@ Header { name: Str, value: Str }
 Response { status: Nat, headers: [Header], body: Bytes }
 ClientLimits { timeout_ms: Nat, header_limit: Nat, body_limit: Nat }
 HttpError = InvalidUrl(Str) | InvalidLimits | DnsFailure | ConnectFailure
-          | TlsFailure | Timeout | ProtocolError(Str) | LimitExceeded(Str)
+          | TlsFailure | TlsVerificationFailure | Timeout | ProtocolError(Str) | LimitExceeded(Str)
           | Cancelled | UnsupportedHost
 async get(url: Str): Result[Response,HttpError]
 async get_with_limits(url: Str, limits: ClientLimits): Result[Response,HttpError]

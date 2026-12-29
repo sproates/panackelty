@@ -79,8 +79,8 @@ run(file: Str, count: Nat, wrong: Bool, wrong_fragment: Bool): Result[Nat, Str] 
   Ok(selected)
 }
 
-main(): Unit {
-  arguments = host.arguments()
+pub run_tests(validation_arguments: [Str]): Unit {
+  arguments = validation_arguments
   fragment_mutation = arguments.len() > 0 && arguments[0] == "--wrong-fragment"
   mut total: Nat = 0
   for file in ["tests2", "tests6"] {
@@ -91,3 +91,5 @@ main(): Unit {
   print("HTML extended trees: ${total} cases, both scripting modes")
   ()
 }
+
+main(): Unit { run_tests(host.arguments()) }

@@ -22,6 +22,10 @@
 #include <unistd.h>
 #endif
 
+#ifdef PANACK_TCP_TEST_OBSERVER
+#include PANACK_TCP_TEST_OBSERVER
+#endif
+
 #define SERVER_CLIENTS 256
 #define SERVER_CONCURRENCY 32
 #define SERVER_BYTES (1024 * 1024)
@@ -379,6 +383,7 @@ static VMTcpServer *tcp_server_start_mode(const VM *vm, VMCallable handler, cons
         }
     }
     server->template_vm = *vm;
+    server->template_vm.failure = NULL; /* Never share a listener's failure buffer. */
     server->template_vm.filesystem_stages = NULL;
     server->template_vm.gzip_streams = NULL;
     server->template_vm.http_streams = NULL;
@@ -715,6 +720,9 @@ void tcp_server_poll(VMTcpServer *server, unsigned max_wait_ms)
     if (until - now < wait) {
         wait = (unsigned)(until - now);
     }
+#ifdef PANACK_TCP_TEST_OBSERVER
+    tcp_test_before_poll(fds, count);
+#endif
     int ready = poll(fds, count, (int)wait);
     if (ready < 0) {
         if (errno != EINTR) {

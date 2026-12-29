@@ -1,0 +1,8 @@
+node_modules/**
+test/**
+package-lock.json
+*.vsix
+.gitignore
+.vscodeignore
+DEVELOPING.md
+RELEASE.md

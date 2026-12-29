@@ -19,6 +19,7 @@ while IFS= read -r file; do
     bootstrap/compiler-v10.bc|bootstrap/compiler-v10.bc.sha256|\
     .github/workflows/runtime-release.yml|.github/workflows/release.yml|\
     scripts/runtime_release_scope.sh|scripts/runtime_release_evidence.sh|scripts/runtime_release_check.sh|\
+    scripts/browser_runtime_bundle.sh|\
     tools/release-evidence/src/focused.panack|tools/release-evidence/README.md|\
     tests/runtime_release_evidence.sh|tests/runtime_release_scope.sh|tests/workflow_yaml.sh|\
     docs/NEXT_RELEASE_STATUS.md|docs/releases/RUNTIME_EDITOR_RELEASE_READINESS.md|docs/releases/RUNTIME_RELEASE_EVIDENCE.md) ;;

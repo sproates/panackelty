@@ -39,6 +39,12 @@ workflow contracts and release records. Any other changed input, including
 `VERSION`, is rejected. A new version therefore needs a reviewed scope update;
 this is not a permanently available bypass for future product changes.
 
+The allowance also includes the browser-bundle inventory correction found during
+this preparation: `failure_report.c` and `failure_report.h` were omitted from the
+explicit list. The existing inventory test failed on the missing header. Adding
+both files retains byte-for-byte source inventory and the host-adapter exclusion;
+it does not establish WebAssembly compilation or browser acceptance.
+
 After scope succeeds, Linux x86-64 and macOS arm64 each run the candidate check.
 A successful producer is usable for seven days. The release consumer requires an
 explicit `validation_profile=runtime-editor-v1` and run/attempt pair. It verifies

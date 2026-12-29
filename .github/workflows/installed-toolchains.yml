@@ -129,7 +129,7 @@ jobs:
 
   installed:
     needs: scope
-    if: always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))
+    if: (always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))) && !(github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'release/alpha20-promotion')
     name: Installed toolchains (${{ matrix.runner }})
     strategy:
       fail-fast: false

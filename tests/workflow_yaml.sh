@@ -206,7 +206,7 @@ abort 'public HTTP route rebuilds the toolchain' if public_commands.match?(/\bma
 pilot = jobs.fetch('release_pilot')
 abort 'pilot scope dependency missing' unless pilot.fetch('needs') == 'scope'
 abort 'pilot must require manual or focused PR selection' unless pilot.fetch('if') == "always() && ((github.event_name == 'workflow_dispatch' && inputs.release_pilot && !inputs.http_release) || (github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route == 'workflow'))"
-abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))"
+abort 'normal installed suites selected for focused PR' unless jobs.fetch('installed').fetch('if') == "(always() && ((github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.route != 'workflow') || (github.event_name == 'workflow_dispatch' && !inputs.published_release && !inputs.release_pilot && !inputs.http_release))) && !(github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'release/alpha20-promotion')"
 abort 'pilot has wrong platform coverage' unless pilot.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
 abort 'pilot is missing its bounded timeout' unless pilot.fetch('timeout-minutes') == 15
 %w[published installed].each do |name|
@@ -471,4 +471,33 @@ release = YAML.load_file('.github/workflows/release.yml')
 preflight = release.fetch('jobs').fetch('prerequisites').fetch('steps').find{|s|s['name']=='Check archive reuse inputs before validation'}
 %w[52573270382 52592928089 runtime-editor-v1].each {|v| abort "alpha20 fallback guard missing #{v}" unless preflight.fetch('run').include?(v)}
 puts 'Alpha.20 read-only promotion, platform and no-fresh-fallback contracts passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+workflow=YAML.load_file('.github/workflows/check.yml')
+jobs=workflow.fetch('jobs')
+selector=jobs.fetch('changes').fetch('steps').find{|s|s['name']=='Select validation route'}
+%w[release/alpha20-promotion sproates/panackelty alpha20_promotion_scope.sh].each {|value| abort "unbounded promotion selector #{value}" unless selector.fetch('run').include?(value)}
+%w[package test].each do |name|
+  job=jobs.fetch(name)
+  abort 'promotion gate has no acceptance dependency' unless job.fetch('needs').include?('alpha20_promotion')
+  step=job.fetch('steps').find{|s|s['name']=='Require accepted alpha.20 promotion'}
+  abort 'promotion gate does not require success' unless step && step['if']=="needs.changes.outputs.route == 'alpha20-promotion'" && step.fetch('run').include?('test "$PROMOTION_RESULT" = success') && step.fetch('env')['PROMOTION_RESULT']=='${{ needs.alpha20_promotion.result }}'
+end
+acceptance=jobs.fetch('alpha20_promotion')
+abort 'gate checks virtual merge instead of PR head' unless acceptance.fetch('with')['source_sha']=='${{ github.event.pull_request.head.sha }}'
+abort 'gate can publish' unless acceptance['permissions']=={'contents'=>'read','actions'=>'read'}
+%w[package_build test_run source_policy_tests].each {|name| abort 'broad job loses full-only route' unless jobs.fetch(name).fetch('if').include?("route == 'full'")}
+puts 'Alpha.20 PR gates retain required names and require authenticated focused acceptance.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+{'native-filesystem.yml'=>'filesystem','http-tls.yml'=>'tls','installed-toolchains.yml'=>'installed','http-tool-release.yml'=>'contracts','value-depth.yml'=>'depth','bytecode-fuzz.yml'=>'fuzz'}.each do |file,name|
+  job=YAML.load_file('.github/workflows/'+file).fetch('jobs').fetch(name)
+  guard=job.fetch('if')
+  %w[github.event_name github.base_ref github.head_ref release/alpha20-promotion].each {|part| abort "#{file} can rebuild during promotion" unless guard.include?(part)}
+end
+puts 'Previously accepted native jobs are excluded only from the bounded main-promotion PR.'
 RUBY

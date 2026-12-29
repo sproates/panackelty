@@ -1,6 +1,11 @@
 name: Alpha.20 promotion acceptance
 on:
   workflow_call:
+    inputs:
+      source_sha:
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -20,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - name: Install trusted evidence reader outside checkout
@@ -32,8 +38,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+          export GITHUB_SHA="$EXPECTED_SOURCE" GITHUB_EVENT_NAME=workflow_dispatch
           # Emulate the consumer context only; neither script writes to GitHub.
           GITHUB_REF=refs/heads/main sh scripts/runtime_release_evidence.sh acquire 52573270382 1 "$RUNNER_TEMP/validation-audit"
           GITHUB_REF=refs/heads/main sh scripts/release_package_acquire.sh 52592928089 1 "$TARGET" "$RUNNER_TEMP/assets" "$RUNNER_TEMP/package-audit"

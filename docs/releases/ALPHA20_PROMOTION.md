@@ -67,3 +67,21 @@ An optional `rehearsal=true` run can check signing without publishing if request
 It retains a signed package, but the existing publishing workflow signs again; it
 does not reuse that installer. It is not a prerequisite proposed here. The normal
 approved release signs and verifies once before publication.
+
+## Existing main-branch gates
+
+Main requires GitHub Actions checks named `test`, `Package (linux-x86_64)` and
+`Package (macos-arm64)`. Manual acceptance alone does not satisfy their PR context.
+The Check workflow recognises only this repository's `release/alpha20-promotion`
+PR targeting main, runs the product-input guard and selects an explicit promotion
+route. Guard failure stops classification; it never falls back to a full run.
+Both existing gate jobs require the read-only Linux/macOS acceptance to succeed.
+All ordinary PR routes remain unchanged. No branch protection or required check
+name is removed, and focused evidence is not labelled complete validation.
+
+The separately triggered native filesystem, value-depth, bytecode-fuzz, installed
+toolchain and HTTP suites also exclude this exact main-promotion PR. Their accepted
+product evidence is reused through the guarded Check route. Ordinary PRs and manual
+workflows retain their existing selection; action-pin checks still run. The native
+suite exclusions cannot make the required gates pass if the input guard or either
+platform's evidence/artifact acquisition fails.

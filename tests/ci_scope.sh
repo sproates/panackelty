@@ -599,8 +599,8 @@ awk '
 /^  (package_build|next_smoke|test_run):$/ { gate=0; heavy=1; next }
 /^  workflow_validation:$/ { gate=0; heavy=0; workflow=1; next }
 /^  [a-z_]+:$/ { gate=0; heavy=0; workflow=0 }
-gate && name=="package:" && /^    needs: \[changes, package_build, workflow_validation\]$/ { dependencies++ }
-gate && name=="test:" && /^    needs: \[changes, test_run, next_smoke, source_policy_tests, workflow_validation\]$/ { dependencies++ }
+gate && name=="package:" && /^    needs: \[changes, package_build, workflow_validation, alpha20_promotion\]$/ { dependencies++ }
+gate && name=="test:" && /^    needs: \[changes, test_run, next_smoke, source_policy_tests, workflow_validation, alpha20_promotion\]$/ { dependencies++ }
 gate && /^    if: always\(\)$/ { guards++ }
 gate && /^    timeout-minutes: 2$/ { bounds++ }
 heavy && /^    needs: changes$/ { work_dependencies++ }

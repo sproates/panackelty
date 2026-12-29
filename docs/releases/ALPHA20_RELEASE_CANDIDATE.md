@@ -80,6 +80,9 @@ source/saved execution and source diagnostics, an actual published alpha.19 upgr
 rollback and reselection, and retained independent HTTP 0.1.0 with its alpha.18
 runtime, including serving a request. macOS also exercises the existing unsigned
 package inventory and sandbox installer checks with the actual candidate payload.
+Hosted repository API reads use the job's read-only token through a test-only
+transport adapter, restricted to the repository API prefix with redirects disabled.
+Artifact downloads and local serving requests receive no token.
 These are test packages, not signed deliverables or clean-Mac Gatekeeper acceptance.
 
 All seven `macos-release` secrets are configured, but that environment permits only

@@ -17,6 +17,26 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 unset SUDO_USER ZDOTDIR PANACKELTY_BOOTSTRAP_ROOT
+# Hosted shared egress can exhaust anonymous GitHub API access. Authenticate only
+# repository API reads; never forward the token to downloads or redirected hosts.
+if [ -n "${GH_TOKEN:-}" ]; then
+  PANACK_CANDIDATE_CURL=$(command -v curl); export PANACK_CANDIDATE_CURL
+  mkdir "$work/transport"
+  cat > "$work/transport/curl" <<'CURL'
+#!/bin/sh
+set -eu
+for argument do
+  case "$argument" in
+    https://api.github.com/repos/sproates/panackelty/*)
+      exec "$PANACK_CANDIDATE_CURL" "$@" --max-redirs 0 --header "Authorization: Bearer $GH_TOKEN" ;;
+  esac
+done
+exec "$PANACK_CANDIDATE_CURL" "$@"
+CURL
+  chmod +x "$work/transport/curl"
+  PATH="$work/transport:$PATH"; export PATH
+fi
+
 sum=$(shasum -a 256 "$archive"); sum=${sum%% *}
 (cd "$(dirname "$archive")"; shasum -a 256 -c "$(basename "$archive").sha256")
 mkdir "$work/extracted"

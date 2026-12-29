@@ -16,6 +16,7 @@ trap 'rm -f "$changed"' EXIT
 git diff --name-only --no-renames "$baseline" "$candidate" -- > "$changed"
 while IFS= read -r file; do
   case "$file" in
+    .github/workflows/candidate-packages.yml|scripts/candidate_packages.sh|tests/candidate_packages.sh|\
     VERSION|CHANGELOG.md|scripts/alpha20_metadata.sh|docs/releases/ALPHA20_RELEASE_CANDIDATE.md|\
     bootstrap/compiler-v10.bc|bootstrap/compiler-v10.bc.sha256|\
     .github/workflows/runtime-release.yml|.github/workflows/release.yml|.github/workflows/profile.yml|\

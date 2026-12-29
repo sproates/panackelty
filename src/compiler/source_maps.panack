@@ -23,6 +23,42 @@ pub record SourceMapView {
   sources: [FunctionSources], instructions: Map[Str,FunctionListing],
   names: Map[DeclarationIdentity,Str], profile: Str
 }
+
+pub record SourceMapFrame { function_index: Nat, instruction: Nat }
+
+// Indices refer only to the exact replayed artifact. Validate the entire batch
+// before rendering, so a later invalid frame cannot publish a partial trace.
+pub pure source_map_frames_view(project: LoadedProject, mapped: SourceMapView,
+  frames: [SourceMapFrame], root: Str, stdlib_root: Str): Result[Str,Str] {
+  if frames.len() == 0 || frames.len() > 32 { return Error("source-map frame count must be 1..32") }
+  if mapped.profile != "local-replay-v10" { return Error("source-map frames require v10") }
+  for frame in frames {
+    if frame.function_index >= mapped.sources.len() { return Error("source-map frame function index is out of range") }
+    name = mapped.sources[frame.function_index].name
+    if !mapped.instructions.has(name) || frame.instruction >= mapped.instructions.get(name).rows.len() {
+      return Error("source-map frame instruction index is out of range")
+    }
+  }
+  mut output = ""
+  for index in 0..frames.len() {
+    frame = frames[index]
+    name = mapped.sources[frame.function_index].name
+    mut display = name
+    for module in project.modules {
+      for binding in module.bindings.declarations {
+        if mapped.names.has(binding.identity) && mapped.names.get(binding.identity) == name {
+          display = source_identifier(module.source_path, root, stdlib_root) + ":" + binding.identity.name
+        }
+      }
+    }
+    if index > 0 { output = output + "\n\n" }
+    function_index = frame.function_index
+    output = output + "frame: ${index}\nfunction-index: ${function_index}\n" +
+      source_map_location_view(project, mapped, name, display, frame.instruction, root, stdlib_root)
+    if output.len() > 32768 { return Error("source-map frame output exceeds 32 KiB") }
+  }
+  Ok(output)
+}
 pub pure legacy_source_map_view(mapped: SourceMappedProgram, describe: Bool): SourceMapView {
   mut instructions: Map[Str,FunctionListing] = map()
   if describe {

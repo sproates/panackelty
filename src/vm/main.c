@@ -7,7 +7,9 @@
 #include "value.h"
 #include "verify.h"
 #include "vm.h"
+#include "failure_report.h"
 
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -47,6 +49,16 @@ static bool read_inspection_input(uint8_t **data, size_t *length)
 
 int main(int argc, char **argv)
 {
+    int failure_fd = -1;
+    unsigned char failure_identity[32];
+    VMFailure *failure = NULL;
+    if (argc >= 2 && !strcmp(argv[1], "--failure-report")) {
+        if (argc < 5 || strcmp(argv[3], "run") ||
+            (failure_fd = vm_failure_report_descriptor(argv[2])) < 0) {
+            fputs("error: invalid private failure channel\n", stderr); return 2;
+        }
+        argc -= 2; argv += 2;
+    }
     bool session_mode = argc >= 2 && !strcmp(argv[1], "coverage-session");
     const char *ticket = getenv("PANACK_COVERAGE_TICKET");
     const char *artifacts[16], *inventories[16];
@@ -160,17 +172,30 @@ int main(int argc, char **argv)
         }
         coverage = vm_coverage_run_collector(coverage_run);
     }
+    if (failure_fd >= 0 && !vm_failure_report_identity(data, length, failure_identity)) {
+        /* Optional reporting must not prevent execution. */
+        close(failure_fd); failure_fd = -1;
+    }
     if (!coverage_mode) {
         free(data);
         data = NULL;
     }
+    if (failure_fd >= 0) {
+        failure = calloc(1, sizeof *failure);
+        if (!failure) { close(failure_fd); failure_fd = -1; }
+    }
     int argument_start = session_mode ? session_arguments : coverage_mode ? 5 : 3;
     VM vm = {.program = &p, .argc = argc - argument_start, .argv = argv + argument_start,
              .coverage = coverage, .coverage_run = coverage_run,
+             .failure = failure,
              .env_count = env_count, .environment = environment};
     Value *result = execute(&vm, program_function(&p, "main"), NULL);
     int status = result ? 0 : 1;
     if (!result) fprintf(stderr, "error: %s\n", vm.error ? vm.error : "native VM failure");
+    if (failure_fd >= 0) {
+        if (!result) (void)vm_failure_report_write(failure_fd, failure_identity, failure);
+        close(failure_fd);
+    }
     if (raw) {
         bool written = vm_coverage_write(coverage, raw, data, length, inventory, inventory_size);
         if (fclose(raw)) written = false;
@@ -188,6 +213,7 @@ int main(int argc, char **argv)
     free(inventory);
     free(data);
     release(result);
+    free(failure);
     free_environment(environment, env_count);
     free_program(&p);
     return status;

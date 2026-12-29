@@ -31,6 +31,11 @@ pure inspection_contracts(): Bool {
       Ok(view) => { return false }, Error(problem) => {}
     }
   }
+  ordered = TypedMappedArtifact(artifact.bytes, [FunctionSources("a", [origin]), FunctionSources("b", [origin])], map(), [])
+  reordered = "BYTECODE|10\nFUNCTION|\"b\"|pure|[]\n0|RETURN\nFUNCTION|\"a\"|pure|[]\n0|RETURN\n"
+  match typed_inspection_view(ordered, reordered.encode_utf8()) {
+    Ok(view) => { return false }, Error(problem) => {}
+  }
   duplicate = TypedMappedArtifact(artifact.bytes, [artifact.sources[0], artifact.sources[0]], map(), [])
   non_dense = TypedMappedArtifact(artifact.bytes, [FunctionSources("main", [InstructionSource(1, span, true, "typed lowering")])], map(), [])
   for invalid in [duplicate, non_dense] {

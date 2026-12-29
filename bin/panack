@@ -73,6 +73,12 @@ export PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH
 PANACKELTY_BUNDLED_HTTP=$source_root/packages/http
 export PANACKELTY_BUNDLED_HTTP
 
+# Source diagnostics supervise one execution and keep the report off program I/O.
+if [ "${1-}" = run ] && [ "${2-}" = --source-errors ]; then
+  shift 2
+  exec "$PANACKELTY_APPLICATION_RUNNER" --source-errors "$vm" "$compiler" "$package_tool" "$@"
+fi
+
 # Typed listings use the native verifier and never execute the input.
 if [ "${1-}" = disasm ]; then
   if [ "$#" -ne 2 ]; then
@@ -271,7 +277,7 @@ case "${1-}" in
     require_package_tool
     exec sh "$applications" "$vm" "$package_tool" "$compiler" "$@"
     ;;
-  check|compile|run)
+  check|compile|run|locate)
     command=$1
     if [ "${2-}" = "--project" ]; then
       project=${3-}
@@ -330,7 +336,7 @@ case "${1-}" in
       trap - 0 HUP INT TERM
       exit "$status"
     fi
-    if [ "$command" != compile ]; then
+    if [ "$command" != compile ] && [ "$command" != locate ]; then
       case "${2-}" in
         *.bc)
           artifact=$2

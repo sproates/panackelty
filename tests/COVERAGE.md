@@ -1,5 +1,13 @@
 # Specification coverage
 
+GI#136 native failure capture has focused `failure-capture` selections in the
+native module and allocation-fault binaries. They cover bounded instruction/call
+coordinates, pre-entry and call-setup failure, sticky/reset behaviour, async
+completion, nested-bytecode lifetime and separate task ownership. Normal and
+address/undefined-sanitized runs pass. These are internal capture contracts;
+source-map integration and public diagnostics remain open. See the
+[implementation record](../docs/roadmap/records/runtime-failure-capture.md).
+
 Release-efficiency tooling has focused checks separate from language validation.
 `tests/release_evidence.sh` exercises receipt identity, producer/profile, exact
 check coverage, expiry, malformed types/JSON, UTF-8 and input bounds. It does not

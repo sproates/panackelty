@@ -40,4 +40,5 @@
 - [Alpha.16 standard-library migration](STDLIB_MIGRATION.md).
 - [Method syntax migration](METHOD_MIGRATION.md).
 - [Source maps](SOURCE_MAPS.md).
+- [Finding runtime failures in source](RUNTIME_ERRORS.md).
 - [Following a program through the VM](VM_GUIDE.md).

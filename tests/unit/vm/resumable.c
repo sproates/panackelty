@@ -429,8 +429,100 @@ static void literal_cache_lifetime_and_identity(void)
     }
 }
 
+static bool failure_wait(void *context, Value *value, const char **error)
+{
+    (void)context; (void)value; (void)error;
+    return true;
+}
+
+void failure_capture_contracts(void)
+{
+    enum { DEPTH = 40 };
+    Function functions[DEPTH];
+    Instruction code[DEPTH][3];
+    char names[DEPTH][16];
+    for (size_t i = 0; i < DEPTH; i++) {
+        snprintf(names[i], sizeof(names[i]), "failure%zu", i);
+        code[i][0] = (Instruction){.op = OP_CONST, .constant = {.tag = 5}};
+        code[i][1] = (Instruction){.op = OP_CALL, .name = names[i + (i + 1 < DEPTH)]};
+        code[i][2] = (Instruction){.op = OP_RETURN};
+        functions[i] = (Function){.name = names[i], .ins = code[i], .ins_count = 3};
+    }
+    code[DEPTH - 1][1].op = OP_MATCH_FAIL;
+    Program program = {.functions = functions, .count = DEPTH};
+    VMFailure failure = {0};
+    VM vm = {.program = &program, .failure = &failure};
+    const char *error = NULL;
+    VMExecution *run = vm_execution_create(&vm, functions, NULL, NULL, NULL, &error);
+    assert(run && !failure.captured);
+    assert(vm_execution_advance(run, 0) == VM_YIELDED && !failure.captured);
+    assert(vm_execution_advance(run, 1000) == VM_TRAPPED);
+    assert(failure.captured && failure.count == VM_FAILURE_FRAMES && failure.truncated);
+    assert(failure.origin_available);
+    assert(!failure.nested_depth);
+    for (size_t i = 0; i < failure.count; i++) {
+        assert(failure.frames[i].function == DEPTH - 1 - i);
+        assert(failure.frames[i].instruction == 1);
+    }
+    VMFailure saved = failure;
+    assert(!vm_execution_create(&vm, functions, NULL, NULL, NULL, &error));
+    assert(!memcmp(&saved, &failure, sizeof(saved)));
+    assert(vm_execution_advance(run, 1) == VM_TRAPPED);
+    assert(vm_execution_destroy(run));
+    assert(!memcmp(&saved, &failure, sizeof(saved)));
+
+    /* A new successful invocation clears stale state, including truncation. */
+    code[0][1].op = OP_RETURN;
+    run = vm_execution_create(&vm, functions, NULL, NULL, NULL, &error);
+    assert(run && !failure.captured && !failure.count && !failure.truncated);
+    assert(vm_execution_advance(run, 10) == VM_COMPLETED);
+    assert(vm_execution_destroy(run) && !failure.captured);
+
+    /* Partially installed callees attribute failure to the caller's CALL. */
+    code[0][1] = (Instruction){.op = OP_CALL, .name = names[1]};
+    functions[1].param_count = 1;
+    vm.error = NULL;
+    assert(!execute(&vm, functions, NULL));
+    assert(failure.captured && failure.count == 1);
+    assert(failure.frames[0].function == 0 && failure.frames[0].instruction == 1);
+    functions[1].param_count = 0;
+    vm.error = NULL;
+    assert(!execute(&vm, NULL, NULL));
+    assert(failure.captured && failure.count == 0 && !failure.origin_available);
+
+    /* Invalid embedding fixtures must not invent a location beyond the body. */
+    functions[1].ins_count = 0;
+    vm.error = NULL;
+    assert(!execute(&vm, functions, NULL));
+    assert(failure.captured && !failure.origin_available && failure.count == 1);
+    assert(failure.frames[0].function == 0 && failure.frames[0].instruction == 1);
+    functions[1].ins_count = 3;
+
+    /* A suspended native completion retains the original instruction, not the
+     * following RETURN. A successful completion may subsequently trap there. */
+    code[0][0] = (Instruction){.op = OP_CONST, .constant = {.tag = 5}};
+    code[0][1] = (Instruction){.op = OP_CALL, .name = "print", .arity = 1};
+    code[0][2].op = OP_MATCH_FAIL;
+    for (size_t mode = 0; mode < 2; mode++) {
+        run = vm_execution_create_pending(&vm, functions, NULL, failure_wait, NULL, &error);
+        assert(run && vm_execution_advance(run, 10) == VM_WAITING && !failure.captured);
+        assert(vm_execution_complete_print(run, mode ? NULL : "completion failed"));
+        if (mode) assert(vm_execution_advance(run, 10) == VM_TRAPPED);
+        else assert(!strcmp(vm.error, "completion failed"));
+        assert(failure.captured && failure.count == 1);
+        assert(failure.frames[0].instruction == (mode ? 2 : 1));
+        assert(vm_execution_destroy(run));
+    }
+    /* Disabled capture retains the same error and terminal status. */
+    vm.failure = NULL;
+    run = vm_execution_create(&vm, functions, NULL, NULL, NULL, &error);
+    assert(run && vm_execution_advance(run, 10) == VM_TRAPPED);
+    assert(vm_execution_destroy(run));
+}
+
 void resumable_contracts(void)
 {
+    failure_capture_contracts();
     empty_array_literals();
     literal_cache_lifetime_and_identity();
     ordinary_builtin_dispatch_preserves_host_boundary();

@@ -1,3 +1,4 @@
+import project/src/compiler/source_maps::{SourceMapFrame, FunctionListing, source_map_frames_view}
 import project/src/compiler/path_support as path_support
 import stdlib/testing as std_testing
 import project/src/compiler/driver::{source_map_instruction, source_map_arguments}
@@ -32,6 +33,20 @@ pub run_suite(): Void {
   lookup: [Str] = ["locate", "a.bc", "--source", "a.panack", "--source-map", "a.map", "--function", "main", "--instruction", "0"]
   results = results.append(std_testing.expect("map locate arguments", source_map_arguments(lookup, true).valid, "rejected valid arguments"))
   results = results.append(std_testing.expect("map duplicate instruction", !source_map_arguments(lookup.concat(["--instruction", "1"]), true).valid, "accepted duplicate"))
+  batch = ["locate", "a.bc", "--source", "a.panack", "--source-map", "a.map"]
+  frames = batch.concat(["--frame", "0", "1", "--frame", "2", "3"])
+  results = results.append(std_testing.expect("map frame batch", source_map_arguments(frames, true).valid &&
+    source_map_arguments(frames, true).frames.len() == 2, "lost frame batch"))
+  for extra in [["--frame", "0"], ["--frame", "-1", "0"], ["--frame", "0", "4294967296"],
+    ["--function", "main", "--instruction", "0"], ["--source-file", "project/a.panack", "--source-at", "1", "1"]] {
+    results = results.append(std_testing.expect("map rejects invalid or mixed frame options",
+      !source_map_arguments(frames.concat(extra), true).valid, "accepted invalid frame options"))
+  }
+  mut maximum = batch
+  for index in 0..32 { maximum = maximum.concat(["--frame", "0", "0"]) }
+  results = results.append(std_testing.expect("map accepts 32 frames", source_map_arguments(maximum, true).valid, "rejected maximum"))
+  results = results.append(std_testing.expect("map rejects 33 frames",
+    !source_map_arguments(maximum.concat(["--frame", "0", "0"]), true).valid, "accepted oversized batch"))
   results = results.append(std_testing.equal_str("map relative sibling", source_relative_path("/a/project", "/a/library/file.panack"), "../library/file.panack"))
   results = results.append(std_testing.equal_str("map root path", source_relative_path("/", "/file.panack"), "file.panack"))
   results = results.append(std_testing.equal_str("map stdlib namespace", source_identifier("/a/std/core.panack", "/a", "/a/std"), "stdlib/core.panack"))
@@ -41,6 +56,19 @@ pub run_suite(): Void {
     root: Str = path_support.parent(entry)
     stdlib: Str = path_support.resolve(std_environment.get("PANACKELTY_STDLIB_PATH").value_or(""))
     project: LoadedProject = load_project_for_source_map(entry)
+    if file.ends_with("local.panack") {
+      span = SourceSpan(SourcePos(entry, 0, 1, 1), SourcePos(entry, 1, 1, 2))
+      mut origins: [InstructionSource] = []
+      for index in 0..256 { origins = origins.append(InstructionSource(0, span, true, "typed lowering")) }
+      large_view = SourceMapView([FunctionSources("main", origins)],
+        map().put("main", FunctionListing(["RETURN"])), map(), "local-replay-v10")
+      results = results.append(std_testing.expect("map batch output is bounded",
+        source_map_frames_view(project, large_view, [SourceMapFrame(0, 0)], root, stdlib) ==
+        Error("source-map frame output exceeds 32 KiB"), "accepted oversized output"))
+      results = results.append(std_testing.expect("map rejects empty frame batch",
+        source_map_frames_view(project, large_view, [], root, stdlib) ==
+        Error("source-map frame count must be 1..32"), "accepted empty batch"))
+    }
     mapped: SourceMappedProgram = compile_program_with_sources(project.program)
     artifact: Bytes = serialize_bytecode(mapped.bytecode)
     sidecar: Bytes = serialize_source_map(project, mapped, artifact, entry, root, stdlib)

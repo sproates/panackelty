@@ -1,0 +1,35 @@
+import stdlib/bytes as byte_buffer
+import project/src/compiler/compilation_cache::{cache_digest}
+pub import project/src/compiler/source_maps::{SourceMapFrame, SourceMapView, LoadedProject}
+import project/src/compiler/source_maps::{source_map_frames_view}
+
+pub record FailureReport { identity: Bytes, origin: Bool, truncated: Bool, nested: Bool, frames: [SourceMapFrame] }
+pure report_u32(data: Bytes, offset: Nat): Nat {
+  data.at(offset) + data.at(offset + 1) * 256 + data.at(offset + 2) * 65536 + data.at(offset + 3) * 16777216
+}
+pub pure parse_failure_report(data: Bytes): Result[FailureReport, Str] {
+  if data.length() < 42 || data.length() > 298 || byte_buffer.slice(data, 0, 8) != "PANFAIL1".encode_utf8() {
+    return Error("invalid runtime failure report")
+  }
+  flags = data.at(40)
+  count = data.at(41)
+  if flags > 7 || count > 32 || data.length() != 42 + count * 8 || (flags % 2 == 1 && count == 0) || (flags.divide(2) % 2 == 1 && count != 32) {
+    return Error("invalid runtime failure report")
+  }
+  mut frames: [SourceMapFrame] = []
+  for index in 0..count { frames = frames.append(SourceMapFrame(report_u32(data, 42 + index * 8), report_u32(data, 46 + index * 8))) }
+  Ok(FailureReport(byte_buffer.slice(data, 8, 40), flags % 2 == 1, flags.divide(2) % 2 == 1, flags >= 4, frames))
+}
+
+pub render_failure_report(project: LoadedProject, mapped: SourceMapView, artifact: Bytes,
+  data: Bytes, root: Str, stdlib_root: Str): Result[Str, Str] {
+  report <- parse_failure_report(data)
+  if cache_digest([artifact]) != Some(report.identity) { return Error("runtime report belongs to a different artifact") }
+  if report.nested { return Ok("source context unavailable: failure belongs to a nested bytecode invocation") }
+  if report.frames.len() == 0 { return Ok("source context unavailable: no instruction origin was captured") }
+  rendered <- source_map_frames_view(project, mapped, report.frames, root, stdlib_root)
+  prefix = if report.origin { "runtime source context:\n" } else { "failure origin unavailable; retained callers:\n" }
+  suffix = if report.truncated { "\ncall context truncated after 32 frames" } else { "" }
+  if prefix.len() + rendered.len() + suffix.len() + 1 > 32768 { return Error("runtime source context exceeds 32 KiB") }
+  Ok(prefix + rendered + suffix)
+}

@@ -1,5 +1,12 @@
 # Panackelty architecture
 
+The native VM supports optional caller-owned `VMFailure` storage for bounded
+instruction/call coordinates captured before trap cleanup. It retains no Values
+or borrowed frame pointers and distinguishes nested-artifact coordinates from
+the enclosing Program. Public source diagnostics and report transport remain
+separate integration work; see the
+[capture contract](../roadmap/records/runtime-failure-capture.md).
+
 [Application runtime acquisition](RUNTIME_ACQUISITION_DISCOVERY.md) inspects the
 manifest requirement before acquisition, then restores and compiles with that
 exact retained runtime. Protected invocation prevents retirement while the
@@ -2491,11 +2498,49 @@ Lookup regenerates the canonical pair from explicitly supplied local sources.
 It compares foreign bytes under locally computed read bounds without decoding
 foreign metadata, then renders the fresh in-memory attribution. The local
 compiler and source tree establish trust; a self-asserted producer digest does
-not. No automatic VM trap integration or source-free verification is added.
+not. The opt-in runtime coordinator below uses the same validation; source-free
+verification is not added.
 The [complete contract](../guides/SOURCE_MAPS.md) records source disclosure, size
 limits, stable-tree assumptions, compatibility and partial output handling.
 The old test-only JSON/checksum sidecar and compiler adapter are removed; the
 native observer now exercises these public commands against actual VM PCs.
+
+Project lookup reuses the resolved-package loader and its preparation context.
+`project_source_maps.panack` wraps the existing canonical map in a
+`PANACKPROJECTMAP1` envelope containing a length-prefixed normalized resolved
+project followed by the map bytes. Normalization sorts packages, edges and
+exports, makes paths relative to the source root, and removes physical root
+identity numbers. The foreign envelope is compared, never decoded.
+
+Repeated numeric frame selectors share one replay and one native inspection.
+Inspection checks that function order agrees with the emitted origin table before
+indices are used. The batch renderer validates every coordinate first, preserves
+input order, uses declaration bindings for display names and bounds output.
+Standalone map serialization and executable bytecode are unchanged.
+
+## Private runtime failure reporting
+
+`run --source-errors` selects a coordinator in the existing native application
+runner. Its child-process helper owns signal forwarding and waits until the child
+has exited before releasing invocation files. Compilation, execution and replay
+are separate phases. Program stdio is inherited directly; replay output is held
+until the complete bounded result is available. Native signal termination is
+re-raised after cleanup rather than represented only by a numeric exit code.
+
+The VM's internal `--failure-report FD run ARTIFACT` entry accepts an empty,
+owner-only regular descriptor and marks it close-on-exec before application code.
+`failure_report.c` binds capture to the decoded input bytes using the established
+SHA-256 implementation. A terminal record is at most 298 bytes: eight-byte
+`PANFAIL1` magic, 32 identity bytes, one flags byte, one frame-count byte, then
+little-endian u32 function/instruction pairs. Flags mark origin availability,
+truncation and a nested-artifact boundary. No record field supplies a path.
+
+`failure_reports.panack` validates the exact record length, flags, count and
+artifact identity. The driver retains complete local artifact/map replay before
+rendering. A nested-artifact marker prevents lookup in the outer map; an unknown
+origin never promotes a caller to the fault location. Ordinary execution has no
+report descriptor or capture buffer. Existing native capture and source-map
+contracts remain the foundation, not a second execution engine.
 
 ## Interactive compiler explanations and complete origins
 

@@ -379,8 +379,15 @@ compiler-watchdog-check: compiler-watchdog-build
 
 -include $(BUILD_DIR)/vm/compiler-observer.d
 
-$(BUILD_DIR)/vm/test_modules: tests/unit/vm/native_modules.c tests/unit/vm/worker_application_file.h tests/unit/vm/schema.c tests/unit/vm/schema_variants.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/worker_execution.c tests/unit/vm/worker_service.c tests/unit/vm/worker_callable.c tests/unit/vm/worker_source.c tests/unit/vm/worker_application.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_LIBRARY_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/schema_bytes.h tests/unit/vm/schema_variant_bytes.h
-	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< tests/unit/vm/schema.c tests/unit/vm/schema_variants.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/worker_execution.c tests/unit/vm/worker_service.c tests/unit/vm/worker_callable.c tests/unit/vm/worker_source.c tests/unit/vm/worker_application.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+$(BUILD_DIR)/vm/tcp-server-observer.o: src/vm/tcp_server.c tests/unit/vm/tcp_server_observer.h
+	@mkdir -p "$(@D)"
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -DPANACK_TCP_TEST_OBSERVER='"../../tests/unit/vm/tcp_server_observer.h"' -MMD -MP -c $< -o $@
+
+VM_MODULE_OBJECTS := $(filter-out $(BUILD_DIR)/vm/tcp_server.o,$(VM_LIBRARY_OBJECTS)) $(BUILD_DIR)/vm/tcp-server-observer.o
+-include $(BUILD_DIR)/vm/tcp-server-observer.d
+
+$(BUILD_DIR)/vm/test_modules: tests/unit/vm/native_modules.c tests/unit/vm/worker_application_file.h tests/unit/vm/schema.c tests/unit/vm/schema_variants.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/worker_execution.c tests/unit/vm/worker_service.c tests/unit/vm/worker_callable.c tests/unit/vm/worker_source.c tests/unit/vm/worker_application.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_MODULE_OBJECTS) tests/unit/vm/typed_worker_fixture.h tests/unit/vm/schema_bytes.h tests/unit/vm/schema_variant_bytes.h
+	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< tests/unit/vm/schema.c tests/unit/vm/schema_variants.c tests/unit/vm/decimal_format.c tests/unit/vm/value_depth.c tests/unit/vm/resumable.c tests/unit/vm/coverage.c tests/unit/vm/coverage_session.c tests/unit/vm/tasks.c tests/unit/vm/worker_execution.c tests/unit/vm/worker_service.c tests/unit/vm/worker_callable.c tests/unit/vm/worker_source.c tests/unit/vm/worker_application.c tests/unit/vm/async.c tests/unit/vm/tcp.c tests/unit/vm/http.c tests/unit/vm/http_state.c tests/unit/vm/root_read.c tests/unit/vm/console_read.c tests/unit/vm/console_write.c tests/unit/vm/process_async.c tests/unit/vm/tcp_server.c tests/unit/vm/state.c $(VM_MODULE_OBJECTS) -o $@ $(LDLIBS)
 
 FAULT_OBJECTS := $(patsubst src/vm/%.c,$(BUILD_DIR)/fault/%.o,$(filter-out src/vm/main.c,$(VM_SOURCES)))
 export PANACK_NATIVE_FAULT_TEST := $(abspath $(BUILD_DIR)/fault/test_faults)
@@ -581,7 +588,7 @@ $(BUILD_DIR)/tools/invocation-recovery-test: tests/invocation_recovery.c src/pac
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
 
 application-runner: $(BUILD_DIR)/tools/application-runner
-$(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c src/packages/invocation_lease.h
+$(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c src/packages/invocation_lease.h src/packages/runtime_diagnostics.h
 	@mkdir -p "$(@D)"
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
 
@@ -1021,3 +1028,12 @@ $(BUILD_DIR)/experiments/process-launch: tests/experiments/process_launch/probe.
 .PHONY: html-source-coverage
 html-source-coverage: native
 	sh tests/html_source_coverage.sh "$(BUILD_DIR)/html-focused-coverage"
+
+.PHONY: runtime-diagnostics-native-check
+$(BUILD_DIR)/vm/test_failure_report: tests/unit/vm/failure_report.c $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+runtime-diagnostics-native-check: native $(BUILD_DIR)/vm/test_failure_report application-runner
+	$(BUILD_DIR)/vm/test_failure_report
+
+$(BUILD_DIR)/vm/test_failure_runner: $(VM_OBJECTS)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)

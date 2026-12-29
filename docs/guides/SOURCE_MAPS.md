@@ -11,8 +11,8 @@ guard's module for a reverse query and the caller's function for a forward
 query. Both refer to the same compiled instruction.
 
 The interactive [compiler explorer](COMPILER_EXPLANATIONS.md) connects source
-statements to compiler decisions and generated instructions. Runtime value
-derivations and automatic trap locations are separate capabilities.
+statements to compiler decisions and generated instructions. Runtime value derivations remain separate. The opt-in
+[runtime diagnostics mode](RUNTIME_ERRORS.md) connects captured traps to these maps.
 
 ## Commands
 
@@ -60,6 +60,44 @@ discard. Publication is not atomic. Existing file, hard-link and symlink outputs
 are rejected; the second destination is checked again after the first write to
 catch directory and case aliases. This is not protection against an adversary
 replacing paths concurrently in the caller's output directories.
+
+## Projects and captured frames
+
+Project commands use the application's manifest and prepared dependencies:
+
+```sh
+panack compile --project panack.json -o program.bc --source-map program.pmap
+panack locate --project panack.json program.bc --source-map program.pmap --frame 0 2 --frame 1 3
+```
+
+The numbers above are illustrative. Each `--frame` supplies a zero-based function
+index in the exact artifact, followed by that function's instruction index.
+Preserve the capture's order. These indices are not source line numbers and must
+not be reused for another artifact, including a nested bytecode invocation.
+Standalone lookup also accepts repeated `--frame` options alongside `--source`.
+Named-function and reverse queries remain available for projects; they cannot be
+mixed with a frame batch.
+
+One lookup loads and compiles the project once, verifies the artifact and map,
+then resolves all frames from that validated view. It accepts 1–32 frames and
+prints their index, source declaration and existing location fields. All indices
+are validated before any output; an invalid frame rejects the whole batch.
+Rendered batches are limited to 32 KiB of escaped text. A valid instruction with
+no retained source origin still reports `source-map: unavailable`.
+
+Project preparation is network-free and requires an existing valid lock and
+prepared dependencies. Use the normal dependency commands to prepare them first.
+The map binds the resolved package names, versions, exports, dependency edges,
+relative paths and toolchain constraint as well as the complete loaded source
+closure and artifact. Formatting changes to a manifest or lock are not themselves
+an identity change. Moving an unchanged package tree preserves lookup when its
+relative layout is retained; physical filesystem identity numbers are not stored
+in the map. Changing an unused export invalidates the map even if executable
+bytes remain identical.
+
+This is an explicit lookup command; it does not run the application or collect a
+stack. The [runtime coordinator](RUNTIME_ERRORS.md) uses its private failure record
+to bind captured frames to the executed artifact before requesting this lookup.
 
 ## Development typed profile
 

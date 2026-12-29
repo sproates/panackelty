@@ -15,6 +15,7 @@
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
+#include "tcp_server_observer.h"
 
 VMCoverageRun *coverage_server_begin(Program *program);
 void coverage_server_end(VMCoverageRun *run);
@@ -58,6 +59,25 @@ static Function functions[] = {{.name = "main", .pure = true, .ins = main_code, 
 #define echo_function functions[1]
 static Program program = {.functions = functions, .count = 4};
 static VMTcpServerLimits limits = {4, 2, 32768, 32768, 2000, 2000, 1000};
+
+static bool require_zero_grace_snapshot;
+
+void tcp_test_before_poll(struct pollfd *fds, size_t count)
+{
+    if (!require_zero_grace_snapshot) return;
+    /* connect() can return before the listener's readiness is visible. Wait for
+     * the scenario's actual preconditions without consuming either event or
+     * letting a writable client complete before final admission. */
+    assert(count == 2 && fds[0].events == POLLIN && fds[1].events == POLLOUT);
+    for (size_t i = 0; i < count; i++) {
+        struct pollfd ready = fds[i];
+        int result;
+        do { result = poll(&ready, 1, 1000); } while (result < 0 && errno == EINTR);
+        assert(result == 1 && (ready.revents & ready.events));
+        assert(!(ready.revents & (POLLERR | POLLHUP | POLLNVAL)));
+    }
+    require_zero_grace_snapshot = false;
+}
 
 static size_t unused_port(void)
 {
@@ -254,12 +274,14 @@ static void zero_grace_contract(void)
     size_t port = unused_port();
     VMTcpServer *server = start(port, options);
     int first = connect_client(port);
-    pump(server); /* accept */
+    tcp_server_poll(server, 1000); /* wait for acceptance, not a zero-time guess */
     assert(!shutdown(first, SHUT_WR));
-    tcp_server_poll(server, 0);     /* EOF */
+    tcp_server_poll(server, 1000);  /* wait for EOF before running the handler */
     tcp_server_advance(server, 64); /* response waiting for write readiness */
     int last = connect_client(port);
+    require_zero_grace_snapshot = true;
     tcp_server_poll(server, 0); /* accept and POLLOUT in the same snapshot */
+    assert(!require_zero_grace_snapshot);
     assert(tcp_server_done(server));
     Value *reports = outcomes(server, 2);
     for (size_t i = 0; i < 2; i++) {
@@ -268,6 +290,13 @@ static void zero_grace_contract(void)
     tcp_server_destroy(server);
     close(first);
     close(last);
+}
+
+void tcp_zero_grace_contracts(void)
+{
+    const char *error = NULL;
+    assert(verify(&program, &error));
+    for (size_t i = 0; i < 20; i++) zero_grace_contract();
 }
 
 static void embedded_contracts(void)

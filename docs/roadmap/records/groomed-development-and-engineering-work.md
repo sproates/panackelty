@@ -356,24 +356,24 @@ acceptance requirements for this synchronous experiment.
 
 Work record: [#139](https://github.com/sproates/panackelty/issues/139).
 
-VS Code was selected on 27 December 2026. The first implementation is a
-declarative extension in `editors/vscode`, with `.panack` recognition, TextMate
-highlighting, line comments, delimiter pairing and indentation. It includes
-VSIX packaging and installation instructions, focused grammar/corpus tests and
-real-editor acceptance in disposable profiles. Source syntax follows alpha.19.
+VS Code support is delivered in `editors/vscode`: syntax highlighting and
+editing configuration, Marketplace releases 0.1.0 and 0.2.0, and Check project
+with clickable compiler errors. Existing installation, upgrade and isolated-editor
+evidence is recorded in [the release guide](../../../editors/vscode/RELEASE.md).
 
-PR #983 delivers the implementation on integration. Local acceptance passes on
-macOS with VS Code 1.96.4 and 1.147.0; focused hosted acceptance passes on Linux
-and macOS with the minimum and current stable editors. Windows editor-host
-checks and Marketplace publication are not claimed. Compiler diagnostics, navigation, hover and
-completion remain separate follow-ups; a language server and formatter are
-outside this basic-support slice. The core repository owns grammar maintenance.
+The 0.3.0 candidate adds **Run with source diagnostics** for projects and standalone
+files, interactive terminal input and Ctrl+C, retained output, and clickable
+workspace locations. The [integration assessment](../../../editors/vscode/RUNTIME_DIAGNOSTICS.md)
+records source-root translation, trust, stale-location handling and older-toolchain
+compatibility. The CLI adds a single escaped location line; bytecode and source-map
+identity are unchanged. Focused editor and map/coordinator evidence is recorded
+in the delivery PR, reusing #994's unchanged native acceptance.
 
-Marketplace preparation is recorded in [the release guide](../../../editors/vscode/RELEASE.md).
-The 0.1.0 candidate has user-facing listing copy, a changelog and isolated VSIX
-installation/update checks. Publisher ownership, publication approval and actual
-Marketplace installation/update delivery remain publication gates; a local
-synthetic-version upgrade is not evidence of Marketplace auto-updates.
+Candidate publication requires a separate decision and clear toolchain requirements:
+alpha.19 does not support source diagnostics. No release allocation or live website
+change. Windows toolchain execution, a language server, completion, hover, symbol
+navigation and formatting remain separate follow-ups. The core repository owns
+extension and grammar maintenance.
 
 ### Technical showcase programs
 

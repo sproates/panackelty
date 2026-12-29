@@ -34,7 +34,7 @@ test('command gates execution and invalidates only actual editor changes', async
   const exports = {};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/extension.cjs'), 'utf8'), {
     exports, process: { platform: 'linux' }, AbortController,
-    require: name => name === 'vscode' ? vscode : name === './check.cjs' ? helpers : require(name)
+    require: name => name === './runtime-command.cjs' ? { registerRuntime() {} } : name === 'vscode' ? vscode : name === './check.cjs' ? helpers : require(name)
   });
   exports.activate({ subscriptions: [] });
   await command();

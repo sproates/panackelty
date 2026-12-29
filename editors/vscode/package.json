@@ -1,8 +1,8 @@
 {
   "name": "panackelty",
   "displayName": "Panackelty",
-  "description": "Panackelty syntax highlighting, editing support and project compiler diagnostics.",
-  "version": "0.2.0",
+  "description": "Panackelty editing, compiler checks and runtime source diagnostics.",
+  "version": "0.3.0",
   "publisher": "sproates",
   "license": "MIT",
   "engines": {
@@ -23,7 +23,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Syntax support works; Check project requires workspace trust.",
+      "description": "Syntax support works; checking and running programs require workspace trust.",
       "restrictedConfigurations": [
         "panackelty.compilerPath"
       ]
@@ -63,6 +63,12 @@
         "title": "Check project",
         "category": "Panackelty",
         "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "panackelty.runSourceDiagnostics",
+        "title": "Run with source diagnostics",
+        "category": "Panackelty",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "configuration": {
@@ -73,6 +79,14 @@
           "default": "",
           "scope": "machine",
           "description": "Absolute path to the panack executable. Empty uses ~/.local/bin/panack when present, then PATH."
+        },
+        "panackelty.runtimeArguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Arguments passed to Run with source diagnostics. Each entry is one argument, including spaces or empty strings."
         }
       }
     }

@@ -49,6 +49,7 @@ for name in nested imported generic; do
   invoke 1 run --source-errors "$source"
   contains "$work/error" 'error: VM trap: index is out of bounds'
   contains "$work/error" 'runtime source context:'
+  contains "$work/error" 'location: project/'
   contains "$work/error" 'frame: 1'
   cp "$work/error" "$work/source-error"
   invoke 0 compile "$source" -o "$work/$name.bc" --source-map "$work/$name.pmap"

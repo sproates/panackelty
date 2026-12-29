@@ -5,6 +5,8 @@ const {spawnSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const {performance}=require('node:perf_hooks');
 const observer=path.resolve(process.argv[2]);
+const launcher=process.env.PANACK_SOURCE_MAP_COMMAND || './bin/panack';
+const compiler=process.env.PANACK_TEST_COMPILER || 'bootstrap/compiler-v10.bc';
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'panack-source-map-'));
 const corpus=path.join(work,'sources');
 const project=path.join(corpus,'project');
@@ -21,12 +23,12 @@ function compile(name,mode='map',directory=corpus) {
   const file=path.join(directory,name+'.panack');
   const artifact=path.join(work,`${name}-${serial++}.bc`), sidecar=artifact+'.pmap';
   const start=performance.now();
-  command('./bin/panack',['compile',file,'-o',artifact,...(mode==='map'?['--source-map',sidecar]:[])]);
+  command(launcher,['compile',file,'-o',artifact,...(mode==='map'?['--source-map',sidecar]:[])]);
   return {file,artifact,sidecar,bytes:fs.readFileSync(artifact),
     map:mode==='map'?fs.readFileSync(sidecar):null,milliseconds:performance.now()-start};
 }
 function locateCommand(built,point,source,expected) {
-  return command('./bin/panack',['locate',built.artifact,'--source',source,'--source-map',built.sidecar,
+  return command(launcher,['locate',built.artifact,'--source',source,'--source-map',built.sidecar,
     '--function',point.function,'--instruction',String(point.pc)],expected);
 }
 function locate(built,point,source=built.file) {
@@ -38,7 +40,7 @@ function trap(artifact) {
   return {function:fields[1],pc:Number(fields[2])};
 }
 function expectLocation(built,point,file,start,end,line,column,expression) {
-  const text=`source-map: lowered\nfunction: ${point.function}\ninstruction: ${point.pc}\nfile: project/${file}\nrange: ${start}..${end}\nstart: ${line}:${column}\nend: ${line}:${column+end-start}\nexpression: ${expression}\nreason: typed lowering\n`;
+  const text=`source-map: lowered\nfunction: ${point.function}\ninstruction: ${point.pc}\nfile: project/${file}\nlocation: project/${file}:${line}:${column}\nrange: ${start}..${end}\nstart: ${line}:${column}\nend: ${line}:${column+end-start}\nexpression: ${expression}\nreason: typed lowering\n`;
   const actual=locate(built,point);
   check(actual===text,`exact ${file} ${point.pc}: ${actual}`);
 }
@@ -71,9 +73,9 @@ try {
   for(const [name,fn,file,start,end,line,pc=2,expression='items[index]'] of cases) {
     const built=compile(name),plain=compile(name,'plain');
     check(built.bytes.equals(plain.bytes),'mapping leaves v10 bytes unchanged');
-    const error=command('./bin/panack',['run',built.file],1).stderr;
+    const error=command(launcher,['run',built.file],1).stderr;
     check(error.includes('VM trap: index is out of bounds'),'public source execution trap retained');
-    check(command('./bin/panack',['run',built.artifact],1).stderr===error,'source and artifact failure agree');
+    check(command(launcher,['run',built.artifact],1).stderr===error,'source and artifact failure agree');
     const point=trap(built.artifact);
     const runtimeFunction=name==='imported' ? `$module1_${fn}` : fn;
     check(point.function===runtimeFunction && point.pc===pc,
@@ -85,7 +87,7 @@ try {
     check(built.bytes.equals(repeated.bytes) && built.map.equals(repeated.map),'deterministic pair');
     const extension=path.join(work,name+'-extension.bc');
     fs.writeFileSync(extension,Buffer.concat([built.bytes,built.map]));
-    command('./bin/panack',['check',extension],1);assertions++;
+    command(launcher,['check',extension],1);assertions++;
     measurements.push({name,bytecode_bytes:built.bytes.length,sidecar_bytes:built.map.length,compile_ms:built.milliseconds});
     if(name==='local') baseline={...built,point:mappedPoint};
   }
@@ -126,7 +128,7 @@ try {
   invalid({...b,artifact:path.join(work,'missing.bc')}, 'the compiled artifact at ');
   const wrong=path.join(work,'wrong.bc');fs.writeFileSync(wrong,Buffer.concat([b.bytes,Buffer.from([0])]));invalid({...b,artifact:wrong}, 'the compiled artifact at ');
   unavailable(b,{function:'unknown',pc:2});const implicitReturn = locate(b,{function:'pick',pc:3});
-  check(implicitReturn.startsWith('source-map: lowered\nfunction: pick\ninstruction: 3\nfile: project/local.panack\nrange: 0..59\n') &&
+  check(implicitReturn.startsWith('source-map: lowered\nfunction: pick\ninstruction: 3\nfile: project/local.panack\nlocation: project/local.panack:1:1\nrange: 0..59\n') &&
     implicitReturn.includes('reason: typed function epilogue'), 'implicit return points to the function declaration');unavailable(b,{function:'pick',pc:999999});
   const original=fs.readFileSync(b.file);
   for(const data of [Buffer.concat([Buffer.from('// changed\n'),original]),Buffer.from([255]),Buffer.alloc(1048577,32)]) {
@@ -150,7 +152,7 @@ try {
   check(innerPoint.pc===3 && locate(inner,{...innerPoint,function:'nested'}).includes('expression: indices[index]\n'),'inner trap retains smallest expression');
   fs.writeFileSync(nestedFile,nested);
   fs.writeFileSync(b.file,original.toString().replace('pick([7], 2)','pick([7], 0)'));
-  const good=compile('local');command('./bin/panack',['run',good.artifact]);
+  const good=compile('local');command(launcher,['run',good.artifact]);
   check(command(observer,[good.artifact]).stdout.trim()==='completed','valid index has no fabricated trap');
   invalid({...b,artifact:good.artifact}, 'the source map at ');invalid({...b,sidecar:good.sidecar}, 'the compiled artifact at ');
   fs.writeFileSync(b.file,original);
@@ -169,7 +171,7 @@ try {
   // Reproducible core snapshot is required, including unused declarations.
   const stdlib=path.join(work,'stdlib');fs.mkdirSync(stdlib);fs.copyFileSync('src/stdlib/core.panack',path.join(stdlib,'core.panack'));
   const env={...process.env,PANACKELTY_STDLIB_PATH:stdlib,PANACKELTY_VM_PATH:path.resolve('panack-vm')};
-  const nativeLocate=(status=0)=>command('./panack-vm',['run','bootstrap/compiler-v10.bc','locate',b.artifact,'--source',b.file,'--source-map',b.sidecar,'--function','pick','--instruction','2'],status,env);
+  const nativeLocate=(status=0)=>command('./panack-vm',['run',compiler,'locate',b.artifact,'--source',b.file,'--source-map',b.sidecar,'--function','pick','--instruction','2'],status,env);
   check(nativeLocate().stdout===locate(b,b.point),'stdlib relocation preserves identity');
   fs.appendFileSync(path.join(stdlib,'core.panack'),'\n// changed unused core\n');
   check(nativeLocate(1).stderr.includes('cannot validate the source map at '),'implicit core changes invalidate');

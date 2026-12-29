@@ -57,8 +57,8 @@ notification. Checks stop after two minutes or 2 MiB of compiler output.
 ## Scope
 
 This extension provides lexical highlighting, editing configuration and explicit
-project checks with clickable compiler errors. It does not run your program or
-start a language server. Completion, hover, symbol navigation and formatting are
+project checks with clickable compiler errors. It also offers explicit runtime execution with source diagnostics on supported
+toolchains. It does not start a language server. Completion, hover, symbol navigation and formatting are
 not included.
 
 Capitalised user-defined names receive type-like colouring by convention;
@@ -78,3 +78,26 @@ Include a small source example, your VS Code version and the extension version.
 
 Panackelty is an open-source language. Learn more at
 [panackelty.com](https://panackelty.com/).
+
+## Run with source diagnostics
+
+With a toolchain that supports `--source-errors`, use **Panackelty: Run with source
+diagnostics**. It runs the nearest project, or the active saved `.panack` file
+when there is no project. Save your edits first. The command requires a trusted
+Linux/macOS filesystem workspace, just like Check project.
+
+The integrated terminal accepts input normally. Use Ctrl+C to interrupt a program
+or close its terminal to stop it. After exit, the output remains available until
+you press Enter or close the terminal. Close that terminal before starting another
+run. Set **Panackelty: Runtime Arguments** to supply arguments; each list entry is
+one argument, including spaces or an empty string.
+
+Click a `location: project/…:line:column` line to open the saved source at that
+position. Links apply to existing files inside the selected workspace. Stdlib and
+outside-workspace dependency locations remain plain text. Editing source or
+changing a manifest/lockfile invalidates old links; run again for current locations.
+Runtime messages stay in the terminal rather than being added to Problems.
+
+Published alpha.19 does not support this command. Older toolchains are detected
+before the program starts and produce an upgrade message. The extension does not
+install an unpublished toolchain or fall back to running without diagnostics.

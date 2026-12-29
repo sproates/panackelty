@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const { inside, findProject, parseDiagnostics, utf16Column, runCheck } = require('./check.cjs');
 
 exports.activate = context => {
+  require('./runtime-command.cjs').registerRuntime(vscode, context);
   const diagnostics = vscode.languages.createDiagnosticCollection('panackelty');
   const output = vscode.window.createOutputChannel('Panackelty');
   let revision = 0, running, activeRoot;

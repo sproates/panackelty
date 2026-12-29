@@ -427,7 +427,7 @@ pub pure source_map_location_view(
           source: Str = project.sources.get(span.start.file)
           expression: Str = source_map_escape(source.slice(start, end))
           if output == "source-map: unavailable" { output = "" } else { output = output + "\n\n" }
-          output = output + "source-map: ${kind}\nfunction: ${name}\ninstruction: ${pc}\nfile: ${file}\nrange: ${start}..${end}\nstart: ${line}:${column}\nend: ${end_line}:${end_column}\nexpression: ${expression}" + if location.reason == "" { "" } else { "\nreason: " + location.reason }
+          output = output + "source-map: ${kind}\nfunction: ${name}\ninstruction: ${pc}\nfile: ${file}\nlocation: ${file}:${line}:${column}\nrange: ${start}..${end}\nstart: ${line}:${column}\nend: ${end_line}:${end_column}\nexpression: ${expression}" + if location.reason == "" { "" } else { "\nreason: " + location.reason }
         }
       }
     }

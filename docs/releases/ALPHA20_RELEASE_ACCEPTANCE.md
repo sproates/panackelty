@@ -38,3 +38,13 @@ exercise the current commands and defaults on Linux and macOS before merge.
 VS Code 0.3.0 Marketplace acceptance and website promotion are recorded separately
 as they complete. Browser publication does not itself deploy the playground to the
 website. The independent HTTP server remains 0.1.0 with its retained alpha.18 runtime.
+
+## Editor delivery
+
+VS Code 0.3.0 was uploaded through the verified personal `sproates` publisher.
+Marketplace processing completed on 30 December (local time); public registry
+metadata reports the accepted VSIX SHA-256
+`2d9a214ad8b4f9d86ef4efef0718ab098e25014abbaa0124ab7244e202451c63`.
+The initial public-install attempt while processing was pending returned not found;
+that attempt is not counted as acceptance. The unchanged package is used for the
+subsequent Marketplace-sourced installation and real 0.2.0 upgrade checks.

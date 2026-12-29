@@ -6,8 +6,8 @@ macOS installer and public assets passed verification. This Mac now runs alpha.2
 Browser 0.6.0 is published from its accepted artifact.
 
 Installer defaults and documentation are being promoted to alpha.20. VS Code 0.3.0
-is uploaded and awaiting Marketplace verification; website promotion follows public
-editor acceptance. Main-to-next reconciliation remains a separate follow-up.
+is public and Marketplace delivery checks are underway; website promotion follows
+public editor acceptance. Main-to-next reconciliation remains a separate follow-up.
 
 GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
 terminal execution and clickable workspace locations. See the

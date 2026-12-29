@@ -1,5 +1,12 @@
 # Next release status
 
+Release readiness: the [runtime/editor release plan](releases/RUNTIME_EDITOR_RELEASE_READINESS.md)
+records the exact candidate, reusable evidence and remaining seed, release-route,
+artifact, installer, browser and editor-publication gates. Functionality is ready
+for release preparation; publication is not ready to dispatch. No version is
+allocated, no pins are changed and no full verification is authorised.
+
+
 GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
 terminal execution and clickable workspace locations. See the
 [editor integration contract](../editors/vscode/RUNTIME_DIAGNOSTICS.md). An additive

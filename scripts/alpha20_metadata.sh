@@ -10,7 +10,6 @@ git ls-tree -r --name-only "$baseline" > "$work/files"
 while IFS= read -r file; do
   case "$file" in */panack.json) ;; *) continue ;; esac
   git show "$baseline:$file" > "$work/original"
-  if ! grep -q '0.1.0-alpha.19' "$work/original"; then continue; fi
   sed 's/0\.1\.0-alpha\.19/0.1.0-alpha.20/g' "$work/original" > "$work/expected"
   cmp "$work/expected" "$file"
   lock=${file%panack.json}panack.lock.json

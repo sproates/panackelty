@@ -4,6 +4,7 @@
 
 - Run with source diagnostics in an interactive terminal, with clickable workspace locations.
 - Detect unsupported toolchains before execution; retain failure output and invalidate stale links.
+- Requires Panackelty alpha.20 or another toolchain supporting `--source-errors`. Highlighting and Check project remain available with older supported toolchains.
 
 ## 0.2.0
 

@@ -2,12 +2,16 @@
 
 ## Candidate
 
-- Extension: **Panackelty**, version **0.2.0** (published and verified).
+- Extension: **Panackelty**, version **0.3.0** (unpublished candidate).
 - Publisher and identifier: **sproates** / **sproates.panackelty**.
 - Category: Programming Languages. Licence: MIT.
 - Syntax baseline: Panackelty alpha.19; minimum VS Code: 1.96.
 - Listing copy: [README.md](README.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Repository, issue tracker and language homepage are declared in `package.json`.
+
+Version 0.3.0 adds the existing Run with source diagnostics command. It requires
+alpha.20 or another toolchain exposing `--source-errors`; alpha.19 is refused
+before execution. Packaging and upgrade checks do not authorise publication.
 
 The owner approved 0.2.0 publication on 28 December 2026. The exact package was
 uploaded under publisher sproates; public listing, installation and explicit
@@ -27,13 +31,15 @@ Follow [the maintenance guide](DEVELOPING.md), then:
 
 ```sh
 npm run package
-npm run test:release
-shasum -a 256 panackelty-0.2.0.vsix
+PANACKELTY_EDITOR_UPGRADE_FIXTURE=sproates.panackelty@0.2.0 \
+PANACKELTY_EDITOR_UPGRADE_VERSION=0.2.0 npm run test:editor
+shasum -a 256 panackelty-0.3.0.vsix
 ```
 
 These commands run from `editors/vscode`. The VSIX must contain only its manifest,
-language configuration, grammar, src/extension.cjs, src/check.cjs, README,
-changelog, diagnostic contract and licence, plus the VSIX container metadata. Development instructions, tests and dependencies are
+language configuration, grammar, `src/extension.cjs`, `src/check.cjs`,
+`src/runtime.cjs`, `src/runtime-command.cjs`, README, changelog, compiler and runtime
+diagnostic contracts and licence, plus the VSIX container metadata. Development instructions, tests and dependencies are
 excluded. Record the source commit and SHA-256 with the publication approval.
 Use that exact VSIX for upload; rebuilding invalidates the artifact hash.
 
@@ -153,3 +159,46 @@ that upgrade attempt did not pass. Explicitly requesting
 fresh install, 0.1.0 upgrade, installed editor/diagnostic checks, exact payload
 bytes, preference preservation, reinstall and uninstall, in VS Code 1.151.1 on
 macOS arm64. Background automatic updates and Windows remain unverified.
+
+## Version 0.3.0 preparation, 29 December 2026
+
+The candidate is packaged and locally accepted, but **not published**. The retained
+`panackelty-0.3.0.vsix` SHA-256 is:
+
+`2d9a214ad8b4f9d86ef4efef0718ab098e25014abbaa0124ab7244e202451c63`
+
+The VSIX has 14 files, including container metadata, both runtime adapters and
+`RUNTIME_DIAGNOSTICS.md`. Tests, dependencies and release/development instructions
+are excluded. Keep these exact bytes for eventual approved upload; do not rebuild
+them merely to publish.
+
+On macOS arm64, fresh installation and the explicit upgrade from actual Marketplace
+`sproates.panackelty@0.2.0` to this local VSIX passed in VS Code **1.96.4** and
+**1.151.1** (stable at acceptance). Both runs checked the installed version and
+exact payload before reinstall, language/editing behaviour, Check project and
+Unicode navigation, runtime terminal input/Ctrl+C, retained failure output,
+preference preservation, same-version reinstall and uninstall. Disposable profiles
+were removed. The user's editor profile and stable toolchain were not changed.
+
+All 21 extension contracts passed without skips, including real compiler checks
+against published alpha.19 and real runtime locations against the accepted alpha.20
+macOS archive from [#999](https://github.com/sproates/panackelty/pull/999). The
+alpha.20 archive hash is
+`6bd764f2cb35e7683cd855e831bbf86dd7859748bf7e071e06f3547a9422d856`.
+A direct capability check accepted that candidate and refused the actual installed
+alpha.19 toolchain. Real-runtime source locations and Unicode columns are checked
+through the adapter; the installed editor terminal test uses the established
+controlled process fixture. These are complementary checks, not a claim that a
+real compiler was driven through every terminal-link gesture.
+
+Shipped JavaScript, grammar/configuration, manifest, dependency lock and test drivers
+are byte-identical to the implementation accepted at
+`21857212a0c150c13205da02b9a08101cfc1f6b2`, whose four Linux/macOS minimum/stable
+jobs passed in [run 52480793042](https://github.com/sproates/panackelty/actions/runs/52480793042).
+That platform evidence is reused. This batch changes listing/release documentation
+and the explicit informational-file allowance in the native release scope guard.
+No compiler, runtime, extension implementation or full verification changes.
+
+Public 0.3.0 installation, Marketplace processing and delivery of updates remain
+pending publication approval and a publicly verified supporting toolchain.
+Background automatic updates and Windows acceptance remain unverified.

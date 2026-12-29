@@ -7,9 +7,15 @@ is authorised.
 
 PR #997's seed and evidence route passed focused Linux/macOS acceptance and live
 read-only acquisition. This batch reuses its unchanged compiler/runtime/seed
-checks. Fresh final-tree metadata and integration evidence, native archives,
-installer, browser adapter/pairing and VS Code 0.3.0 delivery remain outstanding.
-The candidate record describes the bounded browser finding and exact evidence.
+checks. #998 passed final candidate metadata/integration checks; #999 accepted
+native archives, installation, upgrade/rollback and retained HTTP dispatch. Browser
+#22 accepted the matching 0.6.0 playground. VS Code 0.3.0 is packaged and its real
+0.2.0 upgrade passed on minimum/stable macOS editors; existing Linux evidence is
+reused. The candidate and editor release records retain artifact hashes and limits.
+
+Remaining: approved main promotion and exact-artifact reuse, signed/notarised
+macOS acceptance, native/browser/editor publication and website promotion last.
+The macOS unsigned payload checks do not establish signing or Gatekeeper acceptance.
 
 GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
 terminal execution and clickable workspace locations. See the

@@ -81,7 +81,7 @@ Panackelty is an open-source language. Learn more at
 
 ## Run with source diagnostics
 
-With a toolchain that supports `--source-errors`, use **Panackelty: Run with source
+With Panackelty alpha.20 or a later toolchain that supports `--source-errors`, use **Panackelty: Run with source
 diagnostics**. It runs the nearest project, or the active saved `.panack` file
 when there is no project. Save your edits first. The command requires a trusted
 Linux/macOS filesystem workspace, just like Check project.

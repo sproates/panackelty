@@ -100,7 +100,26 @@ jobs:
         with:
           node-version: 24
       - name: Check documented archive and installer journeys
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # Shared runner egress can exhaust anonymous GitHub release discovery.
+          # Authenticate only this repository's API; downloads remain anonymous.
+          export PANACK_PUBLISHED_CURL="$(command -v curl)"
+          mkdir "$RUNNER_TEMP/published-transport"
+          cat > "$RUNNER_TEMP/published-transport/curl" <<'CURL'
+          #!/bin/sh
+          set -eu
+          for argument do
+            case "$argument" in
+              https://api.github.com/repos/sproates/panackelty/*)
+                exec "$PANACK_PUBLISHED_CURL" "$@" --max-redirs 0 --header "Authorization: Bearer $GH_TOKEN" ;;
+            esac
+          done
+          exec "$PANACK_PUBLISHED_CURL" "$@"
+          CURL
+          chmod +x "$RUNNER_TEMP/published-transport/curl"
+          export PATH="$RUNNER_TEMP/published-transport:$PATH"
           sh tests/release_install_readme.sh
           sh tests/release_installer.sh
 

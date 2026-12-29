@@ -77,3 +77,13 @@ do not silently defer browser pairing or call the rollout complete.
 The candidate is prepared for these focused acceptance steps; it is not yet a
 release-ready or published artifact. Any browser assessment requiring native source
 changes invalidates the source-identity reuse gate and must be reviewed explicitly.
+
+## Local preparation evidence
+
+The candidate passes version-only checks for 34 manifests, deterministic validation
+of 28 regenerated locks, and a mutation check rejecting an unintended package
+version. Release identity/notes and publication-boundary contracts, 18 runtime
+scenarios, project stdin, browser inventory, evidence rejection/identical-tree
+fixtures, workflow contracts and documentation links pass. Read-only acquisition
+verified all eight historical producer identities. Final hosted acceptance is
+recorded in [PR #998](https://github.com/sproates/panackelty/pull/998); the local results do not claim hosted completion.

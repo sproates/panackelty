@@ -11,7 +11,10 @@ git cat-file -e "$baseline^{commit}"
 git cat-file -e "$candidate^{commit}"
 # Every permitted executable change belongs to this profile's seed/evidence
 # implementation. Product changes elsewhere require a newly reviewed profile.
-git diff --name-only --no-renames "$baseline" "$candidate" -- | while IFS= read -r file; do
+changed=$(mktemp "${TMPDIR:-/tmp}/runtime-scope.XXXXXX")
+trap 'rm -f "$changed"' EXIT
+git diff --name-only --no-renames "$baseline" "$candidate" -- > "$changed"
+while IFS= read -r file; do
   case "$file" in
     bootstrap/compiler-v10.bc|bootstrap/compiler-v10.bc.sha256|\
     .github/workflows/runtime-release.yml|.github/workflows/release.yml|\
@@ -21,5 +24,5 @@ git diff --name-only --no-renames "$baseline" "$candidate" -- | while IFS= read 
     docs/NEXT_RELEASE_STATUS.md|docs/releases/RUNTIME_EDITOR_RELEASE_READINESS.md|docs/releases/RUNTIME_RELEASE_EVIDENCE.md) ;;
     *) echo "runtime release scope: unreviewed input: $file" >&2; exit 1 ;;
   esac
-done
+done < "$changed"
 printf 'Profile runtime-editor-v1: product baseline %s, candidate %s\n' "$baseline" "$candidate"

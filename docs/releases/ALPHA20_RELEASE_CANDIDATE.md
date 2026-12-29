@@ -44,31 +44,61 @@ project stdin and browser bundle inventory. New final-tree evidence is required:
 the previous successful run does not match this candidate's changed metadata.
 No full verification or repeated fixed-point run is selected.
 
-## Bounded browser assessment
+## Accepted candidate and browser pairing
 
-Browser checkout `cc95d6a` is the published alpha.17 pairing. Its builder already
-excludes native adapters and implements explicit unsupported responses in
-`host_capabilities.c`. The new `failure_report.c` similarly depends on OpenSSL and
-native descriptor operations, but is not excluded by that builder. It needs the
-same browser adapter treatment: refuse the private failure descriptor, return
-failure from identity/report operations, and retain ordinary browser execution.
-This does not require enabling native reporting in the playground or changing
-native compiler/runtime semantics.
+Core #998 passed focused Linux/macOS run
+[52573270382](https://github.com/sproates/panackelty/actions/runs/52573270382)
+at `0a8cb29f64dc2b4ef84a0a25658edad25d76648b`; merge
+`4ed17f6ef7d281099b6717c892cde40a910e3c3a` has the identical tree.
+Read-only evidence acquisition passed. No native product inputs have changed since.
 
-A local build attempt stopped at SDK validation: the cached WASI SDK 34.0 has a
-broken `bin/clang -> clang-23` link. Therefore this is a source/dependency
-assessment, not a successful WASI build or browser acceptance. Browser build,
-compiler execution and capability-refusal checks remain required in the browser
-repository with a working SDK. Keep that work separate from this metadata batch;
-do not silently defer browser pairing or call the rollout complete.
+Browser [PR #22](https://github.com/sproates/panackelty-browser/pull/22)
+merged at `3c324eee607cdbe0850f18608c6ee2b1032c4f4c`. Browser 0.6.0 pins this
+core candidate and supplies explicit refusal adapters for native failure capture.
+Required PR run
+[52579351584](https://github.com/sproates/panackelty-browser/actions/runs/52579351584)
+passed deterministic builds, 30 contracts and 33 browser-engine cases. Its retained
+playground SHA-256 is
+`1434501f640b6656969154d7069cbff9670c0add62f8602415a952815d81a581`.
+Publication was disabled. The published playground remains 0.5.0.
+
+Two initial local WebKit cases received HTTP 503 from the preview server before
+loading the app. Both passed unchanged on a fresh server; the complete hosted run
+passed. This records the local serving observation, not a browser execution failure
+or a clean first local run. Details are retained in the browser PR.
+
+## Unpublished native package acceptance
+
+The manual profile input `candidate_packages=true` selects only Linux x86-64 and
+macOS arm64 package jobs. It builds archives once from a clean checkout, rejects
+unreviewed changes relative to the accepted #998 product tree and retains successful
+archives, checksums and source/runner provenance for 30 days. It has read-only
+permissions, no signing environment and no publication job.
+
+Focused acceptance exercises relocated and fresh installations, shell discovery,
+source/saved execution and source diagnostics, an actual published alpha.19 upgrade,
+rollback and reselection, and retained independent HTTP 0.1.0 with its alpha.18
+runtime, including serving a request. macOS also exercises the existing unsigned
+package inventory and sandbox installer checks with the actual candidate payload.
+These are test packages, not signed deliverables or clean-Mac Gatekeeper acceptance.
+
+All seven `macos-release` secrets are configured, but that environment permits only
+`main` and release tags. The local Mac has no usable Developer ID identities.
+Signing/notarisation therefore remains pending approved promotion; environment
+restrictions are unchanged. Secret presence does not prove signing validity.
+
+The retained candidate artifacts are not automatically eligible for the existing
+Release/main archive-acquisition policy. Approved promotion must explicitly establish
+reuse of these exact bytes and their producer, or document why replacement bytes
+need focused acceptance. Never relabel this development producer as a Release run.
+The candidate route does not replace final authenticated release-evidence acquisition.
 
 ## Remaining delivery gates
 
-1. Obtain focused Linux/macOS evidence for the final candidate tree.
+1. Retain successful native package evidence for the final candidate tree.
 2. Build and verify fresh native archives and installed upgrade/rollback/retained
    HTTP dispatch. Check signing prerequisites and the signed/notarised package.
-3. Apply the bounded browser adapter update, verify the matched compiler/runtime
-   bundle and playground, and prepare its versioned artifact.
+3. Reuse the accepted browser artifact above; public rollout remains pending.
 4. Package VS Code 0.3.0 and verify the explicit 0.2.0 upgrade with the candidate
    toolchain, retaining older-toolchain refusal.
 5. Obtain explicit main/release publication approval, publish and verify artifacts,

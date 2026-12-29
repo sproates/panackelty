@@ -411,3 +411,12 @@ abort 'focused evidence is not acquired' unless selector.fetch('run').include?('
 abort 'focused evidence has no distinct result' unless selector.fetch('run').include?('selection=mode=focused')
 puts 'Focused runtime release scope, platform and publication-isolation contracts passed.'
 RUBY
+
+ruby <<'RUBY'
+checks = File.read('scripts/runtime_release_check.sh')
+abort 'candidate lost metadata acceptance' unless checks.include?('sh scripts/alpha20_metadata.sh')
+abort 'candidate reuses changed product inputs' unless checks.include?('git diff --exit-code "$accepted" HEAD -- src Makefile bootstrap/compiler-v10.bc bootstrap/compiler-v10.bc.sha256')
+abort 'candidate lost versioned execution' unless checks.include?('sh tests/runtime_diagnostics.sh') && checks.include?('sh tests/project_stdin.sh')
+abort 'accepted seed checks repeated' if checks.include?('make regenerate-seed')
+puts 'Alpha.20 metadata, unchanged-product reuse and execution contracts passed.'
+RUBY

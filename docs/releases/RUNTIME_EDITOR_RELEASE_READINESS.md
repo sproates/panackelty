@@ -1,16 +1,16 @@
 # Runtime diagnostics and editor release readiness
 
-29 December 2026. Preparation only: no release version, publication, default-pin
-change or full verification is authorised by this record. The next numeric native
-version would be alpha.20, but that is not a new allocation of the former
-alpha.18–20 roadmap scope. VS Code 0.3.0 remains an unpublished candidate.
+29 December 2026. Alpha.20 is selected as the native candidate; this does not
+restore the former alpha.18–20 roadmap allocation. VS Code 0.3.0 is the paired
+extension candidate. No publication, installer-default change or full verification
+is authorised. See the [current candidate record](ALPHA20_RELEASE_CANDIDATE.md).
 
 ## Position and exact baseline
 
 The functionality is implemented, but the release is **not ready to dispatch**.
 The compiler seed has now been refreshed and a separate focused evidence route
-has been prepared locally. See the [seed and evidence preparation record](RUNTIME_RELEASE_EVIDENCE.md)
-for its exact scope and remaining hosted acceptance. Version selection, final
+passed focused Linux/macOS acceptance in PR #997. See the [seed and evidence preparation record](RUNTIME_RELEASE_EVIDENCE.md)
+for its exact scope. Alpha.20 version metadata and notes are now prepared; final
 candidate evidence, archives and delivery checks remain outstanding. No full-suite
 run is selected by this preparation.
 
@@ -105,12 +105,13 @@ use explicitly scoped release checks rather than claiming full nightly acceptanc
    sources. Check reproducibility/fixed-point using the existing bootstrap tools
    in isolation, then exercise `--source-errors`, help, ordinary check/run and
    mapped source/saved/project examples with that actual seed. Seed regeneration
-   is now prepared with matching stages two through four; final version and pin
-   selection remain outstanding.
+   passed with matching stages two through four in #997. Version and internal pins
+   are now prepared for alpha.20.
 2. **Make validation reuse concrete before dispatch.** The separate
    `runtime-editor-v1` route is implemented and locally checked. It binds reviewed
    component evidence and fresh focused seed checks to the exact candidate tree.
-   Hosted producer and live consumer acceptance remain pending. The complete
+   The #997 hosted producer and live read-only acquisition passed; the changed
+   alpha.20 metadata needs a new final-tree producer. The complete
    profile remains the default and empty evidence inputs still select fresh full
    validation there; explicitly select the focused profile and producer pair for
    this release. A failed nightly is not an accepted producer. Do not relabel

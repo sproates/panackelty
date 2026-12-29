@@ -47,6 +47,7 @@ if [ "$mode" = components ]; then
 52405946357|cec6b5132d3e842ed0508f7a34143debbbaa40e4|.github/workflows/profile.yml|Project source-map replay
 52414967976|072f19b798a14ac960aedaa28ecbd052842807d1|.github/workflows/profile.yml|Source maps and runtime diagnostics
 52480793042|21857212a0c150c13205da02b9a08101cfc1f6b2|.github/workflows/profile.yml|VS Code extension
+52567209527|57ce91c1320fe9ec7ce4c71e4f219918805c314d|.github/workflows/profile.yml|Runtime release evidence / Runtime release candidate
 RUNS
 else
   [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] && [ "${GITHUB_REF:-}" = refs/heads/main ] || fail 'acquisition requires manual main release'

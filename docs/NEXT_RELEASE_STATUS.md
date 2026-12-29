@@ -1,13 +1,15 @@
 # Next release status
 
-Release readiness: the [runtime/editor release plan](releases/RUNTIME_EDITOR_RELEASE_READINESS.md)
-records the exact candidate, reusable evidence and remaining release gates.
-The [seed and focused evidence route](releases/RUNTIME_RELEASE_EVIDENCE.md) are
-prepared locally; hosted acceptance, final version/pins, artifacts, installer,
-browser and editor publication remain outstanding. Functionality is ready
-for release preparation; publication is not ready to dispatch. No version is
-allocated, no pins are changed and no full verification is authorised.
+The [alpha.20 candidate](releases/ALPHA20_RELEASE_CANDIDATE.md) is prepared with
+version-only project pins, regenerated locks and release notes. Alpha.19 remains
+the published release and installer default. No publication or full verification
+is authorised.
 
+PR #997's seed and evidence route passed focused Linux/macOS acceptance and live
+read-only acquisition. This batch reuses its unchanged compiler/runtime/seed
+checks. Fresh final-tree metadata and integration evidence, native archives,
+installer, browser adapter/pairing and VS Code 0.3.0 delivery remain outstanding.
+The candidate record describes the bounded browser finding and exact evidence.
 
 GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
 terminal execution and clickable workspace locations. See the

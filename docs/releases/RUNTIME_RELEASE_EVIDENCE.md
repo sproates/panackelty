@@ -1,109 +1,85 @@
 # Focused runtime/editor release evidence
 
-29 December 2026. This prepares the refreshed compiler seed and a bounded release
-validation route. It does not allocate a version or authorise publication.
+This route combines reviewed component results with checks of the exact release
+candidate. It is explicitly selected as `runtime-editor-v1`; it never represents
+focused checks as complete project validation. The
+[alpha.20 candidate record](ALPHA20_RELEASE_CANDIDATE.md) owns current scope,
+acceptance and remaining delivery gates.
 
-The accepted product baseline is `079d27a05758ed4588a555c5d3807b464dbcd60e`,
-including #995. The [readiness record](RUNTIME_EDITOR_RELEASE_READINESS.md)
-explains the component evidence, compatibility changes and remaining delivery
-work. The separate `runtime-editor-v1` profile reuses those results without
-representing them as complete project validation.
+## Accepted product inputs
 
-## Compiler seed
+The original product baseline is `079d27a05758ed4588a555c5d3807b464dbcd60e`,
+including #995. PR #997 refreshed the compiler seed, corrected the browser source
+inventory and added this evidence route. Its Linux/macOS producer
+[52567209527](https://github.com/sproates/panackelty/actions/runs/52567209527)
+passed on `57ce91c1320fe9ec7ce4c71e4f219918805c314d`; its identical-tree merge is
+`2e4c23a72c486060adf95e92b0f32092d1db8870`. Live read-only acquisition accepted
+both revisions.
 
-`make regenerate-seed` rebuilds four compiler stages and exercises the standard
-library smoke program. Stages two, three and four must be byte-identical. The
-refreshed `bootstrap/compiler-v10.bc` has SHA-256
+The seed SHA-256 is
 `347602d137fb144fad403383dfe02121b7170d1d9c259b1cd54d3de028583acd`.
-No compiler source, bytecode version or stable installation changes in this batch.
+#997 verified four compiler stages, with stages two through four identical,
+standard-library smoke output, 82 source-map unit checks and 57 CLI checks.
+Alpha.20 reuses these results only while source, Makefile and seed inputs exactly
+match that accepted merge. No compiler source or bytecode-version change is part
+of this candidate preparation.
 
-The candidate check rebuilds the native launcher and package coordinator, verifies
-that regeneration reproduces the committed seed, and uses that seed for source-map
-unit/CLI probes, runtime-diagnostic source/saved/project cases, project stdin and
-browser dependency inventory. This supplements the accepted capture, replay,
-sanitisers and editor results; it does not repeat them all.
+## Producer
 
-## Producer and consumer
+Select `runtime_release_evidence=true` in the manual **Validation profile**
+workflow. It calls **Runtime release evidence** with read-only permissions and
+excludes every broader profile job. It cannot publish.
 
-Select `runtime_release_evidence=true` in the existing manual **Validation profile**
-workflow. It calls **Runtime release evidence** with read-only permissions and no
-release jobs; all broader profile jobs are excluded. Its scope job retrieves seven reviewed producer attempts from the
-GitHub API: HTTPS reporting, crawler pacing, process launch, native capture,
-project replay, runtime coordination and editor acceptance. Their exact heads,
-workflow names, successful jobs and hosted platform labels are checked. The
-editor producer must include both minimum and stable VS Code on both platforms.
-The old failed nightly is not one of these successful producers.
+The scope job retrieves eight reviewed producer attempts from authenticated GitHub
+metadata: HTTPS reporting, crawler pacing, process launch, native capture, project
+replay, runtime coordination, editor acceptance and #997's seed/runtime acceptance.
+It checks exact heads, workflow identities, successful jobs and hosted platform
+labels. Editor evidence includes minimum and stable VS Code on both platforms.
+The failed historical nightly is not a successful producer.
 
-`runtime_release_scope.sh` compares the candidate against the frozen product
-baseline. Its explicit allowance covers this seed refresh, evidence implementation,
-workflow contracts and release records. Any other changed input, including
-`VERSION`, is rejected. A new version therefore needs a reviewed scope update;
-this is not a permanently available bypass for future product changes.
+`runtime_release_scope.sh` rejects changes outside the reviewed release paths and
+existing project manifests/locks. The alpha.20 metadata check permits only the
+alpha.19-to-alpha.20 version substitution in those manifests and validates their
+regenerated locks with Panackelty. Unintended package-version, dependency, export
+or source changes fail. This is a release-specific scope, not a general bypass.
 
-The allowance also includes the browser-bundle inventory correction found during
-this preparation: `failure_report.c` and `failure_report.h` were omitted from the
-explicit list. The existing inventory test failed on the missing header. Adding
-both files retains byte-for-byte source inventory and the host-adapter exclusion;
-it does not establish WebAssembly compilation or browser acceptance.
+After scope succeeds, Linux and macOS build the native launcher/package tool and
+check alpha.20 metadata, release identity/notes, real source/saved/project runtime
+diagnostics, project stdin and browser inventory. The inventory correction adds
+`failure_report.c` and `.h`; inventory success is not WASI/browser acceptance.
 
-After scope succeeds, Linux x86-64 and macOS arm64 each run the candidate check.
-A successful producer is usable for seven days. The release consumer requires an
-explicit `validation_profile=runtime-editor-v1` and run/attempt pair. It verifies
-successful scope and candidate steps, repository and workflow identities, hosted
-runner labels, timestamps and complete job metadata. It reads the metadata again
-before accepting it. Network errors, missing evidence or mismatches stop the job;
-they never select a fresh full run.
+## Consumer
 
-The producer's Git tree must equal the release checkout's tree, including the
-seed, workflows and records. An identical-tree promotion merge can reuse the
-result; changed bytes, even documentation or version changes, need a fresh
-focused producer. The consumer must be the declared checkout of a manual `main`
-release. Uncommitted tracked changes are rejected. Retained JSON and receipts are
-an audit trail, not independently trusted credentials.
+The Release workflow requires explicit `validation_profile=runtime-editor-v1`
+and a producer run/attempt pair. It verifies repository/workflow identity,
+successful scope and platform steps, hosted runner labels, timestamps and complete
+job metadata, then rereads the metadata before accepting it. Evidence expires
+after seven days. Network failure, missing evidence or any mismatch stops the
+job; there is no fallback to a full run.
 
-The ordinary complete-validation route remains the default. Its receipt format
-and original-producer requirements are unchanged. The existing unpublished
-rehearsal accepts only complete-validation reuse, not this new profile. Neither
-route replaces fresh archive builds, archive installation, signing, notarisation,
-browser assessment, extension upgrades or public delivery verification.
+The producer's entire Git tree must equal the declared manual `main` release
+checkout, including metadata, seed and workflows. An identical-tree promotion
+merge can reuse it. Any changed bytes need fresh focused evidence. Uncommitted
+tracked changes fail. Retained JSON and receipts are an audit trail, not
+independently trusted credentials.
 
-## Preparation checks and remaining acceptance
+The ordinary complete-validation route remains the default, with its original
+receipt and producer rules. The existing unpublished archive rehearsal still
+accepts only complete-validation reuse. Neither route proves native archive
+installation, signing, notarisation, browser compatibility, editor upgrades or
+public delivery. Do not dispatch the publishing Release workflow to test a
+candidate preparation.
 
-Focused local checks cover workflow contracts, scope rejection, real metadata
-parsing and acquisition through a substituted network boundary. Negative cases
-include wrong repositories, attempts, revisions and trees; incomplete job lists;
-skipped steps; self-hosted runners; duplicate jobs; stale/future evidence; malformed
-JSON; changed metadata on recheck; network failure; and an incorrect consumer
-checkout. Existing complete-evidence and transport tests remain applicable.
+## Focused coverage
 
-Local preparation passed on 29 December:
+Real parser/policy and Git tests replace only the GitHub network boundary. They
+cover valid acquisition and identical-tree promotion, wrong repositories,
+attempts/revisions/trees, incomplete or duplicate jobs, skipped required steps,
+self-hosted labels, stale/future timestamps, malformed metadata, changes during
+recheck, network errors and wrong consumer context. Scope tests reject new product
+inputs. Workflow tests require explicit selection, exclude unrelated work and
+retain the source-identity and versioned-execution checks. Existing complete-route
+eligibility and transport results are reused for unchanged code.
 
-- Four-stage seed regeneration, with stages two through four byte-identical;
-  a second regeneration confirmed the committed fixed point.
-- Actual-seed source-map unit checks (82), CLI checks (57), runtime-diagnostic
-  scenarios (18), and project stdin/cache/failure controls.
-- Browser inventory after correcting the missing failure-report files. The first
-  combined candidate invocation failed here; its preceding successful checks are
-  reused, and the corrected inventory check passed separately.
-- Scope and acquisition fixtures, including identical-tree promotion, followed
-  by a valid acquisition after all rejection cases. GitHub is substituted only
-  at the network boundary; the Panackelty parser/policy and Git comparisons run.
-- Existing complete-evidence eligibility and transport regressions, workflow
-  contracts, shell syntax, Panackelty compilation and documentation/link checks.
-- Authenticated, read-only retrieval of all seven real component producers using
-  the verified `sproates` identity. All required platform/editor jobs passed.
-
-Changes are prepared on `feature/runtime-release-evidence`, in PR #997. No release
-has been published and no full verification ran. The Mac's stable installation
-and release/default pins are unchanged.
-
-The live component audit is read-only. New Linux/macOS candidate jobs and live
-consumer acquisition remain pending. The existing profile entry point permits
-branch validation without first promoting a new workflow to the default branch;
-a local passing test is not a hosted producer. Do not dispatch the publishing
-Release workflow to test this preparation.
-
-Before release: select the version and pins, review the scope allowance for those
-changes, obtain focused evidence for that exact final tree, then complete the
-remaining artifact and delivery gates in the readiness record. Publication still
-requires explicit approval. No full verification is required by this preparation.
+Final alpha.20 hosted acceptance is recorded in its delivery PR. No full
+verification or release publication is selected by this preparation.

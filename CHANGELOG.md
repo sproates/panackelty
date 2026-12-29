@@ -6,6 +6,32 @@ in `docs/releases/RELEASE_POLICY.md`.
 
 ## Unreleased
 
+## 0.1.0-alpha.20 - unreleased candidate
+
+This release adds opt-in source-aware runtime diagnostics and supports the
+separately released VS Code extension 0.3.0. Bytecode remains v10.
+
+- Run source files, saved bytecode or projects with `panack run --source-errors`
+  to report source locations for supported runtime failures. Reporting is bounded,
+  uses a private channel and preserves ordinary program I/O and exit behaviour.
+  Ordinary `run` remains unchanged; there are no new exceptions or debugger.
+- Support the extension's **Run with source diagnostics** command and clickable
+  workspace locations. Extension 0.3.0 publication follows the supporting toolchain;
+  it is not part of the native archive.
+- Distinguish certificate/trust failures as `HttpError.TlsVerificationFailure`
+  in both HTTP client facades and streams. **Migration:** exhaustive matches on
+  `HttpError` need this new case; applications may handle it alongside their
+  existing TLS failure case. Package downloads now give a specific trust diagnostic.
+- Establish subprocess groups in the parent, with child acknowledgement, to remove
+  the competing setup race while retaining cancellation and descendant cleanup.
+- Reduce duplicate application admission checks, reuse compilation across costly
+  HTML validation suites, and improve nightly process/crawler diagnostics.
+
+The independent HTTP server remains 0.1.0 with its retained alpha.18 runtime.
+This candidate does not add language ergonomics, parser/crawler features or
+concurrency APIs. Native-only runtime reporting is not a new browser capability.
+Browser pairing, archive/installer acceptance and publication are still pending.
+
 ## 0.1.0-alpha.19 - 2026-12-24
 
 This native maintenance release fixes downloading independent HTTP server

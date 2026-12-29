@@ -16,6 +16,7 @@ trap 'rm -f "$changed"' EXIT
 git diff --name-only --no-renames "$baseline" "$candidate" -- > "$changed"
 while IFS= read -r file; do
   case "$file" in
+    VERSION|CHANGELOG.md|scripts/alpha20_metadata.sh|docs/releases/ALPHA20_RELEASE_CANDIDATE.md|\
     bootstrap/compiler-v10.bc|bootstrap/compiler-v10.bc.sha256|\
     .github/workflows/runtime-release.yml|.github/workflows/release.yml|.github/workflows/profile.yml|\
     scripts/runtime_release_scope.sh|scripts/runtime_release_evidence.sh|scripts/runtime_release_check.sh|\
@@ -23,6 +24,8 @@ while IFS= read -r file; do
     tools/release-evidence/src/focused.panack|tools/release-evidence/README.md|\
     tests/runtime_release_evidence.sh|tests/runtime_release_scope.sh|tests/workflow_yaml.sh|\
     docs/NEXT_RELEASE_STATUS.md|docs/releases/RUNTIME_EDITOR_RELEASE_READINESS.md|docs/releases/RUNTIME_RELEASE_EVIDENCE.md) ;;
+    */panack.json|*/panack.lock.json)
+      git cat-file -e "$baseline:$file" || exit 1 ;;
     *) echo "runtime release scope: unreviewed input: $file" >&2; exit 1 ;;
   esac
 done < "$changed"

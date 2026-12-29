@@ -9,6 +9,16 @@ explains the component evidence, compatibility changes and remaining delivery
 work. The separate `runtime-editor-v1` profile reuses those results without
 representing them as complete project validation.
 
+## Alpha.20 extension
+
+The [alpha.20 candidate record](ALPHA20_RELEASE_CANDIDATE.md) supersedes the
+preparation-time pending statuses below. PR #997 passed hosted Linux/macOS and
+live read-only acquisition. Alpha.20 adds reviewed version-only project metadata
+and regenerated locks to the scope. Its producer also authenticates #997's run,
+reuses the unchanged seed/compiler checks and runs fresh metadata plus runtime
+integration checks. The source/seed identity comparison rejects semantic drift.
+Final-tree evidence remains required; previous metadata is not silently accepted.
+
 ## Compiler seed
 
 `make regenerate-seed` rebuilds four compiler stages and exercises the standard

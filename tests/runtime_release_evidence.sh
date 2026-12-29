@@ -49,6 +49,16 @@ grep -Fx 'profile=runtime-editor-v1' "$work/result/receipt.txt"
 rm -r "$work/result"
 cp "$work/run.json" "$work/run-original"
 cp "$work/jobs.json" "$work/jobs-original"
+# A promotion commit may differ while preserving every tracked byte.
+equivalent=$(printf 'identical-tree producer fixture\n' | git -c user.name=sproates -c user.email=218187+sproates@users.noreply.github.com commit-tree "$tree" -p HEAD)
+sed "s/$commit/$equivalent/g" "$work/run-original" > "$work/run.json"
+sed "s/$commit/$equivalent/g" "$work/jobs-original" > "$work/jobs.json"
+acquire || { cat "$work/log" >&2; exit 1; }
+rm -r "$work/result"
+cp "$work/run-original" "$work/run.json"
+cp "$work/jobs-original" "$work/jobs.json"
+sed "s/$commit/0000000000000000000000000000000000000000/g" "$work/jobs-original" > "$work/jobs.json"
+reject 'wrong job revision'; cp "$work/jobs-original" "$work/jobs.json"
 for pair in '"conclusion":"success"|"conclusion":"failure"' '"run_attempt":1|"run_attempt":2' '"event":"workflow_dispatch"|"event":"pull_request"' 'runtime-release.yml|profile.yml' 'sproates/panackelty|foreign/repo'; do
  before=${pair%|*}; after=${pair#*|}
  sed "s~$before~$after~g" "$work/run-original" > "$work/run.json"

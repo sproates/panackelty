@@ -98,12 +98,14 @@ The candidate route does not replace final authenticated release-evidence acquis
 
 ## Remaining delivery gates
 
-1. Retain successful native package evidence for the final candidate tree.
-2. Build and verify fresh native archives and installed upgrade/rollback/retained
-   HTTP dispatch. Check signing prerequisites and the signed/notarised package.
+1. Reuse #999’s accepted native artifacts and focused Linux/macOS installation evidence.
+2. Complete signed/notarised macOS package acceptance after approved promotion.
+   #999 already passed native archive, upgrade/rollback and retained HTTP dispatch
+   in run [52592928089](https://github.com/sproates/panackelty/actions/runs/52592928089).
 3. Reuse the accepted browser artifact above; public rollout remains pending.
-4. Package VS Code 0.3.0 and verify the explicit 0.2.0 upgrade with the candidate
-   toolchain, retaining older-toolchain refusal.
+4. Reuse the accepted VS Code 0.3.0 package and explicit 0.2.0 upgrade checks
+   recorded in the [editor release guide](../../editors/vscode/RELEASE.md#version-030-preparation-29-december-2026).
+   Marketplace delivery remains pending approval and native publication.
 5. Obtain explicit main/release publication approval, publish and verify artifacts,
    then promote installer defaults and the reviewed website last.
 

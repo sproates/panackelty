@@ -79,13 +79,13 @@ To verify an upgrade from the previously published release, without changing you
 normal editor profile:
 
 ```sh
-PANACKELTY_EDITOR_UPGRADE_FIXTURE=sproates.panackelty@0.1.0 \
-PANACKELTY_EDITOR_UPGRADE_VERSION=0.1.0 npm run test:editor
+PANACKELTY_EDITOR_UPGRADE_FIXTURE=sproates.panackelty@0.2.0 \
+PANACKELTY_EDITOR_UPGRADE_VERSION=0.2.0 npm run test:editor
 ```
 
-This installs the published 0.1.0 as the old version and upgrades to the local
+This installs the published 0.2.0 as the old version and upgrades to the local
 candidate VSIX before exercising it. After publication, add
-`PANACKELTY_EDITOR_INSTALL_SOURCE=sproates.panackelty@0.2.0` to obtain the candidate
+`PANACKELTY_EDITOR_INSTALL_SOURCE=sproates.panackelty@0.3.0` to obtain the candidate
 from Marketplace instead. Specify the candidate version because installing the
 unversioned identifier can retain the explicitly pinned old version. The runner checks the installed version and exact
 adapter/grammar bytes against the checkout; it does not treat a successful
@@ -99,3 +99,9 @@ compiler output and link boundaries. `npm test` includes link/command contracts;
 an isolated fake process for editor wiring; the real candidate compiler's focused
 source-map and runtime-coordinator checks establish the output contract separately.
 No change to the user's normal editor profile or stable toolchain is needed.
+
+For the real candidate output contract, set
+`PANACK_EDITOR_RUNTIME_COMPILER=/absolute/path/to/candidate/bin/panack` when running
+`npm test`. This exercises actual failure output, escaped filenames and Unicode
+columns through the editor adapter. Keep the candidate separate from the stable
+installation. Reuse the accepted compiler build; no bootstrap rebuild is needed.

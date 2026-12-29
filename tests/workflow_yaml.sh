@@ -246,10 +246,10 @@ abort 'selection failure must prevent output' unless decision.fetch('run').inclu
 abort 'fresh validation is not conditional' unless steps.fetch(validation).fetch('if') == "steps.validation.outputs.mode == 'fresh' && !inputs.rehearsal"
 abort 'reuse needs read-only authenticated acquisition' unless jobs.fetch('validate').fetch('permissions') == {'contents' => 'read', 'actions' => 'read'}
 reader = steps.find { |step| step['name'] == 'Acquire published evidence reader' }
-abort 'reader must use pinned published toolchain without changing PATH' unless reader && reader.fetch('run').include?('scripts/install.sh --version 0.1.0-alpha.17 --no-configure-path') && !reader.fetch('run').include?('GITHUB_PATH')
+abort 'reader must use pinned published toolchain without changing PATH' unless reader && reader.fetch('run').include?('reader_version=0.1.0-alpha.17') && reader.fetch('run').include?('reader_version=0.1.0-alpha.19') && reader.fetch('run').include?('scripts/install.sh --version "$reader_version" --no-configure-path') && !reader.fetch('run').include?('GITHUB_PATH')
 audit = steps.find { |step| step['name'] == 'Retain validation reuse audit' }
-abort 'reuse audit missing or confused with a producer' unless audit && audit.fetch('if') == "steps.validation.outputs.mode == 'reused'" && audit.fetch('with').fetch('name').start_with?('validation-reuse-audit-') && audit.fetch('with').fetch('if-no-files-found') == 'error'
-abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused) ;; *) exit 1 ;; esac')
+abort 'reuse audit missing or confused with a producer' unless audit && audit.fetch('if') == "steps.validation.outputs.mode == 'reused' || steps.validation.outputs.mode == 'focused'" && audit.fetch('with').fetch('name').start_with?('validation-reuse-audit-') && audit.fetch('with').fetch('if-no-files-found') == 'error'
+abort 'unknown validation modes can succeed' unless steps.last.fetch('run').include?('case "$VALIDATION_MODE" in fresh|reused|focused) ;; *) exit 1 ;; esac')
 abort 'validation gate is bypassed' unless jobs.fetch('package').fetch('needs') == 'validate' && jobs.fetch('publish').fetch('needs').include?('validate')
 puts 'Validation reuse selection, original-producer and publication-gate contracts passed.'
 package = jobs.fetch('package')
@@ -369,4 +369,35 @@ abort 'focused HTTPS checks missing' unless commands.include?('sh tests/http_tls
 abort 'focused HTTPS project coordinator missing' unless commands.include?('make -j2 native package-tool build/vm/http_fixture')
 abort 'focused HTTPS job invokes broad validation' if commands.match?(/make\s+(?:check(?:\s|$)|functional|release-smoke)/)
 puts 'Focused HTTPS reporting route passed.'
+RUBY
+
+ruby <<'RUBY'
+require 'yaml'
+workflow = YAML.load_file('.github/workflows/runtime-release.yml')
+events = workflow.fetch('on', workflow[true])
+abort 'focused release evidence must be manual only' unless events.keys == ['workflow_dispatch']
+abort 'focused evidence can publish' unless workflow.fetch('permissions') == {'contents'=>'read','actions'=>'read'}
+jobs = workflow.fetch('jobs')
+abort 'unexpected focused workload' unless jobs.keys.sort == %w[candidate scope]
+scope = jobs.fetch('scope')
+abort 'scope checkout needs frozen baseline' unless scope.fetch('steps').first.fetch('with').fetch('fetch-depth') == 0
+step = scope.fetch('steps').find { |s| s['name'] == 'Verify scoped baseline and component evidence' }
+abort 'scope can be skipped' unless step && !step['if'] && !step['continue-on-error']
+%w[scripts/runtime_release_scope.sh scripts/runtime_release_evidence.sh tests/runtime_release_scope.sh tests/runtime_release_evidence.sh tests/workflow_yaml.sh].each do |script|
+  abort "missing scope contract #{script}" unless step.fetch('run').include?(script)
+end
+candidate = jobs.fetch('candidate')
+abort 'candidate bypasses scope' unless candidate.fetch('needs') == 'scope'
+abort 'candidate platforms changed' unless candidate.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
+step = candidate.fetch('steps').find { |s| s['name'] == 'Verify candidate seed and runtime diagnostics' }
+abort 'candidate checks can be skipped' unless step && !step['if'] && !step['continue-on-error'] && step.fetch('run').include?('sh scripts/runtime_release_check.sh')
+checks = File.read('scripts/runtime_release_check.sh')
+abort 'focused route starts full verification' if checks.match?(/make\s+(check|compiler-check|bootstrap-check)/)
+release = YAML.load_file('.github/workflows/release.yml')
+input = release.fetch('on',release[true]).fetch('workflow_dispatch').fetch('inputs').fetch('validation_profile')
+abort 'profile selection is ambiguous' unless input.fetch('default') == 'complete' && input.fetch('options') == %w[complete runtime-editor-v1]
+selector = release.fetch('jobs').fetch('validate').fetch('steps').find { |s| s['id'] == 'validation' }
+abort 'focused evidence is not acquired' unless selector.fetch('run').include?('sh scripts/runtime_release_evidence.sh acquire "$VALIDATION_RUN" "$VALIDATION_ATTEMPT"')
+abort 'focused evidence has no distinct result' unless selector.fetch('run').include?('selection=mode=focused')
+puts 'Focused runtime release scope, platform and publication-isolation contracts passed.'
 RUBY

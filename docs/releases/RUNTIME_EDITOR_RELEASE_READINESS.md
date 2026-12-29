@@ -8,10 +8,11 @@ alpha.18–20 roadmap scope. VS Code 0.3.0 remains an unpublished candidate.
 ## Position and exact baseline
 
 The functionality is implemented, but the release is **not ready to dispatch**.
-The packaged compiler seed still predates the runtime-diagnostic commands. The
-current generic release workflow cannot consume our collection of focused PR
-results as release-validation evidence. We need a bounded release preparation
-batch, not another feature programme or an automatic full-suite run.
+The compiler seed has now been refreshed and a separate focused evidence route
+has been prepared locally. See the [seed and evidence preparation record](RUNTIME_RELEASE_EVIDENCE.md)
+for its exact scope and remaining hosted acceptance. Version selection, final
+candidate evidence, archives and delivery checks remain outstanding. No full-suite
+run is selected by this preparation.
 
 Reviewed inputs:
 
@@ -19,7 +20,8 @@ Reviewed inputs:
   `3171592913cde0a6b2bee05e1e23411602441d21`.
 - Current `main`: `852a62309ba7db34373ca246a0cfcedc224dfbd2`.
 - Product candidate `next`: `079d27a05758ed4588a555c5d3807b464dbcd60e`,
-  including merged #995. This readiness PR adds documentation only.
+   including merged #995. The subsequent preparation changes the seed and release
+   evidence tooling, not these accepted compiler/runtime sources.
 - Extension: `sproates.panackelty`, candidate 0.3.0; published 0.2.0 remains live.
 - Independent HTTP server: published 0.1.0 remains pinned to its alpha.18 runtime.
 - Browser playground: alpha.17. No compatibility or promotion decision for the
@@ -102,9 +104,9 @@ use explicitly scoped release checks rather than claiming full nightly acceptanc
    together, and refresh the committed compiler seed from the accepted compiler
    sources. Check reproducibility/fixed-point using the existing bootstrap tools
    in isolation, then exercise `--source-errors`, help, ordinary check/run and
-   mapped source/saved/project examples with that actual seed. The current seed
-   is byte-identical to alpha.19; a release containing only source changes would
-   ship a launcher whose packaged compiler cannot perform the new work.
+   mapped source/saved/project examples with that actual seed. Seed regeneration
+   is now prepared with matching stages two through four; final version and pin
+   selection remain outstanding.
 2. **Make validation reuse concrete before dispatch.** The current Release
    workflow accepts either fresh complete validation or a verified original
    Release producer with the matching profile/environment/input inventory. Empty
@@ -112,7 +114,9 @@ use explicitly scoped release checks rather than claiming full nightly acceptanc
    failed nightly are not accepted producers, and alpha.19's one-off maintenance
    exception has been retired. Add an explicitly scoped, fail-closed release
    route which binds the reviewed component evidence plus the remaining focused
-   checks to the exact candidate and new seed. Preserve negative/mismatched-input
+   checks to the exact candidate and new seed. This is now implemented locally as
+   `runtime-editor-v1`; hosted producer and live consumer acceptance remain pending.
+   Preserve negative/mismatched-input
    tests. Do not relabel partial evidence as complete-native validation, forge a
    receipt, silently bypass the gate or dispatch the fresh path under this plan.
 3. **Build fresh release artifacts and verify them.** Compiler, VM and library

@@ -1,8 +1,10 @@
 # Next release status
 
 Release readiness: the [runtime/editor release plan](releases/RUNTIME_EDITOR_RELEASE_READINESS.md)
-records the exact candidate, reusable evidence and remaining seed, release-route,
-artifact, installer, browser and editor-publication gates. Functionality is ready
+records the exact candidate, reusable evidence and remaining release gates.
+The [seed and focused evidence route](releases/RUNTIME_RELEASE_EVIDENCE.md) are
+prepared locally; hosted acceptance, final version/pins, artifacts, installer,
+browser and editor publication remain outstanding. Functionality is ready
 for release preparation; publication is not ready to dispatch. No version is
 allocated, no pins are changed and no full verification is authorised.
 

@@ -1,0 +1,90 @@
+// A separate bounded profile. Never presents focused checks as complete validation.
+import "metadata.panack" as meta
+import "policy.panack" as policy
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+read_json(name: Str): Result[json.Value, Str] {
+  path <- paths.from_text(name) or problem { return Error("invalid metadata path") }
+  data <- files.read(path, 1048576) or problem { return Error("metadata read failed") }
+  source <- utf8.decode(data) or problem { return Error("metadata UTF-8 failed") }
+  value <- json.parse(source) or problem { return Error("metadata JSON failed") }
+  Ok(value)
+}
+
+check_job(value: json.Value, run: Str, attempt: Str, commit: Str, runner: Str,
+  required_step: Str): Result[Str,Str] {
+  meta.same_id(value,"run_id",run) or return
+  meta.same_id(value,"run_attempt",attempt) or return
+  meta.expect(value,"head_sha",commit) or return
+  meta.expect(value,"status","completed") or return
+  meta.expect(value,"conclusion","success") or return
+  raw <- meta.get(value,"labels")
+  labels <- meta.array(raw)
+  mut hosted = false
+  for label in labels {
+    if label == json.Value.String("self-hosted") { return Error("self-hosted producer") }
+    if label == json.Value.String(runner) { hosted = true }
+  }
+  if !hosted {
+    return Error("wrong hosted runner")
+  }
+  if required_step != "" {
+    raw_steps <- meta.get(value,"steps")
+    steps <- meta.array(raw_steps)
+    step <- meta.named(steps,required_step)
+    meta.expect(step,"status","completed") or return
+    meta.expect(step,"conclusion","success") or return
+  }
+  meta.text(value,"completed_at")
+}
+
+run(arguments: [Str]): Result[Unit,Str] {
+  if arguments.len() != 8 { return Error("expected MODE RUN ATTEMPT SHA_OR_TREE WORKFLOW JOB_PREFIX RUN_JSON JOBS_JSON") }
+  mode = arguments[0]; id = arguments[1]; attempt = arguments[2]
+  wanted = arguments[3]; workflow = arguments[4]; prefix = arguments[5]
+  if !policy.decimal(id) || id == "0" || !policy.decimal(attempt) || attempt == "0" || !policy.hexadecimal(wanted,40) {
+    return Error("invalid requested identity")
+  }
+  info <- read_json(arguments[6]); pages <- read_json(arguments[7])
+  meta.same_id(info,"id",id) or return
+  meta.same_id(info,"run_attempt",attempt) or return
+  meta.expect(info,"event","workflow_dispatch") or return
+  meta.expect(info,"path",workflow) or return
+  meta.expect(info,"status","completed") or return
+  meta.expect(info,"conclusion","success") or return
+  for key in ["repository","head_repository"] {
+    repository <- meta.get(info,key)
+    meta.expect(repository,"full_name","sproates/panackelty") or return
+  }
+  commit <- meta.text(info,"head_sha")
+  if !policy.hexadecimal(commit,40) { return Error("invalid producer commit") }
+  if mode == "component" {
+    if commit != wanted { return Error("component revision mismatch") }
+  } else if mode == "focused" {
+    if workflow != ".github/workflows/runtime-release.yml" || prefix != "Runtime release candidate" { return Error("unsupported focused profile") }
+  } else { return Error("unknown profile mode") }
+  jobs <- meta.pages(pages,"jobs")
+  mut completion = ""
+  for runner in ["ubuntu-22.04","macos-15"] {
+    names = if prefix == "VS Code extension" { [prefix + " (" + runner + ", 1.96.4)",prefix + " (" + runner + ", stable)"] }
+      else { [prefix + " (" + runner + ")"] }
+    for name in names {
+      job <- meta.named(jobs,name)
+      finished <- check_job(job,id,attempt,commit,runner,
+        if mode == "focused" { "Verify candidate seed and runtime diagnostics" } else { "" })
+      if finished > completion { completion = finished }
+    }
+  }
+  if mode == "focused" {
+    scope <- meta.named(jobs,"Verify runtime release scope")
+    ignored <- check_job(scope,id,attempt,commit,"ubuntu-22.04","Verify scoped baseline and component evidence")
+  }
+  print(commit)
+  print(completion)
+  Ok(())
+}
+main(): Void { run(host.arguments()) or problem { host.stderr(problem); host.exit(1) } }

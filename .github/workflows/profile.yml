@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       source_map_replay:
-        description: Check project source maps and batched frame lookup only
+        description: Check source maps and automatic runtime diagnostics only
         type: boolean
         default: false
       native_failure_capture:
@@ -63,7 +63,7 @@ permissions:
 jobs:
   source_map_replay:
     if: ${{ inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
-    name: Project source-map replay (${{ matrix.runner }})
+    name: Source maps and runtime diagnostics (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
@@ -86,6 +86,8 @@ jobs:
           make docs
       - name: Check project source maps and captured frame batches
         run: sh tests/source_map_replay.sh
+      - name: Check private reporting and runtime coordination
+        run: sh tests/runtime_diagnostics_check.sh
   native_failure_capture:
     if: ${{ !inputs.source_map_replay && inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Native failure capture (${{ matrix.runner }})

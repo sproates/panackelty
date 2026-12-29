@@ -110,6 +110,12 @@ replay = jobs.fetch('source_map_replay')
 abort 'source replay platform coverage changed' unless replay.fetch('strategy').fetch('matrix').fetch('runner') == %w[ubuntu-22.04 macos-15]
 abort 'source replay must be explicit' unless replay.fetch('if').include?('inputs.source_map_replay &&')
 abort 'source replay assertions missing' unless replay.fetch('steps').any? { |step| step['run'] == 'sh tests/source_map_replay.sh' && !step['if'] && !step['continue-on-error'] }
+abort 'runtime diagnostics assertions missing' unless replay.fetch('steps').any? { |step| step['run'] == 'sh tests/runtime_diagnostics_check.sh' && !step['if'] && !step['continue-on-error'] }
+diagnostic_checks = File.read('tests/runtime_diagnostics_check.sh')
+%w[runtime-diagnostics-native-check runtime_failure_reports.panack runtime_diagnostics.sh protected_entry.sh fsanitize=address,undefined].each do |check|
+  abort "runtime diagnostics omit #{check}" unless diagnostic_checks.include?(check)
+end
+abort 'runtime diagnostics run full verification' if diagnostic_checks.match?(/make\s+(?:check|compiler-check|bootstrap-check)/)
 focused_source_checks = File.read('tests/source_map_replay.sh')
 %w[compiler_source_maps_unit.panack compiler_source_maps_cli.panack typed_source_origins.cjs project_source_maps.sh project_stdin.sh].each do |check|
   abort "source replay omits #{check}" unless focused_source_checks.include?(check)

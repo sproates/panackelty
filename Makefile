@@ -588,7 +588,7 @@ $(BUILD_DIR)/tools/invocation-recovery-test: tests/invocation_recovery.c src/pac
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
 
 application-runner: $(BUILD_DIR)/tools/application-runner
-$(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c src/packages/invocation_lease.h
+$(BUILD_DIR)/tools/application-runner: src/packages/application_runner.c src/packages/invocation_lease.h src/packages/runtime_diagnostics.h
 	@mkdir -p "$(@D)"
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -Werror "$<" -o "$@"
 
@@ -1028,3 +1028,12 @@ $(BUILD_DIR)/experiments/process-launch: tests/experiments/process_launch/probe.
 .PHONY: html-source-coverage
 html-source-coverage: native
 	sh tests/html_source_coverage.sh "$(BUILD_DIR)/html-focused-coverage"
+
+.PHONY: runtime-diagnostics-native-check
+$(BUILD_DIR)/vm/test_failure_report: tests/unit/vm/failure_report.c $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+runtime-diagnostics-native-check: native $(BUILD_DIR)/vm/test_failure_report application-runner
+	$(BUILD_DIR)/vm/test_failure_report
+
+$(BUILD_DIR)/vm/test_failure_runner: $(VM_OBJECTS)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)

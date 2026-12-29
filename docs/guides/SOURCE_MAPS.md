@@ -11,8 +11,8 @@ guard's module for a reverse query and the caller's function for a forward
 query. Both refer to the same compiled instruction.
 
 The interactive [compiler explorer](COMPILER_EXPLANATIONS.md) connects source
-statements to compiler decisions and generated instructions. Runtime value
-derivations and automatic trap locations are separate capabilities.
+statements to compiler decisions and generated instructions. Runtime value derivations remain separate. The opt-in
+[runtime diagnostics mode](RUNTIME_ERRORS.md) connects captured traps to these maps.
 
 ## Commands
 
@@ -95,9 +95,9 @@ relative layout is retained; physical filesystem identity numbers are not stored
 in the map. Changing an unused export invalidates the map even if executable
 bytes remain identical.
 
-This is an explicit lookup command, not automatic runtime reporting. It does not
-run the application or collect a stack. The native failure capture and its future
-coordinator must establish which artifact owns each captured frame.
+This is an explicit lookup command; it does not run the application or collect a
+stack. The [runtime coordinator](RUNTIME_ERRORS.md) uses its private failure record
+to bind captured frames to the executed artifact before requesting this lookup.
 
 ## Development typed profile
 

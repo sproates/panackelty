@@ -1,0 +1,29 @@
+import stdlib/host as host
+import stdlib/testing::{TestResult}
+import project/src/compiler/failure_reports::{parse_failure_report}
+import stdlib/testing as testing
+import stdlib/bytes as buffer
+main(): Void {
+  header = "PANFAIL1".encode_utf8().join("01234567890123456789012345678901".encode_utf8())
+  valid = header.push(1).push(1).push(4).push(0).push(0).push(0).push(7).push(0).push(0).push(0)
+  mut results: [TestResult] = []
+  match parse_failure_report(valid) {
+    Error(problem) => { results = results.append(testing.expect("valid report", false, problem)) },
+    Ok(report) => { results = results.append(testing.expect("valid report", report.origin && !report.nested && !report.truncated && report.frames.len() == 1 && report.frames[0].function_index == 4 && report.frames[0].instruction == 7, "lost fields")) }
+  }
+  for data in [bytes(), "PANFAIL2".encode_utf8().join(buffer.slice(valid, 8, valid.length())),
+    buffer.slice(valid, 0, 49), valid.push(0), valid.join(valid), header.push(8).push(0),
+    header.push(1).push(0), header.push(0).push(33), header.push(2).push(0)] {
+    match parse_failure_report(data) {
+      Ok(report) => { results = results.append(testing.expect("reject malformed report", false, "accepted report")) },
+      Error(problem) => { results = results.append(testing.expect("reject malformed report", true, "")) }
+    }
+  }
+  for flags in [0,4] {
+    match parse_failure_report(header.push(flags).push(0)) {
+      Error(problem) => { results = results.append(testing.expect("unavailable origin", false, problem)) },
+      Ok(report) => { results = results.append(testing.expect("unavailable origin", !report.origin && report.frames.len() == 0, "invented origin")) }
+    }
+  }
+  if testing.report(results) > 0 { host.exit(1) }
+}

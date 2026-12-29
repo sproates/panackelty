@@ -176,3 +176,54 @@ eight project-launcher scenarios, typed-origin contracts and launcher stdin
 controls. Workflow/layout and documentation checks also pass. The dedicated
 `source_map_replay` profile selects only these checks on Linux and macOS; all
 other profile jobs are excluded. Hosted results are recorded in the delivery PR.
+
+## Private reporting and automatic diagnostics, 29 December 2026
+
+`run --source-errors` now connects the native snapshot to automatic diagnostics
+for standalone source, saved bytecode and resolved projects. The
+[runtime-error guide](../../guides/RUNTIME_ERRORS.md) documents the explicit mode,
+complete examples, fallback behaviour and current boundaries. Ordinary runs stay
+on their existing path; making this the default is not part of this delivery.
+
+The existing native application runner owns compilation, one execution and
+failure-only replay. Its extracted child helper retains stdio and signal
+forwarding. The diagnostic coordinator cleans up before re-raising a child's
+termination signal, preserving native signal identity as well as shell status.
+Replay has a 60-second deadline; a timed-out lookup cannot replace the original
+runtime failure. Source project preparation uses the ordinary locked preparation
+adapter. Saved-program metadata and post-failure replay do not fetch dependencies.
+
+An owner-only, close-on-exec descriptor carries a versioned record of at most
+298 bytes. It binds the decoded artifact bytes through SHA-256, then records
+flags and up to 32 numeric frames. It contains no path, local or argument values.
+The compiler validates its exact length, version, flags, count and identity,
+then uses the existing full artifact/map replay. Nested-artifact coordinates are
+explicitly unavailable rather than looked up in the parent map. Invalid later
+frames cannot publish partial context. Rendered diagnostics are capped at 32 KiB.
+
+Focused evidence includes native record encoding/ownership/descriptor contracts,
+12 self-hosted record-parser assertions, the existing 82 source-map unit and 57
+CLI checks, and 18 coordinator scenarios. These cover imported/generic/source/
+saved parity, one execution and one replay, malformed identity/coordinates,
+missing metadata, optional-map fallback, arguments and deliberate exit, stdin,
+streaming output, traps after await, descriptor inheritance, project preparation,
+changed dependencies, nested artifacts, truncation, native signal termination,
+private permissions/cleanup, a closed diagnostic reader and bounded replay. The new C writer and coordinator
+also run under address/undefined sanitizers. Existing protected-entry and project
+stdin checks cover consumers of the shared process helper. Capture internals and
+typed-origin validation reuse #992/#993 evidence; no full verification is needed.
+
+A small local timing control used 500,000 calls to `add` and five interleaved
+observations per mode. Saved execution medians were 0.08s ordinary and 0.09s with
+diagnostics; the first diagnostic observation was 0.29s, with subsequent values
+0.08–0.09s. Source medians were 0.16s ordinary and 0.22s with diagnostics. Saved
+user CPU was 0.08s in both modes; source mapping adds compilation and inspection.
+These are coarse, warm-development-machine observations, not a general benchmark
+or default-on acceptance. Success does no failure replay. Existing one-inspection
+2/32-frame evidence remains applicable to the unchanged batched lookup.
+
+The first explicit runtime diagnostic path is implemented. Default-on cost/cache
+acceptance, cross-worker causal history, separate handler reports and attribution
+inside unregistered nested bytecode remain outside this delivered path. No new
+bytecode version, release allocation or website publication is introduced. The
+runtime guide should accompany the release that includes this feature.

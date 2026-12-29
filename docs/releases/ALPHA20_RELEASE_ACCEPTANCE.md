@@ -59,3 +59,24 @@ Linux jobs, but macOS release discovery received HTTP 403 after successful archi
 installation and source/bytecode execution. The hosted test now authenticates
 only this repository API with its read-only job token and prohibits redirects.
 Downloads remain anonymous; installer behaviour and assertions are unchanged.
+
+## Development branch reconciliation
+
+Website PR #98 is published from `71104a4d517c82d75a12731448aa57fef5d80220`.
+Publication run 52636457825 reused accepted website run 52634942521; live
+provenance, alpha.20 downloads and browser 0.6.0 playground execution were verified.
+
+The release baseline on `main`, `469e75d1b4b1fe27f9e48b9c4d472bd79ec7a82a`,
+is reconciled into `next` on integration of this change. Merge commit
+`7e953e20` preserves the existing `next` history and released `main` ancestry.
+Its complete tree is identical to released `main`:
+`c624ab4b768695f9ead4f291de810bee239e338d`. Conflicts caused by the squash
+promotion were resolved to the accepted release versions; no newer development
+was displaced. Only this record and the current release-status summary differ
+after that merge.
+
+Native release evidence above, default-promotion checks 52635284812 and published
+installation checks 52635025223 are reused. Documentation and whitespace checks
+cover the new records. No CI, package rebuild or full verification is needed for
+this identical released product tree. This reconciliation changes neither the
+published release nor the website.

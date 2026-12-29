@@ -1,21 +1,13 @@
 # Next release status
 
-The [alpha.20 candidate](releases/ALPHA20_RELEASE_CANDIDATE.md) is prepared with
-version-only project pins, regenerated locks and release notes. Alpha.19 remains
-the published release and installer default. No publication or full verification
-is authorised.
+[Alpha.20 is published](releases/ALPHA20_RELEASE_ACCEPTANCE.md). Native delivery
+reused accepted packages and focused evidence; no full verification ran. The signed
+macOS installer and public assets passed verification. This Mac now runs alpha.20.
+Browser 0.6.0 is published from its accepted artifact.
 
-PR #997's seed and evidence route passed focused Linux/macOS acceptance and live
-read-only acquisition. This batch reuses its unchanged compiler/runtime/seed
-checks. #998 passed final candidate metadata/integration checks; #999 accepted
-native archives, installation, upgrade/rollback and retained HTTP dispatch. Browser
-#22 accepted the matching 0.6.0 playground. VS Code 0.3.0 is packaged and its real
-0.2.0 upgrade passed on minimum/stable macOS editors; existing Linux evidence is
-reused. The candidate and editor release records retain artifact hashes and limits.
-
-Remaining: approved main promotion and exact-artifact reuse, signed/notarised
-macOS acceptance, native/browser/editor publication and website promotion last.
-The macOS unsigned payload checks do not establish signing or Gatekeeper acceptance.
+Installer defaults and documentation are being promoted to alpha.20. VS Code 0.3.0
+is uploaded and awaiting Marketplace verification; website promotion follows public
+editor acceptance. Main-to-next reconciliation remains a separate follow-up.
 
 GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
 terminal execution and clickable workspace locations. See the

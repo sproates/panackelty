@@ -44,6 +44,29 @@ reject_docs() {
     grep -F "$1" "$work/output" >/dev/null || { cat "$work/output"; fail "missing diagnostic: $1"; }
 }
 fixture
+printf '# Changelog\n\nPublished alpha.20.\n' > CHANGELOG.md
+commit; route docs
+# Only exact published-default substitutions qualify; logic/mode changes do not.
+fixture
+mkdir -p scripts docs/guides tests
+for file in scripts/install.sh tests/release_installer.sh docs/guides/INSTALLATION.md; do
+    printf 'version=0.1.0-alpha.19\n' > "$file"
+done
+commit; base=$head
+for file in scripts/install.sh tests/release_installer.sh docs/guides/INSTALLATION.md; do
+    printf 'version=0.1.0-alpha.20\n' > "$file"
+done
+commit; route workflow
+printf 'changed_logic=true\n' >> scripts/install.sh
+commit; route full
+fixture
+mkdir scripts
+printf 'version=0.1.0-alpha.19\n' > scripts/install.sh
+commit; base=$head
+printf 'version=0.1.0-alpha.20\n' > scripts/install.sh
+chmod +x scripts/install.sh
+commit; route full
+fixture
 printf '\nNext step\n' >> ROADMAP.md
 commit; route docs
 bash "$root/scripts/check_docs.sh" >/dev/null
@@ -187,7 +210,7 @@ ln -s ARCHITECTURE.md ROADMAP.md
 commit; route full
 reject_docs 'symlink document'
 # Unknown, packaged, executable, specification and policy changes stay full.
-for path in README.md SPEC.md VERSION CHANGELOG.md \
+for path in README.md SPEC.md VERSION \
     tests/functional/input.md \
     'notes with spaces.md' $'notes\nnewline.md'; do
     fixture

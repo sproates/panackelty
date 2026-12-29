@@ -15,14 +15,14 @@ The developer preview is designed to be downloaded and run directly. The
 download contains everything needed to check, compile, and run programs: the
 `panack` command, native VM, self-hosted compiler, and standard library.
 
-Developer-preview archives for `0.1.0-alpha.19` are available from the
-[GitHub release](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.19).
+Developer-preview archives for `0.1.0-alpha.20` are available from the
+[GitHub release](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.20).
 The [release policy](../releases/RELEASE_POLICY.md) defines the preview's support and
 compatibility boundaries.
 
 ### Upgrading
 
-Use the alpha.19 compiler, VM and standard library together. Recompile saved
+Use the alpha.20 compiler, VM and standard library together. Recompile saved
 programs with the matching toolchain. See the [release notes](../../CHANGELOG.md)
 for compatibility notes and the [standard-library migration guide](STDLIB_MIGRATION.md)
 for earlier alpha.16 imports and error handling. Since alpha.15, guarded types use
@@ -33,7 +33,7 @@ notes remain in the changelog under their original release.
 
 ### System requirements
 
-The native alpha.19 release supports:
+The native alpha.20 release supports:
 
 - Ubuntu 22.04 or newer on x86-64
 - macOS 15 or newer on Apple silicon (arm64)
@@ -45,8 +45,8 @@ adjacent `.sha256` file from the Releases page:
 
 | System | Archive |
 | --- | --- |
-| Linux x86-64 | `panackelty-0.1.0-alpha.19-linux-x86_64.tar.gz` |
-| macOS arm64 | `panackelty-0.1.0-alpha.19-macos-arm64.tar.gz` |
+| Linux x86-64 | `panackelty-0.1.0-alpha.20-linux-x86_64.tar.gz` |
+| macOS arm64 | `panackelty-0.1.0-alpha.20-macos-arm64.tar.gz` |
 
 Windows and other architectures are not part of the initial preview.
 For macOS 14, use the older [alpha.14 release](https://github.com/sproates/panackelty/releases/tag/v0.1.0-alpha.14).
@@ -58,7 +58,7 @@ including indirect dependencies. Local packages and HTTPS archive packages do
 not otherwise require Git. Verified cached Git packages can be used without
 invoking Git.
 
-The alpha.19 distribution includes the separate package tool alongside the
+The alpha.20 distribution includes the separate package tool alongside the
 compiler. Keep the complete toolchain directory together when moving it; linking
 `bin/panack` onto PATH is supported. No source checkout, compiler build tools,
 command-line `curl` or command-line `tar` are needed to use package commands.
@@ -78,7 +78,7 @@ compiled bytecode does not require that artifact.
 ### Install on macOS
 
 On Apple silicon running macOS 15 or newer, download
-[`panackelty-0.1.0-alpha.19-macos-arm64.pkg`](https://github.com/sproates/panackelty/releases/download/v0.1.0-alpha.19/panackelty-0.1.0-alpha.19-macos-arm64.pkg),
+[`panackelty-0.1.0-alpha.20-macos-arm64.pkg`](https://github.com/sproates/panackelty/releases/download/v0.1.0-alpha.20/panackelty-0.1.0-alpha.20-macos-arm64.pkg),
 open it and follow Installer's prompts. The package is signed and notarised.
 Administrator authentication installs the shared launcher and system PATH entry.
 Open a new Terminal window and run `panack --version`.
@@ -94,11 +94,11 @@ archive instructions below remain supported. The public installer supports the
 same Ubuntu and macOS release targets.
 
 ```sh
-curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --show-error https://raw.githubusercontent.com/sproates/panackelty/main/scripts/install.sh | sh -s -- --version 0.1.0-alpha.19
+curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --show-error https://raw.githubusercontent.com/sproates/panackelty/main/scripts/install.sh | sh -s -- --version 0.1.0-alpha.20
 ```
 
 The command executes the [inspectable installer](../../scripts/install.sh) from the
-repository's current `main`. The explicit `--version` selects alpha.19; the installer also defaults to alpha.19. It checks the
+repository's current `main`. The explicit `--version` selects alpha.20; the installer also defaults to alpha.20. It checks the
 supported OS/architecture, downloads the release and its SHA-256 file over HTTPS,
 and verifies the checksum before unpacking or activating it. Trust includes
 GitHub, this repository and your local tools. Same-source checksums detect damaged
@@ -109,7 +109,7 @@ status), download a local copy first:
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --show-error --output install.sh https://raw.githubusercontent.com/sproates/panackelty/main/scripts/install.sh
 # Read install.sh, then execute your reviewed local copy:
-sh install.sh --version 0.1.0-alpha.19
+sh install.sh --version 0.1.0-alpha.20
 ```
 
 For a pinned installer revision, replace `main` in the URL with a reviewed full
@@ -132,7 +132,7 @@ Use the Hello World program below with `panack` in place of
 With your downloaded, reviewed `install.sh`, select or repeat a published version:
 
 ```sh
-sh install.sh --version 0.1.0-alpha.19
+sh install.sh --version 0.1.0-alpha.20
 ```
 
 A version must provide the same supported archive layout. Repeating a version
@@ -170,8 +170,8 @@ permissions or source checkout are needed.
 ```sh
 (
   set -eu
-  release=https://github.com/sproates/panackelty/releases/download/v0.1.0-alpha.19
-  archive=panackelty-0.1.0-alpha.19-linux-x86_64.tar.gz
+  release=https://github.com/sproates/panackelty/releases/download/v0.1.0-alpha.20
+  archive=panackelty-0.1.0-alpha.20-linux-x86_64.tar.gz
   curl --fail --location --show-error --output "$archive" "$release/$archive"
   curl --fail --location --show-error --output "$archive.sha256" "$release/$archive.sha256"
   sha256sum -c "$archive.sha256"
@@ -187,8 +187,8 @@ permissions or source checkout are needed.
 ```sh
 (
   set -eu
-  release=https://github.com/sproates/panackelty/releases/download/v0.1.0-alpha.19
-  archive=panackelty-0.1.0-alpha.19-macos-arm64.tar.gz
+  release=https://github.com/sproates/panackelty/releases/download/v0.1.0-alpha.20
+  archive=panackelty-0.1.0-alpha.20-macos-arm64.tar.gz
   curl --fail --location --show-error --output "$archive" "$release/$archive"
   curl --fail --location --show-error --output "$archive.sha256" "$release/$archive.sha256"
   shasum -a 256 -c "$archive.sha256"
@@ -199,7 +199,7 @@ permissions or source checkout are needed.
 <!-- release-install-macos-arm64-end -->
 
 The checksum command must report the archive as `OK`, followed by
-`panack 0.1.0-alpha.19 (bytecode 10)`. If either download or verification fails,
+`panack 0.1.0-alpha.20 (bytecode 10)`. If either download or verification fails,
 stop and resolve that error before continuing; do not extract or run the archive.
 Both archives expand into `panackelty/`. Keep that whole directory together.
 
@@ -239,11 +239,11 @@ Positioned errors also show the source line and a caret. Tabs expand to
 four-column stops; Unicode and control characters appear as `\u{hex}` escapes
 to keep the caret aligned.
 
-The published alpha.19 archive produces the output below.
+The published alpha.20 archive produces the output below.
 
 <!-- quick-start-output-begin -->
 ```text
-panack 0.1.0-alpha.19 (bytecode 10)
+panack 0.1.0-alpha.20 (bytecode 10)
 ok
 Hello, Ada. The answer is 42.
 wrote hello.bc

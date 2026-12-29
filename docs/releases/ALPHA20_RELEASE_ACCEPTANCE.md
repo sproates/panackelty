@@ -1,0 +1,40 @@
+# Alpha.20 publication and default promotion
+
+Alpha.20 was published on 29 December 2026 from
+`7c6dfbb88f334db9cf8a80171d3c6c87011b1f53` after PR #1001. The annotated tag
+resolves to that commit, whose tree matches the focused-validated PR head.
+
+[Release run 52621184477](https://github.com/sproates/panackelty/actions/runs/52621184477),
+attempt 1, completed in 3 minutes 16 seconds. It reused validation
+52573270382/1 and the original accepted native archives from 52592928089/1.
+Full verification and both native builds were skipped. The macOS installer was
+signed, notarised, stapled and verified before publication.
+
+All eleven public assets were downloaded without authentication and passed the
+complete checksum/provenance checks. Native archive and browser-runtime bytes
+match the previously accepted hashes; original archive provenance is unchanged.
+The public macOS installer passed signature, stapler and Gatekeeper checks. The
+public macOS archive passed compiler-seed comparison, source checking/execution,
+saved-bytecode execution, source-aware error mapping and HTTP file serving.
+This Mac's stable link selects alpha.20, with alpha.19 retained for rollback.
+Fresh-shell command discovery passed. Original hosted Linux/macOS installation
+and upgrade evidence is reused; this is not a claim of fresh public Linux execution.
+
+Browser 0.6.0 was published on 30 December (local time) from the exact accepted
+archive in run 52579351584. Its public download matches SHA-256
+`1434501f640b6656969154d7069cbff9670c0add62f8602415a952815d81a581`.
+Source `3c324eee607cdbe0850f18608c6ee2b1032c4f4c` has the tested PR's identical
+tree. No browser rebuild or repeated compiler validation ran.
+
+## Default promotion
+
+The standalone installer and installation guide now select published alpha.20.
+Installer logic is unchanged. The exact alpha.19-to-alpha.20 substitutions in
+the installer, guide and published-installer acceptance use focused CI contracts;
+other edits or file-mode changes retain the ordinary validation route. Changelog
+prose is classified as informational documentation. Published installation checks
+exercise the current commands and defaults on Linux and macOS before merge.
+
+VS Code 0.3.0 Marketplace acceptance and website promotion are recorded separately
+as they complete. Browser publication does not itself deploy the playground to the
+website. The independent HTTP server remains 0.1.0 with its retained alpha.18 runtime.

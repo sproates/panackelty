@@ -17,7 +17,7 @@ git diff --name-only --no-renames "$baseline" "$candidate" -- > "$changed"
 while IFS= read -r file; do
   case "$file" in
     bootstrap/compiler-v10.bc|bootstrap/compiler-v10.bc.sha256|\
-    .github/workflows/runtime-release.yml|.github/workflows/release.yml|\
+    .github/workflows/runtime-release.yml|.github/workflows/release.yml|.github/workflows/profile.yml|\
     scripts/runtime_release_scope.sh|scripts/runtime_release_evidence.sh|scripts/runtime_release_check.sh|\
     scripts/browser_runtime_bundle.sh|\
     tools/release-evidence/src/focused.panack|tools/release-evidence/README.md|\

@@ -25,8 +25,9 @@ sanitisers and editor results; it does not repeat them all.
 
 ## Producer and consumer
 
-The manual **Runtime release evidence** workflow has read-only permissions and no
-release jobs. Its scope job retrieves seven reviewed producer attempts from the
+Select `runtime_release_evidence=true` in the existing manual **Validation profile**
+workflow. It calls **Runtime release evidence** with read-only permissions and no
+release jobs; all broader profile jobs are excluded. Its scope job retrieves seven reviewed producer attempts from the
 GitHub API: HTTPS reporting, crawler pacing, process launch, native capture,
 project replay, runtime coordination and editor acceptance. Their exact heads,
 workflow names, successful jobs and hosted platform labels are checked. The
@@ -92,14 +93,14 @@ Local preparation passed on 29 December:
 - Authenticated, read-only retrieval of all seven real component producers using
   the verified `sproates` identity. All required platform/editor jobs passed.
 
-Changes are committed locally on `feature/runtime-release-evidence`; nothing has
-been pushed or published. No full verification ran. The Mac's stable installation
+Changes are prepared on `feature/runtime-release-evidence`, in PR #997. No release
+has been published and no full verification ran. The Mac's stable installation
 and release/default pins are unchanged.
 
 The live component audit is read-only. New Linux/macOS candidate jobs and live
-consumer acquisition remain pending until this workflow is available in GitHub.
-GitHub must recognise the new manual workflow before it can be dispatched; a
-local passing test is not a hosted producer. Do not dispatch the publishing
+consumer acquisition remain pending. The existing profile entry point permits
+branch validation without first promoting a new workflow to the default branch;
+a local passing test is not a hosted producer. Do not dispatch the publishing
 Release workflow to test this preparation.
 
 Before release: select the version and pins, review the scope allowance for those

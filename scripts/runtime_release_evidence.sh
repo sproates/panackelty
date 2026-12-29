@@ -55,7 +55,7 @@ else
   sh scripts/runtime_release_scope.sh >&2
   git diff --exit-code HEAD -- >/dev/null || fail 'modified tracked inputs'
   tree=$(git rev-parse HEAD^{tree})
-  validate focused "$run" "$attempt" "$tree" .github/workflows/runtime-release.yml 'Runtime release candidate'
+  validate focused "$run" "$attempt" "$tree" .github/workflows/profile.yml 'Runtime release evidence / Runtime release candidate'
   producer=$(sed -n '1p' "$work/selected")
   completed=$(sed -n '2p' "$work/selected")
   cp "$work/selected" "$work/first-selection"
@@ -71,7 +71,7 @@ else
   now=$(date +%s)
   [ "$epoch" -gt 0 ] && [ "$epoch" -le "$now" ] && [ "$now" -le "$((epoch + 604800))" ] || fail 'expired or future evidence'
   # Recheck final metadata; a rerun, cancellation or changed conclusion is not ignored.
-  validate focused "$run" "$attempt" "$tree" .github/workflows/runtime-release.yml 'Runtime release candidate'
+  validate focused "$run" "$attempt" "$tree" .github/workflows/profile.yml 'Runtime release evidence / Runtime release candidate'
   cmp -s "$work/first-selection" "$work/selected" || fail 'producer changed during acquisition'
   printf 'profile=runtime-editor-v1\nsource_tree=%s\nrun=%s\nattempt=%s\n' "$tree" "$run" "$attempt" > "$work/audit/receipt.txt"
 fi

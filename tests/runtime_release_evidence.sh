@@ -10,13 +10,13 @@ commit=$(git rev-parse HEAD)
 tree=$(git rev-parse HEAD^{tree})
 completed=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 cat > "$work/run.json" <<JSON
-{"id":123,"run_attempt":1,"head_sha":"$commit","path":".github/workflows/runtime-release.yml","event":"workflow_dispatch","status":"completed","conclusion":"success","repository":{"full_name":"sproates/panackelty"},"head_repository":{"full_name":"sproates/panackelty"}}
+{"id":123,"run_attempt":1,"head_sha":"$commit","path":".github/workflows/profile.yml","event":"workflow_dispatch","status":"completed","conclusion":"success","repository":{"full_name":"sproates/panackelty"},"head_repository":{"full_name":"sproates/panackelty"}}
 JSON
 printf '[{"total_count":3,"jobs":[' > "$work/jobs.json"
 separator=
 for runner in ubuntu-22.04 macos-15 scope; do
-  name="Runtime release candidate ($runner)"; step='Verify candidate seed and runtime diagnostics'
-  if [ "$runner" = scope ]; then runner=ubuntu-22.04; name='Verify runtime release scope'; step='Verify scoped baseline and component evidence'; fi
+  name="Runtime release evidence / Runtime release candidate ($runner)"; step='Verify candidate seed and runtime diagnostics'
+  if [ "$runner" = scope ]; then runner=ubuntu-22.04; name='Runtime release evidence / Verify runtime release scope'; step='Verify scoped baseline and component evidence'; fi
   printf '%s{"name":"%s","run_id":123,"run_attempt":1,"head_sha":"%s","status":"completed","conclusion":"success","labels":["%s"],"completed_at":"%s","steps":[{"name":"%s","status":"completed","conclusion":"success"}]}' "$separator" "$name" "$commit" "$runner" "$completed" "$step" >> "$work/jobs.json"
   separator=,
 done
@@ -59,13 +59,13 @@ cp "$work/run-original" "$work/run.json"
 cp "$work/jobs-original" "$work/jobs.json"
 sed "s/$commit/0000000000000000000000000000000000000000/g" "$work/jobs-original" > "$work/jobs.json"
 reject 'wrong job revision'; cp "$work/jobs-original" "$work/jobs.json"
-for pair in '"conclusion":"success"|"conclusion":"failure"' '"run_attempt":1|"run_attempt":2' '"event":"workflow_dispatch"|"event":"pull_request"' 'runtime-release.yml|profile.yml' 'sproates/panackelty|foreign/repo'; do
+for pair in '"conclusion":"success"|"conclusion":"failure"' '"run_attempt":1|"run_attempt":2' '"event":"workflow_dispatch"|"event":"pull_request"' 'profile.yml|check.yml' 'sproates/panackelty|foreign/repo'; do
  before=${pair%|*}; after=${pair#*|}
  sed "s~$before~$after~g" "$work/run-original" > "$work/run.json"
  reject "$pair"
  cp "$work/run-original" "$work/run.json"
 done
-for pair in '"total_count":3|"total_count":4' '"conclusion":"success"|"conclusion":"skipped"' '"run_attempt":1|"run_attempt":2' 'ubuntu-22.04|self-hosted' 'Verify candidate seed and runtime diagnostics|omitted checks' 'Verify scoped baseline and component evidence|omitted evidence' 'Runtime release candidate (macos-15)|Runtime release candidate (ubuntu-22.04)'; do
+for pair in '"total_count":3|"total_count":4' '"conclusion":"success"|"conclusion":"skipped"' '"run_attempt":1|"run_attempt":2' 'ubuntu-22.04|self-hosted' 'Verify candidate seed and runtime diagnostics|omitted checks' 'Verify scoped baseline and component evidence|omitted evidence' 'Runtime release evidence / Runtime release candidate (macos-15)|Runtime release evidence / Runtime release candidate (ubuntu-22.04)'; do
  before=${pair%|*}; after=${pair#*|}
  sed "s~$before~$after~g" "$work/jobs-original" > "$work/jobs.json"
  reject "$pair"

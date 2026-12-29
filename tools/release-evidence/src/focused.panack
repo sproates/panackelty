@@ -65,7 +65,7 @@ run(arguments: [Str]): Result[Unit,Str] {
   if mode == "component" {
     if commit != wanted { return Error("component revision mismatch") }
   } else if mode == "focused" {
-    if workflow != ".github/workflows/runtime-release.yml" || prefix != "Runtime release candidate" { return Error("unsupported focused profile") }
+    if workflow != ".github/workflows/profile.yml" || prefix != "Runtime release evidence / Runtime release candidate" { return Error("unsupported focused profile") }
   } else { return Error("unknown profile mode") }
   jobs <- meta.pages(pages,"jobs")
   mut completion = ""
@@ -80,7 +80,7 @@ run(arguments: [Str]): Result[Unit,Str] {
     }
   }
   if mode == "focused" {
-    scope <- meta.named(jobs,"Verify runtime release scope")
+    scope <- meta.named(jobs,"Runtime release evidence / Verify runtime release scope")
     ignored <- check_job(scope,id,attempt,commit,"ubuntu-22.04","Verify scoped baseline and component evidence")
   }
   print(commit)

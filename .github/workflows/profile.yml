@@ -5,6 +5,10 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
+      runtime_release_evidence:
+        description: Verify the scoped runtime release seed and existing evidence only
+        type: boolean
+        default: false
       source_map_replay:
         description: Check source maps and automatic runtime diagnostics only
         type: boolean
@@ -62,7 +66,7 @@ permissions:
 
 jobs:
   source_map_replay:
-    if: ${{ inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_release_evidence && inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Source maps and runtime diagnostics (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -89,7 +93,7 @@ jobs:
       - name: Check private reporting and runtime coordination
         run: sh tests/runtime_diagnostics_check.sh
   native_failure_capture:
-    if: ${{ !inputs.source_map_replay && inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Native failure capture (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -132,7 +136,7 @@ jobs:
           build/failure-sanitize/fault/test_faults failure-capture
 
   crawl_batch:
-    if: ${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}
     name: Crawl batch reproduction (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -174,7 +178,7 @@ jobs:
           if-no-files-found: warn
 
   focused:
-    if: ${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -236,7 +240,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -278,7 +282,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -322,7 +326,7 @@ jobs:
           if-no-files-found: warn
 
   process_launch:
-    if: ${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial }}
     name: Process launch diagnosis (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -389,7 +393,7 @@ jobs:
           if-no-files-found: warn
 
   crawl_regression:
-    if: ${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial }}
     name: Crawl regression (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -427,7 +431,7 @@ jobs:
           if-no-files-found: warn
 
   runtime_groups:
-    if: ${{ !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
+    if: ${{ !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}
     name: Runtime groups (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -487,7 +491,7 @@ jobs:
           if-no-files-found: error
 
   editor:
-    if: '!inputs.source_map_replay && !inputs.native_failure_capture && inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial'
+    if: '!inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial'
     name: VS Code extension (${{ matrix.runner }}, ${{ matrix.version }})
     strategy:
       fail-fast: false
@@ -522,3 +526,11 @@ jobs:
           else
             npm run test:editor --prefix editors/vscode
           fi
+
+  runtime_release_evidence:
+    if: ${{ inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial }}
+    name: Runtime release evidence
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/runtime-release.yml

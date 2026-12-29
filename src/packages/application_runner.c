@@ -21,18 +21,88 @@
 #endif
 #include <sys/wait.h>
 #include <unistd.h>
+#include <time.h>
 #include "invocation_lease.h"
 
 static volatile sig_atomic_t child_pid;
 static volatile sig_atomic_t interrupted;
 static void forward_signal(int signal_number) {
     int saved = errno;
-    interrupted = 1;
+    interrupted = signal_number;
     if (child_pid > 0) (void)kill((pid_t)child_pid, signal_number);
     errno = saved;
 }
 
+static int runner_child(char **command, int output, int errors, int report, unsigned timeout) {
+    int signals[] = { SIGHUP, SIGINT, SIGQUIT, SIGTERM };
+    sigset_t blocked, original;
+    sigemptyset(&blocked);
+    for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) sigaddset(&blocked, signals[i]);
+    if (sigprocmask(SIG_BLOCK, &blocked, &original) != 0) { perror("application runner signal mask"); return -1; }
+    struct sigaction action;
+    memset(&action, 0, sizeof action);
+    action.sa_handler = forward_signal;
+    sigemptyset(&action.sa_mask);
+    for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
+        if (sigaction(signals[i], &action, NULL) != 0) { perror("application runner signal handler"); return -1; }
+    }
+    struct timespec started = {0};
+    if (timeout && clock_gettime(CLOCK_MONOTONIC, &started)) return -1;
+    pid_t child = fork();
+    if (child < 0) { perror("application runner fork"); return -1; }
+    if (child == 0) {
+        action.sa_handler = SIG_DFL;
+        for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
+            if (sigaction(signals[i], &action, NULL) != 0) _exit(126);
+        }
+        if (sigprocmask(SIG_SETMASK, &original, NULL) != 0) _exit(126);
+        if ((output >= 0 && dup2(output, STDOUT_FILENO) < 0) ||
+            (errors >= 0 && dup2(errors, STDERR_FILENO) < 0)) _exit(126);
+        if (report >= 0 && fcntl(report, F_SETFD, 0) < 0) _exit(126);
+        execv(command[0], command);
+        perror("application runner exec");
+        _exit(127);
+    }
+    child_pid = (sig_atomic_t)child;
+    if (sigprocmask(SIG_SETMASK, &original, NULL) != 0) {
+        (void)kill(child, SIGTERM);
+        perror("application runner restore signal mask");
+        return -1; /* Termination is uncertain: leave the lease. */
+    }
+    siginfo_t result;
+    for (;;) {
+        memset(&result, 0, sizeof result);
+        if (waitid(P_PID, (id_t)child, &result, WEXITED | WNOWAIT | (timeout ? WNOHANG : 0)) < 0) {
+            if (errno == EINTR) continue;
+            perror("application runner wait"); return -1;
+        }
+        if (result.si_pid) break;
+        struct timespec now;
+        if (clock_gettime(CLOCK_MONOTONIC, &now) || now.tv_sec - started.tv_sec >= (time_t)timeout) {
+            (void)kill(child, SIGKILL); timeout = 0;
+        } else {
+            struct timespec pause = {.tv_sec=0, .tv_nsec=50000000};
+            (void)nanosleep(&pause, NULL);
+        }
+    }
+    /* Keep the exited child unreaped until forwarding is blocked, so a signal
+     * cannot target an unrelated process that has reused its PID. */
+    if (sigprocmask(SIG_BLOCK, &blocked, NULL) != 0) return -1;
+    child_pid = 0;
+    int status;
+    while (waitpid(child, &status, 0) < 0) {
+        if (errno == EINTR) continue;
+        perror("application runner reap");
+        return -1;
+    }
+    if (sigprocmask(SIG_SETMASK, &original, NULL) != 0) return -1;
+    return status;
+}
+
+#include "runtime_diagnostics.h"
+
 int main(int argc, char **argv) {
+    if (argc >= 2 && !strcmp(argv[1], "--source-errors")) return runtime_diagnostics(argc - 2, argv + 2, argv[0]);
     if (argc == 2 && !strcmp(argv[1], "--invocation-capability")) return 0;
     if (argc == 3 && !strcmp(argv[1], "--finish-lease")) {
         if (invocation_finish(argv[2])) return 0;
@@ -130,52 +200,8 @@ int main(int argc, char **argv) {
             fputs("application runner: missing inherited invocation protection\n", stderr); return 1;
         }
     }
-    int signals[] = { SIGHUP, SIGINT, SIGQUIT, SIGTERM };
-    sigset_t blocked, original;
-    sigemptyset(&blocked);
-    for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) sigaddset(&blocked, signals[i]);
-    if (sigprocmask(SIG_BLOCK, &blocked, &original) != 0) { perror("application runner signal mask"); return 1; }
-    struct sigaction action;
-    memset(&action, 0, sizeof action);
-    action.sa_handler = forward_signal;
-    sigemptyset(&action.sa_mask);
-    for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
-        if (sigaction(signals[i], &action, NULL) != 0) { perror("application runner signal handler"); return 1; }
-    }
-    pid_t child = fork();
-    if (child < 0) { perror("application runner fork"); return 1; }
-    if (child == 0) {
-        action.sa_handler = SIG_DFL;
-        for (size_t i = 0; i < sizeof signals / sizeof signals[0]; ++i) {
-            if (sigaction(signals[i], &action, NULL) != 0) _exit(126);
-        }
-        if (sigprocmask(SIG_SETMASK, &original, NULL) != 0) _exit(126);
-        execv(argv[first + 1], argv + first + 1);
-        perror("application runner exec");
-        _exit(127);
-    }
-    child_pid = (sig_atomic_t)child;
-    if (sigprocmask(SIG_SETMASK, &original, NULL) != 0) {
-        (void)kill(child, SIGTERM);
-        perror("application runner restore signal mask");
-        return 1; /* Termination is uncertain: leave the lease. */
-    }
-    siginfo_t result;
-    while (waitid(P_PID, (id_t)child, &result, WEXITED | WNOWAIT) < 0) {
-        if (errno == EINTR) continue;
-        perror("application runner wait");
-        return 1;
-    }
-    /* Keep the exited child unreaped until forwarding is blocked, so a signal
-     * cannot target an unrelated process that has reused its PID. */
-    if (sigprocmask(SIG_BLOCK, &blocked, NULL) != 0) return 1;
-    child_pid = 0;
-    int status;
-    while (waitpid(child, &status, 0) < 0) {
-        if (errno == EINTR) continue;
-        perror("application runner reap");
-        return 1;
-    }
+    int status = runner_child(argv + first + 1, -1, -1, -1, 0);
+    if (status < 0) return 1;
     /* A terminated shell may leave a foreground helper running. Protected entry
      * conservatively retains its root/locks on signals; never infer that all
      * runtime users stopped merely because the immediate child was reaped. */

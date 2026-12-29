@@ -1,5 +1,14 @@
 # Next release status
 
+GI#139: the VS Code 0.3.0 candidate adds Run with source diagnostics, interactive
+terminal execution and clickable workspace locations. See the
+[editor integration contract](../editors/vscode/RUNTIME_DIAGNOSTICS.md). An additive
+source-map location line supports navigation without changing bytecode or map
+identity. Publication and release allocation remain separate; alpha.19 is detected
+as unsupported before application execution. Focused evidence is recorded in the
+delivery PR; existing #994 runtime evidence is reused.
+
+
 GI#136 / RM#50: the first source-aware runtime diagnostic delivery is complete.
 PRs #992–#994 deliver bounded native capture, project-aware replay and automatic
 source/saved/project diagnostics through `run --source-errors`. The initial

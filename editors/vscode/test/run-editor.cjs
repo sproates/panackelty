@@ -19,6 +19,19 @@ async function main() {
     const compiler = path.join(temporary, 'fake compiler');
     fs.writeFileSync(compiler, '#!' + process.execPath + '\n' + `
 const fs = require('node:fs'), path = require('node:path');
+if (process.argv[2] === '--help') { console.log('panack run --source-errors SOURCE'); process.exit(0); }
+if (process.argv[2] === 'run') {
+ const root = path.dirname(process.argv[5]);
+ process.on('SIGINT', () => { fs.writeFileSync(path.join(root,'runtime-cancelled'),'SIGINT'); process.exit(130); });
+ process.stdin.once('data', data => {
+  fs.writeFileSync(path.join(root,'runtime-input'),data.toString());
+  console.error('error: VM trap: index is out of bounds');
+  console.error('location: project/main.panack:1:1');
+  process.exit(1);
+ });
+ fs.writeFileSync(path.join(root,'runtime-ready'), JSON.stringify(process.argv.slice(2)));
+ return;
+}
 if (process.argv[2] !== 'check' || process.argv[3] !== '--project') process.exit(9);
 const root = path.dirname(process.argv[4]);
 const file = path.join(root, 'src', 'main.panack');

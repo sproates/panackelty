@@ -194,3 +194,9 @@ It also checks core changes and relocated trees. All existing span/emitter tests
 remain in place. The earlier JSON/checksum experiment has been removed: its
 finding that checksums do not authenticate attribution is addressed by local
 reproduction, not by another self-asserted producer identity.
+
+Mapped locations also include a single-line `location: IDENTIFIER:LINE:COLUMN`
+entry alongside `file`, `start` and `end`. It uses the same escaped portable file
+identifier and one-based code-point coordinates. Editor integrations must resolve
+that identifier against the corresponding source root rather than treating it as
+an absolute filesystem path. The line does not change map identity or validation.

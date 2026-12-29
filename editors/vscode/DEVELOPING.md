@@ -90,3 +90,12 @@ from Marketplace instead. Specify the candidate version because installing the
 unversioned identifier can retain the explicitly pinned old version. The runner checks the installed version and exact
 adapter/grammar bytes against the checkout; it does not treat a successful
 installation command alone as acceptance.
+
+## Runtime integration
+
+[Runtime integration](RUNTIME_DIAGNOSTICS.md) records terminal ownership, supported
+compiler output and link boundaries. `npm test` includes link/command contracts;
+`test:editor` exercises real installed-terminal input and Ctrl+C. The tests use
+an isolated fake process for editor wiring; the real candidate compiler's focused
+source-map and runtime-coordinator checks establish the output contract separately.
+No change to the user's normal editor profile or stable toolchain is needed.

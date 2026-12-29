@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (unpublished)
+
+- Run with source diagnostics in an interactive terminal, with clickable workspace locations.
+- Detect unsupported toolchains before execution; retain failure output and invalidate stale links.
+
 ## 0.2.0
 
 - Add **Panackelty: Check project** with clickable compiler errors and full output.

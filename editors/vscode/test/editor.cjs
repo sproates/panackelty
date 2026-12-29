@@ -34,7 +34,7 @@ exports.run = async () => {
   const extension = vscode.extensions.getExtension('sproates.panackelty');
   assert(extension, 'packaged extension was not discovered');
   assert.equal(extension.packageJSON.version, process.env.PANACKELTY_EDITOR_EXPECT_VERSION);
-  for (const file of ['language-configuration.json', 'syntaxes/panackelty.tmLanguage.json', 'src/extension.cjs', 'src/check.cjs']) {
+  for (const file of ['language-configuration.json', 'syntaxes/panackelty.tmLanguage.json', 'src/extension.cjs', 'src/check.cjs', 'src/runtime.cjs', 'src/runtime-command.cjs']) {
     assert.deepEqual(fs.readFileSync(path.join(extension.extensionPath, file)), fs.readFileSync(path.join(process.env.PANACKELTY_EDITOR_SOURCE_ROOT, file)), 'installed payload differs: ' + file);
   }
   assert.equal(vscode.workspace.getConfiguration('editor', { languageId: 'panackelty' }).get('tabSize'), 4, 'user indentation preference lost');
@@ -80,7 +80,7 @@ exports.run = async () => {
   await vscode.workspace.saveAll(false);
   const root = process.env.PANACKELTY_EDITOR_TEST_ROOT;
   fs.mkdirSync(path.join(root, 'src'));
-  fs.writeFileSync(path.join(root, 'panack.json'), '{}');
+  fs.writeFileSync(path.join(root, 'panack.json'), JSON.stringify({source:'src'}));
   const source = 'text = "😀"; missing';
   const file = path.join(root, 'src', 'main.panack');
   const imported = path.join(root, 'src', 'imported.panack');
@@ -120,6 +120,30 @@ exports.run = async () => {
   await document.save();
   await vscode.commands.executeCommand('panackelty.checkProject');
   assert.equal(vscode.languages.getDiagnostics(importedUri).length, 0, 'successful check retained old errors');
+  await vscode.window.showTextDocument(document);
+  async function waitFor(predicate, message) {
+    const deadline = Date.now() + 10000;
+    while (!predicate()) { if (Date.now() > deadline) throw new Error(message); await new Promise(resolve => setTimeout(resolve, 50)); }
+  }
+  assert.equal((await vscode.commands.executeCommand('panackelty.runSourceDiagnostics'))?.error, undefined);
+  await waitFor(() => fs.existsSync(path.join(root,'runtime-ready')), 'Runtime terminal did not launch');
+  const runtimeTerminal = vscode.window.terminals.find(t => t.name === 'Panackelty: Run with source diagnostics');
+  assert(runtimeTerminal, 'No native runtime terminal');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,'runtime-ready'),'utf8')), ['run','--source-errors','--project',path.join(root,'panack.json'),'--']);
+  runtimeTerminal.sendText('interactive runtime input');
+  await waitFor(() => fs.existsSync(path.join(root,'runtime-input')), 'Runtime stdin was not delivered');
+  assert.equal(fs.readFileSync(path.join(root,'runtime-input'),'utf8').trim(),'interactive runtime input');
+  assert(vscode.window.terminals.includes(runtimeTerminal), 'Failure output terminal was lost');
+  runtimeTerminal.dispose();
+  await waitFor(() => !vscode.window.terminals.includes(runtimeTerminal), 'Runtime terminal did not close');
+  fs.unlinkSync(path.join(root,'runtime-ready'));
+  await vscode.commands.executeCommand('panackelty.runSourceDiagnostics');
+  await waitFor(() => fs.existsSync(path.join(root,'runtime-ready')), 'Second runtime did not launch');
+  const cancelledTerminal = vscode.window.terminals.find(t => t.name === 'Panackelty: Run with source diagnostics');
+  cancelledTerminal.sendText('\x03', false);
+  await waitFor(() => fs.existsSync(path.join(root,'runtime-cancelled')), 'Ctrl+C did not reach runtime child');
+  cancelledTerminal.dispose();
+  console.log('Installed runtime command: exact argv, interactive stdin, retained failure terminal and Ctrl+C passed.');
   console.log('Installed Check project: command, primary/imported errors, Unicode navigation, edit invalidation and successful recheck passed.');
   console.log('Installed VSIX: language recognition, comments, pairing, comment suppression, interpolation and indentation passed.');
 };

@@ -166,7 +166,9 @@ jobs:
 
       - name: Verify optional installer against the published release
         if: matrix.suite == 'conformance-bytecode'
-        run: sh tests/release_installer.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/ci_published_transport.sh sh tests/release_installer.sh
 
       - name: Set up experiment test tooling
         if: matrix.suite == 'compiler' && github.event_name == 'pull_request'

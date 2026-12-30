@@ -707,3 +707,9 @@ sh tests/ci_partition.sh
 sh tests/ci_conformance.sh
 
 sh tests/ci_report.sh
+
+fixture
+mkdir -p scripts tests
+printf '# CI-only transport\n' > scripts/ci_published_transport.sh
+printf '// CI-only transport test\n' > tests/published_transport.test.cjs
+commit; route workflow

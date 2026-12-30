@@ -83,6 +83,14 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Compiler diagnostic colours, GI#555, 30 December 2026:** after release with
+  the updated native runner and compiler seed, the website maintainer should
+  adopt the [toolchain colour controls](../../guides/TOOLCHAIN.md#diagnostic-colours)
+  and update explanation guidance: `--text` is non-interactive, while
+  `--color=never --text` forces plain output. Core owns the implementation and
+  acceptance handover. Keep alpha.20 descriptions accurate until that release;
+  do not edit published articles or publish this change now.
+
 - **Unchanged explain reviews, GI#663, 30 December 2026:** after a release
   containing review reuse, the website maintainer should update explain guidance
   with automatic unchanged reopen, the cache-disabled diagnostic control, and

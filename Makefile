@@ -135,6 +135,7 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 		tests/runner/compiler_coverage_session_process_cli.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_coverage_unit \
 		tests/runner/compiler_explanations_unit.panack \
+		tests/runner/diagnostic_style.panack \
 		tests/runner/compiler_source_maps_cli.panack \
 		tests/runner/compiler_lexer_unit.panack \
 		tests/runner/package_manifest_unit.panack \
@@ -230,6 +231,7 @@ unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-sha
 		tests/runner/compiler_coverage_session_cli.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_coverage_unit \
 		tests/runner/compiler_explanations_unit.panack \
+		tests/runner/diagnostic_style.panack \
 		tests/runner/compiler_source_maps_cli.panack \
 		tests/runner/compiler_lexer_unit.panack \
 		tests/runner/package_manifest_unit.panack \

@@ -117,7 +117,8 @@ reuse boundaries and costs.
 Since alpha.15, a function query in a terminal opens the interactive compiler explorer:
 `panack explain program.panack --function main`. Choose a source statement,
 inspect its decisions and follow supporting source. Use `--text` immediately
-after `explain` for the plain report. See the
+after `explain` for the non-interactive report. Terminal diagnostic colours and
+plain-output controls are described in the [toolchain guide](docs/guides/TOOLCHAIN.md#diagnostic-colours). See the
 [explanation guide](docs/guides/COMPILER_EXPLANATIONS.md). This command checks the
 program without running it.
 

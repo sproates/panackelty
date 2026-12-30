@@ -1,0 +1,40 @@
+#!/usr/bin/expect -f
+set timeout 60
+log_user 0
+set binary [lindex $argv 0]
+set source [lindex $argv 1]
+set booking [lindex $argv 2]
+set work [lindex $argv 3]
+proc capture {name script args} {
+  global work spawn_id
+  set file [file join $work $name]
+  log_file -a -noappend $file
+  spawn -noecho sh -c $script sh {*}$args
+  expect eof
+  set result [wait]
+  log_file
+  if {[lindex $result 3] != 1} {error "unexpected command status: $result"}
+  set stream [open $file]; set output [read $stream]; close $stream
+  return $output
+}
+proc colour {name output expected} {
+  set present [regexp {\x1b\[[0-9;]+m} $output]
+  if {$present != $expected} {error "$name: unexpected colour state: $output"}
+}
+colour {terminal diagnostic} [capture terminal {TERM=xterm-256color "$1" check "$2"} $binary $source] 1
+colour {NO_COLOR even empty} [capture no-colour {NO_COLOR= TERM=xterm "$1" check "$2"} $binary $source] 0
+colour {dumb terminal} [capture dumb {TERM=dumb "$1" check "$2"} $binary $source] 0
+colour {unknown terminal} [capture unknown {TERM=unrecognised "$1" check "$2"} $binary $source] 0
+colour {explicit never} [capture never {TERM=xterm "$1" check --color=never "$2"} $binary $source] 0
+colour {explicit override} [capture always {NO_COLOR=1 TERM=dumb "$1" check --color=always "$2"} $binary $source] 1
+# A failing explanation writes both human-readable streams. Redirect one at a
+# time and check the actual captured file, independently of the terminal stream.
+colour {stderr terminal stdout redirected} [capture split-out {TERM=xterm "$1" explain --text "$2" --function book_pair > "$3"} $binary $booking [file join $work redirected-out]] 1
+set f [open [file join $work redirected-out]]; set text [read $f]; close $f
+colour {redirected stdout} $text 0
+if {![string match {*function:*} $text]} {error "missing redirected explanation"}
+colour {stdout terminal stderr redirected} [capture split-error {TERM=xterm "$1" explain --text "$2" --function book_pair 2> "$3"} $binary $booking [file join $work redirected-error]] 1
+set f [open [file join $work redirected-error]]; set text [read $f]; close $f
+colour {redirected stderr} $text 0
+if {![string match {*error:*} $text]} {error "missing redirected diagnostic"}
+puts "PASS PTY capability, environment policy and independently redirected streams"

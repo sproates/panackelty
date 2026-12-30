@@ -1,6 +1,30 @@
 #!/bin/sh
 
 launcher="$0"
+# Command-prefix presentation option. Stop before operands/program arguments;
+# the managed dispatcher can continue recognising the original core command.
+PANACKELTY_COLOR_MODE=auto
+case "${1-}" in
+  check|compile|run|explain|disasm)
+    colour_command=$1
+    shift
+    while :; do
+      case "${1-}" in
+        --color=*)
+          PANACKELTY_COLOR_MODE=${1#--color=}
+          case "$PANACKELTY_COLOR_MODE" in
+            auto|always|never) ;;
+            *) echo 'panack: --color must be auto, always or never' >&2; exit 2 ;;
+          esac
+          shift
+          ;;
+        *) break ;;
+      esac
+    done
+    set -- "$colour_command" "$@"
+    ;;
+esac
+export PANACKELTY_COLOR_MODE
 while [ -L "$launcher" ]; do
   directory=$(CDPATH= cd -- "$(dirname -- "$launcher")" && pwd)
   target=$(readlink "$launcher")
@@ -135,7 +159,8 @@ require_package_tool() {
   fi
 }
 
-# Pipelines and explicit text queries retain the compiler's plain output.
+# Pipelines and explicit text queries use the compiler report. Automatic colour
+# follows each actual output stream; pipes remain plain unless explicitly forced.
 if [ "${1-}" = explain ]; then
   interactive=false
   case "${2-}" in

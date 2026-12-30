@@ -63,6 +63,7 @@ STAGE1_STDLIB := $(BOOTSTRAP_DIR)/stage1/stdlib-conformance.bc
 STAGE2_STDLIB := $(BOOTSTRAP_DIR)/stage2/stdlib-conformance.bc
 STAGE3_STDLIB := $(BOOTSTRAP_DIR)/stage3/stdlib-conformance.bc
 COMPILER_SHARED_SOURCE := tests/runner/compiler_shared_unit.panack
+COMPILER_PROCESS_SHARED_SOURCE := tests/runner/compiler_process_shared_unit.panack
 COMPILER_INTEGRATION_SOURCE := tests/runner/compiler_integration_unit.panack
 COMPILER_INTEGRATION_GROUPS := \
 	$(COMPILER_INTEGRATION_SOURCE)::frontend \
@@ -119,9 +120,9 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 		tests/runner/compiler_purity_unit.panack \
 		tests/runner/compiler_resolver_unit.panack \
 		tests/runner/compiler_parser_unit.panack \
-		$(COMPILER_SHARED_SOURCE)::compiler_module_bindings_unit \
-		$(COMPILER_SHARED_SOURCE)::compiler_loader_confinement_unit \
-		$(COMPILER_SHARED_SOURCE)::compiler_package_source_limits_unit \
+		$(COMPILER_PROCESS_SHARED_SOURCE)::compiler_module_bindings_unit \
+		$(COMPILER_PROCESS_SHARED_SOURCE)::compiler_loader_confinement_unit \
+		$(COMPILER_PROCESS_SHARED_SOURCE)::compiler_package_source_limits_unit \
 		tests/runner/compiler_source_spans_unit.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_instruction_sources_unit \
 		$(COMPILER_SHARED_SOURCE)::compiler_source_maps_unit \
@@ -147,6 +148,7 @@ check-compiler-impl: $(STAGE2_COMPILER) compiler-integration-probe compiler-shar
 .PHONY: compiler-shared-probe
 compiler-shared-probe: native $(STAGE2_COMPILER)
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" $(PROFILE) probe-prepare/compiler-shared $(PROBE) --compile $(COMPILER_SHARED_SOURCE) "$(BUILD_DIR)/compiler-shared-unit.bc"
+	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" $(PROFILE) probe-prepare/compiler-process-shared $(PROBE) --compile $(COMPILER_PROCESS_SHARED_SOURCE) "$(BUILD_DIR)/compiler-process-shared-unit.bc"
 
 compiler-integration-probe: native $(STAGE2_COMPILER)
 	@PANACK_PROBE_SEED="$(abspath $(STAGE2_COMPILER))" PANACK_TEST_COMPILER="$(abspath $(STAGE2_COMPILER))" PANACKELTY_STDLIB_PATH="$(abspath src/stdlib)" $(PROFILE) probe-prepare/compiler-integration_unit $(PROBE) --compile $(COMPILER_INTEGRATION_SOURCE) "$(BUILD_DIR)/compiler-integration-unit.bc"
@@ -217,8 +219,8 @@ unit-compiler: native $(STAGE2_COMPILER) compiler-integration-probe compiler-sha
 		tests/runner/compiler_purity_unit.panack \
 		tests/runner/compiler_resolver_unit.panack \
 		tests/runner/compiler_parser_unit.panack \
-		$(COMPILER_SHARED_SOURCE)::compiler_module_bindings_unit \
-		$(COMPILER_SHARED_SOURCE)::compiler_package_source_limits_unit \
+		$(COMPILER_PROCESS_SHARED_SOURCE)::compiler_module_bindings_unit \
+		$(COMPILER_PROCESS_SHARED_SOURCE)::compiler_package_source_limits_unit \
 		tests/runner/compiler_source_spans_unit.panack \
 		$(COMPILER_SHARED_SOURCE)::compiler_instruction_sources_unit \
 		$(COMPILER_SHARED_SOURCE)::compiler_source_maps_unit \

@@ -538,3 +538,21 @@ require 'yaml'
 end
 puts 'Previously accepted native jobs are excluded only from the bounded main-promotion PR.'
 RUBY
+
+ruby - <<'RUBY'
+require 'yaml'
+%w[.github/workflows/check.yml .github/workflows/nightly-packages.yml].each do |file|
+  jobs = YAML.load_file(file).fetch('jobs')
+  steps = jobs.values.flat_map { |job| job.fetch('steps', []) }
+  installer = steps.find { |s| s['name'] == 'Verify optional installer against the published release' }
+  abort "#{file}: installer discovery must share authenticated transport" unless installer && installer['run'] == 'sh scripts/ci_published_transport.sh sh tests/release_installer.sh'
+  abort "#{file}: missing job token" unless installer.fetch('env')['GH_TOKEN'] == '${{ github.token }}'
+  abort "#{file}: installer failure ignored" if installer['continue-on-error']
+end
+published = YAML.load_file('.github/workflows/installed-toolchains.yml').fetch('jobs').fetch('published')
+run = published.fetch('steps').find { |s| s['name'] == 'Check documented archive and installer journeys' }.fetch('run')
+abort 'published workflow bypasses shared transport' unless run.include?('sh scripts/ci_published_transport.sh sh tests/release_installer.sh')
+abort 'published workflow duplicates curl wrapper' if run.include?('Authorization: Bearer')
+puts 'Published installer discovery uses one transport in manual, integration and nightly jobs.'
+RUBY
+node --test tests/published_transport.test.cjs

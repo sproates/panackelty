@@ -5,7 +5,9 @@ the project. The proposed first improvement is automatic reuse of a completed,
 successful review when every input is unchanged. This is a proposal, not an
 implemented optimisation or acceptance of GI#663.
 
-The owner subsequently selected this slice for implementation. The
+The owner subsequently selected this slice for implementation and accepted the
+completed unchanged-review improvement on 30 December 2026. GI#663 is Done for
+that agreed scope; first-visit optimisation remains separately selectable. The
 [implementation record](explain-review-reuse.md) records validation and measured
 results; the original measurements and proposed targets below remain unchanged.
 

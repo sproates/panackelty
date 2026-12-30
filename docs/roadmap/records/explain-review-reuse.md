@@ -130,8 +130,25 @@ Use the existing Expect navigation pattern, `clock microseconds`, and log captur
 with `log_file -a`; measure first footer and subsequent navigation separately.
 Do not replace the stable installation with a development build.
 
-This delivers the bounded unchanged-review slice, subject to focused hosted
-acceptance. GI#663 stays open for owner acceptance and any separately selected
-first-visit work; no broader compiler-cache work is implied. The website remains
+## Owner acceptance, 30 December 2026
+
+The owner accepted the unchanged-review improvement and requested completion
+records. **GI#663 is Done for the agreed unchanged-review scope.** PR #1006 merged
+into `next` at `31963d32876dc1518b65742eb9066a2cb6a39e6f`. Focused
+[hosted run 52730885554](https://github.com/sproates/panackelty/actions/runs/52730885554)
+passed on exact head `aee9fa88`: Linux in 1m41s and macOS in 2m4s. Only the two
+focused jobs ran. The superseded earlier run was cancelled, not counted as passed.
+Self-review also pinned actual execution to the physical tool paths used for
+validation; the corrected installed checks passed locally and on both platforms.
+
+The accepted result retains complete input validation, diagnostics and navigation,
+meets the proposed reopen and median uncached-overhead targets, and preserves the
+measurement limits above. First visits still prepare normally. Further first-visit
+optimisation is an optional future selection, not a reason to keep this accepted
+task open. Acceptance does not close RM#157, GI#106 or the broader performance
+programme, assign a release, or authorise publication.
+
+This completion update changes documentation only and reuses the implementation's
+validation; only documentation checks apply. The website remains
 accurate for alpha.20; the [release-time handover](independent-website-publishing.md#website-follow-up-register)
 is recorded without publication. No full verification or release publication.

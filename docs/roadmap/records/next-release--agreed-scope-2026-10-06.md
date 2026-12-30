@@ -994,6 +994,13 @@ guessing; update GI#518 before proceeding.
 
 <a id="rm-157"></a>
 
+**30 December 2026 completion:** the owner accepted
+[GI#663 unchanged-review reuse](explain-review-reuse.md#owner-acceptance-30-december-2026),
+delivered in PR #1006 with focused Linux/macOS acceptance. That task is Done;
+first-visit optimisation remains separately selectable. This does not complete
+the broader RM#157 review or assign the improvement to a release. The dated
+allocation below is historical; the current future-alpha grouping governs.
+
 **RM#157: Performance review: delivered optimisations in alpha.16; remaining review in alpha.17.**
 
 Current remaining allocation: **alpha.17**, by owner decision on 28 November 2026.

@@ -27,8 +27,10 @@ panack explain program.panack --function main
 panack explain --text program.panack --function main
 ```
 
-A pipe selects the plain report automatically. Explicit location queries retain
-their plain output. The installed tool includes the explorer and terminal
+A pipe selects a plain report by default. Non-interactive reports can highlight
+labels in a supported terminal; use `panack explain --color=never --text SOURCE
+--function NAME` to force plain output. The [colour controls](TOOLCHAIN.md#diagnostic-colours)
+also apply to text `--type-at` explanations. The installed tool includes the explorer and terminal
 adapter. A source checkout builds them on first use.
 
 ## Retained decisions
@@ -127,12 +129,12 @@ subsequent fresh guard supplies new evidence. False branches are labelled explic
 - `subtraction: unavailable` covers other numeric domains, invalid operands, or
   no recorded subtraction in the requested function. Parsing/resolution failures
   can prevent checking entirely. Missing source positions are also explicit.
-- In the plain report, type and purity failures retain ordinary diagnostics on stderr and exit status
+- In the text report, type and purity failures retain ordinary diagnostics on stderr and exit status
   1. Accepted projects exit 0, including a valid function with no supported
   explanation. Invalid arguments or a missing function in a valid project exit 1.
 
 The interactive explorer displays compilation failure while remaining open for
-investigation. Quitting normally exits 0. Automation should use the plain report,
+investigation. Quitting normally exits 0. Automation should use the text report with `--color=never`,
 which preserves compilation exit status.
 
 ## Inferred local types

@@ -2550,8 +2550,16 @@ then presents requirements, outcomes and supporting origins. It does not run a
 second type checker or execute the inspected program. The small native terminal
 adapter translates keys and resize events; Panack implements navigation and
 rendering. Installation packages both artifacts. The launcher uses the terminal
-interface for function queries on a TTY and retains plain output for pipes and
-`--text`.
+interface for function queries on a TTY and selects non-interactive output for
+pipes and `--text`. Text reports and compiler errors use the shared
+`diagnostic_style.panack` policy only at their final output boundary. Pure
+diagnostic renderers, checking, caches and structured output remain unstyled.
+The native runner refreshes private stdout/stderr terminal metadata before
+capturing its environment; redirected child processes cannot inherit a parent's
+terminal verdict. The public launcher consumes the command-prefix `--color`
+option without inspecting program arguments. No bytecode or host-intrinsic
+contract changes. Embedded callers without terminal metadata default to plain
+automatic output.
 
 The explorer's `model.panack` holds presentation records. `cache_codec.panack`
 encodes one bounded successful review; `cache.panack` validates exact source and

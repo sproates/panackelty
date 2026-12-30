@@ -23,6 +23,11 @@ There is no new compiler-output guarantee or language-server protocol in this
 change. Unsupported output and inaccessible files remain visible in Output, and
 a nonzero exit without recognised locations is explicitly reported as failure.
 Changing the compiler renderer requires updating the real-compiler contract test.
+The terminal-colour policy preserves this captured plain-text contract: the native
+compiler detects its actual redirected streams, and automatic mode emits no SGR
+codes. The real-compiler test asserts this explicitly and obtains the manifest's
+toolchain requirement from the tested compiler's version, rather than pinning an
+older release. No extension parser or extension release is needed for this change.
 A versioned structured protocol remains a separate follow-up if richer editor
 features require it.
 

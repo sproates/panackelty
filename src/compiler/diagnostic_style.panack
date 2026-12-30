@@ -1,0 +1,78 @@
+import stdlib/environment as environment
+
+// Presentation only. Plain renderers remain the compiler/editor contract.
+pub pure colour_enabled(mode: Str, terminal: Str, no_colour: Bool, tty: Bool, machine: Bool): Bool {
+  if machine || mode == "never" { false }
+  else if mode == "always" { true }
+  else if mode != "auto" || no_colour || !tty { false }
+  else {
+    terminal == "ansi" || terminal == "linux" || terminal == "vt100" || terminal == "vt220" ||
+    terminal.starts_with("xterm") || terminal.starts_with("screen") || terminal.starts_with("tmux") ||
+    terminal.starts_with("rxvt") || terminal.starts_with("st-") || terminal == "st" || terminal == "wezterm"
+  }
+}
+
+pub stream_colour(error: Bool): Bool {
+  colour_enabled(environment.get("PANACKELTY_COLOR_MODE").value_or("auto"),
+    environment.get("TERM").value_or(""), environment.get("NO_COLOR") != None(),
+    environment.get(if error { "PANACKELTY_STDERR_TTY" } else { "PANACKELTY_STDOUT_TTY" }) == Some("1"), false)
+}
+
+pure paint(code: Str, text: Str): Str {
+  escape = bytes().push(27).decode_utf8()
+  escape + "[" + code + "m" + text + escape + "[0m"
+}
+
+pure caret_line(line: Str): Bool {
+  mut after_bar: Bool = false
+  mut caret: Bool = false
+  for i in 0..line.len() {
+    character = line[i]
+    if after_bar {
+      if character == "^" && !caret { caret = true }
+      else if character != " " || caret { return false }
+    } else if character == "|" { after_bar = true }
+    else if character != " " { return false }
+  }
+  caret
+}
+
+pure styled_line(line: Str, error: Bool): Str {
+  if line == "" { return line }
+  if error {
+    if caret_line(line) { paint("1;31",line) }
+    else if line.starts_with(" ") || line.starts_with("\t") { line }
+    else { paint("1;36",line) }
+  } else {
+    // Style only report labels, never interpret or alter their values.
+    mut label: Bool = true
+    for i in 0..line.len() {
+      character = line[i]
+      if character == ":" && label { return paint("1;36",line.slice(0,i+1)) + line.slice(i+1,line.len()) }
+      if !((character >= "a" && character <= "z") || (character >= "A" && character <= "Z") ||
+          character == " " || character == "-") { label = false }
+    }
+    line
+  }
+}
+
+pure styled_lines(text: Str, error: Bool): Str {
+  mut output: Str = ""
+  mut start: Nat = 0
+  for i in 0..text.len() {
+    if text[i] == "\n" {
+      output += styled_line(text.slice(start,i),error) + "\n"
+      start = i+1
+    }
+  }
+  output + styled_line(text.slice(start,text.len()),error)
+}
+
+pub pure error_text(message: Str, colour: Bool): Str {
+  if colour { paint("1;31","error:") + " " + styled_lines(message,true) }
+  else { "error: " + message }
+}
+
+pub pure explanation_text(report: Str, colour: Bool): Str {
+  if colour { styled_lines(report,false) } else { report }
+}

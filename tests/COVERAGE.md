@@ -2307,6 +2307,14 @@ checker also rejects a literal outside both alternatives.
 
 ## Compiler understanding delivery acceptance
 
+`tests/diagnostic_colours_check.sh` checks the terminal-colour presentation boundary:
+19 policy/format assertions, real installed commands and PTYs, exact plain/styled
+text equivalence, independent stream redirection, unchanged user output and saved
+artifacts, six diagnostic-display and 123 explanation cases, and the real VS Code
+compiler contract. These are focused Linux/macOS checks; they do not replace
+compiler semantic or release validation. The full scope and retained runtime-test
+limit are in the [delivery record](../docs/roadmap/records/terminal-diagnostic-colours.md).
+
 The [acceptance record](../docs/history/alpha15/COMPILER_UNDERSTANDING_ACCEPTANCE.md) maps the
 maintained checker and emission inventories to their regression evidence.
 Module-binding tests cover retention on/off, first and repeated generic

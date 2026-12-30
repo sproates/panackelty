@@ -1,0 +1,40 @@
+import project/src/compiler/diagnostic_style as style
+import stdlib/testing as testing
+import stdlib/testing::{TestResult}
+import stdlib/host as host
+
+record Case { name: Str, mode: Str, terminal: Str, no_colour: Bool, tty: Bool, machine: Bool, expected: Bool }
+main(): Void {
+  cases = [
+    Case("auto terminal","auto","xterm-256color",false,true,false,true),
+    Case("auto pipe","auto","xterm-256color",false,false,false,false),
+    Case("NO_COLOR terminal","auto","xterm",true,true,false,false),
+    Case("empty TERM","auto","",false,true,false,false),
+    Case("dumb terminal","auto","dumb",false,true,false,false),
+    Case("unknown terminal","auto","unknown",false,true,false,false),
+    Case("screen terminal","auto","screen-256color",false,true,false,true),
+    Case("tmux terminal","auto","tmux-256color",false,true,false,true),
+    Case("Linux terminal","auto","linux",false,true,false,true),
+    Case("never terminal","never","xterm",false,true,false,false),
+    Case("always redirected","always","dumb",true,false,false,true),
+    Case("always machine","always","xterm",false,true,true,false),
+    Case("auto machine","auto","xterm",false,true,true,false),
+    Case("invalid internal mode","invalid","xterm",false,true,false,false)
+  ]
+  mut results: [TestResult] = []
+  for item in cases {
+    results = results.append(testing.expect(item.name,style.colour_enabled(item.mode,item.terminal,item.no_colour,item.tty,item.machine) == item.expected,"wrong presentation policy"))
+  }
+  esc = bytes().push(27).decode_utf8()
+  red = esc + "[1;31m"; cyan = esc + "[1;36m"; reset = esc + "[0m"
+  message = "file.panack:1:2: bad\n  1 | x\n    | ^"
+  results = results.append(testing.expect("plain error exact",style.error_text(message,false) == "error: " + message,"plain error changed"))
+  expected = red + "error:" + reset + " " + cyan + "file.panack:1:2: bad" + reset + "\n  1 | x\n" + red + "    | ^" + reset
+  results = results.append(testing.expect("error styles reset around intact source",style.error_text(message,true) == expected,"source spacing or reset changed"))
+  report = "function: café\n\nsource: file.panack:1:1\nexpression: \tvalue\n"
+  expected_report = cyan + "function:" + reset + " café\n\n" + cyan + "source:" + reset + " file.panack:1:1\n" + cyan + "expression:" + reset + " \tvalue\n"
+  results = results.append(testing.expect("explanation plain exact",style.explanation_text(report,false) == report,"plain explanation changed"))
+  results = results.append(testing.expect("explanation labels preserve values and blank lines",style.explanation_text(report,true) == expected_report,"report text changed"))
+  results = results.append(testing.expect("source-looking lines are not labels",style.explanation_text("  1 | value: Nat",true) == "  1 | value: Nat","source coloured as a label"))
+  if testing.report(results) > 0 { host.exit(1) }
+}

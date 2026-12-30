@@ -21,7 +21,10 @@ compare the result. A successful compilation also lets you inspect the
 instructions generated for a statement. The explorer checks your code without
 running it.
 
-Use `--text` for a plain report. Piping the output also selects text mode.
+Use `--text` for a non-interactive report. Piping the output also selects text mode
+and is plain by default. `panack explain --color=never --text SOURCE --function NAME`
+forces plain text; the [colour controls](../../docs/guides/TOOLCHAIN.md#diagnostic-colours)
+apply to text reports, not the interactive explorer.
 
 To inspect a captured value, open `tools/explain/samples/capture.panack` with
 `--function greeting`. Select `() => message`, then `capture message`. The

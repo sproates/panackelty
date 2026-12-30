@@ -1,4 +1,5 @@
 import project/src/compiler/failure_reports::{render_failure_report}
+import project/src/compiler/diagnostic_style as style
 import project/src/bytecode/decoder::{inspect_artifact}
 import project/src/compiler/compilation_cache::{unchanged_inputs}
 import project/src/compiler/module_cache::{typed_keys, cached_typed, store_typed, TypedCode}
@@ -123,11 +124,15 @@ prepare_loaded_project(path: Str, loaded: LoadedProject): PreparedProject {
 }
 
 report_driver_error(message: Str): Nat {
-  std_host.stderr("error: ${message}")
+  std_host.stderr(style.error_text(message,style.stream_colour(true)))
   1
 }
 
 pure driver_usage(): Str {
+  plain_driver_usage() + "\nColour: put --color=auto|always|never immediately after check, compile, run, disasm or explain."
+}
+
+pure plain_driver_usage(): Str {
   "usage: panack coverage-run ARTIFACT.bc INVENTORY RAW [arguments...]\n       panack coverage-session DIRECTORY ARTIFACT INVENTORY [ARTIFACT INVENTORY ...] -- [arguments...]\n       panack coverage-aggregate --source SOURCE INVENTORY [--source SOURCE INVENTORY ...] --session DIRECTORY [--session DIRECTORY ...]\n       panack coverage-report SOURCE.panack --inventory FILE --coverage RAW\n       panack inventory SOURCE.panack -o FILE [--include SOURCE.panack]\n       panack inventory-check SOURCE.panack --inventory FILE [--include SOURCE.panack]\n       panack FILE | panack {check,compile,run,disasm} FILE\n       panack {check,compile} --incremental SOURCE.panack [-o FILE]\n       panack compile --incremental --project panack.json [-o FILE]\n       panack check --project panack.json\n       panack compile --project panack.json [-o FILE]\n       panack run --project panack.json [arguments...]\n       panack run --source-errors SOURCE.panack -- [arguments...]\n       panack run --source-errors --project panack.json -- [arguments...]\n       panack explain SOURCE.panack --function NAME [--type-at LINE COLUMN]\n       panack compile SOURCE.panack -o ARTIFACT.bc --source-map MAP\n       panack locate ARTIFACT.bc --source SOURCE.panack --source-map MAP --function NAME --instruction PC\n       panack compile --project panack.json -o ARTIFACT.bc --source-map MAP\n       panack locate --project panack.json ARTIFACT.bc --source-map MAP --frame FUNCTION_INDEX PC [--frame FUNCTION_INDEX PC ...]"
 }
 
@@ -627,7 +632,7 @@ run_explain_command(values: [Str]): Nat {
                 stdlib_root
               )
             }
-            print(report)
+            print(style.explanation_text(report,style.stream_colour(false)))
             if valid {
               0
             } else {

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const execFile = require('node:util').promisify(require('node:child_process').execFile);
 const { inside, findProject, parseDiagnostics, utf16Column, runCheck } = require('../src/check.cjs');
 async function fixture(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'panack editor ; '));
@@ -54,17 +55,21 @@ test('missing compiler, timeout, cancellation and output limit fail explicitly',
   const loud = await executable(root, 'console.log("x".repeat(10000));');
   await assert.rejects(runCheck(loud, manifest, { limit: 100 }), /output exceeded/);
 });
-test('published compiler contract: type error, syntax error, imported error and success', { skip: !process.env.PANACK_EDITOR_COMPILER }, async t => {
+test('real compiler contract: type error, syntax error, imported error and success', { skip: !process.env.PANACK_EDITOR_COMPILER }, async t => {
   const root = await fixture(t);
   await fs.mkdir(path.join(root, 'src'));
   const manifest = path.join(root, 'panack.json');
-  await fs.writeFile(manifest, JSON.stringify({schema:1,package:'editor.contract',version:'0.1.0',language:'modules-v1',toolchain:'0.1.0-alpha.19',source:'src',entry:'main.panack',exports:{},dependencies:{}}));
+  const { stdout: versionOutput } = await execFile(process.env.PANACK_EDITOR_COMPILER, ['--version'], { timeout: 10000, maxBuffer: 65536 });
+  const version = /^panack (\S+) \(bytecode \d+\)$/.exec(versionOutput.trim());
+  assert(version, `unexpected compiler version: ${versionOutput}`);
+  await fs.writeFile(manifest, JSON.stringify({schema:1,package:'editor.contract',version:'0.1.0',language:'modules-v1',toolchain:version[1],source:'src',entry:'main.panack',exports:{},dependencies:{}}));
   const main = path.join(root, 'src', 'main.panack');
   for (const source of ['main(): Void { value: Nat = "bad" }\n', 'main(): Void { text = "😀"; value: Nat = "bad" }\n', 'main(): Void {\n', 'import project/bad::{value}\nmain(): Void {}\n']) {
     await fs.writeFile(main, source);
     await fs.writeFile(path.join(root, 'src', 'bad.panack'), 'pub pure value(): Nat { "bad" }\n');
     const result = await runCheck(process.env.PANACK_EDITOR_COMPILER, manifest);
     assert.notEqual(result.code, 0);
+    assert.doesNotMatch(result.output, /\x1b\[/, 'captured compiler diagnostics must stay plain');
     const records = parseDiagnostics(result.output, root);
     assert(records.length > 0, result.output);
     if (source.includes('😀')) assert.equal(utf16Column(source, records[0].column), source.indexOf('"bad"'), result.output);

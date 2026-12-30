@@ -308,3 +308,46 @@ private files.
 Snapshots are limited to 16,384 entries and 256 MiB expanded content. The fetched
 Git pack has no pre-fetch byte quota. Cross-source acceptance and final installed
 workflow acceptance remain subsequent programme work.
+
+## Diagnostic colours
+
+Compiler errors and non-interactive explanations can use terminal colours to
+separate error labels, diagnostic headers, carets and explanation labels. Source
+text, positions, message wording and exit status are unchanged. Colour is never
+the only indication of an error: the `error:` label and caret remain present.
+
+```sh
+panack check program.panack
+panack check --color=never program.panack
+panack explain --color=never --text program.panack --function main
+panack explain --color=always --text program.panack --function main > explanation.txt
+NO_COLOR=1 panack check program.panack
+```
+
+Place `--color=auto|always|never` immediately after `check`, `compile`, `run`,
+`disasm` or `explain`, before options such as `--project`, `--incremental`,
+`--source-errors` or `--text`. Repeated leading colour options use the last value.
+Arguments after the input file are not inspected or rewritten.
+
+- `auto` is the default. Each output stream must be attached to a supported
+  terminal and `NO_COLOR` must be absent. Redirecting stdout does not disable
+  colours on a terminal stderr, or vice versa.
+- `always` explicitly enables colours in these human-readable reports, including
+  redirected reports, and overrides `NO_COLOR` and terminal detection.
+- `never` keeps these reports plain everywhere.
+
+An empty `NO_COLOR` also disables automatic colour. Empty, `dumb` and unrecognised
+`TERM` values default to plain text. The supported families are ANSI, Linux,
+VT100/VT220, xterm, screen, tmux, rxvt, st and WezTerm. Styling uses the terminal's
+own red/cyan palette and bold emphasis, with no background colours. Other terminal
+setups can use an explicit override.
+
+The first delivery covers compiler-driver errors and text explanations. It does
+not recolour program stdout/stderr, JSON, bytecode, source maps, package-manager
+messages, native VM failures or the interactive explorer. VS Code's captured
+compiler diagnostics remain plain. `--text` chooses a report rather than the
+interactive interface; combine it with `--color=never` when plain text is required.
+
+This implementation follows alpha.20. Its [delivery record](../roadmap/records/terminal-diagnostic-colours.md)
+tracks candidate acceptance and the compiler-seed/release prerequisites; the
+published alpha.20 toolchain is unchanged.

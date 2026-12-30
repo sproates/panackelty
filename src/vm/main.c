@@ -49,6 +49,13 @@ static bool read_inspection_input(uint8_t **data, size_t *length)
 
 int main(int argc, char **argv)
 {
+    /* Private presentation metadata, refreshed for each native invocation.
+     * Never inherit a parent's terminal verdict across redirected subprocesses.
+     * Embedded/browser entry points do not enable automatic terminal styling. */
+    if (setenv("PANACKELTY_STDOUT_TTY", isatty(STDOUT_FILENO) ? "1" : "0", 1))
+        unsetenv("PANACKELTY_STDOUT_TTY");
+    if (setenv("PANACKELTY_STDERR_TTY", isatty(STDERR_FILENO) ? "1" : "0", 1))
+        unsetenv("PANACKELTY_STDERR_TTY");
     int failure_fd = -1;
     unsigned char failure_identity[32];
     VMFailure *failure = NULL;

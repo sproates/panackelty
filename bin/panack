@@ -180,7 +180,8 @@ if [ "${1-}" = explain ]; then
     PANACKELTY_VM_PATH=$(CDPATH= cd -P -- "$(dirname -- "$vm")" && printf '%s/%s' "$PWD" "$(basename -- "$vm")")
     PANACKELTY_STDLIB_PATH=$(CDPATH= cd -P -- "$stdlib" && pwd -P)
     export PANACKELTY_EXPLORER_PATH PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH PANACKELTY_STDLIB_PATH
-    exec "$terminal" "$vm" run "$explorer" "$@"
+    terminal=$(CDPATH= cd -P -- "$(dirname -- "$terminal")" && printf '%s/%s' "$PWD" "$(basename -- "$terminal")")
+    exec "$terminal" "$PANACKELTY_VM_PATH" run "$PANACKELTY_EXPLORER_PATH" "$@"
   fi
 fi
 

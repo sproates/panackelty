@@ -24,6 +24,7 @@ grep -q 'explain cache: hit' "$work/replay-2.log"
 cat > "$prefix/libexec/panackelty/panack-terminal" <<'SH'
 #!/bin/sh
 printf '%s\n' "${PANACKELTY_EXPLAIN_CACHE_DIR:-}" "${PANACKELTY_EXPLORER_PATH:-}" "${PANACKELTY_STDLIB_PATH:-}"
+printf '%s\n' "$@"
 SH
 chmod +x "$prefix/libexec/panackelty/panack-terminal"
 PANACKELTY_EXPLAIN_CACHE_DIR="$work/cache" "$work/current/bin/panack" explain --interactive ignored.panack --function main > "$work/actual"

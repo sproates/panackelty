@@ -1,0 +1,6 @@
+pub import project/src/compiler/types::{SourceSpan}
+
+pub record Origin { label: Str, source: Str }
+pub record Decision { site: SourceSpan, label: Str, verdict: Str, why: Str, origins: [Origin] }
+pub record Section { statement: Str, decisions: [Decision] }
+pub record Review { sources: Map[Str,Str], name: Str, signature: Str, status: Str, sections: [Section] }

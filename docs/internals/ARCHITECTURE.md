@@ -2553,6 +2553,15 @@ rendering. Installation packages both artifacts. The launcher uses the terminal
 interface for function queries on a TTY and retains plain output for pipes and
 `--text`.
 
+The explorer's `model.panack` holds presentation records. `cache_codec.panack`
+encodes one bounded successful review; `cache.panack` validates exact source and
+toolchain contents before reuse, and rechecks them before atomic publication.
+Source text is reread rather than trusted from the cache. Cache misses retain the
+same explained-loader path, including imported diagnostics. The private entry is
+optional and disposable; no compiler/VM cache or checking contract changes.
+See the [explorer guide](../../tools/explain/README.md#reopening-an-unchanged-function)
+for controls and input-resolution limits.
+
 Statement and block spans survive parsing and module emission. Instruction
 origins carry lowering reasons and may share an instruction index, including
 call/await relationships. Validated `locate` queries work in both directions;

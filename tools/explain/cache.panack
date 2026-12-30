@@ -1,0 +1,105 @@
+pub import project/tools/explain/model::{Review}
+import project/tools/explain/cache_codec as codec
+import project/src/compiler/compilation_cache::{cache_file, cache_digest}
+import project/src/compiler/path_support as paths
+import project/src/compiler/source_maps::{source_map_blob}
+import project/src/bytecode/codec::{encode_text}
+import project/src/project_model/utf8::{valid_utf8}
+import stdlib/environment as env
+import stdlib/path as path
+import stdlib/bytes as byte_buffer
+import stdlib/bounded_filesystem as bounded
+import stdlib/host as host
+
+pub record Context { file: Path, entry: Str, root: Str, library: Str, selector: Str, tools: [Str], identity: Bytes }
+record Snapshot { key: Bytes, sources: Map[Str,Str] }
+pure magic(): Bytes { "PANACK-REVIEW-1\n".encode_utf8() }
+pure within(file: Str, root: Str): Bool { root == "/" || file == root || file.starts_with(root + "/") }
+trace(message: Str): Void {
+  if env.get("PANACKELTY_EXPLAIN_CACHE_TRACE") == Some("1") { host.stderr("explain cache: " + message) }
+}
+tool_identity(tools: [Str]): Option[Bytes] {
+  mut chunks: [Bytes] = []
+  for tool in tools {
+    if !paths.is_absolute(tool) { return None() }
+    match cache_file(tool,16777216) {
+      None() => { return None() },
+      Some(data) => { chunks = chunks.append(encode_text(tool)).append(source_map_blob(data)) }
+    }
+  }
+  cache_digest(chunks)
+}
+pub context(entry: Str, root: Str, library: Str, selector: Str): Option[Context] {
+  if env.get("PANACKELTY_EXPLAIN_CACHE") == Some("0") { return None() }
+  directory = env.get("PANACKELTY_EXPLAIN_CACHE_DIR").value_or("")
+  if !paths.is_absolute(directory) || library == "" || within(paths.resolve(directory),root) || within(paths.resolve(directory),library) { return None() }
+  tools = [env.get("PANACKELTY_EXPLORER_PATH").value_or(""),env.get("PANACKELTY_COMPILER_PATH").value_or(""),env.get("PANACKELTY_VM_PATH").value_or("")]
+  match tool_identity(tools) {
+    None() => None(),
+    Some(identity) => match path.from_text(paths.join(directory,"review-v1.cache")) {
+      Error(problem) => None(),
+      Ok(file) => Some(Context(file,entry,root,library,selector,tools,identity))
+    }
+  }
+}
+snapshot(context: Context, names: [Str], retain: Bool): Option[Snapshot] {
+  if names.len() == 0 || names.len() > 256 || (!retain && tool_identity(context.tools) != Some(context.identity)) { return None() }
+  mut chunks = [magic(),context.identity,encode_text(context.entry),encode_text(context.root),encode_text(context.library),encode_text(context.selector),
+    encode_text(env.get("PANACKELTY_BOOTSTRAP_ROOT").value_or("")),encode_text(env.get("PANACKELTY_STDLIB_PATH").value_or(""))]
+  mut sources: Map[Str,Str] = map()
+  mut seen: Set[Str] = set()
+  mut total: Nat = 0
+  for name in names {
+    if !paths.is_absolute(name) || paths.resolve(name) != name || seen.has(name) ||
+        !(within(name,context.root) || within(name,context.library)) { return None() }
+    seen = seen.add(name)
+    match cache_file(name,8388608) {
+      None() => { return None() },
+      Some(data) => {
+        total += data.length()
+        if total > 8388608 || (retain && !valid_utf8(data)) { return None() }
+        chunks = chunks.append(encode_text(name)).append(source_map_blob(data))
+        if retain { sources = sources.put(name,data.decode_utf8()) }
+      }
+    }
+  }
+  if !seen.has(context.entry) || !seen.has(paths.join(context.library,"core.panack")) { return None() }
+  match cache_digest(chunks) { None() => None(), Some(key) => Some(Snapshot(key,sources)) }
+}
+
+pub read(context: Context): Option[Review] {
+  data = match cache_file(context.file.to_text().value_or(""),9437184) { None() => { trace("miss"); return None() }, Some(value) => value }
+  header = magic().length() + 64
+  if data.length() <= header || byte_buffer.slice(data,0,magic().length()) != magic() { trace("miss"); return None() }
+  bytes = byte_buffer.slice(data,header,data.length())
+  if cache_digest([bytes]) != Some(byte_buffer.slice(data,magic().length()+32,header)) { trace("miss"); return None() }
+  payload = match codec.payload(bytes) { None() => { trace("miss"); return None() }, Some(value) => value }
+  current = match snapshot(context,payload.names,true) { None() => { trace("miss"); return None() }, Some(value) => value }
+  if current.key != byte_buffer.slice(data,magic().length(),magic().length()+32) { trace("miss"); return None() }
+  model = codec.decode_review(payload.model,current.sources)
+  // Recheck after decoding, including tool identities. A concurrent edit is a miss.
+  confirmed = snapshot(context,payload.names,false)
+  if model == None() || match confirmed { None() => true, Some(value) => value.key != current.key } {
+    trace("miss"); None()
+  } else { trace("hit"); model }
+}
+pure skip(): Void {}
+pub write(context: Context, names: [Str], model: Review): Void {
+  encoded = match codec.encode_review(model) { None() => { return skip() }, Some(value) => value }
+  payload = match codec.envelope(names,encoded) { None() => { return skip() }, Some(value) => value }
+  // Hash the already-loaded snapshot, then reread every input exactly once before
+  // publication. Never substitute a fresh snapshot for the model's original one.
+  mut chunks = [magic(),context.identity,encode_text(context.entry),encode_text(context.root),encode_text(context.library),encode_text(context.selector),
+    encode_text(env.get("PANACKELTY_BOOTSTRAP_ROOT").value_or("")),encode_text(env.get("PANACKELTY_STDLIB_PATH").value_or(""))]
+  for name in names {
+    if !model.sources.has(name) { return skip() }
+    chunks = chunks.append(encode_text(name)).append(source_map_blob(model.sources.get(name).encode_utf8()))
+  }
+  key = match cache_digest(chunks) { None() => { return skip() }, Some(value) => value }
+  hash = match cache_digest([payload]) { None() => { return skip() }, Some(value) => value }
+  confirmed = match snapshot(context,names,false) { None() => { return skip() }, Some(value) => value }
+  if confirmed.key != key { trace("not stored: inputs changed"); return skip() }
+  match bounded.atomic_write(context.file,magic().join(key).join(hash).join(payload)) {
+    Error(problem) => trace("not stored"), Ok(done) => trace("stored")
+  }
+}

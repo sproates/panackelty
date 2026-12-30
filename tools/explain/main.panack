@@ -1,3 +1,5 @@
+import project/tools/explain/model::{Origin, Decision, Section, Review}
+import project/tools/explain/cache as review_cache
 import project/src/compiler/capture_explanations::{capture_explanation_origin}
 import project/src/compiler/module_bodies::{BodyCheckStatus.BodyDeferred, BodyCheckStatus.BodyInvalid, BoundBody, BoundFunctionBody, body_type_text, body_type_complete,
   body_subtraction_evidence_entries, body_call_argument_evidence, body_binding_type_evidence, body_assignment_type_evidence, body_type_join_evidence,
@@ -18,10 +20,6 @@ import project/src/compiler/path_support as paths
 import stdlib/environment as env
 import stdlib/host as host
 
-record Origin { label: Str, source: Str }
-record Decision { site: SourceSpan, label: Str, verdict: Str, why: Str, origins: [Origin] }
-record Section { statement: Str, decisions: [Decision] }
-record Review { sources: Map[Str,Str], name: Str, signature: Str, status: Str, sections: [Section] }
 
 pure previous(n: Nat): Nat { if n > 0 { n - 1 } else { 0 } }
 pure remaining_space(size: Nat, used: Nat): Nat {
@@ -262,6 +260,11 @@ load(source_path: Str, selector: Str): Result[Review,Str] {
   entry = paths.resolve(source_path)
   root = env.get("PANACKELTY_BOOTSTRAP_ROOT").value_or(paths.parent(entry))
   library = env.get("PANACKELTY_STDLIB_PATH").value_or("")
+  cache = if library == "" { None() } else { review_cache.context(entry,paths.resolve(root),paths.resolve(library),selector) }
+  match cache {
+    None() => {},
+    Some(context) => match review_cache.read(context) { None() => {}, Some(model) => { return Ok(model) } }
+  }
   project = load_project_explained(entry)
   mut identity = source_module_identity(entry, root, library)
   for module in project.modules {
@@ -319,7 +322,11 @@ load(source_path: Str, selector: Str): Result[Review,Str] {
         }
       }
       if signature == "" { Error(status + "\nNo checked function body for " + source_map_escape(selector)) }
-      else { Ok(Review(project.sources, source_map_escape(selected.display_name),signature,status,sections(project.sources,selected.source_path,root,library,rows))) }
+      else {
+        model = Review(project.sources, source_map_escape(selected.display_name),signature,status,sections(project.sources,selected.source_path,root,library,rows))
+        match cache { None() => {}, Some(context) => review_cache.write(context,project.source_paths,model) }
+        Ok(model)
+      }
     }
   }
 }

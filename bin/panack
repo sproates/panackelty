@@ -156,6 +156,30 @@ if [ "${1-}" = explain ]; then
       terminal="$prefix/libexec/panackelty/panack-terminal"
       explorer="$prefix/share/panackelty/panack-explain.bc"
     fi
+    # One disposable review, outside project sources. Existing broad/shared or
+    # symlinked directories are not made private by changing their permissions.
+    if [ "${PANACKELTY_EXPLAIN_CACHE:-1}" != 0 ]; then
+      review_parent=${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}
+      review_directory=${PANACKELTY_EXPLAIN_CACHE_DIR:-${review_parent:+$review_parent/panackelty/explain}}
+      PANACKELTY_EXPLAIN_CACHE_DIR=
+      case "$review_directory" in
+        /*)
+          if (umask 077; mkdir -p "$review_directory") 2>/dev/null &&
+              [ ! -L "$review_directory" ] && [ -O "$review_directory" ] &&
+              [ -n "$(find "$review_directory" -prune -type d -perm 0700 2>/dev/null)" ]; then
+            PANACKELTY_EXPLAIN_CACHE_DIR=$review_directory
+          fi
+          ;;
+      esac
+      export PANACKELTY_EXPLAIN_CACHE_DIR
+    fi
+    # Stable installations may be selected through a symlink. Pin the physical
+    # bundle paths for this invocation; source/cache reads still reject links.
+    PANACKELTY_EXPLORER_PATH=$(CDPATH= cd -P -- "$(dirname -- "$explorer")" && printf '%s/%s' "$PWD" "$(basename -- "$explorer")")
+    PANACKELTY_COMPILER_PATH=$(CDPATH= cd -P -- "$(dirname -- "$compiler")" && printf '%s/%s' "$PWD" "$(basename -- "$compiler")")
+    PANACKELTY_VM_PATH=$(CDPATH= cd -P -- "$(dirname -- "$vm")" && printf '%s/%s' "$PWD" "$(basename -- "$vm")")
+    PANACKELTY_STDLIB_PATH=$(CDPATH= cd -P -- "$stdlib" && pwd -P)
+    export PANACKELTY_EXPLORER_PATH PANACKELTY_COMPILER_PATH PANACKELTY_VM_PATH PANACKELTY_STDLIB_PATH
     exec "$terminal" "$vm" run "$explorer" "$@"
   fi
 fi

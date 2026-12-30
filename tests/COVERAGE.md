@@ -2314,6 +2314,14 @@ constraints, callback components, host requirements and assignment mutability.
 Public explanation and source-map CLI tests cover the corresponding outcomes
 and invalid artifact/source pairs. `tools/explain/test.exp` exercises real
 terminal navigation and restoration against checkout and installed commands.
+`tests/explain_review_reuse.sh` is the focused unchanged-review route. It covers
+bounded codec decoding, Unicode/source coordinates, truncated and malformed data,
+complete fresh/replayed/disabled output equivalence, dependency and stdlib edits,
+restored timestamps, selectors, tool bytes/paths, linked files, relocation,
+concurrent atomic writers and a toolchain change during preparation. Installed
+PTY checks exercise paths containing spaces, a selected-release symlink, real
+navigation and private cache-directory permissions. Linux and macOS run this
+route through the explicit `profile.yml` selector; it does not run full verification.
 `runner/compiler_origin_audit.panack` audits every instruction in real package
 and compiler projects; this is explicit delivery acceptance, not an additional
 heavy recurring unit suite. New GI#435 decisions require later integration.

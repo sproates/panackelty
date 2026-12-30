@@ -83,6 +83,13 @@ remain unscheduled/deferred in the website backlog.
 
 ### Website follow-up register
 
+- **Unchanged explain reviews, GI#663, 30 December 2026:** after a release
+  containing review reuse, the website maintainer should update explain guidance
+  with automatic unchanged reopen, the cache-disabled diagnostic control, and
+  the retained first-visit/source-edit cost. Core owns the measurements and
+  [cache contract](../../../tools/explain/README.md#reopening-an-unchanged-function).
+  Do not imply faster text explain or cold startup. No publication is authorised.
+
 - **VS Code support, GI#139, 27 December 2026:** when the extension has an
   approved public distribution, the website maintainer should link it from
   installation and getting-started guidance. Core supplies the grammar, VSIX

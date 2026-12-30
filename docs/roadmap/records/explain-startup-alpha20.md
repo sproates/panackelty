@@ -5,6 +5,10 @@ the project. The proposed first improvement is automatic reuse of a completed,
 successful review when every input is unchanged. This is a proposal, not an
 implemented optimisation or acceptance of GI#663.
 
+The owner subsequently selected this slice for implementation. The
+[implementation record](explain-review-reuse.md) records validation and measured
+results; the original measurements and proposed targets below remain unchanged.
+
 ## Published baseline, 30 December 2026
 
 Measurements use the installed `0.1.0-alpha.20` toolchain, bytecode v10, on an

@@ -1,0 +1,164 @@
+pub import project/tools/explain/model::{Origin, Decision, Section, Review}
+import project/src/compiler/types::{SourcePos, SourceSpan}
+import project/src/bytecode/codec::{encode_u32, encode_text}
+import project/src/compiler/source_maps::{source_map_join}
+import project/src/project_model/utf8::{valid_utf8}
+import stdlib/bytes as bytes_module
+
+record Reader { data: Bytes, offset: Nat, valid: Bool }
+record Read[T] { reader: Reader, value: T }
+pub record ReviewPayload { names: [Str], model: Bytes }
+
+pure bad(reader: Reader): Reader { Reader(reader.data, reader.offset, false) }
+pure word(reader: Reader, limit: Nat): Read[Nat] {
+  if !reader.valid || reader.offset + 4 > reader.data.length() { return Read(bad(reader), 0) }
+  i = reader.offset
+  value = reader.data.at(i) * 16777216 + reader.data.at(i+1) * 65536 + reader.data.at(i+2) * 256 + reader.data.at(i+3)
+  Read(Reader(reader.data, i+4, value <= limit), value)
+}
+pure text(reader: Reader, limit: Nat): Read[Str] {
+  size = word(reader, limit)
+  if !size.reader.valid || size.reader.offset + size.value > reader.data.length() { return Read(bad(size.reader), "") }
+  raw = bytes_module.slice(reader.data, size.reader.offset, size.reader.offset + size.value)
+  if !valid_utf8(raw) { return Read(bad(size.reader), "") }
+  Read(Reader(reader.data, size.reader.offset + size.value, true), raw.decode_utf8())
+}
+
+// One bounded entry, no executable data or recursive value decoder.
+pub pure envelope(names: [Str], model: Bytes): Option[Bytes] {
+  if names.len() == 0 || names.len() > 256 || model.length() > 8388608 { return None() }
+  mut chunks = [encode_u32(names.len())]
+  for name in names {
+    if name.len() == 0 || name.len() > 4096 { return None() }
+    chunks = chunks.append(encode_text(name))
+  }
+  chunks = chunks.append(model)
+  Some(source_map_join(chunks,0,chunks.len()))
+}
+pub pure payload(data: Bytes): Option[ReviewPayload] {
+  count = word(Reader(data,0,true),256)
+  if !count.reader.valid || count.value == 0 { return None() }
+  mut reader = count.reader
+  mut names: [Str] = []
+  mut seen: Set[Str] = set()
+  for i in 0..count.value {
+    name = text(reader,4096); reader = name.reader
+    if !reader.valid || name.value == "" || seen.has(name.value) { return None() }
+    seen = seen.add(name.value); names = names.append(name.value)
+  }
+  if reader.offset >= data.length() { return None() }
+  Some(ReviewPayload(names,bytes_module.slice(data,reader.offset,data.length())))
+}
+
+pub pure encode_review(model: Review): Option[Bytes] {
+  if model.status != "Project compiles" || model.sections.len() > 4096 { return None() }
+  mut chunks = [encode_text(model.name),encode_text(model.signature),encode_text(model.status),encode_u32(model.sections.len())]
+  mut size: Nat = 0
+  for chunk in chunks { if chunk.length() > 1048580 { return None() }; size += chunk.length() }
+  mut total: Nat = 0
+  for section in model.sections {
+    total += section.decisions.len()
+    if total > 20000 { return None() }
+    statement = encode_text(section.statement)
+    size += statement.length() + 4
+    if statement.length() > 1048580 || size > 8388608 { return None() }
+    chunks = chunks.append(statement).append(encode_u32(section.decisions.len()))
+    for row in section.decisions {
+      if row.origins.len() > 64 { return None() }
+      start = row.site.start; end = row.site.end
+      if start.file != end.file || start.offset > end.offset || !model.sources.has(start.file) { return None() }
+      if end.offset > model.sources.get(start.file).len() { return None() }
+      fields = [encode_text(start.file),encode_u32(start.offset),encode_u32(start.line),encode_u32(start.column),
+        encode_u32(end.offset),encode_u32(end.line),encode_u32(end.column),encode_text(row.label),encode_text(row.verdict),encode_text(row.why),encode_u32(row.origins.len())]
+      for chunk in fields { size += chunk.length(); if chunk.length() > 1048580 || size > 8388608 { return None() } }
+      chunks = chunks.concat(fields)
+      for origin in row.origins {
+        label = encode_text(origin.label); source = encode_text(origin.source)
+        size += label.length() + source.length()
+        if label.length() > 1048580 || source.length() > 1048580 || size > 8388608 { return None() }
+        chunks = chunks.append(label).append(source)
+      }
+    }
+  }
+  Some(source_map_join(chunks,0,chunks.len()))
+}
+
+// Validate coordinates once per referenced source prefix, not once per row.
+pure positions_valid(sections: [Section], sources: Map[Str,Str]): Bool {
+  mut names: [Str] = []
+  mut wanted: Map[Str,Set[Nat]] = map()
+  mut ends: Map[Str,Nat] = map()
+  for section in sections {
+    for row in section.decisions {
+      file = row.site.start.file
+      if !wanted.has(file) {
+        empty: Set[Nat] = set()
+        names = names.append(file); wanted = wanted.put(file,empty); ends = ends.put(file,0)
+      }
+      wanted = wanted.put(file,wanted.get(file).add(row.site.start.offset).add(row.site.end.offset))
+      if row.site.end.offset > ends.get(file) { ends = ends.put(file,row.site.end.offset) }
+    }
+  }
+  mut positions: Map[Str,Map[Nat,SourcePos]] = map()
+  for file in names {
+    source = sources.get(file)
+    mut selected: Map[Nat,SourcePos] = map()
+    mut line: Nat = 1
+    mut column: Nat = 1
+    for offset in 0..(ends.get(file)+1) {
+      if wanted.get(file).has(offset) { selected = selected.put(offset,SourcePos(file,offset,line,column)) }
+      if offset < source.len() {
+        if source[offset] == "\n" { line += 1; column = 1 } else { column += 1 }
+      }
+    }
+    positions = positions.put(file,selected)
+  }
+  for section in sections {
+    for row in section.decisions {
+      selected = positions.get(row.site.start.file)
+      if selected.get(row.site.start.offset) != row.site.start || selected.get(row.site.end.offset) != row.site.end { return false }
+    }
+  }
+  true
+}
+
+pub pure decode_review(data: Bytes, sources: Map[Str,Str]): Option[Review] {
+  if data.length() > 8388608 { return None() }
+  name = text(Reader(data,0,true),1048576)
+  signature = text(name.reader,1048576)
+  status = text(signature.reader,1024)
+  count = word(status.reader,4096)
+  if !count.reader.valid || status.value != "Project compiles" { return None() }
+  mut reader = count.reader
+  mut sections: [Section] = []
+  mut total: Nat = 0
+  for i in 0..count.value {
+    statement = text(reader,1048576)
+    decisions = word(statement.reader,20000)
+    reader = decisions.reader; total += decisions.value
+    if !reader.valid || total > 20000 { return None() }
+    mut rows: [Decision] = []
+    for j in 0..decisions.value {
+      file = text(reader,4096)
+      start = word(file.reader,8388608); start_line = word(start.reader,8388609); start_column = word(start_line.reader,8388609)
+      end = word(start_column.reader,8388608); end_line = word(end.reader,8388609); end_column = word(end_line.reader,8388609)
+      label = text(end_column.reader,1048576); verdict = text(label.reader,1024); why = text(verdict.reader,1048576)
+      origins = word(why.reader,64); reader = origins.reader
+      if !reader.valid || !sources.has(file.value) || start.value > end.value ||
+          start_line.value == 0 || start_column.value == 0 || end_line.value < start_line.value || end_column.value == 0 { return None() }
+      if end.value > sources.get(file.value).len() { return None() }
+      mut links: [Origin] = []
+      for k in 0..origins.value {
+        origin_label = text(reader,1048576); origin_source = text(origin_label.reader,1048576)
+        reader = origin_source.reader
+        if !reader.valid { return None() }
+        links = links.append(Origin(origin_label.value,origin_source.value))
+      }
+      span = SourceSpan(SourcePos(file.value,start.value,start_line.value,start_column.value),SourcePos(file.value,end.value,end_line.value,end_column.value))
+      rows = rows.append(Decision(span,label.value,verdict.value,why.value,links))
+    }
+    sections = sections.append(Section(statement.value,rows))
+  }
+  if !reader.valid || reader.offset != data.length() || !positions_valid(sections,sources) { None() }
+  else { Some(Review(sources,name.value,signature.value,status.value,sections)) }
+}

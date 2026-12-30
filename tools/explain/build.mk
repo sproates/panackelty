@@ -1,5 +1,5 @@
 dir := build/explain
-sources := $(wildcard src/compiler/*.panack src/bytecode/*.panack src/project_model/*.panack src/stdlib/*.panack)
+sources := $(wildcard tools/explain/*.panack src/compiler/*.panack src/bytecode/*.panack src/project_model/*.panack) $(shell find src/stdlib -type f -name '*.panack')
 .PHONY: review
 review: $(dir)/explorer.bc $(dir)/terminal
 # The parent normally builds the VM first. Keep standalone and recursive

@@ -1,0 +1,13 @@
+#!/usr/bin/expect -f
+set timeout 60
+log_user 0
+log_file -a -noappend [lindex $argv 3]
+spawn -noecho [lindex $argv 0] explain [lindex $argv 1] --function [lindex $argv 2]
+expect {
+  -exact {q quit} {}
+  timeout {error "explorer did not render"}
+  eof {error "explorer exited before rendering"}
+}
+send -- q
+expect eof
+if {[lindex [wait] 3] != 0} {error "explorer failed"}

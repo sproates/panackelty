@@ -98,7 +98,9 @@ jobs:
 
       - name: Verify optional installer against the published release
         if: matrix.suite == 'conformance-bytecode'
-        run: sh tests/release_installer.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/ci_published_transport.sh sh tests/release_installer.sh
 
       - name: Record package provenance
         if: matrix.suite == 'conformance-bytecode' && success()

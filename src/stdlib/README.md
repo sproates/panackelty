@@ -1,11 +1,12 @@
 # Panackelty standard library
 
-`stdlib/json` provides pure JSON parsing with exact rational numbers, ordered
-object members, Unicode handling, structured errors and explicit limits. See
-the [development JSON reference](../../docs/reference/json.md). JSON encoding and
-typed record decoding remain separate work; no published release is implied.
+The catalogue baseline is native alpha.20. `stdlib/json` provides pure parsing
+and bounded encoding, exact rational numbers, ordered object members, Unicode
+handling and structured errors. See the [JSON reference](../../docs/reference/json.md).
+Conversion between JSON values and application records remains explicit; there is
+no automatic record codec. See [examples by task](../../docs/guides/EXAMPLES.md).
 
-The development-only `internal/worker/async` module exposes byte send/receive
+The internal `internal/worker/async` module exposes byte send/receive
 operations for native-owned workers. `WorkerEndpoint` values can only be supplied
 by the native owner; ordinary source programs cannot construct an owner or start
 workers. Queue commitment is not sink acknowledgement. See the
@@ -36,7 +37,7 @@ data, or use `error.render()` for plain text. See the
 
 ## Decimal formatting
 
-The development module `stdlib/format` formats `Nat`, `Int`, `Dec` and `Rat`
+The module `stdlib/format` formats `Nat`, `Int`, `Dec` and `Rat`
 with explicit precision and exact rounding. See the
 [decimal formatting reference](../../docs/reference/decimal-formatting.md).
 The pure API works in ordinary and async functions.
@@ -70,9 +71,11 @@ invocation snapshot semantics.
 `root_identity`, and their shared types. These paths retain existing bounds,
 cancellation behaviour and capability grants. The old `stdlib/async_host`
 and `stdlib/async_filesystem` paths remain compatible; there is one
-implementation of each operation. The first batch did not add all filesystem/host operations. The broader
-development APIs and their remaining acceptance are described below; sleep and
-process execution still await their async implementations.
+implementation of each operation. Async sleep and process execution are available
+through `stdlib/time/async` and `stdlib/process/async`. Use the
+[canonical module map](../../docs/reference/STANDARD_LIBRARY.md) for preferred
+domain APIs and their checked errors; the historical compatibility surface below
+is not a complete public API inventory.
 
 See the [uptime service](../../examples/network/http_uptime/README.md) for a
 complete HTTP handler using the clock and immutable start context.
@@ -95,7 +98,7 @@ The byte module is called `byte_buffer` in the prelude so that it does not
 shadow the core `bytes()` constructor. Host, package-filesystem,
 testing, and TCP modules remain separate imports.
 
-## Module API
+## Retained module overview
 
 | Module | Public surface |
 | --- | --- |
@@ -282,9 +285,9 @@ and cleanup. Neither operation provides a process sandbox.
 Live handles are released on VM completion, failure and synchronous process exit.
 The native adapters are unavailable in the browser and report `unsupported`.
 
-## Canonical names in alpha.16
+## Canonical names introduced in alpha.16
 
-The development branch adds `time.nanoseconds` and
+The current library includes `time.nanoseconds` and
 `time.from_fractional_seconds`; the latter returns an error for fractional
 nanoseconds. Both are pure and are re-exported by `time/async`. Existing
 `from_nanoseconds` and `from_seconds` remain compatible.
@@ -292,38 +295,36 @@ nanoseconds. Both are pure and are re-exported by `time/async`. Existing
 The ordinary filesystem module also exposes `create_temp_file`,
 `create_temp_directory`, `read_chunk`, `write_atomic`, and `directories_overlap`.
 These delegate to existing implementations and preserve their limits and path
-safety rules. The development async module now includes general metadata, read,
-write, listing, creation, removal and overlap operations. This broader batch is
-not a released capability. Cancelling temporary creation before delivery removes
+safety rules. The async module includes general metadata, read,
+write, listing, creation, removal and overlap operations. Cancelling temporary creation before delivery removes
 the new file or empty directory on its worker. If removal fails, Panack reports
 the path and native error on stderr; it does not recursively delete contents.
 After successful delivery, the caller owns the path and its cleanup. Process
-termination is not a cleanup guarantee. Integration acceptance remains pending.
+termination is not a cleanup guarantee.
 See the [implementation contract](../../docs/design/STDLIB_API_CONTRACT.md) for the
 complete inventory and remaining migration work.
 
 Async `filesystem.read_chunk` and `filesystem.write_atomic` now share the ordinary
-bounded implementation on the development branch. Reads allow chunks up to 64 KiB
+bounded implementation. Reads allow chunks up to 64 KiB
 and offsets up to 256 MiB; atomic writes accept at most 32 MiB. Cancelling an
 atomic write does not roll back a replacement already in progress.
 
-Development modules `filesystem/confined` and `filesystem/confined/async` expose
+Modules `filesystem/confined` and `filesystem/confined/async` expose
 `root_identity`, `read`, `read_beneath` and `read_link`, sharing existing record
 types. Reads resolve relative symlinks within the root and reject escape.
 `read_link` returns the final link target bytes without following that link.
 
-The development module `filesystem/staging` provides an opaque `DirectoryStage`
+The module `filesystem/staging` provides an opaque `DirectoryStage`
 and `PublishMode.CreateOnly` / `PublishMode.ReplaceExisting`. Use `create`, `path`,
 `create_directory`, `write_chunk`, `create_symlink`, `publish` and `discard`.
 Successful publication/discard consumes the resource, including aliases. Failed
 publication leaves it owned; failed discard retains ownership for retry. Legacy
-`filesystem_stage` numeric handles remain supported during migration. The development async
+`filesystem_stage` numeric handles remain supported during migration. The async
 module `filesystem/staging/async` provides matching functions using `await` and
 the same publication modes. Creation cancelled before delivery is discarded;
 publication may still commit after cancellation. Embedded shutdown queues cleanup on a dedicated worker. The process permits
 32 retained stage tables, including pending cleanup, with 64 slots per invocation;
-exhaustion returns resource_limit in the native detail. Local validation has
-passed; integration and release acceptance remain pending.
+exhaustion returns resource_limit in the native detail.
 
 ### Typed digest and gzip APIs (alpha.16)
 
@@ -397,7 +398,7 @@ directory and limits, not arguments or environment values. Nonzero process exits
 remain successful results. Existing host and process/legacy callers stay compatible.
 See the [error contract and migration](../../docs/design/STDLIB_DOMAIN_ERRORS.md).
 
-## Filesystem domain errors on the development branch
+## Filesystem domain errors
 
 Canonical filesystem, confined and staging operations (ordinary and async) return
 FilesystemError with operation context, a typed kind, native detail and render().
@@ -408,7 +409,7 @@ compatibility aliases remain available. Compiler and testing adapters use explic
 compatibility imports. Ordinary stdlib declarations now retain module identity in
 bytecode; native-owned FileKind/FileMetadata and HostError remain compatible.
 
-## Digest/gzip errors on the development branch
+## Digest/gzip errors
 
 The canonical typed SHA-256 and gzip modules, including their async counterparts,
 now return Sha256Error and GzipError. Inspect kind, operation and native, or use
@@ -422,12 +423,12 @@ for categories, resource quotas and migration. Pure digest.hash is unchanged.
 
 Canonical network/http_stream and network/http_stream/async now return HttpStreamError; use kind for decisions, native for original transport/TLS details and render() for explanations. Network connection failures normally arrive on read, because open only creates the stream. The legacy http_stream module retains Result[...,Str].
 
-HTTP stream domain errors pass focused real-TLS, ordinary/async and compatibility checks, final local make check (685s, 21 November), and relocated-install real TLS source/bytecode acceptance. Compiler seed and unchanged-program bytecode artifacts remain unchanged. Integration remains pending and development CI stays off.
+These interfaces are included in the alpha.20 baseline. For public HTTP request composition, use the [client reference](../../docs/reference/http-client.md).
 
 ## TCP and diagnostic HTTP client (21 November 2026)
 
 network/tcp/async exports TcpError, TcpErrorKind and TcpOperation. TCP callbacks retain Str contracts; forward a read_chunk error using render() or native. Legacy tcp/tcp_service remain compatible. HTTP package users can select http/client/async for detailed transport diagnostics.
 
-TCP domain errors and the diagnostic HTTP client pass focused source/bytecode checks, final local make check (676s, 21 November), and relocated source/saved-bytecode execution. An additional disassembly check remains blocked by a pre-existing http_body arity-table mismatch, reproduced with the legacy client and previous package manifest. Compiler seed and unchanged-program oracle artifacts remain unchanged. Integration remains pending and development CI stays off.
+The [diagnostic client](../../examples/network/http_diagnostic_client/README.md) is included in the alpha.20 baseline. Use its matching package; historical development checkpoints are not current installation requirements.
 
 For the alpha.16 interfaces, see the [ordinary/async reference](../../docs/reference/STANDARD_LIBRARY.md) and [migration guide](../../docs/guides/STDLIB_MIGRATION.md). These distinguish new APIs from retained compatibility imports.

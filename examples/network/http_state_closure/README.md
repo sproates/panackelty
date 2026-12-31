@@ -1,7 +1,6 @@
 # Request count and uptime: retained closure
 
-Requires the development toolchain from `next` after the language ergonomics
-changes (PRs #780–#783). Released alpha.16 does not support this example syntax.
+Use the matching native alpha.20 toolchain and HTTP package.
 From the repository root:
 
 ```sh

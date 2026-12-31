@@ -1,9 +1,9 @@
 # Network examples
 
-These examples use the native toolchain. Use [alpha.15](../../docs/guides/INSTALLATION.md)
-for the released TCP and routed HTTP examples. The uptime example below requires
-the alpha.16 development toolchain. Run them from the root of the extracted archive with `./bin/panack`.
-The same command path works in a built source checkout.
+Use the matching native alpha.20 toolchain and packages for the current
+[catalogue baseline](../../docs/guides/EXAMPLES.md). Run from the repository or
+extracted archive root with `./bin/panack`. Introduction versions below describe
+history, not a requirement to install an older compiler.
 
 | Example | What it demonstrates |
 | --- | --- |
@@ -18,23 +18,22 @@ The [local ESI include example](esi_includes/README.md) serves two pages that sh
 For ordinary directory serving use [panack-http-server](../../tools/http-server/README.md).
 For application HTTP APIs and limitations, read the [HTTP package guide](../../packages/http/README.md).
 
-## HTTP healthcheck with uptime (alpha.16 development)
+## HTTP healthcheck with uptime
 
 The [uptime service](http_uptime/README.md) keeps its start instant in immutable
 context and awaits the monotonic clock inside `/health`. It also reads a service
-name through `stdlib/environment/async`. This requires the development toolchain
-with async stdlib imports; alpha.15 does not support this example.
+name through `stdlib/environment/async`. These async imports are included in the alpha.20 baseline.
 
-## Diagnostic HTTP client (alpha.16 development)
+## Diagnostic HTTP client
 
 The [diagnostic client](http_diagnostic_client/README.md) uses `http/client/async`,
 explicit bounds and rendered transport details. It distinguishes received HTTP
 error statuses from failed requests.
 
-## Shared request count and uptime (alpha.16 development)
+## Shared request count and uptime
 
 The [closure version](http_state_closure/README.md) retains an immutable start instant
 and State handle in an anonymous handler. The [contextual version](http_state_contextual/README.md)
 uses a named handler with the same data in an explicit context. Both increment the
 shared count atomically, await the clock and return the same status/count semantics.
-They require the alpha.16 development toolchain.
+Both are included in the alpha.20 baseline.

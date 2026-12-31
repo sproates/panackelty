@@ -1,9 +1,9 @@
 # Contextual routed HTTP server
 
-This alpha.14 example shares one typed `AppContext` between named
+This example shares one typed `AppContext` between named
 handlers. No closure capture or untyped configuration is needed.
 
-It requires the matching Panackelty `0.1.0-alpha.13` development toolchain and
+Use the matching native alpha.20 toolchain and
 the HTTP package at `packages/http`.
 
 ```sh

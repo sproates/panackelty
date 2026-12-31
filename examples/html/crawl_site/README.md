@@ -1,6 +1,6 @@
 # Crawl a linked site
 
-Run from the checkout with the development compiler:
+Run from the repository or extracted archive with the matching native alpha.20 toolchain:
 
 ```sh
 ./bin/panack run --project examples/html/crawl_site/panack.json http://localhost:8080/ 128 4

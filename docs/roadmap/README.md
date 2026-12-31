@@ -173,3 +173,4 @@ Dated plans describe the decision at that time; they do not override published r
 - [A4 stateful work queue](records/idiomatic-a4-work-queue.md): command/API contract and focused application acceptance under GI#310.
 
 - [A5 exact ledger reconciler](records/idiomatic-a5-ledger.md): transaction/reconciliation contract and focused application acceptance under GI#310.
+- [A6 file inventory](records/idiomatic-a6-inventory.md): snapshot, comparison and publication contract with focused acceptance under GI#310.

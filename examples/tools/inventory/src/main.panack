@@ -1,0 +1,73 @@
+import stdlib/host/async as host
+import stdlib/console/async as console
+import stdlib/filesystem/async as files
+import "scan.panack" as scan
+import "contract.panack" as contract
+import "model.panack" as model
+import "publication.panack" as publication
+
+pure usage(): Str {
+  "Usage: file-inventory snapshot ROOT DESTINATION [--exclude RELATIVE ...]\n       file-inventory diff BEFORE_JSON AFTER_JSON [--json]\n       file-inventory --help"
+}
+async fail(code: Nat, message: Str): Unit {
+  await console.write_error_line(message) or problem { await host.exit(4) }
+  await host.exit(code)
+}
+async output(text: Str): Result[Unit, Str] {
+  mut cursor = 0
+  while cursor < text.len() {
+    end = if cursor + 2048 < text.len() { cursor + 2048 } else { text.len() }
+    await console.write(text.slice(cursor, end)) or problem { return Error(problem.render()) }
+    cursor = end
+  }
+  await console.write("\n") or problem { return Error(problem.render()) }
+  Ok(())
+}
+async load(name: Str): Result[Bytes, Str] {
+  path <- scan.path(name)
+  data <- await files.read(path, 1048576) or problem { return Error(problem.render()) }
+  Ok(data)
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  if arguments == ["--help"] {
+    await output(usage()) or problem { await fail(4, problem) }
+    return ()
+  }
+  if arguments.len() < 3 { await fail(2, usage()); return () }
+  if arguments[0] == "snapshot" {
+    mut excluded: [Str] = []
+    mut index = 3
+    while index < arguments.len() {
+      if arguments[index] != "--exclude" || index + 1 == arguments.len() {
+        await fail(2, usage())
+        return ()
+      }
+      excluded = excluded.append(arguments[index + 1])
+      index += 2
+    }
+    canonical <- model.exclusions(excluded) or problem { await fail(2, problem); return () }
+    root <- scan.path(arguments[1]) or problem { await fail(2, problem); return () }
+    destination <- scan.path(arguments[2]) or problem { await fail(2, problem); return () }
+    snapshot <- await scan.snapshot(root, canonical) or problem { await fail(3, problem); return () }
+    text <- contract.snapshot(snapshot) or problem { await fail(3, problem); return () }
+    await publication.publish(destination, text.encode_utf8()) or problem { await fail(3, problem); return () }
+    await output("Snapshot published: ${snapshot.files.len()} files") or problem { await fail(4, problem) }
+    return ()
+  }
+  if arguments[0] != "diff" || arguments.len() > 4 {
+    await fail(2, usage())
+    return ()
+  }
+  as_json = arguments.len() == 4
+  if as_json && arguments[3] != "--json" { await fail(2, usage()); return () }
+  before_data <- await load(arguments[1]) or problem { await fail(3, problem); return () }
+  after_data <- await load(arguments[2]) or problem { await fail(3, problem); return () }
+  before <- contract.decode(before_data) or problem { await fail(2, problem); return () }
+  after <- contract.decode(after_data) or problem { await fail(2, problem); return () }
+  changes <- model.compare(before, after) or problem { await fail(2, problem); return () }
+  text <- contract.report(changes, as_json) or problem { await fail(4, problem); return () }
+  await output(text) or problem { await fail(4, problem); return () }
+  if changes.added.len() + changes.removed.len() + changes.changed.len() > 0 { await host.exit(1) }
+  ()
+}

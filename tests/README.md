@@ -1362,3 +1362,16 @@ A 1024-entry fixture exercises both report formats and console chunking. The
 exclusive manual `ledger` profile runs on Linux/macOS; Linux additionally checks
 `/dev/full`. No full compiler/runtime verification is required for this isolated
 application; unchanged JSON, filesystem and installer evidence is reused.
+
+## File inventory and change reporting
+
+`sh tests/inventory.sh` checks A6's strict snapshot schema, deterministic content
+comparison, same-size changes, binary/Unicode paths, literal exclusions, traversal
+and size bounds, stale-size detection, digest cleanup, create-only publication,
+source/saved parity and installed relocation. Multi-chunk reads use an independent
+digest oracle; a 256-file snapshot exercises multi-chunk publication. The exclusive
+manual `inventory` profile runs on Linux/macOS; Linux also checks failed stdout.
+
+Select either application through `profile.yml` with `application=inventory` or
+`application=ledger`; the default `none` retains the existing profile behaviour.
+They share one choice input to stay within GitHub's 25-input dispatch limit.

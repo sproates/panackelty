@@ -1,0 +1,30 @@
+import stdlib/filesystem/staging/async as staging
+import stdlib/path as paths
+import "model.panack" as model
+
+async fill(stage: DirectoryStage, name: Path, file: Path, data: Bytes): Result[Unit, Str] {
+  mut offset = 0
+  while offset < data.len() {
+    end = if offset + 65536 < data.len() { offset + 65536 } else { data.len() }
+    await staging.write_chunk(stage, file, data.slice(offset, end), offset)
+      or problem { return Error(problem.render()) }
+    offset = end
+  }
+  await staging.publish(stage, name, staging.PublishMode.CreateOnly())
+    or problem { return Error(problem.render()) }
+  Ok(())
+}
+pub async publish(destination: Path, data: Bytes): Result[Unit, Str] {
+  if data.len() == 0 || data.len() > 1048576 { return Error("Snapshot publication must contain 1 byte to 1 MiB.") }
+  Some(name) <- destination.filename() {
+    text <- name.to_text() or problem { return Error("Destination name must be UTF-8.") }
+    model.relative(text) or return
+    file <- paths.from_text("snapshot.json") or problem { return Error("Invalid snapshot filename.") }
+    stage <- await staging.create(destination.directory()) or problem { return Error(problem.render()) }
+    await fill(stage, name, file, data) or original {
+      await staging.discard(stage) or cleanup { return Error("${original}\nDiscard also failed: ${cleanup.render()}") }
+      return Error(original)
+    }
+    return Ok(())
+  } or { return Error("Expected a destination directory name.") }
+}

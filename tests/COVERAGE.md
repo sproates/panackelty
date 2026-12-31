@@ -4894,3 +4894,12 @@ A 1024-entry fixture exercises both report formats and console chunking. The
 exclusive manual `ledger` profile runs on Linux/macOS; Linux additionally checks
 `/dev/full`. No full compiler/runtime verification is required for this isolated
 application; unchanged JSON, filesystem and installer evidence is reused.
+
+## File inventory and change reporting
+
+`sh tests/inventory.sh` covers strict snapshot/version/policy validation, sorted
+merge reports, same-size changes, binary/Unicode paths, exclusion and link policy,
+bounded traversal, stale-size failures and digest release, create-only staging,
+multi-chunk input/output, source/saved execution and installed relocation. Its
+manual `inventory` profile isolates Linux/macOS acceptance. This is focused
+application evidence, not whole-project or non-alpha acceptance.

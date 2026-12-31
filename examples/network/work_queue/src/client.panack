@@ -1,0 +1,62 @@
+import http/client/async as http
+import http/client as urls
+import stdlib/json as json
+import "contract.panack" as contract
+
+pub pure origin(text: Str): Result[Str, Str] {
+  parsed <- urls.parse_url(text) or problem { return Error("Expected an HTTP(S) origin.") }
+  if parsed.target != "/" { return Error("Origin must not have a path or query.") }
+  size = text.len()
+  if size > 0 {
+    if text.ends_with("/") { return Ok(text.slice(0, size - 1)) }
+  }
+  Ok(text)
+}
+
+pub async run(action: Str, base: Str, argument: Str): Result[Bytes, Str] {
+  list = action == "list"
+  limits = http.ClientLimits(5000, 8192, 131072)
+  received <- if list {
+    await http.get_with_limits(base + "/tasks", limits)
+  } else {
+    field = if action == "add" { "title" } else { "id" }
+    body <- contract.encode(contract.envelope(field, json.Value.String(argument)))
+    path = if action == "add" { "/tasks" } else { "/complete" }
+    await http.post_with_limits(base + path, body, "application/json", limits)
+  } or problem { return Error("transport: " + problem.render()) }
+
+  mut media: [Str] = []
+  for header in received.headers {
+    if content_type_name(header.name) { media = media.append(header.value) }
+  }
+  if media != ["application/json"] { return Error("protocol: HTTP ${received.status}, expected application/json.") }
+  value <- contract.parse(received.body, 131072) or problem { return Error("protocol: " + problem) }
+  expected_status = if action == "add" { 201 } else { 200 }
+  if received.status != expected_status {
+    problem <- contract.error_reply(value) or problem { return Error("protocol: " + problem) }
+    return Error("HTTP ${received.status}: ${problem.code}: ${problem.message}")
+  }
+  tasks <- contract.reply(value, list) or problem { return Error("protocol: " + problem) }
+  if !list {
+    task = tasks[0]
+    if action == "add" && (task.title != argument || task.done) {
+      return Error("protocol: Added task does not match the request.")
+    }
+    if action == "complete" && (task.id != argument || !task.done) {
+      return Error("protocol: Completed task does not match the request.")
+    }
+  }
+  contract.encode(value)
+}
+
+pure content_type_name(name: Str): Bool {
+  bytes = name.encode_utf8()
+  expected = "content-type".encode_utf8()
+  if bytes.len() != expected.len() { return false }
+  for index in 0..bytes.len() {
+    byte = bytes.at(index)
+    lower = if byte >= 65 && byte <= 90 { byte + 32 } else { byte }
+    if lower != expected.at(index) { return false }
+  }
+  true
+}

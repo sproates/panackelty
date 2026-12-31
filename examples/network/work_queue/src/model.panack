@@ -1,0 +1,58 @@
+pub record Task { id: Str, title: Str, done: Bool }
+pub record Problem { code: Str, message: Str }
+pub record Queue { tasks: [Task], result: Result[Task, Problem] }
+
+pub pure empty(): Queue {
+  { tasks: [], result: Error({ code: "empty", message: "No operation yet." }) }
+}
+
+pub pure title(text: Str): Result[Str, Str] {
+  bytes = text.encode_utf8()
+  if bytes.len() == 0 || bytes.len() > 256 {
+    return Error("Title must contain 1 to 256 UTF-8 bytes.")
+  }
+  mut visible = false
+  for index in 0..bytes.len() {
+    byte = bytes.at(index)
+    if byte < 32 || byte == 127 { return Error("Title must not contain ASCII controls.") }
+    if byte != 32 { visible = true }
+  }
+  if !visible { return Error("Title must not be blank.") }
+  Ok(text)
+}
+
+pub pure identifier(text: Str): Result[Str, Str] {
+  bytes = text.encode_utf8()
+  if bytes.len() == 0 || bytes.len() > 3 { return Error("ID must be 1 to 128.") }
+  if bytes.at(0) == 48 { return Error("ID must be canonical decimal 1 to 128.") }
+  for index in 0..bytes.len() {
+    if bytes.at(index) < 48 || bytes.at(index) > 57 { return Error("ID must be decimal.") }
+  }
+  if text.parse_nat() > 128 { return Error("ID must be 1 to 128.") }
+  Ok(text)
+}
+
+pub pure add(queue: Queue, text: Str): Queue {
+  valid <- title(text) or problem {
+    return { tasks: queue.tasks, result: Error({ code: "invalid", message: problem }) }
+  }
+  if queue.tasks.len() >= 128 {
+    return { tasks: queue.tasks, result: Error({ code: "full", message: "Queue capacity is 128 tasks per run." }) }
+  }
+  id = queue.tasks.len() + 1
+  task = Task("${id}", valid, false)
+  return { tasks: queue.tasks.append(task), result: Ok(task) }
+}
+
+pub pure complete(queue: Queue, id: Str): Queue {
+  mut tasks: [Task] = []
+  mut result: Result[Task, Problem] = Error({ code: "missing", message: "Task does not exist." })
+  for task in queue.tasks {
+    if task.id == id {
+      completed = Task(task.id, task.title, true)
+      tasks = tasks.append(completed)
+      result = Ok(completed)
+    } else { tasks = tasks.append(task) }
+  }
+  return { tasks, result }
+}

@@ -1,0 +1,63 @@
+import "model.panack" as model
+import "contract.panack" as contract
+import stdlib/json as json
+import stdlib/bytes as byte_buffer
+
+expect(ok: Bool, label: Str): Unit {
+  if !ok { print("FAILED: " + label) }
+  checked = [0][if ok { 0 } else { 1 }]
+  ()
+}
+
+pure invalid(text: Str): Bool {
+  parsed <- contract.parse(text.encode_utf8(), 4096) or problem { return true }
+  match contract.request(parsed, "title") { Ok(value) => false, Error(problem) => true }
+}
+
+main(): Unit {
+  for text in ["", " ", "\n", "\t", "a\r"] {
+    expect(match model.title(text) { Error(problem) => true, Ok(value) => false }, "bad title")
+  }
+  nul = byte_buffer.empty().push(0).decode_utf8()
+  expect(match model.title(nul) { Error(problem) => true, Ok(value) => false }, "NUL title")
+  mut boundary = ""
+  for index in 0..128 { boundary += "é" }
+  expect(model.title(boundary) == Ok(boundary), "UTF-8 boundary")
+  expect(match model.title(boundary + "x") { Error(problem) => true, Ok(value) => false }, "UTF-8 oversize")
+  for id in ["", "0", "01", "129", "-1", "1.0", "1e0", " 1", "١"] {
+    expect(match model.identifier(id) { Error(problem) => true, Ok(value) => false }, "bad ID")
+  }
+  for id in ["1", "9", "10", "128"] { expect(model.identifier(id) == Ok(id), "canonical ID") }
+  for text in ["null", "[]", "1", "true", "{}", "{", "{\"version\":2,\"title\":\"x\"}",
+      "{\"version\":1,\"title\":false}", "{\"title\":\"x\"}",
+      "{\"version\":1,\"title\":\"x\",\"extra\":0}",
+      "{\"version\":1,\"title\":\"x\",\"title\":\"y\"}"] {
+    expect(invalid(text), "strict request")
+  }
+  expect(match contract.parse(byte_buffer.empty().push(255), 4096) { Error(problem) => true, Ok(value) => false }, "invalid UTF-8")
+  mut queue = model.empty()
+  for index in 0..128 {
+    added = model.add(queue, boundary)
+    id = index + 1
+    expect(added.result == Ok(model.Task("${id}", boundary, false)), "assigned ID")
+    queue = added
+  }
+  full = model.add(queue, "overflow")
+  expect(full.tasks == queue.tasks, "capacity preserves tasks")
+  expect(match full.result { Error(problem) => problem.code == "full", Ok(value) => false }, "capacity error")
+  completed = model.complete(queue, "1")
+  expect(completed.tasks.len() == 128 && completed.tasks[0].done, "completion")
+  expect(model.complete(completed, "1") == completed, "idempotence")
+  expect(model.add(completed, "overflow").tasks == completed.tasks, "completed tasks retain capacity")
+  expect(model.complete(queue, "129").tasks == queue.tasks, "missing preserves tasks")
+  document = contract.envelope("tasks", json.Value.Array(queue.tasks.map(@contract.task_value)))
+  encoded <- contract.encode(document) or problem { expect(false, problem); return () }
+  parsed <- contract.parse(encoded, 65536) or problem { expect(false, problem); return () }
+  expect(contract.reply(parsed, true) == Ok(queue.tasks), "full queue round trip")
+  for task in [model.Task("2", "x", false), model.Task("0", "x", false), model.Task("1", "", false)] {
+    bad_list = contract.envelope("tasks", json.Value.Array([contract.task_value(task)]))
+    expect(match contract.reply(bad_list, true) { Error(problem) => true, Ok(value) => false }, "invalid peer list")
+  }
+  print("Work queue model and contract passed")
+  ()
+}

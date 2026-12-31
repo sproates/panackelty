@@ -1,0 +1,69 @@
+import http/server as http
+import stdlib/state/async as state
+import "model.panack" as model
+import "contract.panack" as contract
+import stdlib/json as json
+
+async send(response: http.ResponseWriter, status: Nat, value: json.Value): Result[Unit, Str] {
+  bytes <- contract.encode(value)
+  response.status(status)
+  response.header("Content-Type", "application/json")
+  response.send_bytes(bytes)
+  Ok(())
+}
+
+async reject(response: http.ResponseWriter, status: Nat, code: Str, message: Str): Result[Unit, Str] {
+  await send(response, status, contract.problem_value({ code, message }))
+}
+
+async handle(queue: State[model.Queue], request: http.Request, response: http.ResponseWriter): Result[Unit, Str] {
+  if request.query != "" {
+    return await reject(response, 400, "query", "Query parameters are not supported.")
+  }
+  if request.method == "GET" && request.path == "/health" {
+    response.send("ready\n")
+    return Ok(())
+  }
+  if request.method == "GET" && request.path == "/tasks" {
+    snapshot = await state.read(queue)
+    values = snapshot.tasks.map(@contract.task_value)
+    return await send(response, 200, contract.envelope("tasks", json.Value.Array(values)))
+  }
+  if request.method != "POST" || (request.path != "/tasks" && request.path != "/complete") {
+    return await reject(response, 404, "route", "Unknown method or path.")
+  }
+  if request.header_values("Content-Type") != ["application/json"] {
+    return await reject(response, 415, "media-type", "Expected one application/json Content-Type.")
+  }
+  value <- contract.parse(request.body, 4096) or problem {
+    return await reject(response, 400, "json", problem)
+  }
+  adding = request.path == "/tasks"
+  text <- contract.request(value, if adding { "title" } else { "id" }) or problem {
+    return await reject(response, 422, "invalid", problem)
+  }
+
+  // The returned snapshot belongs to this update, even if another caller updates next.
+  snapshot = await state.update(queue, pure (current: model.Queue): model.Queue => {
+    if adding { model.add(current, text) } else { model.complete(current, text) }
+  })
+  task <- snapshot.result or problem {
+    return await send(response, if problem.code == "full" { 409 } else { 404 }, contract.problem_value(problem))
+  }
+  await send(response, if adding { 201 } else { 200 }, contract.envelope("task", contract.task_value(task)))
+}
+
+pub async serve(port: Nat): Result[Unit, Str] {
+  queue = await state.create(model.empty())
+  app = http.create_bound_contextual_server("127.0.0.1", port, queue)
+  app.fallback(@handle)
+  await app.listen() or problem {
+    await app.destroy() or cleanup {
+      return Error(problem.message + "; cleanup: " + cleanup.message)
+    }
+    return Error(problem.message)
+  }
+  // listen starts the owned listener; the runtime keeps serving after main returns.
+  // SIGINT/SIGTERM shuts down that owner. Destroying here would stop it immediately.
+  Ok(())
+}

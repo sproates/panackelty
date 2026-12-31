@@ -105,6 +105,7 @@ sites. Project READMEs own invocation arguments, limits and failure semantics.
 | Audit a website | [Site-audit application](../../examples/html/site_audit/README.md) | Development-source application: sorted text/JSON findings, bounded partial results, robots/pacing and concurrent page work; includes a self-contained distribution recipe |
 | Collect a catalogue | [Catalogue crawler](../../examples/html/crawl_catalogue/README.md) | Typed route contexts, pagination, deduplication, CSV/JSON Lines, partial output and nonzero failures; extracted prices are text |
 | Reconcile exact transaction balances | [Ledger guide](LEDGER_RECONCILIATION.md), [application](../../examples/tools/ledger/README.md) | Exact JSON numbers, strict domain validation, running checkpoints, discrepancy reports and installed use |
+| Inventory files and report changes | [Inventory guide](FILE_INVENTORY.md), [application](../../examples/tools/inventory/README.md) | Bounded traversal, incremental digests, strict snapshots, deterministic comparison and create-only publication |
 | Run configured task sequences | [Developer task guide](DEVELOPER_TASKS.md), [application](../../examples/tools/developer_tools/README.md) | Strict configuration, exact launch inputs, ordered steps, bounded child lifetime and partial-completion reporting |
 | Build files using another tool | [Developer tools](../../examples/tools/developer_tools/README.md), [complete guide](DEVELOPER_TOOLS.md) | Configurable discovery and bounded subprocesses; currently serial, with explicit output and failure policies |
 

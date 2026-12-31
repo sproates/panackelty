@@ -258,3 +258,13 @@ format, carries exact running balances through optional checkpoints, and emits
 text/JSON reports with explicit discrepancy statuses. The
 [guide](../../guides/LEDGER_RECONCILIATION.md) adds B2-25–B2-28. It requires no
 new numeric conversion or collection API. A2/A6 and broader B3/B5 remain.
+
+## A6 delivery assessment
+
+The [file inventory](idiomatic-a6-inventory.md) records sorted relative paths and
+content digests with a versioned exclusion policy. It compares complete validated
+snapshots, reports same-size changes and publishes create-only after scanning and
+encoding. Four B3 units (B3-22–B3-25) cover traversal, incremental digest ownership,
+persisted formats and staged output. Live scans remain explicitly non-atomic;
+this does not introduce stable file handles or a filesystem sandbox. A2 and
+broader B3/B5 remain.

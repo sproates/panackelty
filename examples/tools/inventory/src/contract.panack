@@ -1,0 +1,122 @@
+import stdlib/json as json
+import stdlib/encoding/utf8 as utf8
+pub import "model.panack" as model
+
+pure object(value: json.Value, names: [Str]): Result[[json.Member], Str] {
+  json.Value.Object(members) <- value {
+    if members.len() != names.len() { return Error("Unexpected or missing fields.") }
+    for member in members {
+      mut known = false
+      for name in names { if member.name == name { known = true } }
+      if !known { return Error("Unknown field.") }
+    }
+    return Ok(members)
+  } or { return Error("Expected an object.") }
+}
+pure field(members: [json.Member], name: Str): Result[json.Value, Str] {
+  for member in members { if member.name == name { return Ok(member.value) } }
+  Error("Missing " + name)
+}
+pure text(value: json.Value): Result[Str, Str] {
+  json.Value.String(string) <- value { return Ok(string) }
+  or { return Error("Expected text.") }
+}
+pure array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(items) <- value { return Ok(items) }
+  or { return Error("Expected an array.") }
+}
+pure digest(value: Str): Bool {
+  data = value.encode_utf8()
+  if data.len() != 64 { return false }
+  for index in 0..data.len() {
+    byte = data.at(index)
+    if !((byte >= 48 && byte <= 57) || (byte >= 97 && byte <= 102)) { return false }
+  }
+  true
+}
+
+pub pure decode(data: Bytes): Result[model.Snapshot, Str] {
+  source <- utf8.decode(data) or problem { return Error("Snapshot must be UTF-8.") }
+  document <- json.parse(source, json.Options(1048576, 8, 4096, 1048576, 8, 4))
+    or problem { return Error(problem.render()) }
+  fields <- object(document, ["version", "algorithm", "excluded", "files"])
+  version <- field(fields, "version")
+  algorithm <- field(fields, "algorithm")
+  if version != json.Value.Number(1 / 1) || algorithm != json.Value.String("sha256") {
+    return Error("Expected snapshot version 1 and sha256.")
+  }
+  raw_excluded <- field(fields, "excluded")
+  values <- array(raw_excluded)
+  mut excluded: [Str] = []
+  for value in values {
+    name <- text(value)
+    excluded = excluded.append(name)
+  }
+  canonical <- model.exclusions(excluded)
+  if canonical != excluded { return Error("Exclusions must be sorted.") }
+  raw_files <- field(fields, "files")
+  entries <- array(raw_files)
+  if entries.len() > 256 { return Error("At most 256 files are allowed.") }
+  mut files: [model.File] = []
+  mut seen: Set[Str] = set()
+  for entry in entries {
+    members <- object(entry, ["path", "digest"])
+    raw_path <- field(members, "path")
+    name <- text(raw_path)
+    model.relative(name) or return
+    if model.excluded(excluded, name) { return Error("Snapshot includes an excluded path.") }
+    count = files.len()
+    if count > 0 {
+      last = files[count - 1]
+      if !(last.path < name) { return Error("File paths must be sorted and unique.") }
+    }
+    raw_digest <- field(members, "digest")
+    hash <- text(raw_digest)
+    if !digest(hash) { return Error("Expected 64 lowercase hex digest digits.") }
+    files = files.append({ path: name, digest: hash })
+    seen = seen.add(name)
+  }
+  for file in files {
+    for index in 0..file.path.len() {
+      if file.path[index] == "/" && seen.has(file.path.slice(0, index)) {
+        return Error("A file path cannot also be a parent directory.")
+      }
+    }
+  }
+  Ok({ excluded, files })
+}
+
+pure file_value(file: model.File): json.Value {
+  json.Value.Object([json.Member("path", json.Value.String(file.path)), json.Member("digest", json.Value.String(file.digest))])
+}
+pure strings(values: [Str]): json.Value {
+  json.Value.Array(values.map(pure (text: Str): json.Value => json.Value.String(text)))
+}
+pure encode(value: json.Value): Result[Str, Str] {
+  text <- json.encode(value, json.EncodeOptions(1048576, 8, 4096, 16))
+    or problem { return Error(problem.render()) }
+  Ok(text)
+}
+pub pure snapshot(value: model.Snapshot): Result[Str, Str] {
+  encode(json.Value.Object([
+    json.Member("version", json.Value.Number(1 / 1)),
+    json.Member("algorithm", json.Value.String("sha256")),
+    json.Member("excluded", strings(value.excluded)),
+    json.Member("files", json.Value.Array(value.files.map(@file_value)))
+  ]))
+}
+pub pure report(value: model.Changes, as_json: Bool): Result[Str, Str] {
+  if as_json {
+    return encode(json.Value.Object([
+      json.Member("version", json.Value.Number(1 / 1)),
+      json.Member("added", strings(value.added)),
+      json.Member("removed", strings(value.removed)),
+      json.Member("changed", strings(value.changed))
+    ]))
+  }
+  mut output = "Added: ${value.added.len()}; removed: ${value.removed.len()}; changed: ${value.changed.len()}"
+  for path in value.added { output += "\n+ " + path }
+  for path in value.removed { output += "\n- " + path }
+  for path in value.changed { output += "\n~ " + path }
+  Ok(output)
+}

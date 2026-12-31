@@ -1,0 +1,110 @@
+import stdlib/path as paths
+import stdlib/filesystem/async as files
+import stdlib/filesystem/confined/async as confined
+import stdlib/digest/sha256/async as sha
+pub import "model.panack" as model
+
+enum Pending { Done, Directory(Path, Str, Nat, Pending) }
+
+pub pure path(text: Str): Result[Path, Str] {
+  value <- paths.from_text(text) or problem { return Error("Invalid path.") }
+  Ok(value)
+}
+pure child(parent: Path, name: Str): Result[Path, Str] {
+  relative <- path(name)
+  value <- parent.join(relative) or problem { return Error("Invalid relative path.") }
+  Ok(value)
+}
+async directory(folder: Path): Result[Unit, Str] {
+  info <- await files.metadata(folder) or problem { return Error(problem.render()) }
+  if info.kind != files.Directory() { return Error("Expected a real directory: ${folder.display()}") }
+  Ok(())
+}
+async feed(context: Sha256Context, file: Path, size: Nat): Result[Unit, Str] {
+  mut offset = 0
+  while offset < size {
+    data <- await files.read_chunk(file, offset, 65536) or problem { return Error(problem.render()) }
+    if data.len() == 0 { return Error("File shrank while reading: ${file.display()}") }
+    if offset + data.len() > size { return Error("File grew while reading: ${file.display()}") }
+    await sha.update(context, data) or problem { return Error(problem.render()) }
+    offset += data.len()
+  }
+  extra <- await files.read_chunk(file, offset, 1) or problem { return Error(problem.render()) }
+  if extra.len() != 0 { return Error("File grew while reading: ${file.display()}") }
+  info <- await files.metadata(file) or problem { return Error(problem.render()) }
+  if info.kind != files.RegularFile() || info.size != size {
+    return Error("File changed while reading: ${file.display()}")
+  }
+  Ok(())
+}
+
+// The caller supplies the observed size. Every failure after acquisition closes
+// the context; finish consumes it on both success and failure.
+pub async hash_file(file: Path, size: Nat): Result[Str, Str] {
+  if size > 8388608 { return Error("File exceeds 8 MiB.") }
+  context <- await sha.create() or problem { return Error(problem.render()) }
+  await feed(context, file, size) or original {
+    await sha.close(context) or cleanup { return Error("${original}\nClose also failed: ${cleanup.render()}") }
+    return Error(original)
+  }
+  digest <- await sha.finish(context) or problem { return Error(problem.render()) }
+  digits = "0123456789abcdef"
+  mut text = ""
+  for index in 0..digest.len() {
+    byte = digest.at(index)
+    text += digits[byte.divide(16)] + digits[byte % 16]
+  }
+  Ok(text)
+}
+
+pub async snapshot(root: Path, excluded: [Str]): Result[model.Snapshot, Str] {
+  canonical <- model.exclusions(excluded)
+  await directory(root) or return
+  identity <- await confined.root_identity(root) or problem { return Error(problem.render()) }
+  mut pending = Directory(root, "", 0, Done())
+  mut found: [model.File] = []
+  mut visited = 0
+  mut total = 0
+  while true {
+    match pending {
+      Done() => { break },
+      Directory(folder, prefix, depth, tail) => {
+        pending = tail
+        await directory(folder) or return
+        entries <- await files.list_directory(folder) or problem { return Error(problem.render()) }
+        visited += entries.len()
+        if visited > 4096 { return Error("Scan exceeds 4096 directory entries.") }
+        mut names: [Str] = []
+        for entry in entries {
+          name <- entry.to_text() or problem { return Error("A filename is not UTF-8.") }
+          names = names.append(name)
+        }
+        for name in names.sort_by(@model.before) {
+          relative = prefix + name
+          model.relative(relative) or return
+          if model.excluded(canonical, relative) { continue }
+          entry <- child(folder, name)
+          info <- await files.metadata(entry) or problem { return Error(problem.render()) }
+          match info.kind {
+            files.Directory() => {
+              if depth == 16 { return Error("Scan exceeds 16 directory levels.") }
+              pending = Directory(entry, relative + "/", depth + 1, pending)
+            },
+            files.RegularFile() => {
+              if found.len() == 256 { return Error("Scan exceeds 256 files.") }
+              total += info.size
+              if total > 33554432 { return Error("Scan exceeds 32 MiB.") }
+              digest <- await hash_file(entry, info.size)
+              found = found.append({ path: relative, digest })
+            },
+            files.SymbolicLink() => { return Error("Symbolic link is not supported: ${entry.display()}") },
+            files.OtherFile() => { return Error("Special file is not supported: ${entry.display()}") }
+          }
+        }
+      }
+    }
+  }
+  after <- await confined.root_identity(root) or problem { return Error(problem.render()) }
+  if identity != after { return Error("Root directory changed during the scan.") }
+  Ok({ excluded: canonical, files: found.sort_by(@model.file_before) })
+}

@@ -1,0 +1,62 @@
+import "contract.panack" as contract
+import "model.panack" as model
+import stdlib/bytes as byte_buffer
+
+expect(value: Bool, name: Str): Unit {
+  if !value { print("FAILED: " + name) }
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+pure rejected(source: Str): Bool {
+  match contract.decode(source.encode_utf8()) { Error(problem) => true, Ok(value) => false }
+}
+pure wire(entries: Str, excluded: Str): Str {
+  "{\"version\":1,\"algorithm\":\"sha256\",\"excluded\":" + excluded + ",\"files\":" + entries + "}"
+}
+pure entry(path: Str): Str {
+  "{\"path\":\"" + path + "\",\"digest\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"}"
+}
+main(): Unit {
+  for bad in ["", "null", "[]", "{}", "{", "{\"version\":1,\"version\":1,\"algorithm\":\"sha256\",\"excluded\":[],\"files\":[]}",
+    "{\"version\":2,\"algorithm\":\"sha256\",\"excluded\":[],\"files\":[]}",
+    "{\"version\":1,\"algorithm\":\"md5\",\"excluded\":[],\"files\":[]}",
+    "{\"version\":1,\"algorithm\":\"sha256\",\"excluded\":[],\"files\":[],\"extra\":0}"] {
+    expect(rejected(bad), "schema")
+  }
+  for name in ["", "/a", "../a", "a/..", "a//b", "./a", "a/", "a\\\\b", "a\\n"] {
+    expect(rejected(wire("[" + entry(name) + "]", "[]")), "path")
+  }
+  for entries in ["null", "[null]", "[{}]", "[{\"path\":\"a\",\"digest\":\"ABC\"}]",
+    "[" + entry("a") + "," + entry("a") + "]",
+    "[" + entry("z") + "," + entry("a") + "]",
+    "[" + entry("a") + "," + entry("a-") + "," + entry("a/b") + "]"] {
+    expect(rejected(wire(entries, "[]")), "files")
+  }
+  for exclusions in ["null", "[1]", "[\"a\",\"a\"]", "[\"z\",\"a\"]", "[\"../a\"]"] {
+    expect(rejected(wire("[]", exclusions)), "exclusions")
+  }
+  expect(rejected(wire("[" + entry("a/b") + "]", "[\"a\"]")), "excluded file")
+  expect(match contract.decode(byte_buffer.empty().push(255)) { Error(problem) => true, Ok(value) => false }, "UTF-8")
+  before <- contract.decode(wire("[" + entry("a") + "," + entry("b") + "]", "[]").encode_utf8()) or problem { expect(false, problem); return () }
+  after: model.Snapshot = { excluded: [], files: [{path: "b", digest: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}, {path: "c", digest: before.files[0].digest}] }
+  changes <- model.compare(before, after) or problem { expect(false, problem); return () }
+  expect(changes.added == ["c"] && changes.removed == ["a"] && changes.changed == ["b"], "merge")
+  encoded <- contract.snapshot(after) or problem { expect(false, problem); return () }
+  decoded <- contract.decode(encoded.encode_utf8()) or problem { expect(false, problem); return () }
+  expect(decoded == after, "round trip")
+  incompatible: model.Snapshot = { excluded: ["build"], files: [] }
+  expect(match model.compare(before, incompatible) { Error(problem) => true, Ok(value) => false }, "policy")
+  expect(model.excluded(["out"], "out/file") && !model.excluded(["out"], "outside"), "literal prefix")
+  mut exclusions: [Str] = []
+  for index in 0..33 { exclusions = exclusions.append("path-${index}") }
+  expect(match model.exclusions(exclusions) { Error(problem) => true, Ok(value) => false }, "exclusion bound")
+  mut long = ""
+  for index in 0..1025 { long += "x" }
+  expect(match model.relative(long) { Error(problem) => true, Ok(value) => false }, "path byte bound")
+  mut deep = "file"
+  for index in 0..17 { deep = "d/" + deep }
+  expect(match model.relative(deep) { Error(problem) => true, Ok(value) => false }, "path depth")
+  print("Inventory contracts passed")
+
+  ()
+}

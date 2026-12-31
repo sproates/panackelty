@@ -41,6 +41,14 @@ ruby <<'RUBY'
 require 'yaml'
 profile = YAML.load_file('.github/workflows/profile.yml')
 inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('inputs')
+abort 'inventory route must be opt-in' unless inputs.fetch('inventory')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'inventory'
+  abort "inventory route starts #{name}" unless job.fetch('if').include?('!inputs.inventory')
+end
+inventory = profile.fetch('jobs').fetch('inventory')
+abort 'inventory platforms changed' unless inventory.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+abort 'inventory acceptance missing' unless inventory.fetch('steps').any? { |step| step.fetch('run', '').include?('sh tests/inventory.sh') }
 abort 'ledger route must be opt-in' unless inputs.fetch('ledger')['default'] == false
 profile.fetch('jobs').each do |name, job|
   next if name == 'ledger'
@@ -254,7 +262,7 @@ abort 'editor checks invoke product validation' if editor.fetch('steps').any? { 
 
 job = jobs.fetch('runtime_groups')
 abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger && !inputs.inventory }}'
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -273,7 +281,7 @@ contracts = batch.fetch('steps').find { |step| step.fetch('run', '').include?('s
 abort 'crawler source/saved pacing contracts missing' unless contracts && !contracts.key?('if')
 prerequisites = batch.fetch('steps').find { |step| step.fetch('name', '') == 'Build crawler fixture prerequisites' }
 abort 'crawler clock fault-test prerequisite missing' unless prerequisites.fetch('run').include?('native-fault-build')
-abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}'
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger && !inputs.inventory }}'
 (jobs.keys - ['crawl_batch']).each do |name|
   abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
 end

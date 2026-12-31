@@ -113,8 +113,8 @@ then add representative saved/local fixtures. Keep processing identity explicit,
 retain incomplete-result reporting, and test serial/concurrent parity. These are
 properties of a usable collector, not merely details of a scraping demonstration.
 
-The maximum-capacity concurrent fixture also exposed a pacing fairness risk:
-later requests can obtain admission while an earlier waiter expires. The collector
-retains a finding and marks the report incomplete. Serial capacity acceptance and
-concurrent correctness are recorded separately. See [GAP-009](../roadmap/records/idiomatic-a2-catalogue.md#gap-009-per-origin-pacing-fairness)
-for the evidence and proposed follow-up; this remains unclassified for release.
+Per-origin pacing admits waiting requests in arrival order, so later requests do
+not continually overtake earlier ones. Cancellation and expired deadlines remove
+waiters without reserving unused start slots. The collector still reports genuine
+deadline failures as incomplete results. See [GAP-009](../roadmap/records/idiomatic-a2-catalogue.md#gap-009-per-origin-pacing-fairness)
+for the original reproduction, correction and focused acceptance contract.

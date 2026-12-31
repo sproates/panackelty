@@ -346,5 +346,6 @@ changes only; no application capability or execution result is claimed.
 A2 records [GAP-009: per-origin pacing fairness](idiomatic-a2-catalogue.md#gap-009-per-origin-pacing-fairness).
 A sustained same-origin concurrent fixture produced an explicit fetch deadline
 while other requests progressed. The collector correctly retained partial results;
-this is not a library fix or an accepted release limitation. Classification and
-any separate fairness work remain owner decisions.
+the owner subsequently selected a bounded library correction. The linked record
+describes FIFO pacing, deadline/cancellation cleanup and four-worker capacity
+acceptance. This does not accept other gaps or the whole examples programme.

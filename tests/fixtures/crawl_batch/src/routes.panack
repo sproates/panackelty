@@ -359,6 +359,18 @@ async site_page(request: crawl.Request[Unit], output: WorkerEndpoint[Nat]): Resu
     crawl.FetchOutcome.OutOfScope(url) => Error("unexpected scope denial")
   }
 }
+record PacingRecovery { site: crawl.sites.Site, url: crawl.urls.Url }
+async pacing_recovery(context: PacingRecovery, output: WorkerEndpoint[Nat]): Result[Unit,Str] {
+  started <- await time.now() or problem { return Error("clock") }
+  first <- await crawl.sites.permit(context.site,context.url,started.add(time.seconds(2)))
+  match await crawl.sites.permit(context.site,context.url,started) {
+    Ok(value) => { return Error("pacing accepted an expired deadline") },
+    Error(problem) => { if problem != "crawl site deadline expired" { return Error(problem) } }
+  }
+  recovered <- await crawl.sites.permit(context.site,context.url,started.add(time.seconds(2)))
+  if !first || !recovered { return Error("handled pacing deadline blocked a later permit") }
+  Ok(())
+}
 pub async site_checks(base: Str): Result[Unit,Str] {
   proof <- await crawl.run(@robots_probe,(),@ignore_status,@finish,crawl.Limits(65536,65536,4096,65536,15000))
   if !reports.complete(proof) { return Error("robots parser checks failed or exceeded bounded execution time") }
@@ -398,6 +410,9 @@ pub async site_checks(base: Str): Result[Unit,Str] {
   end <- await counter_value(base,"/pace-count")
   if end != start+1 { return Error("cancelled pacing waiter fetched") }
   if reports.complete(stopped[0]) && reports.complete(stopped[1]) { return Error("pacing cancellation not reported") }
+  recovered <- await crawl.run(@pacing_recovery,PacingRecovery(site,paced),@ignore_status,@finish,
+    crawl.Limits(1048576,65536,4096,65536,3000))
+  if !reports.complete(recovered) { return Error("pacing deadline recovery failed") }
   Ok(())
 }
 

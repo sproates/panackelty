@@ -101,19 +101,55 @@ The underlying library is unchanged from the accepted `2396ee50` baseline.
 Reproduction: run the local fixture from `tests/catalogue_collector.sh`, then
 `catalogue-collect books BASE/capacity --unit GBP --json`. A particular timed-out
 URL is scheduling-dependent; do not assert one fixed request always fails.
-The same capacity acceptance runs serially and requires all 127 admitted product
-records plus three capacity findings. Concurrent acceptance separately requires
-exact serial parity, actual request overlap and all 24 products in the larger
-workload. The failing concurrent-capacity observation remains credited evidence;
-no deadline increase, hidden retry or claim of a pacing fix is made.
+The original A2 acceptance used serial execution for this capacity case and
+separate four-worker acceptance for the 24-product workload. That evidence did
+not resolve the library gap or accept it as a release limitation.
 
-Classification: **Unclassified** for the first non-alpha release. Propose a separate
-bounded fairness diagnosis if sustained same-origin concurrent collection is a
-selected release scenario. A fix would need a fair admission contract, cancellation
-and deadline tests, and sustained serial/concurrent acceptance without starving
-waiters. This application reports the failure and supports serial execution; that
-is not owner acceptance of the library limitation. No library change is selected
-by this batch.
+### Bounded correction
+
+The owner selected GAP-009 as a separate correction. Diagnosis is confined to the
+per-origin admission gate, its worker lifecycle and the preserved catalogue
+reproduction. The gate held only a next-start timestamp: every awakened worker
+raced for it, with no ordering among waiters. Rolling replacement workers could
+therefore keep overtaking an earlier request. This does not require a general
+scheduler change.
+
+Deadline-aware admission now queues waiters in arrival order per origin. A waiter
+holds a queue position, not a future start slot. Only an admitted head advances
+the site's clock, after allocating its result successfully. Expired waiters are
+removed; cancellation and execution destruction remove the worker before its
+storage can be reused. A handled deadline or timer error also abandons the wait,
+so a later permit in the same worker starts afresh. Queue storage is bounded to
+1024 entries per crawl run; the existing 64-origin and interval bounds remain.
+
+The internal bridge gains a deadline-aware operation. The old bridge remains
+available to existing bytecode and cannot bypass queued callers. Public crawler
+signatures and bytecode version 10 stay unchanged. The compiler seed is refreshed
+to recognise the new internal operation, with matching successive compiler and
+standard-library builds. No timeout increase or hidden retry is introduced.
+
+Focused acceptance covers adversarial wake order, exact deadline and nanosecond
+boundaries, cancelled/expired heads, handled-error recovery, allocation failure,
+legacy admission, source/saved execution, typed-bytecode mutation checks and the
+catalogue capacity reproduction at default concurrency four. The required outcome
+is all 127 admitted products, exactly three capacity findings, 128 admissions and
+no pending requests or pacing timeout. The unchanged policy remains 100 ms
+spacing, five-second fetch deadlines and a 60-second schedule deadline.
+
+Local focused acceptance passed: the default four-worker capacity case returned
+127 products and three capacity findings, without a pacing timeout. The complete
+catalogue gate also passed serial/concurrent comparison, failure/budget cases and
+installed relocation. Deterministic native checks passed queue ordering, expiry,
+cancellation/address reuse, legacy callers and allocation failures. Crawler
+source/saved contracts and verifier mutations passed; 802 native-contract
+assertions and the generated-registry/extension proof passed. Dave's read-only
+review found no remaining blocker after the cleanup and typed-contract feedback
+was addressed. Hosted Linux/macOS evidence is attached to the correction PR.
+
+The public handled-expiry test covers recovery before queue registration;
+queued abandonment is checked deterministically in the native gate and reviewed
+at the source cleanup paths. This correction does not classify other programme
+gaps or accept the whole examples programme. No full verification was run.
 
 The four-worker findings stress case initially exceeded a 64 KiB aggregate
 in-flight snapshot budget before reaching the 1024-finding application limit.
@@ -136,4 +172,5 @@ workloads, 1024 findings, malformed input, partial failures and installed named
 use. Shared A1 preparation and refusal/cleanup checks pass. Workflow routing,
 source layout, fixture inventory, documentation links and whitespace checks pass.
 Exact-head Linux/macOS hosted evidence is attached to the delivery PR. These
-results do not resolve GAP-009 or accept the whole examples programme.
+original A2 results did not resolve GAP-009 or accept the whole examples programme.
+The separate correction above retains that historical evidence.

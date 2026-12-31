@@ -89,7 +89,7 @@ check large
 phase=bounds
 run_status 3 "$panack" run "$work/app.bc" books "$base/limit" --unit GBP --json
 check limit
-run_status 3 "$panack" run "$work/app.bc" books "$base/capacity" --unit GBP --concurrency 1 --json
+run_status 3 "$panack" run "$work/app.bc" books "$base/capacity" --unit GBP --json
 check capacity
 run_status 3 "$panack" run "$work/app.bc" one "$base/issue-limit" --category two "$base/issue-limit" --category three "$base/issue-limit" --category four "$base/issue-limit" --category five "$base/issue-limit" --unit GBP --json
 check issue-limit

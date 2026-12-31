@@ -98,7 +98,7 @@ undo an already published directory. The Linux check sends stdout to `/dev/full`
 and verifies both the nonzero exit and the retained report. The guide and exit
 contract make that partial-success state visible to callers.
 
-The [site-audit distribution helper](../../examples/html/site_audit/prepare.panack)
+The [shared application distribution helper](../../examples/html/prepare_application.panack)
 is a larger use of the same public staging APIs: copy bounded package sources,
 write in chunks, publish create-only, and clean up an unsuccessful stage.
 

@@ -120,12 +120,12 @@ fi
 phase=installed-command
 application_home="$work/home with spaces"
 mkdir -m 700 "$application_home"
-"$panack" run examples/html/site_audit/prepare.panack "$root" "$work" distribution > "$work/prepare.out" 2> "$work/prepare.err"
+"$panack" run examples/html/prepare_application.panack "$root" "$work" distribution site_audit > "$work/prepare.out" 2> "$work/prepare.err"
 "$panack" deps lock --project "$work/distribution/panack.json" >> "$work/prepare.out" 2>> "$work/prepare.err"
 cp "$work/distribution/panack.json" "$work/manifest-before.json"
 # Existing destinations must be refused without replacing or damaging them.
 status=0
-"$panack" run examples/html/site_audit/prepare.panack "$root" "$work" distribution >> "$work/prepare.out" 2>> "$work/prepare.err" || status=$?
+"$panack" run examples/html/prepare_application.panack "$root" "$work" distribution site_audit >> "$work/prepare.out" 2>> "$work/prepare.err" || status=$?
 test "$status" = 1
 cmp "$work/manifest-before.json" "$work/distribution/panack.json"
 (cd "$work/distribution"; "$panack" pack --list > "$work/inventory.out")
@@ -141,7 +141,7 @@ phase=distribution-rejects-links
 mkdir -p "$work/bad-repository/examples/html/site_audit/src"
 ln -s /dev/null "$work/bad-repository/examples/html/site_audit/src/bad.panack"
 status=0
-"$panack" run examples/html/site_audit/prepare.panack "$work/bad-repository" "$work" rejected > "$work/prepare.out" 2> "$work/prepare.err" || status=$?
+"$panack" run examples/html/prepare_application.panack "$work/bad-repository" "$work" rejected site_audit > "$work/prepare.out" 2> "$work/prepare.err" || status=$?
 test "$status" = 1
 test ! -e "$work/rejected"
 grep -q 'not a regular file or directory' "$work/prepare.err"

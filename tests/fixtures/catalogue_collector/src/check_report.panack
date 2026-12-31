@@ -1,0 +1,73 @@
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/host as host
+
+pure field(value: json.Value, name: Str): json.Value {
+  json.Value.Object(members) <- value {
+    for member in members { if member.name == name { return member.value } }
+    ()
+  }
+  json.Value.Null()
+}
+pure rows(value: json.Value): [json.Value] {
+  json.Value.Array(items) <- value { return items } or { return [] }
+}
+expect(value: Bool, name: Str): Unit {
+  if !value { print("FAILED: " + name) }
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+pure has_issue(value: json.Value, code: Str): Bool {
+  for issue in rows(field(value, "issues")) { if field(issue, "code") == json.Value.String(code) { return true } }
+    ()
+  false
+}
+main(): Unit {
+  arguments = host.arguments()
+  path <- paths.from_text(arguments[0]) or problem { host.exit(1); return () }
+  data <- files.read(path, 2097152) or problem { host.exit(1); return () }
+  value <- json.parse(data.decode_utf8(), json.Options(2097152, 12, 20000, 2097152, 32, 16)) or problem { host.exit(1); return () }
+  base = arguments[1]
+  mode = arguments[2]
+  expect(field(value, "version") == json.Value.Number(1 / 1), "version")
+  expect(field(value, "unit") == json.Value.String("GBP"), "unit")
+  products = rows(field(value, "products"))
+  issues = rows(field(value, "issues"))
+  if mode == "full" {
+    expect(field(value, "complete") == json.Value.Boolean(true), "full completeness")
+    expect(products.len() == 4 && issues.len() == 0, "full counts")
+    expect(field(value, "admitted") == json.Value.Number(7 / 1) && field(value, "duplicates") == json.Value.Number(3 / 1), "processing identity")
+    expect(field(products[0], "category") == json.Value.String("books") && field(products[0], "url") == json.Value.String(base + "/a"), "first identity")
+    expect(field(products[0], "name") == json.Value.String("A \"book\"\nλ") && field(products[0], "price") == json.Value.Number(1 / 10), "decoded name and exact price")
+    expect(field(products[1], "price") == json.Value.Number(1 / 5), "second price")
+    expect(field(products[2], "url") == json.Value.String(base + "/shared") && field(products[2], "price") == json.Value.Number(999999999999999 / 1000000), "shared maximum")
+    expect(field(products[3], "category") == json.Value.String("gifts") && field(products[3], "url") == json.Value.String(base + "/shared"), "category retained")
+  } else if mode == "dirty" {
+    expect(field(value, "complete") == json.Value.Boolean(true) && products.len() == 1 && issues.len() == 4, "dirty counts")
+    for code in ["invalid_price", "invalid_name", "robots_denied", "out_of_scope"] { expect(has_issue(value, code), code) }
+    ()
+  } else if mode == "partial" {
+    expect(field(value, "complete") == json.Value.Boolean(false) && products.len() == 1 && issues.len() == 3, "partial counts")
+    for code in ["http_error", "decode_error", "invalid_link"] { expect(has_issue(value, code), code) }
+    ()
+  } else if mode == "redirect" {
+    expect(field(value, "complete") == json.Value.Boolean(true) && products.len() == 1 && issues.len() == 0, "redirect counts")
+    expect(field(products[0], "url") == json.Value.String(base + "/nested/item") && field(products[0], "price") == json.Value.Number(25 / 2), "redirect resolution")
+  } else if mode == "large" {
+    expect(field(value, "complete") == json.Value.Boolean(true) && products.len() == 24 && issues.len() == 0, "large workload")
+    for row in products { expect(field(row, "price") == json.Value.Number(617 / 50), "large exact price") }
+    ()
+  } else if mode == "capacity" {
+    expect(field(value, "complete") == json.Value.Boolean(false), "capacity incomplete")
+    expect(products.len() == 127 && issues.len() == 3 && has_issue(value, "admission_error"), "capacity retained records")
+    expect(field(value, "admitted") == json.Value.Number(128 / 1), "capacity limit")
+  } else if mode == "limit" {
+    expect(field(value, "complete") == json.Value.Boolean(false) && products.len() == 0 && has_issue(value, "link_limit"), "link limit")
+  } else if mode == "issue-limit" {
+    expect(field(value, "complete") == json.Value.Boolean(false) && issues.len() == 1024, "issue limit")
+    expect(rows(field(value, "scheduler_errors")).len() > 0, "delivery failure reported")
+  } else { expect(false, "unknown check mode") }
+  print("Catalogue report passed: " + mode)
+  ()
+}

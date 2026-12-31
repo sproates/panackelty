@@ -1,0 +1,195 @@
+import crawl/run as crawl
+import crawl/report as reports
+import html/document as html
+import stdlib/encoding/utf8 as utf8
+import stdlib/state/async as state
+pub import "model.panack" as model
+pub import "command.panack"::{Config}
+
+record Listing { category: Str }
+record Detail { category: Str }
+record Parsed { document: html.Document, final_url: Str }
+enum Event { Discover(Str, Str, Str, Bool), Product(model.Product), Problem(model.Issue) }
+record Progress { products: [model.Product], issues: [model.Issue], duplicates: Nat }
+
+pure lower(text: Str): Str {
+  data = text.encode_utf8()
+  mut result = bytes()
+  for index in 0..data.len() {
+    byte = data.at(index)
+    result = result.push(if byte >= 65 && byte <= 90 { byte + 32 } else { byte })
+  }
+  result.decode_utf8()
+}
+async problem(output: WorkerEndpoint[Event], category: Str, url: Str, code: Str, detail: Str, incomplete: Bool): Result[Unit, Str] {
+  await crawl.emit(output, Problem({ category, url, code, detail: model.bounded(detail), incomplete }))
+}
+async document[C](page: crawl.Request[C], category: Str, output: WorkerEndpoint[Event]): Result[Option[Parsed], Str] {
+  address = crawl.urls.fetch_address(page.url)
+  outcome <- await crawl.fetch_outcome(page) or failure {
+    await problem(output, category, address, "fetch_error", failure, true) or return
+    return Ok(None())
+  }
+  response = match outcome {
+    crawl.FetchOutcome.Fetched(value) => value,
+    crawl.FetchOutcome.Skipped(url) => {
+      await problem(output, category, address, "robots_denied", "Excluded by robots policy.", false) or return
+      return Ok(None())
+    },
+    crawl.FetchOutcome.OutOfScope(url) => {
+      await problem(output, category, address, "out_of_scope", "Redirect leaves the allowed origin.", false) or return
+      return Ok(None())
+    }
+  }
+  final_url = crawl.urls.fetch_address(response.final_url)
+  if final_url.encode_utf8().len() > 2048 {
+    await problem(output, category, address, "url_limit", "Final URL exceeds 2048 bytes.", true) or return
+    return Ok(None())
+  }
+  if response.status != 200 {
+    await problem(output, category, address, "http_error", "HTTP status ${response.status}", true) or return
+    return Ok(None())
+  }
+  for header in response.headers {
+    if lower(header.name) == "content-type" {
+      value = lower(header.value)
+      if value != "text/html" && !value.starts_with("text/html;") {
+        await problem(output, category, address, "non_html", "Expected text/html.", true) or return
+        return Ok(None())
+      }
+    }
+  }
+  source <- utf8.decode(response.body) or failure {
+    await problem(output, category, address, "decode_error", "Response is not UTF-8.", true) or return
+    return Ok(None())
+  }
+  parsed <- html.parse(source) or failure {
+    await problem(output, category, address, "parse_error", failure.detail, true) or return
+    return Ok(None())
+  }
+  Ok(Some(Parsed(parsed, final_url)))
+}
+async listing(page: crawl.Request[Listing], output: WorkerEndpoint[Event]): Result[Unit, Str] {
+  parsed <- await document(page, page.context.category, output)
+  Some(value) <- parsed {
+    products <- value.document.select("a.product[href]") or failure { return Error(failure.render()) }
+    pages <- value.document.select("a.next[href]") or failure { return Error(failure.render()) }
+    if products.len() + pages.len() > 256 {
+      return await problem(output, page.context.category, crawl.urls.fetch_address(page.url), "link_limit", "Listing exceeds 256 links.", true)
+    }
+    for link in products {
+      Some(reference) <- link.attribute("href") {
+        await crawl.emit(output, Discover(value.final_url, reference, page.context.category, false)) or return
+      }
+    }
+    for link in pages {
+      Some(reference) <- link.attribute("href") {
+        await crawl.emit(output, Discover(value.final_url, reference, page.context.category, true)) or return
+      }
+    }
+  }
+  Ok(())
+}
+async product(page: crawl.Request[Detail], output: WorkerEndpoint[Event]): Result[Unit, Str] {
+  parsed <- await document(page, page.context.category, output)
+  Some(value) <- parsed {
+    address = crawl.urls.fetch_address(page.url)
+    titles <- value.document.select("h1") or failure { return Error(failure.render()) }
+    prices <- value.document.select(".price") or failure { return Error(failure.render()) }
+    if titles.len() != 1 { return await problem(output, page.context.category, address, "invalid_name", "Expected exactly one h1.", false) }
+    if prices.len() != 1 { return await problem(output, page.context.category, address, "invalid_price", "Expected exactly one .price.", false) }
+    text <- titles[0].text() or failure { return Error(failure.render()) }
+    raw_price <- prices[0].text() or failure { return Error(failure.render()) }
+    name <- model.name(text) or failure { return await problem(output, page.context.category, address, "invalid_name", failure, false) }
+    price <- model.price(raw_price) or failure { return await problem(output, page.context.category, address, "invalid_price", failure, false) }
+    return await crawl.emit(output, Product({ category: page.context.category, url: address, final_url: value.final_url, name, price }))
+  }
+  Ok(())
+}
+async append_issue(progress: State[Progress], issue: model.Issue): Result[Unit, Str] {
+  current = await state.read(progress)
+  if current.issues.len() == 1024 { return Error("Issue report exceeds 1024 entries.") }
+  updated = await state.update(progress, pure (old: Progress): Progress => ({ ..old, issues: old.issues.append(issue) }))
+  Ok(())
+}
+pure scheduler_errors(schedule: reports.ScheduleReport): [Str] {
+  mut errors: [Str] = []
+  Some(failure) <- reports.problem(schedule) { errors = errors.append(model.bounded(failure)) }
+  for index in 0..reports.pages(schedule).len() {
+    page = reports.pages(schedule)[index]
+    if reports.complete(page) { continue }
+    label = "page ${index + 1}"
+    match reports.handler(page) {
+      reports.HandlerOutcome.Completed() => {},
+      reports.HandlerOutcome.Failed(detail) => { errors = errors.append(label + ": " + model.bounded(detail)) },
+      reports.HandlerOutcome.Trapped(detail) => { errors = errors.append(label + " trapped: " + model.bounded(detail)) },
+      reports.HandlerOutcome.Cancelled() => { errors = errors.append(label + " cancelled") }
+    }
+    delivery = reports.delivery(page)
+    if delivery.rejected + delivery.failed + delivery.unknown > 0 {
+      errors = errors.append("${label} delivery: rejected=${delivery.rejected} failed=${delivery.failed} unknown=${delivery.unknown}")
+    }
+  }
+  match reports.schedule_sink(schedule) {
+    reports.SinkOutcome.Finalised() => {},
+    reports.SinkOutcome.FinalisationFailed(detail) => { errors = errors.append("finalisation: " + model.bounded(detail)) },
+    reports.SinkOutcome.Unfinished() => { errors = errors.append("Finalisation unfinished.") }
+  }
+  if !reports.schedule_complete(schedule) { errors = errors.append("Scheduler did not complete every handler, delivery and finalisation.") }
+  errors
+}
+async finish(): Result[Unit, Str] { Ok(()) }
+pub async run(config: Config): Result[model.Report, Str] {
+  base <- crawl.urls.parse(config.seeds[0].url)
+  site <- await crawl.sites.load(base, crawl.sites.Policy("Panackelty", 100, 10000))
+  scope = crawl.scopes.single(site)
+  registry <- await crawl.registry[Event](crawl.RegistryLimits(2, 128, 1048576, 1048576, 4096, 65536))
+  listings <- await crawl.route(registry, @listing)
+  products <- await crawl.route(registry, @product)
+  policy = crawl.FetchPolicy(5000, 8192, 65536, crawl.RedirectPolicy.InScope(5), Some(scope), crawl.RetryPolicy.Never())
+  for seed in config.seeds {
+    address <- crawl.urls.parse(seed.url)
+    admitted <- await crawl.submit(listings, address, "", Listing(seed.category), seed.category, policy)
+  }
+  progress = await state.create(Progress([], [], 0))
+  sink = async (event: Event): Result[Unit, Str] => {
+    match event {
+      Product(row) => {
+        current = await state.read(progress)
+        if current.products.len() == 128 { return Error("Product report exceeds 128 records.") }
+        updated = await state.update(progress, pure (old: Progress): Progress => ({ ..old, products: old.products.append(row) }))
+        Ok(())
+      },
+      Problem(issue) => await append_issue(progress, issue),
+      Discover(source, reference, category, listing_page) => {
+        parent <- crawl.urls.parse(source)
+        if reference.encode_utf8().len() > 2048 {
+          return await append_issue(progress, { category, url: source, code: "url_limit", detail: "Reference exceeds 2048 bytes.", incomplete: true })
+        }
+        target <- crawl.urls.resolve(parent, reference) or failure {
+          return await append_issue(progress, { category, url: source, code: "invalid_link", detail: model.bounded(failure), incomplete: true })
+        }
+        address = crawl.urls.fetch_address(target)
+        if address.encode_utf8().len() > 2048 {
+          return await append_issue(progress, { category, url: source, code: "url_limit", detail: "Resolved URL exceeds 2048 bytes.", incomplete: true })
+        }
+        if !crawl.scopes.contains(scope, target) {
+          return await append_issue(progress, { category, url: address, code: "out_of_scope", detail: "Link leaves the allowed origin.", incomplete: false })
+        }
+        admission <- (if listing_page { await crawl.submit(listings, parent, reference, Listing(category), category, policy) }
+          else { await crawl.submit(products, parent, reference, Detail(category), category, policy) }) or failure {
+          return await append_issue(progress, { category, url: address, code: "admission_error", detail: model.bounded(failure), incomplete: true })
+        }
+        if !admission.accepted { updated = await state.update(progress, pure (old: Progress): Progress => ({ ..old, duplicates: old.duplicates + 1 })) }
+        Ok(())
+      }
+    }
+  }
+  result <- await crawl.run_routes(registry, sink, @finish, crawl.ScheduleLimits(crawl.Limits(65536, 1048576, 4096, 65536, 10000), config.concurrency, 128, 60000))
+  current = await state.read(progress)
+  mut complete = reports.schedule_complete(result.schedule) && result.registry.pending == 0
+  for issue in current.issues { if issue.incomplete { complete = false } }
+  mut errors = scheduler_errors(result.schedule)
+  if result.registry.pending > 0 { errors = errors.append("Registry has pending requests.") }
+  Ok({ unit: config.unit, complete, products: current.products.sort_by(@model.product_before), issues: current.issues.sort_by(@model.issue_before), admitted: result.registry.admitted, pending: result.registry.pending, duplicates: current.duplicates, scheduler_errors: errors.sort_by(@model.before) })
+}

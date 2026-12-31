@@ -1,0 +1,86 @@
+import http/server as http
+import stdlib/state/async as state
+import stdlib/time/async as time
+import stdlib/host/async as host
+
+record Counts { requests: Nat, denied: Nat, active: Nat, peak: Nat, parallel: Bool }
+pure link(path: Str): Str { "<a class=product href='${path}'>Product</a>" }
+pure product(name: Str, price: Str): Str { "<!doctype html><h1>${name}</h1><span class=price>${price}</span>" }
+async serve(request: http.Request, response: http.ResponseWriter, counts: State[Counts]): Result[Unit, Str] {
+  path = request.path
+  if path == "/ready" { response.send("ready"); return Ok(()) }
+  if path == "/reset" || path == "/reset-parallel" {
+    updated = await state.update(counts, pure (old: Counts): Counts => Counts(0, 0, 0, 0, path == "/reset-parallel"))
+    response.send("reset"); return Ok(())
+  }
+  if path == "/stats" {
+    value = await state.read(counts)
+    response.send("requests=${value.requests} denied=${value.denied} overlap=${value.peak >= 2}"); return Ok(())
+  }
+  if path == "/robots.txt" { response.send("User-agent: *\nDisallow: /denied\n"); return Ok(()) }
+  updated = await state.update(counts, pure (old: Counts): Counts => ({ ..old, requests: old.requests + 1 }))
+  response.header("Content-Type", "text/html; charset=utf-8")
+  if path == "/denied" {
+    value = await state.update(counts, pure (old: Counts): Counts => ({ ..old, denied: old.denied + 1 }))
+    response.send(product("Should not fetch", "1")); return Ok(())
+  }
+  if path == "/books" {
+    response.send(link("/a") + link("/b") + link("/a#again") + "<a class=next href=/page2>Next</a>")
+    return Ok(())
+  }
+  if path == "/page2" {
+    response.send(link("/shared") + link("/a") + "<a class=next href=/books>Back</a>")
+    return Ok(())
+  }
+  if path == "/gifts" { response.send(link("/shared")); return Ok(()) }
+  if path == "/dirty" {
+    response.send(link("/a") + link("/bad-price") + link("/missing-name") + link("/denied") + link("https://outside.invalid/product"))
+    return Ok(())
+  }
+  if path == "/partial" { response.send(link("/a") + link("/failure") + link("/invalid-utf8") + link("http://[")); return Ok(()) }
+  if path == "/failure" { response.status(500); response.send("failed"); return Ok(()) }
+  if path == "/invalid-utf8" { response.send_bytes(bytes().push(255)); return Ok(()) }
+  if path == "/bad-price" { response.send(product("Bad price", "£12.99")); return Ok(()) }
+  if path == "/missing-name" { response.send("<span class=price>1</span>"); return Ok(()) }
+  if path == "/empty" { response.send("<p>Empty category</p>"); return Ok(()) }
+  if path == "/start" { response.status(302); response.header("Location", "/nested/list"); response.send("redirect"); return Ok(()) }
+  if path == "/nested/list" { response.send(link("item")); return Ok(()) }
+  if path == "/nested/item" { response.send(product("Redirect relative", "00012.500000")); return Ok(()) }
+  if path == "/a" || path == "/b" {
+    active = await state.update(counts, pure (old: Counts): Counts => ({ ..old, active: old.active + 1, peak: if old.active + 1 > old.peak { old.active + 1 } else { old.peak } }))
+    if active.parallel {
+      mut together = false
+      for attempt in 0..300 {
+        if (await state.read(counts)).peak >= 2 { together = true; break }
+        await time.sleep(time.milliseconds(10)) or failure { return Error("Fixture clock failed.") }
+      }
+      if !together { response.status(503); response.send("No overlap"); return Ok(()) }
+      if path == "/a" { await time.sleep(time.milliseconds(150)) or failure { return Error("Fixture clock failed.") } }
+    }
+    changed = await state.update(counts, pure (old: Counts): Counts => {
+      count = old.active
+      return { ..old, active: if count > 0 { count - 1 } else { 0 } }
+    })
+  }
+  if path == "/a" { response.send(product("A &quot;book&quot;\nλ", "0.10")); return Ok(()) }
+  if path == "/b" { response.send(product("B", "0.20")); return Ok(()) }
+  if path == "/shared" { response.send("<h1><b>Shared</h1><span class=price>999999999.999999</span>"); return Ok(()) }
+  if path == "/limit" || path == "/capacity" || path == "/large" || path == "/issue-limit" {
+    count = if path == "/limit" { 257 } else if path == "/capacity" { 130 } else if path == "/issue-limit" { 256 } else { 24 }
+    mut content = ""
+    for index in 0..count {
+      content += link(if path == "/issue-limit" { "https://outside.invalid/p/${index}" } else { "/p/${index}" })
+    }
+    response.send(content); return Ok(())
+  }
+  if path.starts_with("/p/") { response.send(product("Product " + path, "12.340000")); return Ok(()) }
+  response.status(404); response.send("Not found"); Ok(())
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  counts = await state.create(Counts(0, 0, 0, 0, false))
+  server = http.create_bound_server("127.0.0.1", arguments[0].parse_nat())
+  server.fallback(async (request: http.Request, response: http.ResponseWriter): Result[Unit, Str] => { await serve(request, response, counts) })
+  await server.listen() or failure { reported = await host.stderr(failure.message); await host.exit(1) }
+  ()
+}

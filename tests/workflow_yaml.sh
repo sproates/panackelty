@@ -44,23 +44,17 @@ inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('in
 abort 'workflow dispatch exceeds GitHub input limit' if inputs.size > 25
 application = inputs.fetch('application')
 abort 'application route must be opt-in' unless application['default'] == 'none'
-abort 'application route choices changed' unless application['options'] == ['none', 'ledger', 'inventory']
+abort 'application route choices changed' unless application['options'] == ['none', 'ledger', 'inventory', 'catalogue']
+applications = {'inventory' => 'inventory', 'ledger' => 'ledger', 'catalogue_collector' => 'catalogue'}
 profile.fetch('jobs').each do |name, job|
-  next if name == 'inventory'
-  expected = name == 'ledger' ? 'ledger' : 'none'
-  abort "inventory route starts #{name}" unless job.fetch('if').include?("inputs.application == '#{expected}'")
+  expected = applications.fetch(name, 'none')
+  abort "application route selects #{name} incorrectly" unless job.fetch('if').include?("inputs.application == '#{expected}'")
 end
-inventory = profile.fetch('jobs').fetch('inventory')
-abort 'inventory platforms changed' unless inventory.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
-abort 'inventory acceptance missing' unless inventory.fetch('steps').any? { |step| step.fetch('run', '').include?('sh tests/inventory.sh') }
-profile.fetch('jobs').each do |name, job|
-  next if name == 'ledger'
-  expected = name == 'inventory' ? 'inventory' : 'none'
-  abort "ledger route starts #{name}" unless job.fetch('if').include?("inputs.application == '#{expected}'")
+applications.each do |name, choice|
+  job = profile.fetch('jobs').fetch(name)
+  abort "#{name} platforms changed" unless job.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+  abort "#{name} acceptance missing" unless job.fetch('steps').any? { |step| step.fetch('run', '').include?("sh tests/#{name}.sh") }
 end
-ledger = profile.fetch('jobs').fetch('ledger')
-abort 'ledger platforms changed' unless ledger.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
-abort 'ledger acceptance missing' unless ledger.fetch('steps').any? { |step| step.fetch('run', '').include?('sh tests/ledger.sh') }
 abort 'work-queue route must be opt-in' unless inputs.fetch('work_queue')['default'] == false
 profile.fetch('jobs').each do |name, job|
   next if name == 'work_queue'

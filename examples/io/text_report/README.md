@@ -39,7 +39,7 @@ then publishes it create-only at `PARENT/NAME`. The parent must exist and NAME
 must satisfy the staging API's single-component destination contract. The report
 is small enough for one staging write; the helper explicitly rejects more than
 65536 bytes. Larger publishers should write bounded chunks, as the
-[site-audit preparation utility](../../html/site_audit/prepare.panack) does.
+[shared application preparation utility](../../html/prepare_application.panack) does.
 
 Publication success consumes the stage. On a write or publication failure, the
 helper discards its stage and preserves both the original error and any discard

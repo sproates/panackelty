@@ -1,6 +1,6 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1, first B2/B3 and A1/A3/A4/A5/A6 delivery, 31 December 2026; later implementation remains.
+Programme GI#310. B1, first B2/B3 and A1–A6 delivery, 31 December 2026; later implementation remains.
 
 The owner selected a comprehensive body of idiomatic examples together with
 substantial applications that do useful work. This is not a collection of syntax
@@ -14,22 +14,25 @@ B1 delivers the [task catalogue](../../guides/EXAMPLES.md),
 [coverage assessment and representative checks](idiomatic-b1-assessment.md).
 B2 adds [24 language/data units](../../guides/LANGUAGE_DATA_EXAMPLES.md), with
 [focused evidence and new gaps](idiomatic-b2-language-data.md). Broader I/O,
-application implementation and public website publication remain.
+composition coverage and public website publication remain.
 These are bounded deliveries, not acceptance of the whole programme.
 A1 adds the [bounded site-audit application](idiomatic-a1-site-audit.md), including
 its command/report contract, public-package implementation and focused
-source/saved/installed acceptance. B3 and the remaining application slots continue.
+source/saved/installed acceptance. Broader B3 and cross-suite acceptance continue.
 The [first B3 batch](idiomatic-b3-practical-io.md) adds ten practical I/O/resource
 learning units and migrates the three historical HTML examples to public packages.
 [A3 configured developer tasks](idiomatic-a3-developer-tasks.md) extends the existing
-application and adds six subprocess/composition lessons. Broader B3 coverage and
-A2 remains.
+application and adds six subprocess/composition lessons.
 [A4 work queue](idiomatic-a4-work-queue.md) adds a bounded stateful HTTP service
 and installed client, with five HTTP/State composition lessons (B3-17–B3-21).
 [A5 exact ledger reconciliation](idiomatic-a5-ledger.md) adds a dependency-free
 application and four language/data composition units (B2-25–B2-28).
 [A6 file inventory](idiomatic-a6-inventory.md) adds deterministic content snapshots,
 change reports and four filesystem/digest composition units (B3-22–B3-25).
+[A2 catalogue collection](idiomatic-a2-catalogue.md) completes the six implemented
+application slots and adds four extraction/concurrency/export units (B3-26–B3-29).
+Broader B3 coverage, independent usability replay and B5 remain; implementation
+of the portfolio is not acceptance of the whole programme.
 No numbered alpha release is assigned.
 
 The B2 guarded-port rejection has a [focused compiler correction and regression
@@ -339,3 +342,9 @@ recommendations are also incorporated: early discovery/adaptation replay in
 B1/B2, and representative workload sizes and limits in application acceptance
 records. No additional blocking design issue was identified. These are design
 changes only; no application capability or execution result is claimed.
+
+A2 records [GAP-009: per-origin pacing fairness](idiomatic-a2-catalogue.md#gap-009-per-origin-pacing-fairness).
+A sustained same-origin concurrent fixture produced an explicit fetch deadline
+while other requests progressed. The collector correctly retained partial results;
+this is not a library fix or an accepted release limitation. Classification and
+any separate fairness work remain owner decisions.

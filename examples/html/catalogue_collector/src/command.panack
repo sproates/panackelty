@@ -1,0 +1,53 @@
+import http/url as urls
+pub import "model.panack" as model
+pub record Config { seeds: [model.Seed], unit: Str, concurrency: Nat, json: Bool }
+pub pure usage(): Str { "Usage: catalogue-collect CATEGORY URL --unit UNIT [--category CATEGORY URL ...] [--concurrency 1..4] [--json]" }
+pure seed(category: Str, address: Str): Result[model.Seed, Str] {
+  if !model.label(category, 32) { return Error("Category must be 1–32 ASCII letters, digits, underscores or hyphens.") }
+  if address.encode_utf8().len() > 2048 { return Error("URL exceeds 2048 bytes.") }
+  url <- urls.parse(address)
+  Ok({ category, url: urls.fetch_address(url) })
+}
+pub pure parse(arguments: [Str]): Result[Config, Str] {
+  if arguments.len() < 4 { return Error(usage()) }
+  first <- seed(arguments[0], arguments[1])
+  initial <- urls.parse(first.url)
+  mut seeds = [first]
+  mut categories: Set[Str] = set()
+  categories = categories.add(first.category)
+  mut seen: Set[Str] = set()
+  mut unit = ""
+  mut concurrency = 4
+  mut as_json = false
+  mut index = 2
+  while index < arguments.len() {
+    flag = arguments[index]
+    if flag == "--category" {
+      if index + 2 >= arguments.len() { return Error("Missing category or URL.") }
+      next <- seed(arguments[index + 1], arguments[index + 2])
+      address <- urls.parse(next.url)
+      if urls.origin(address) != urls.origin(initial) { return Error("All categories must use the same origin.") }
+      if categories.has(next.category) || seeds.len() == 8 { return Error("Expected at most eight distinct categories.") }
+      categories = categories.add(next.category)
+      seeds = seeds.append(next)
+      index += 3
+      continue
+    }
+    if seen.has(flag) { return Error("Duplicate option.") }
+    seen = seen.add(flag)
+    if flag == "--json" { as_json = true; index += 1; continue }
+    if flag != "--unit" && flag != "--concurrency" { return Error("Unknown option.") }
+    if index + 1 >= arguments.len() { return Error("Missing option value.") }
+    value = arguments[index + 1]
+    if flag == "--unit" {
+      if !model.label(value, 12) { return Error("Unit must be 1–12 ASCII letters, digits, underscores or hyphens.") }
+      unit = value
+    } else {
+      if value != "1" && value != "2" && value != "3" && value != "4" { return Error("Concurrency must be 1–4.") }
+      concurrency = value.parse_nat()
+    }
+    index += 2
+  }
+  if unit == "" { return Error("--unit is required.") }
+  Ok({ seeds, unit, concurrency, json: as_json })
+}

@@ -43,8 +43,8 @@ copy(stage: DirectoryStage, source: Path, destination: Path, count: Nat, depth: 
   }
   Ok(copied)
 }
-prepare(stage: DirectoryStage, repository: Path): Result[Unit,Str] {
-  application <- join(repository,"examples/html/site_audit")
+prepare(stage: DirectoryStage, repository: Path, application_name: Str): Result[Unit,Str] {
+  application <- join(repository,"examples/html/" + application_name)
   source <- join(application,"src"); target <- path("src")
   count <- copy(stage,source,target,0,0)
   readme <- join(application,"README.md"); readme_target <- path("README.md")
@@ -82,9 +82,9 @@ prepare(stage: DirectoryStage, repository: Path): Result[Unit,Str] {
   }
   Error("manifest must be an object")
 }
-run(repository: Path, parent: Path, name: Path): Result[Unit,Str] {
+run(repository: Path, parent: Path, name: Path, application_name: Str): Result[Unit,Str] {
   stage <- staging.create(parent) or problem { return Error(problem.render()) }
-  prepared = prepare(stage,repository)
+  prepared = prepare(stage,repository,application_name)
   result = match prepared {
     Error(problem) => Error(problem),
     Ok(done) => match staging.publish(stage,name,staging.PublishMode.CreateOnly()) {
@@ -99,11 +99,13 @@ run(repository: Path, parent: Path, name: Path): Result[Unit,Str] {
 }
 main(): Unit {
   arguments = host.arguments()
-  if arguments.len() != 3 { host.stderr("Usage: prepare REPOSITORY OUTPUT_PARENT NAME"); host.exit(2); return () }
+  if arguments.len() != 4 { host.stderr("Usage: prepare REPOSITORY OUTPUT_PARENT NAME site_audit|catalogue_collector"); host.exit(2); return () }
+  application_name = arguments[3]
+  if application_name != "site_audit" && application_name != "catalogue_collector" { host.stderr("Unknown application."); host.exit(2); return () }
   repository <- path(arguments[0]) or problem { host.stderr(problem); host.exit(2); return () }
   parent <- path(arguments[1]) or problem { host.stderr(problem); host.exit(2); return () }
   name <- path(arguments[2]) or problem { host.stderr(problem); host.exit(2); return () }
-  run(repository,parent,name) or problem { host.stderr(problem); host.exit(1); return () }
+  run(repository,parent,name,application_name) or problem { host.stderr(problem); host.exit(1); return () }
   print("Prepared distribution; run panack deps lock on its manifest before installing or packing.")
   ()
 }

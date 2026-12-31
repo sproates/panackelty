@@ -1324,3 +1324,12 @@ capacity/link limits, failure reporting, distribution preparation and installed
 named dispatch. The fixture and JSON assertions are Panackelty programs; shell
 only launches processes and compares results. The opt-in `site_audit` Validation
 profile runs the same scope on Linux/macOS without full verification.
+
+## Practical I/O examples
+
+`sh tests/practical_io_examples.sh` checks B3 source/saved input reports,
+confinement, environment/argument failures, create-only publication and cleanup,
+retained resource examples and migrated public HTML contracts.
+`tests/html_example_contracts.sh` is shared by this focused gate and the existing
+HTML suites; internal parser/corpus assertions remain in those suites.
+The dedicated `practical_io_examples` profile selects Linux/macOS only.

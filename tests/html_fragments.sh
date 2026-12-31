@@ -36,29 +36,4 @@ for mode in source bytecode; do
 done
 printf '%s\n' 'HTML fragments: contexts, recovery, limits and pinned oracles passed in source and saved v10.'
 
-example=examples/html/extract_fragment/main.panack
-"$panack" "$example" tests/fixtures/html_document/fragment.html tr > "$work/example-source.out"
-cmp tests/fixtures/html_document/fragment.stdout "$work/example-source.out"
-"$panack" compile "$example" -o "$work/example.bc" > /dev/null
-"$vm" check "$work/example.bc" > /dev/null
-"$panack" run "$work/example.bc" tests/fixtures/html_document/fragment.html tr > "$work/example-bytecode.out"
-cmp "$work/example-source.out" "$work/example-bytecode.out"
-printf '\377' > "$work/invalid.html"
-for mode in source bytecode; do
-  for input in invalid missing context usage; do
-    if [ "$mode" = source ]; then set -- "$example"; else set -- run "$work/example.bc"; fi
-    case "$input" in
-      invalid|missing) set -- "$@" "$work/$input.html" div ;;
-      context) set -- "$@" tests/fixtures/html_document/fragment.html DIV ;;
-    esac
-    if "$panack" "$@" > "$work/error.out" 2> "$work/error.err"; then exit 1; fi
-    test ! -s "$work/error.out"
-    test -s "$work/error.err"
-    case "$input" in
-      invalid) grep -qx 'Input must be UTF-8' "$work/error.err" ;;
-      context) grep -q 'fragment context needs a canonical local name' "$work/error.err" ;;
-      usage) grep -qx 'Usage: extract_fragment FILE HTML_CONTEXT' "$work/error.err" ;;
-    esac
-  done
-done
-printf '%s\n' 'HTML fragment extraction: complete example and error paths passed in source and saved v10.'
+HTML_EXAMPLE_SOURCE_MATRIX=1 sh tests/html_example_contracts.sh fragment

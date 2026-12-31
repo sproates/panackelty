@@ -192,3 +192,10 @@ The [State counter](state/README.md) combines a pure anonymous
 transform with a closure retaining a cell, without HTTP. The network guide includes
 equivalent [closure](network/http_state_closure/README.md) and
 [contextual](network/http_state_contextual/README.md) request-count/uptime services.
+
+## Practical I/O
+
+The [text-report project](io/text_report/README.md) combines bounded input,
+confined reads, environment values and create-only report publication. The
+[worked guide](../docs/guides/PRACTICAL_IO_EXAMPLES.md) also covers explicit
+resource cleanup and the migrated public HTML examples.

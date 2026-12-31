@@ -69,6 +69,7 @@ separates inspection, execution and outstanding work.
 | Propagate an error and still clean up | [Async temporary note](../../examples/async_temporary_note.panack) | Current: `<-`, `or problem`, error conversion, and saving an outcome before explicit cleanup. Returning early before cleanup would leak the file |
 | Validate input against domain rules | [Validated dispatch](../../examples/validated_dispatch.panack), [policies](../../examples/validation_policies.panack), [guards](../../examples/guards.panack) | Current dispatch uses `validate` recovery; inspect failed rules rather than assuming a constructor accepts arbitrary input. [Walkthrough](VALIDATED_DOMAIN_TYPES.md) |
 | Split a project into modules | [Trip planner](../../examples/namespaces/trip_planner/main.panack), [distinct Reading types](../../examples/namespaces/twin_sensors/main.panack), [public facade](../../examples/namespaces/public_api/main.panack) | Foundation: imports, aliases and ownership. Use [Projects](PROJECTS.md) for dependencies and automatic preparation |
+| Read input and publish a report | [Text report](../../examples/io/text_report/README.md), [practical I/O guide](PRACTICAL_IO_EXAMPLES.md) | CLI/environment, bounded UTF-8, confined reads and create-only publication with explicit failure handling |
 | Read bounded standard input | [Async console input](../../examples/async_console_input.panack) | Current: bytes, EOF and checked decoding; terminal input waits for EOF. [Input guide](ASYNC_INPUT_AND_FILES.md) |
 | Find files or safely publish output | [Developer tools](../../examples/tools/developer_tools/README.md), [async publication](../../examples/async_publish_note.panack) | Current composition: traversal policy, bounds, atomic file writes versus create-only staged directory publication |
 | Run another executable | [Async pipe input](../../examples/async_pipe_input.panack) | Current: explicit command, environment and limits; a successful launch is not a successful exit. Requires `/bin/cat` |
@@ -104,11 +105,12 @@ sites. Project READMEs own invocation arguments, limits and failure semantics.
 | Collect a catalogue | [Catalogue crawler](../../examples/html/crawl_catalogue/README.md) | Typed route contexts, pagination, deduplication, CSV/JSON Lines, partial output and nonzero failures; extracted prices are text |
 | Build files using another tool | [Developer tools](../../examples/tools/developer_tools/README.md), [complete guide](DEVELOPER_TOOLS.md) | Configurable discovery and bounded subprocesses; currently serial, with explicit output and failure policies |
 
-The older [saved-page](../../examples/html/extract_saved_page/main.panack),
-[query](../../examples/html/query_saved_page/main.panack) and
-[fragment](../../examples/html/extract_fragment/main.panack) programs use checkout-internal
-imports. They are historical implementation examples, not public-package templates;
-use the public extraction projects above. Their migration is a recorded teaching gap.
+The [practical I/O guide](PRACTICAL_IO_EXAMPLES.md) adds complete input/report,
+resource-lifetime and public HTML lessons. The formerly internal
+[saved-page](../../examples/html/extract_saved_page/README.md),
+[query](../../examples/html/query_saved_page/README.md) and
+[fragment](../../examples/html/extract_fragment/README.md) projects now declare
+public `html/document` dependencies and have source/saved acceptance.
 
 For small JSON programs, start with [round trips](../../examples/json_round_trip.panack),
 [configuration decoding](../../examples/json_configuration.panack) and

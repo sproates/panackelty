@@ -4856,3 +4856,12 @@ redirects, robots denial, duplicates, exclusions, invalid links, capacity and
 link caps, command validation, setup failure and installed named dispatch.
 Linux additionally checks failed output using `/dev/full`. This is application
 acceptance, not a repetition of parser/crawler conformance or full validation.
+
+## Practical I/O examples
+
+`sh tests/practical_io_examples.sh` checks B3 source/saved input reports,
+confinement, environment/argument failures, create-only publication and cleanup,
+retained resource examples and migrated public HTML contracts.
+`tests/html_example_contracts.sh` is shared by this focused gate and the existing
+HTML suites; internal parser/corpus assertions remain in those suites.
+The dedicated `practical_io_examples` profile selects Linux/macOS only.

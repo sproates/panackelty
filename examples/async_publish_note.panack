@@ -6,24 +6,28 @@ import stdlib/encoding/utf8 as utf8
 import stdlib/console/async as console
 import stdlib/host/async as host
 
-async publish(parent: Path, name: Path): Result[Unit,Str] {
-  match await staging.create(parent) {
-    Error(problem) => Error(problem.render()),
-    Ok(stage) => {
-      result = match await staging.write_chunk(stage, name, "hello".encode_utf8(), 0) {
-        Error(problem) => Error(problem),
-        Ok(written) => await staging.publish(stage, name, staging.CreateOnly())
-      }
-      match result {
-        // Successful publication consumes the stage; do not discard it afterwards.
-        Ok(published) => Ok(()),
-        Error(problem) => match await staging.discard(stage) {
-          Ok(discarded) => Error(problem.render()),
-          Error(cleanup) => Error(problem.render() + "\nDiscard also failed: " + cleanup.render())
-        }
-      }
-    }
+async fill_and_publish(stage: DirectoryStage, name: Path): Result[Unit,Str] {
+  await staging.write_chunk(stage, name, "hello".encode_utf8(), 0) or problem {
+    return Error(problem.render())
   }
+  await staging.publish(stage, name, staging.PublishMode.CreateOnly()) or problem {
+    return Error(problem.render())
+  }
+  Ok(())
+}
+
+async publish(parent: Path, name: Path): Result[Unit,Str] {
+  stage <- await staging.create(parent) or problem { return Error(problem.render()) }
+  // Do not propagate before cleanup: save the operation's result first.
+  result = await fill_and_publish(stage,name)
+  result or original {
+    await staging.discard(stage) or cleanup {
+      return Error("${original}\nDiscard also failed: ${cleanup.render()}")
+    }
+    return Error(original)
+  }
+  // Successful publication consumes the stage; do not discard it afterwards.
+  Ok(())
 }
 
 async read_note(root: Path, name: Path): Result[Str,Str] {

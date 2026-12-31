@@ -1,6 +1,6 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1 and first B2 delivery, 31 December 2026; later implementation remains.
+Programme GI#310. B1, first B2 and A1 delivery, 31 December 2026; later implementation remains.
 
 The owner selected a comprehensive body of idiomatic examples together with
 substantial applications that do useful work. This is not a collection of syntax
@@ -15,7 +15,10 @@ B1 delivers the [task catalogue](../../guides/EXAMPLES.md),
 B2 adds [24 language/data units](../../guides/LANGUAGE_DATA_EXAMPLES.md), with
 [focused evidence and new gaps](idiomatic-b2-language-data.md). Broader I/O,
 application implementation and public website publication remain.
-This is delivery of the first batch, not acceptance of the whole programme.
+These are bounded deliveries, not acceptance of the whole programme.
+A1 adds the [bounded site-audit application](idiomatic-a1-site-audit.md), including
+its command/report contract, public-package implementation and focused
+source/saved/installed acceptance. B3 and the remaining application slots continue.
 No numbered alpha release is assigned.
 
 The B2 guarded-port rejection has a [focused compiler correction and regression

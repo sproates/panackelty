@@ -167,6 +167,14 @@ See the [network examples guide](network/README.md) for TCP exchanges and finite
 HTTP applications, including ordinary and contextual routed servers. For serving a directory, use the [static HTTP server](../tools/http-server/README.md).
 The one-client HTTP example is a regression fixture, not a long-running application template.
 
+## Site audit
+
+The [site-audit application](html/site_audit/README.md) reports failed pages,
+redirects and missing metadata using public HTML/crawl APIs. It supports bounded
+concurrent work, text/JSON reports and installation as `panack site-audit`.
+It is available in the development source tree; see its guide for the
+self-contained distribution and focused checks.
+
 ## Adding an example
 
 Add a matching `.stdout` file under `tests/functional/expected/examples/`, then

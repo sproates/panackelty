@@ -1314,3 +1314,13 @@ source/saved execution, rejection without artifacts, and the affected checker,
 module-binding and CLI explanation suites. The manual Validation profile input
 `guarded_interpolation` selects the same focused Linux/macOS route. It does not
 refresh the bootstrap seed or invoke full verification.
+
+### Site-audit application
+
+`sh tests/site_audit.sh` builds only the native/package prerequisites and the
+application fixtures. It checks the controlled twelve-address site, exact sorted
+serial/concurrent reports, real overlap, robots exclusion, invalid arguments,
+capacity/link limits, failure reporting, distribution preparation and installed
+named dispatch. The fixture and JSON assertions are Panackelty programs; shell
+only launches processes and compares results. The opt-in `site_audit` Validation
+profile runs the same scope on Linux/macOS without full verification.

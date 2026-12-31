@@ -4845,3 +4845,14 @@ A disposable signing-adapter fixture checks success and import/identity/notary/
 build failures, original keychain restoration and credential cleanup. Apple
 commands are stubbed; real signing and clean-Mac acceptance remain separate.
 Workflow and publication fixtures retain exact-source and annotated-tag gates.
+
+## Site-audit application (GI#310 A1)
+
+`site_audit.sh` exercises the public application against a local Panackelty HTTP
+fixture. Source and saved runs compare exact reports with a Panackelty JSON
+oracle; serial/concurrent bytes agree and a server rendezvous proves overlap.
+The matrix covers missing/blank metadata, recovered HTML, bad UTF-8, HTTP failure,
+redirects, robots denial, duplicates, exclusions, invalid links, capacity and
+link caps, command validation, setup failure and installed named dispatch.
+Linux additionally checks failed output using `/dev/full`. This is application
+acceptance, not a repetition of parser/crawler conformance or full validation.

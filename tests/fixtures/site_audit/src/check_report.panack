@@ -1,0 +1,87 @@
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+import stdlib/host as host
+import stdlib/testing as testing
+
+pure field(value: json.Value, name: Str): json.Value {
+  json.Value.Object(members) <- value {
+    for member in members { if member.name == name { return member.value } }
+  }
+  json.Value.Null()
+}
+pure rows(value: json.Value): [json.Value] {
+  match value { json.Value.Array(items) => items, json.Value.Object(members) => [], json.Value.String(text) => [], json.Value.Number(number) => [], json.Value.Boolean(flag) => [], json.Value.Null() => [] }
+}
+pure page(report: json.Value, url: Str): json.Value {
+  for row in rows(field(report,"pages")) { if field(row,"url") == json.Value.String(url) { return row } }
+  json.Value.Null()
+}
+pure issue(row: json.Value, code: Str): Bool {
+  for value in rows(field(row,"issues")) { if value == json.Value.String(code) { return true } }
+  false
+}
+main(): Unit {
+  arguments = host.arguments()
+  path <- paths.from_text(arguments[0]) or problem { host.exit(1); return () }
+  data <- files.read(path,4194304) or problem { host.exit(1); return () }
+  report <- json.parse(data.decode_utf8()) or problem { host.stderr(problem.render()); host.exit(1); return () }
+  base = arguments[1]; mode = arguments[2]
+  mut checks = [testing.expect("schema",field(report,"schema") == json.Value.Number(1 / 1),"wrong schema")]
+  if mode == "full" {
+    expected = ["/","/a","/b","/denied","/empty-title","/failure","/invalid-utf8","/malformed","/missing-description","/missing-title","/non-html","/redirect"]
+    actual = rows(field(report,"pages")).map(pure (row: json.Value): json.Value => field(row,"url"))
+    wanted = expected.map(pure (suffix: Str): json.Value => json.Value.String(base+suffix))
+    checks = checks.append(testing.expect("exact sorted pages",actual == wanted,"page set/order differs"))
+    for name in ["complete"] { checks = checks.append(testing.expect(name,field(report,name) == json.Value.Boolean(true),"not complete")) }
+    checks = checks.concat([
+      testing.expect("findings",field(report,"findings") == json.Value.Number(8 / 1),"wrong finding count"),
+      testing.expect("admitted",field(report,"admitted") == json.Value.Number(12 / 1),"wrong count"),
+      testing.expect("pending",field(report,"pending") == json.Value.Number(0 / 1),"wrong count"),
+      testing.expect("duplicates",field(report,"duplicates") == json.Value.Number(3 / 1),"wrong count"),
+      testing.expect("excluded",field(report,"excluded") == json.Value.Number(1 / 1),"wrong count"),
+      testing.expect("invalid links",field(report,"invalid_links") == json.Value.Number(1 / 1),"wrong count"),
+      testing.expect("no refused",field(report,"refused") == json.Value.Number(0 / 1),"wrong count"),
+      testing.expect("quoted Unicode-safe title",field(page(report,base+"/a"),"title") == json.Value.String("A & \"quoted\"\nline"),"title escaped incorrectly"),
+      testing.expect("HTTP failure continues",field(page(report,base+"/failure"),"status") == json.Value.Number(500 / 1) && issue(page(report,base+"/failure"),"http_error"),"failure missing"),
+      testing.expect("robots outcome",field(page(report,base+"/denied"),"outcome") == json.Value.String("robots_denied"),"denied page not recorded"),
+      testing.expect("redirect destination",field(page(report,base+"/redirect"),"final_url") == json.Value.String(base+"/destination") && field(page(report,base+"/redirect"),"redirects") == json.Value.Number(1 / 1),"redirect differs"),
+      testing.expect("non HTML",field(page(report,base+"/non-html"),"outcome") == json.Value.String("non_html"),"non HTML parsed")
+    ])
+    for check in [["/missing-title","missing_title"],["/empty-title","missing_title"],["/missing-description","missing_description"],["/malformed","html_recovery"],["/invalid-utf8","invalid_utf8"]] {
+      checks = checks.append(testing.expect(check[1],issue(page(report,base+check[0]),check[1]),"expected issue missing"))
+    }
+  } else if mode == "limited" {
+    checks = checks.concat([
+      testing.expect("incomplete",field(report,"complete") == json.Value.Boolean(false),"capacity hidden"),
+      testing.expect("unstarted work retained",field(report,"pending") == json.Value.Number(2 / 1) && rows(field(report,"pages")).len() == 1,"lost unstarted work"),
+      testing.expect("admitted limit",field(report,"admitted") == json.Value.Number(3 / 1),"page limit exceeded"),
+      testing.expect("reasons retained",rows(field(report,"problems")).len() > 0,"no reason")
+    ])
+  } else if mode == "clean" {
+    checks = checks.concat([
+      testing.expect("complete clean",field(report,"complete") == json.Value.Boolean(true),"not complete"),
+      testing.expect("no findings",field(report,"findings") == json.Value.Number(0 / 1),"unexpected findings"),
+      testing.expect("one page",rows(field(report,"pages")).len() == 1,"wrong page count")
+    ])
+  } else if mode == "fetch" || mode == "parse" || mode == "outside" || mode == "title" {
+    suffix = if mode == "fetch" { "/loop" } else if mode == "parse" { "/parse-limit" } else if mode == "outside" { "/outside-redirect" } else { "/long-title" }
+    row = page(report,base+suffix)
+    checks = checks.append(testing.expect("page retained",row != json.Value.Null(),"missing page"))
+    if mode == "outside" {
+      checks = checks.append(testing.expect("off-origin redirect not fetched",field(row,"outcome") == json.Value.String("out_of_scope") && field(row,"status") == json.Value.Null(),"scope escape"))
+    } else {
+      wanted = if mode == "fetch" { "fetch_error" } else if mode == "parse" { "parse_error" } else { "title_truncated" }
+      checks = checks.append(testing.expect(wanted,issue(row,wanted),"missing issue"))
+      if mode == "fetch" { checks = checks.append(testing.expect("unknown final URL",field(row,"final_url") == json.Value.Null(),"invented final URL")) }
+      if mode == "title" {
+        title_ok = match field(row,"title") { json.Value.String(text) => text.len() == 513 && text.ends_with("…"), json.Value.Array(items) => false, json.Value.Object(members) => false, json.Value.Number(number) => false, json.Value.Boolean(flag) => false, json.Value.Null() => false }
+        checks = checks.append(testing.expect("bounded title",title_ok,"unbounded title"))
+      }
+    }
+  } else if mode == "links" {
+    checks = checks.append(testing.expect("link cap incomplete",field(report,"complete") == json.Value.Boolean(false) && issue(page(report,base+"/link-limit"),"links_truncated"),"link cap hidden"))
+  } else { host.exit(2); return () }
+  if testing.report(checks) > 0 { print(report); host.exit(1) }
+  ()
+}

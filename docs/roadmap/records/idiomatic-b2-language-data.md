@@ -117,10 +117,9 @@ fallback effects, broader numeric conversion, detailed generic/inference boundar
 opaque consumer modules, stable equal-key ordering and independent newcomer replay.
 Some are teaching tasks; the numeric and collection API proposals remain separate.
 
-With the [GAP-008 compiler correction](guarded-interpolation.md), the next proposed
-step is an application increment using the existing A1 site-audit
-asset and B1's proposed local-site acceptance, with its public command/report
-contract agreed before implementation. B3's I/O/resource
+The [GAP-008 compiler correction](guarded-interpolation.md) is integrated. The
+[A1 site-audit increment](idiomatic-a1-site-audit.md) follows with its command/report
+contract, public-package source and local-site acceptance. B3's I/O/resource
 lessons can then grow from the real application. A3 worker integration still
 requires the separately agreed public worker API. No release allocation or claim
 that all non-alpha gaps are closed follows from this batch.

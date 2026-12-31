@@ -1352,3 +1352,13 @@ named dispatch after distribution relocation. A worst-case escaped-title list
 exceeds 64 KiB and exercises bounded client decoding and chunked console output.
 The exclusive `work_queue` manual profile runs this focused gate on Linux/macOS.
 No compiler, HTTP runtime or general worker implementation changes are involved.
+
+## Exact ledger reconciler
+
+`sh tests/ledger.sh` checks A5's strict schema/domain rules, exact arithmetic and
+checkpoint semantics, independent source/saved text and JSON reports, input and
+transaction bounds, output failure and packed installed use after relocation.
+A 1024-entry fixture exercises both report formats and console chunking. The
+exclusive manual `ledger` profile runs on Linux/macOS; Linux additionally checks
+`/dev/full`. No full compiler/runtime verification is required for this isolated
+application; unchanged JSON, filesystem and installer evidence is reused.

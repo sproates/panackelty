@@ -1,0 +1,69 @@
+import stdlib/json as json
+pub import "model.panack" as model
+
+pure optional(value: Option[Rat]): json.Value {
+  match value { Some(number) => json.Value.Number(number), None() => json.Value.Null() }
+}
+
+pure entry_value(entry: model.Entry): json.Value {
+  json.Value.Object([
+    json.Member("id", json.Value.String(entry.id)),
+    json.Member("amount", json.Value.Number(entry.amount)),
+    json.Member("balance", json.Value.Number(entry.balance)),
+    json.Member("expected_balance", optional(entry.expected_balance)),
+    json.Member("difference", optional(entry.difference))
+  ])
+}
+
+pub pure json_report(report: model.Report): Result[Str, Str] {
+  value = json.Value.Object([
+    json.Member("version", json.Value.Number(1 / 1)),
+    json.Member("unit", json.Value.String(report.unit)),
+    json.Member("opening", json.Value.Number(report.opening)),
+    json.Member("expected_closing", json.Value.Number(report.expected_closing)),
+    json.Member("calculated_closing", json.Value.Number(report.calculated_closing)),
+    json.Member("net_movement", json.Value.Number(report.net_movement)),
+    json.Member("difference", json.Value.Number(report.difference)),
+    json.Member("checkpoints", json.Value.Number(report.checkpoints / 1)),
+    json.Member("mismatches", json.Value.Number(report.mismatches / 1)),
+    json.Member("reconciled", json.Value.Boolean(report.reconciled)),
+    json.Member("entries", json.Value.Array(report.entries.map(@entry_value)))
+  ])
+  text <- json.encode(value, json.EncodeOptions(1048576, 8, 16384, 128)) or problem {
+    return Error(problem.render())
+  }
+  Ok(text)
+}
+
+// Encoding a finite decimal number gives exact decimal text, without display rounding.
+pure decimal(value: Rat): Result[Str, Str] {
+  text <- json.encode(json.Value.Number(value), json.EncodeOptions(256, 1, 1, 128))
+    or problem { return Error(problem.render()) }
+  Ok(text)
+}
+
+pub pure text_report(report: model.Report): Result[Str, Str] {
+  opening <- decimal(report.opening)
+  movement <- decimal(report.net_movement)
+  expected <- decimal(report.expected_closing)
+  calculated <- decimal(report.calculated_closing)
+  difference <- decimal(report.difference)
+  result = if report.reconciled { "reconciled" } else { "discrepancy" }
+  mut text = "Ledger ${report.unit}\nTransactions: ${report.entries.len()}\n" +
+    "Opening: ${opening}\nNet movement: ${movement}\n" +
+    "Expected closing: ${expected}\nCalculated closing: ${calculated}\n" +
+    "Difference (calculated - expected): ${difference}\n" +
+    "Checkpoints: ${report.checkpoints}; mismatches: ${report.mismatches}\nResult: ${result}\nEntries:"
+  for entry in report.entries {
+    amount <- decimal(entry.amount)
+    balance <- decimal(entry.balance)
+    text += "\n${entry.id}: amount=${amount}; balance=${balance}"
+    Some(expected_amount) <- entry.expected_balance {
+      checkpoint <- decimal(expected_amount)
+      delta <- decimal(entry.balance - expected_amount)
+      text += "; expected=${checkpoint}; difference=${delta}"
+    } or { text += "; checkpoint=unchecked" }
+    if text.len() > 1048576 { return Error("Report exceeds 1 MiB.") }
+  }
+  Ok(text)
+}

@@ -250,3 +250,11 @@ patterns with a strict API, atomic mutation/result snapshots, capacity and resta
 semantics, and a separate client. B3-17–B3-21 are documented in the
 [guide](../../guides/WORK_QUEUE.md). This does not add task execution, durable
 storage or public worker spawning. A2/A5/A6 and broader B3/B5 acceptance remain.
+
+## A5 delivery assessment
+
+The [exact ledger reconciler](idiomatic-a5-ledger.md) validates a bounded transaction
+format, carries exact running balances through optional checkpoints, and emits
+text/JSON reports with explicit discrepancy statuses. The
+[guide](../../guides/LEDGER_RECONCILIATION.md) adds B2-25–B2-28. It requires no
+new numeric conversion or collection API. A2/A6 and broader B3/B5 remain.

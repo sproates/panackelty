@@ -5,6 +5,10 @@ name: Validation profile
 on:
   workflow_dispatch:
     inputs:
+      ledger:
+        description: 'Check the exact ledger reconciler and installed application only'
+        type: boolean
+        default: false
       work_queue:
         description: 'Check the stateful work queue and installed client only'
         type: boolean
@@ -111,8 +115,34 @@ permissions:
   contents: read
 
 jobs:
+  ledger:
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.ledger }}
+    name: Ledger (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      PANACKELTY_COMPILE_CACHE_DIR: ${{ github.workspace }}/build/ledger-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Check exact reconciliation and installed use
+        run: sh tests/ledger.sh
+      - name: Check documentation and workflow structure
+        run: |
+          make docs
+          sh tests/workflow_yaml.sh
+          sh tests/fixture_inventory.sh
+          git diff --check
   work_queue:
-    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && inputs.work_queue }}
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && inputs.work_queue && !inputs.ledger }}
     name: Work queue (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -138,7 +168,7 @@ jobs:
           sh tests/fixture_inventory.sh
           git diff --check
   developer_tasks:
-    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Developer tasks (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -166,7 +196,7 @@ jobs:
           sh tests/fixture_inventory.sh
           git diff --check
   practical_io_examples:
-    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Practical I/O examples (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -190,7 +220,7 @@ jobs:
           sh tests/fixture_inventory.sh
           git diff --check
   site_audit:
-    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Site audit (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -214,7 +244,7 @@ jobs:
           sh tests/fixture_inventory.sh
           git diff --check
   guarded_interpolation:
-    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Guarded interpolation (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -237,7 +267,7 @@ jobs:
           sh tests/workflow_yaml.sh
           git diff --check
   language_data_examples:
-    if: ${{ inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Language/data examples (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -267,7 +297,7 @@ jobs:
           sh tests/workflow_yaml.sh
           git diff --check
   diagnostic_colours:
-    if: ${{ inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Diagnostic colours (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -285,7 +315,7 @@ jobs:
       - name: Check colours and editor output contracts
         run: sh tests/diagnostic_colours_check.sh
   explain_review_reuse:
-    if: ${{ !inputs.diagnostic_colours && inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Explain review reuse (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -303,7 +333,7 @@ jobs:
       - name: Check cache and installed explorer
         run: sh tests/explain_review_reuse.sh
   nightly_compiler_contracts:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Nightly compiler contracts (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -323,7 +353,7 @@ jobs:
           VALIDATION_JOBS: '2'
         run: sh tests/nightly_compiler_contracts.sh
   source_map_replay:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Source maps and runtime diagnostics (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -350,7 +380,7 @@ jobs:
       - name: Check private reporting and runtime coordination
         run: sh tests/runtime_diagnostics_check.sh
   native_failure_capture:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Native failure capture (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -393,7 +423,7 @@ jobs:
           build/failure-sanitize/fault/test_faults failure-capture
 
   crawl_batch:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Crawl batch reproduction (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -435,7 +465,7 @@ jobs:
           if-no-files-found: warn
 
   focused:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Warm profile (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -497,7 +527,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_cold:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Compiler cache cold
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -539,7 +569,7 @@ jobs:
           if-no-files-found: warn
 
   compiler_cache_warm:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     needs: compiler_cache_cold
     name: Compiler cache warm
     runs-on: ubuntu-22.04
@@ -583,7 +613,7 @@ jobs:
           if-no-files-found: warn
 
   process_launch:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Process launch diagnosis (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -650,7 +680,7 @@ jobs:
           if-no-files-found: warn
 
   crawl_regression:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Crawl regression (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -688,7 +718,7 @@ jobs:
           if-no-files-found: warn
 
   runtime_groups:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Runtime groups (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -748,7 +778,7 @@ jobs:
           if-no-files-found: error
 
   editor:
-    if: '!inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue'
+    if: '!inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger'
     name: VS Code extension (${{ matrix.runner }}, ${{ matrix.version }})
     strategy:
       fail-fast: false
@@ -785,7 +815,7 @@ jobs:
           fi
 
   runtime_release_evidence:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Runtime release evidence
     permissions:
       contents: read
@@ -793,14 +823,14 @@ jobs:
     uses: ./.github/workflows/runtime-release.yml
 
   candidate_packages:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Unpublished candidate packages
     permissions:
       contents: read
     uses: ./.github/workflows/candidate-packages.yml
 
   alpha20_promotion:
-    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue }}
+    if: ${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && !inputs.ledger }}
     name: Alpha.20 promotion acceptance
     permissions:
       contents: read

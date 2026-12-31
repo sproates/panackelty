@@ -1,0 +1,90 @@
+import "contract.panack" as contract
+import "model.panack" as model
+import "report.panack" as reports
+import stdlib/bytes as byte_buffer
+
+expect(value: Bool, name: Str): Unit {
+  if !value { print("FAILED: " + name) }
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+
+pure wire(entries: Str): Str {
+  "{\"version\":1,\"unit\":\"EUR\",\"opening\":0,\"expected_closing\":0,\"transactions\":" + entries + "}"
+}
+
+pure rejected(source: Str): Bool {
+  match contract.decode(source.encode_utf8()) { Error(problem) => true, Ok(value) => false }
+}
+
+main(): Unit {
+  for source in ["", "null", "[]", "{}", "{", "true",
+      "{\"version\":2,\"unit\":\"EUR\",\"opening\":0,\"expected_closing\":0,\"transactions\":[]}",
+      "{\"version\":1,\"version\":1,\"unit\":\"EUR\",\"opening\":0,\"expected_closing\":0,\"transactions\":[]}",
+      "{\"version\":1,\"unit\":\"EUR\",\"opening\":0,\"expected_closing\":0,\"transactions\":[],\"extra\":0}",
+      "{\"version\":1,\"unit\":\"EUR\",\"opening\":\"0\",\"expected_closing\":0,\"transactions\":[]}",
+      "{\"version\":1,\"unit\":null,\"opening\":0,\"expected_closing\":0,\"transactions\":[]}",
+      "{\"version\":1,\"unit\":\"EUR\",\"opening\":1000000000001,\"expected_closing\":0,\"transactions\":[]}",
+      "{\"version\":1,\"unit\":\"EUR\",\"opening\":0,\"expected_closing\":-1000000000001,\"transactions\":[]}"] {
+    expect(rejected(source), "invalid document")
+  }
+  for entries in ["null", "{}", "[null]", "[{}]", "[{\"id\":\"a\"}]",
+      "[{\"id\":\"a\",\"amount\":null}]", "[{\"id\":\"a\",\"amount\":true}]",
+      "[{\"id\":\"a\",\"amount\":\"1\"}]", "[{\"id\":\"\",\"amount\":1}]",
+      "[{\"id\":\"a b\",\"amount\":1}]", "[{\"id\":\"λ\",\"amount\":1}]",
+      "[{\"id\":\"a\",\"amount\":1,\"expected_balance\":null}]",
+      "[{\"id\":\"a\",\"amount\":1,\"amount\":2}]",
+      "[{\"id\":\"a\",\"amount\":1,\"other\":2}]",
+      "[{\"id\":\"a\",\"amount\":1},{\"id\":\"a\",\"amount\":-1}]",
+      "[{\"id\":\"a\",\"amount\":1000000000001}]",
+      "[{\"id\":\"a\",\"amount\":1e-13}]",
+      "[{\"id\":\"a\",\"amount\":0.1234567890123456789012345}]"] {
+    expect(rejected(wire(entries)), "invalid transaction")
+  }
+  expect(match contract.decode(byte_buffer.empty().push(255)) { Error(problem) => true, Ok(value) => false }, "UTF-8")
+  empty <- contract.decode(wire("[]").encode_utf8()) or problem { expect(false, problem); return () }
+  expect(model.reconcile(empty).reconciled, "empty reconciles")
+  entries: [model.Transaction] = [
+    { id: "a", amount: 1 / 10, expected_balance: None() },
+    { id: "b", amount: 2 / 10, expected_balance: Some(3 / 10) }
+  ]
+  report = model.reconcile({ unit: "EUR", opening: 0 / 1, expected_closing: 3 / 10, transactions: entries })
+  expect(report.reconciled && report.calculated_closing == 3 / 10, "exact tenths")
+  expect(report.checkpoints == 1 && report.entries[0].difference == None(), "missing is unchecked")
+  divergent = model.reconcile({ unit: "EUR", opening: 0 / 1, expected_closing: 0 / 1,
+    transactions: [{ id: "a", amount: 10 / 1, expected_balance: Some(8 / 1) },
+      { id: "b", amount: -10 / 1, expected_balance: Some(0 / 1) }] })
+  expect(!divergent.reconciled && divergent.difference == 0 && divergent.mismatches == 1,
+    "closing cannot hide checkpoint mismatch")
+  expect(divergent.entries[0].difference == Some(2 / 1) && divergent.entries[1].balance == 0,
+    "checkpoint does not reset balance")
+  exact <- contract.decode("{\"version\":1,\"unit\":\"X\",\"opening\":-1,\"expected_closing\":-0.999999,\"transactions\":[{\"id\":\"a\",\"amount\":1e-6}]}".encode_utf8())
+    or problem { expect(false, problem); return () }
+  expect(model.reconcile(exact).reconciled, "negative balance and exponent")
+  distinct <- contract.decode(wire("[{\"id\":\"a\",\"amount\":0},{\"id\":\"A\",\"amount\":0}]").encode_utf8())
+    or problem { expect(false, problem); return () }
+  expect(model.reconcile(distinct).entries.len() == 2, "case-sensitive IDs and zero entries")
+  boundary <- contract.decode("{\"version\":1,\"unit\":\"abcdefghijklmnop\",\"opening\":1000000000000,\"expected_closing\":1000000000000,\"transactions\":[{\"id\":\"maximum\",\"amount\":1000000000000},{\"id\":\"minimum\",\"amount\":-1000000000000}]}".encode_utf8())
+    or problem { expect(false, problem); return () }
+  bounded = model.reconcile(boundary)
+  expect(bounded.reconciled && bounded.entries[0].balance == 2000000000000,
+    "inclusive input limits do not restrict calculated totals")
+  precision <- contract.decode(wire("[{\"id\":\"fraction\",\"amount\":0.12345678901234567890123},{\"id\":\"exponent\",\"amount\":1e-12}]").encode_utf8())
+    or problem { expect(false, problem); return () }
+  expect(precision.transactions[0].amount == 12345678901234567890123 / 100000000000000000000000,
+    "24 mantissa digits retain their exact value")
+  expect(precision.transactions[1].amount == 1 / 1000000000000, "exponent boundary")
+  mut long_id = ""
+  for index in 0..64 { long_id += "x" }
+  accepted_id <- contract.decode(wire("[{\"id\":\"" + long_id + "\",\"amount\":0}]").encode_utf8())
+    or problem { expect(false, problem); return () }
+  expect(accepted_id.transactions[0].id == long_id, "64-byte identifier")
+  expect(rejected(wire("[{\"id\":\"" + long_id + "x\",\"amount\":0}]")), "identifier over bound")
+  tiny = model.reconcile({ unit: "X", opening: 0 / 1, expected_closing: 0 / 1,
+    transactions: [{ id: "tiny", amount: 1 / 1000000, expected_balance: None() }] })
+  expect(!tiny.reconciled && tiny.difference == 1 / 1000000, "no tolerance")
+  text <- reports.text_report(tiny) or problem { expect(false, problem); return () }
+  expect(text == "Ledger X\nTransactions: 1\nOpening: 0\nNet movement: 0.000001\nExpected closing: 0\nCalculated closing: 0.000001\nDifference (calculated - expected): 0.000001\nCheckpoints: 0; mismatches: 0\nResult: discrepancy\nEntries:\ntiny: amount=0.000001; balance=0.000001; checkpoint=unchecked", "no display rounding")
+  print("Ledger contract and exact reconciliation passed")
+  ()
+}

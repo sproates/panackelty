@@ -1306,3 +1306,11 @@ the runner-smoke fixture without executing the whole functional suite when only
 names/counts change. The manual Validation profile input `language_data_examples`
 runs these focused checks on Linux and macOS and excludes unrelated profiling.
 See the [delivery record](../docs/roadmap/records/idiomatic-b2-language-data.md).
+
+### Guarded scalar interpolation
+
+Run `sh tests/guarded_interpolation.sh` for GAP-008 acceptance: installed-candidate
+source/saved execution, rejection without artifacts, and the affected checker,
+module-binding and CLI explanation suites. The manual Validation profile input
+`guarded_interpolation` selects the same focused Linux/macOS route. It does not
+refresh the bootstrap seed or invoke full verification.

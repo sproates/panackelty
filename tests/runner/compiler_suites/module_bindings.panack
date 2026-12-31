@@ -4393,9 +4393,9 @@ pure namespace_expression_tests(): [TestResult] {
     "explanation checker retains guarded interpolation decision",
     match guarded_evidence {
       None() => false,
-      Some(evidence) => evidence.accepted == None()
+      Some(evidence) => evidence.accepted == Some(true)
     },
-    "guarded interpolation decision was not marked unavailable"
+    "guarded scalar interpolation was not accepted"
   ))
   results = results.append(std_testing.expect(
     "guarded interpolation decision retains the local type",
@@ -4406,10 +4406,10 @@ pure namespace_expression_tests(): [TestResult] {
     "guarded interpolation local type was not retained"
   ))
   results = results.append(std_testing.expect(
-    "guarded interpolation leaves body checking deferred",
+    "guarded interpolation completes body checking",
     guarded_interpolation.functions.len() == 1 &&
-      guarded_interpolation.functions[0].status == BodyDeferred(),
-    "guarded interpolation did not preserve the deferred checker result"
+      guarded_interpolation.functions[0].status == BodyIdentityChecked(),
+    "guarded scalar interpolation was left deferred"
   ))
   for source in [
     "pub pure f(): Str { \"" + interpolation + "\" }",

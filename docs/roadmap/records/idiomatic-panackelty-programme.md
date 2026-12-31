@@ -18,6 +18,10 @@ application implementation and public website publication remain.
 This is delivery of the first batch, not acceptance of the whole programme.
 No numbered alpha release is assigned.
 
+The B2 guarded-port rejection has a [focused compiler correction and regression
+record](guarded-interpolation.md). It does not change the programme's release
+classification or close the remaining numeric/collection API proposals.
+
 ## Purpose: evidence for the first non-alpha release
 
 Owner clarification, 31 December 2026: the curriculum and applications are also

@@ -25,6 +25,9 @@ be mistaken for the later, explicitly scoped B1 evidence.
 The [B2 delivery](idiomatic-b2-language-data.md) subsequently adds eight source
 programs and assesses 24 language/data units. The counts below remain the dated
 starting snapshot, not the current executable inventory or a completion measure.
+The [A1 application delivery](idiomatic-a1-site-audit.md) adds the site-audit
+programme, local fixture and self-contained distribution helper; the portfolio
+below remains its original design baseline.
 
 ## Coverage ledger: 24 curriculum strands
 

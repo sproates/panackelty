@@ -1,6 +1,6 @@
 # Crawl a catalogue and its products
 
-From the development checkout:
+From the repository or extracted archive with the matching native alpha.20 toolchain:
 
 ```sh
 ./bin/panack run --project examples/html/crawl_catalogue/panack.json http://localhost:8080/catalogue
@@ -74,7 +74,8 @@ This is raw data export, not spreadsheet formula sanitisation.
 `tests/crawl_acceptance.sh` checks a complete two-page local shop with four
 products, malformed HTML, redirects, duplicates, robots exclusions and a transient
 failure. It checks exact expected records, actual overlapping requests, multiline
-CSV and failure outcomes in source and saved bytecode. A gated later failure\nchecks that a previously written row is retained. The optional
+CSV and failure outcomes in source and saved bytecode. A gated later failure
+checks that a previously written row is retained. The optional
 [external comparison](../../../tests/comparisons/README.md) exercises the same
 product records with Beautiful Soup and Scrapy.
 

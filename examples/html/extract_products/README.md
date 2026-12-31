@@ -1,7 +1,7 @@
 # Extract product records
 
 This example consumes the local `panackelty.html` package through its public
-`html/document` export. Use a matching development toolchain.
+`html/document` export. Use the matching native alpha.20 toolchain.
 
 ```sh
 ./bin/panack run --project examples/html/extract_products/panack.json tests/fixtures/html_document/products.html

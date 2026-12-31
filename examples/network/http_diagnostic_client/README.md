@@ -1,7 +1,6 @@
 # HTTP client with detailed failures
 
-This example requires the **alpha.16 development toolchain** and the matching
-HTTP package. It does not work with alpha.15's package exports.
+Use the matching native alpha.20 toolchain and HTTP package.
 
 From the repository root:
 

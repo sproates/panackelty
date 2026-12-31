@@ -1,5 +1,8 @@
 # Examples
 
+Start with the [task-oriented catalogue](../docs/guides/EXAMPLES.md) to find a
+pattern by the job you want to do, including prerequisites and known teaching gaps.
+
 This directory is the single home for user-facing Panackelty example programs.
 Run any example from a repository checkout with:
 
@@ -48,10 +51,11 @@ The [validated dispatch example](validated_dispatch.panack) checks retry
 configuration and request labels. Its [walkthrough and migration guide](../docs/guides/VALIDATED_DOMAIN_TYPES.md)
 shows how to handle successful values and report every failed rule.
 
-## Async standard library (alpha.16 development)
+## Async standard library
 
-These examples require the matching development toolchain; they are not present
-in alpha.15 archives. Each has a source/compiled-bytecode transcript check.
+Use the matching native alpha.20 toolchain and library for this catalogue baseline.
+These APIs were introduced before alpha.20; they are no longer development-only.
+Each has a source/compiled-bytecode transcript check.
 
 | Program | Demonstrates |
 | --- | --- |
@@ -118,10 +122,9 @@ The other programs focus on individual language features:
 - `option_result.panack` — generic tagged unions and exhaustive matching
 - `strings.panack` — Unicode indexing and interpolation
 
-## Type-owned methods (alpha.14)
+## Type-owned methods
 
-Use the alpha.14 compiler, VM and standard library to run these examples.
-Earlier releases do not support these `impl` declarations.
+These `impl` examples are included in the alpha.20 baseline. See the migration guide for historical syntax changes.
 
 | Program | Demonstrates |
 | --- | --- |
@@ -157,7 +160,7 @@ use the corresponding `main.panack` path for the other examples.
 ## Networking
 
 See the [network examples guide](network/README.md) for TCP exchanges and finite
-HTTP applications, including ordinary and contextual routed servers in alpha.14. For serving a directory, use the [static HTTP server](../tools/http-server/README.md).
+HTTP applications, including ordinary and contextual routed servers. For serving a directory, use the [static HTTP server](../tools/http-server/README.md).
 The one-client HTTP example is a regression fixture, not a long-running application template.
 
 ## Adding an example
@@ -166,12 +169,14 @@ Add a matching `.stdout` file under `tests/functional/expected/examples/`, then
 update the example count in `tests/runner/main.panack` and the ordered example
 list and transcript total in `tests/functional/cases/runner_smoke/main.panack`.
 Update the matching mutation counts and totals in `tests/fixture_inventory_test.sh`.
-Run `sh tests/fixture_inventory.sh` for immediate bookkeeping feedback before
-`make check`. See the [preflight contract](../tests/README.md#fixture-inventory-preflight).
+Run `sh tests/fixture_inventory.sh` for immediate bookkeeping feedback and
+use the runner's `--example NAME` selection for source/saved transcript checks.
+Select additional checks for the behaviour changed; a new example alone does not
+require a whole-project run. See the [preflight contract](../tests/README.md#fixture-inventory-preflight).
 
 The [HTTP playbook](../docs/guides/HTTP_PLAYBOOK.md) walks through the routed server examples, including [explicit listener shutdown](network/http_server_lifecycle/README.md).
 
-The alpha.16 development [State counter](state/README.md) combines a pure anonymous
+The [State counter](state/README.md) combines a pure anonymous
 transform with a closure retaining a cell, without HTTP. The network guide includes
 equivalent [closure](network/http_state_closure/README.md) and
 [contextual](network/http_state_contextual/README.md) request-count/uptime services.

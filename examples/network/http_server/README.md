@@ -1,9 +1,9 @@
 # Routed HTTP server
 
-This alpha.14 example serves GET `/` and echoes POST `/echo` using
+This example serves GET `/` and echoes POST `/echo` using
 named async handlers and response writers.
 
-It requires the matching Panackelty `0.1.0-alpha.13` development toolchain and
+Use the matching native alpha.20 toolchain and
 the HTTP package at `packages/http`. The runnable source and manifest are linked
 below.
 

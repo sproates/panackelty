@@ -210,6 +210,40 @@ git rm -q ROADMAP.md
 ln -s ARCHITECTURE.md ROADMAP.md
 commit; route full
 reject_docs 'symlink document'
+# Reviewed teaching indexes take the docs route; sources and manifests do not.
+for path in docs/guides/EXAMPLES.md docs/guides/API_RECIPES.md src/stdlib/README.md \
+    examples/README.md examples/network/README.md examples/state/README.md \
+    examples/tools/developer_tools/README.md \
+    examples/network/http_server/README.md examples/network/http_contextual_server/README.md \
+    examples/network/http_server_lifecycle/README.md examples/network/http_uptime/README.md \
+    examples/network/http_diagnostic_client/README.md examples/network/http_state_closure/README.md \
+    examples/network/http_state_contextual/README.md examples/html/crawl_site/README.md \
+    examples/html/crawl_catalogue/README.md examples/html/extract_by_id/README.md \
+    examples/html/extract_products/README.md examples/html/extract_sections/README.md \
+    examples/html/extract_url/README.md; do
+    fixture
+    mkdir -p "$(dirname "$path")"
+    printf '# Teaching entry\n' > "$path"
+    commit; route docs
+    chmod +x "$path"
+    commit; route full
+    chmod -x "$path"
+    rm "$path"
+    ln -s /nonexistent "$path"
+    commit; route full
+done
+fixture
+mkdir -p examples
+printf '# Examples\n\n[Missing](missing.panack)\n' > examples/README.md
+commit; route docs
+reject_docs 'missing local link: examples/README.md -> missing.panack'
+printf '# Examples\n' > examples/README.md
+printf 'main(): Void {}\n' > examples/new.panack
+commit; route full
+rm examples/new.panack
+printf '{}\n' > examples/panack.json
+commit; route full
+
 # Unknown, packaged, executable, specification and policy changes stay full.
 for path in README.md SPEC.md VERSION \
     tests/functional/input.md \

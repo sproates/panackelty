@@ -1,0 +1,22 @@
+import stdlib/filesystem/staging/async as staging
+
+// All work on an acquired stage is kept inside this helper. The caller retains
+// its Result before deciding whether to discard the stage.
+async fill_and_publish(stage: DirectoryStage, name: Path, file: Path, data: Bytes): Result[Unit,Str] {
+  await staging.write_chunk(stage,file,data,0) or problem { return Error(problem.render()) }
+  await staging.publish(stage,name,staging.PublishMode.CreateOnly()) or problem { return Error(problem.render()) }
+  Ok(())
+}
+pub async publish(parent: Path, name: Path, file: Path, data: Bytes): Result[Unit,Str] {
+  if data.len() > 65536 { return Error("Report exceeds the single-chunk publication limit.") }
+  stage <- await staging.create(parent) or problem { return Error(problem.render()) }
+  result = await fill_and_publish(stage,name,file,data)
+  result or original {
+    await staging.discard(stage) or cleanup {
+      return Error("${original}\nDiscard also failed: ${cleanup.render()}")
+    }
+    return Error(original)
+  }
+  // Successful publication consumes the stage. It must not be discarded.
+  Ok(())
+}

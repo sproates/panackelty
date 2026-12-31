@@ -29,6 +29,10 @@ The [A1 application delivery](idiomatic-a1-site-audit.md) adds the site-audit
 programme, local fixture and self-contained distribution helper; the portfolio
 below remains its original design baseline.
 
+The [first B3 delivery](idiomatic-b3-practical-io.md) subsequently migrates the
+three historical HTML examples to public package projects and adds the practical
+I/O guide. The original path listing below remains a historical snapshot.
+
 ## Coverage ledger: 24 curriculum strands
 
 Paths below are relative to `examples/` unless otherwise stated. Existing means

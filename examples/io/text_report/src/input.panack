@@ -1,0 +1,24 @@
+import stdlib/console/async as console
+import stdlib/filesystem/confined/async as confined
+import stdlib/encoding/utf8 as utf8
+
+// Byte chunks need not end on a character boundary. Decode only the whole input.
+pub async standard_input(): Result[Bytes,Str] {
+  mut data = bytes()
+  while true {
+    chunk <- await console.read(512) or problem { return Error(problem.render()) }
+    Some(value) <- chunk {
+      if data.len() + value.len() > 4096 { return Error("Input exceeds 4096 bytes.") }
+      data = data.join(value)
+    } or { return Ok(data) }
+  }
+  Ok(data)
+}
+pub async file(root: Path, relative: Path): Result[Bytes,Str] {
+  read <- await confined.read(root,relative,4096) or problem { return Error(problem.render()) }
+  Ok(read.contents)
+}
+pub pure decode(data: Bytes): Result[Str,Str] {
+  text <- utf8.decode(data) or problem { return Error("Input must be UTF-8.") }
+  Ok(text)
+}

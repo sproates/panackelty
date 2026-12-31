@@ -1,0 +1,53 @@
+import html/document as html
+import stdlib/host as host
+import stdlib/path as paths
+import stdlib/filesystem as files
+import stdlib/encoding/utf8 as utf8
+
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 2 {
+    host.stderr("Usage: extract_fragment FILE HTML_CONTEXT")
+    host.exit(2)
+  }
+  path <- paths.from_text(arguments[0]) or problem {
+    host.stderr("Invalid input path")
+    host.exit(2)
+  }
+  data <- files.read(path, 65536) or problem {
+    host.stderr(problem.render())
+    host.exit(1)
+  }
+  source <- utf8.decode(data) or problem {
+    host.stderr("Input must be UTF-8")
+    host.exit(1)
+  }
+  options = html.Options(false, 65536, 4096, 64, 1024, 65536, 16777216, 16, false)
+  context = html.FragmentContext(html.Namespace.Html(), arguments[1], [], html.DocumentMode.NoQuirks(), false)
+  document <- html.parse_fragment(source, context, options) or problem {
+    host.stderr("HTML at byte ${problem.offset}: ${problem.detail}")
+    host.exit(1)
+  }
+  // Public handles preserve tree order and exclude uninstantiated templates.
+  titles <- document.select("title") or problem { host.stderr(problem.render()); host.exit(1) }
+  mut title = "(none)"
+  for element in titles {
+    if element.namespace() == html.Namespace.Html() {
+      value <- element.text() or problem { host.stderr(problem.render()); host.exit(1) }
+      title = value
+      break
+    }
+  }
+  links <- document.select("a[href]") or problem { host.stderr(problem.render()); host.exit(1) }
+  mut lines = ["Title: ${title}"]
+  for element in links {
+    if element.namespace() != html.Namespace.Html() { continue }
+    text <- element.text() or problem { host.stderr(problem.render()); host.exit(1) }
+    target = element.attribute("href").value_or("")
+    lines = lines.append("${text} -> [${target}]")
+  }
+  for line in lines { print(line) }
+  count = match document.diagnostics() { Some(notes) => notes.count, None() => 0 }
+  print("Diagnostics: ${count}")
+  ()
+}

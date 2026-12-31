@@ -1,0 +1,66 @@
+import stdlib/host/async as host
+import stdlib/console/async as console
+import stdlib/environment/async as environment
+import stdlib/path as paths
+import stdlib/json as json
+import "input.panack" as input
+import "publication.panack" as publication
+
+record Location { root: Path, relative: Path }
+record Config { source: Option[Location], publication: Option[Location] }
+pure usage(): Str { "Usage: text-report stdin | file ROOT RELATIVE [--publish PARENT NAME]" }
+pure path(text: Str): Result[Path,Str] {
+  value <- paths.from_text(text) or problem { return Error("Invalid path.") }
+  Ok(value)
+}
+pure configuration(arguments: [Str]): Result[Config,Str] {
+  if arguments.len() == 0 { return Error(usage()) }
+  mut source: Option[Location] = None()
+  mut index = 1
+  if arguments[0] == "file" {
+    if arguments.len() < 3 { return Error(usage()) }
+    root <- path(arguments[1]); relative <- path(arguments[2])
+    source = Some(Location(root,relative)); index = 3
+  } else if arguments[0] != "stdin" { return Error(usage()) }
+  mut publication: Option[Location] = None()
+  if arguments.len() != index {
+    if arguments.len() != index+3 || arguments[index] != "--publish" { return Error(usage()) }
+    parent <- path(arguments[index+1]); name <- path(arguments[index+2])
+    publication = Some(Location(parent,name))
+  }
+  Ok(Config(source,publication))
+}
+async fail(message: Str, status: Nat): Unit {
+  await console.write_error_line(message) or problem { await host.exit(4) }
+  await host.exit(status)
+  ()
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  if arguments == ["--help"] {
+    await console.write_line(usage()) or problem { await host.exit(4) }
+    return ()
+  }
+  config <- configuration(arguments) or problem { await fail(problem,2); return () }
+  // Missing uses the default; an explicitly empty label remains empty.
+  label = (await environment.get("TEXT_REPORT_LABEL")) ?? "input"
+  if label.len() > 128 { await fail("TEXT_REPORT_LABEL exceeds 128 characters.",2); return () }
+  data <- (match config.source {
+    None() => await input.standard_input(),
+    Some(location) => await input.file(location.root,location.relative)
+  }) or problem { await fail(problem,1); return () }
+  text <- input.decode(data) or problem { await fail(problem,1); return () }
+  value = json.Value.Object([
+    json.Member("label",json.Value.String(label)),
+    json.Member("bytes",json.Value.Number(data.len()/1)),
+    json.Member("characters",json.Value.Number(text.len()/1))
+  ])
+  report <- json.encode(value) or problem { await fail(problem.render(),4); return () }
+  Some(location) <- config.publication {
+    file <- path("report.json") or problem { await fail(problem,4); return () }
+    await publication.publish(location.root,location.relative,file,(report+"\n").encode_utf8()) or problem { await fail(problem,3); return () }
+  }
+  // Publication has committed already. A stdout failure cannot roll it back.
+  await console.write_line(report) or problem { await fail(problem.render(),4) }
+  ()
+}

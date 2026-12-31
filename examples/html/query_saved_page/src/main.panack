@@ -1,6 +1,4 @@
-// Run from the checkout. Indexed nodes are an internal API pending public handles.
-import project/packages/html/src/document as html
-import project/packages/html/src/query as query
+import html/document as html
 import stdlib/host as host
 import stdlib/path as paths
 import stdlib/filesystem as files
@@ -28,19 +26,18 @@ main(): Unit {
     host.stderr("HTML at byte ${problem.offset}: ${problem.detail}")
     host.exit(1)
   }
-  selected <- query.select(document.nodes, 0, arguments[1], query.defaults()) or problem {
+  selected <- document.select(arguments[1]) or problem {
     host.stderr("Query at byte ${problem.offset}: ${problem.detail}")
     host.exit(1)
   }
   mut lines: [Str] = []
-  for index in selected.indices {
-    node = document.nodes[index]
-    text <- query.text(document.nodes, index, query.defaults()) or problem {
+  for element in selected {
+    text <- element.text() or problem {
       host.stderr(problem.detail)
       host.exit(1)
     }
-    id = html.attribute(node, "id") ?? ""
-    lines = lines.append("${node.name}#${id}: ${text.value}")
+    id = element.attribute("id") ?? ""
+    lines = lines.append("${element.name()}#${id}: ${text}")
   }
   for line in lines { print(line) }
   ()

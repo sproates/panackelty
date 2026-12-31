@@ -18,40 +18,4 @@ html_test_compile html_document "$work/unit.bc" > /dev/null
 "$vm" check "$work/unit.bc" > /dev/null
 html_test_saved html_document "$work/unit.bc" > "$work/unit-bytecode.out"
 cmp "$work/unit-source.out" "$work/unit-bytecode.out"
-example=examples/html/extract_saved_page/main.panack
-"$panack" "$example" tests/fixtures/html_document/page.html > "$work/source.out"
-cmp tests/fixtures/html_document/page.stdout "$work/source.out"
-"$panack" compile "$example" -o "$work/extract.bc" > /dev/null
-"$vm" check "$work/extract.bc" > /dev/null
-"$panack" run "$work/extract.bc" tests/fixtures/html_document/page.html > "$work/bytecode.out"
-cmp "$work/source.out" "$work/bytecode.out"
-for fixture in ordinary text-elements scripts malformed-openings attributes semantic-page recovered-endings recovered-body definition-list inline-elements tree-order formatting adoption markers tables foster forms select body-families generic-text head-recovery wrapper-recovery legacy-doctype noscript instructions foreign templates framesets input-recovery; do
-  "$panack" "$example" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-source.out"
-  "$panack" run "$work/extract.bc" "tests/fixtures/html_document/$fixture.html" > "$work/ordinary-bytecode.out"
-  cmp "tests/fixtures/html_document/$fixture.stdout" "$work/ordinary-source.out"
-  cmp "$work/ordinary-source.out" "$work/ordinary-bytecode.out"
-done
-printf '<!doctype html><html><head></head><body><table><template for=target></table></body></html>' > "$work/unsupported.html"
-printf '\377' > "$work/invalid.html"
-for mode in source bytecode; do
-  for input in unsupported invalid missing; do
-    if [ "$mode" = source ]; then
-      set -- "$example" "$work/$input.html"
-    else
-      set -- run "$work/extract.bc" "$work/$input.html"
-    fi
-    if "$panack" "$@" > "$work/error.out" 2> "$work/error.err"; then
-      echo "HTML extraction unexpectedly accepted $input in $mode" >&2
-      exit 1
-    fi
-    test ! -s "$work/error.out"
-    test -s "$work/error.err"
-    case "$input" in
-      unsupported) grep -q 'template DOM patching is not implemented' "$work/error.err" ;;
-      invalid) grep -qx 'Input must be UTF-8' "$work/error.err" ;;
-    esac
-  done
-done
-if "$panack" "$example" > "$work/usage.out" 2> "$work/usage.err"; then exit 1; fi
-grep -qx 'Usage: extract_saved_page FILE' "$work/usage.err"
-printf '%s\n' 'HTML documents: focused checks and saved-page extraction passed in source and saved v10.'
+HTML_EXAMPLE_SOURCE_MATRIX=1 sh tests/html_example_contracts.sh document

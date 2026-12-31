@@ -1,6 +1,6 @@
 # Async input and safe file publication
 
-These examples require the **native alpha.16 toolchain**. They use the
+These examples require the **native alpha.20 toolchain**. They use the
 ordinary operation names through `/async` imports and explicitly await host work.
 
 ## Read bounded input until EOF
@@ -63,7 +63,7 @@ The sequence is:
 
 1. `staging.create(parent)` creates an opaque `DirectoryStage`.
 2. `staging.write_chunk(stage, relative, data, offset)` writes relative to the stage.
-3. `staging.publish(stage, name, CreateOnly())` makes the prepared directory
+3. `staging.publish(stage, name, staging.PublishMode.CreateOnly())` makes the prepared directory
    available at the chosen sibling name. An existing destination causes failure.
 4. `confined.read(published_root, relative, limit)` performs the bounded read
    beneath that root and returns contents plus its physical root identity.
@@ -98,3 +98,6 @@ do not acquire automatic lifetime management.
 
 For a simpler file round trip without directory publication, see
 [async_temporary_note.panack](../../examples/async_temporary_note.panack).
+
+For a composed command with environment values, confined file input and persistent
+report output, see the [practical I/O lessons](PRACTICAL_IO_EXAMPLES.md).

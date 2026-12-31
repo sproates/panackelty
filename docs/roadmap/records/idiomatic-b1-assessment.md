@@ -4,6 +4,10 @@
 [programme](idiomatic-panackelty-programme.md) and [starting inventory](idiomatic-panackelty-inventory.md).
 The [task catalogue](../../guides/EXAMPLES.md) is the user-facing result.
 
+Later delivery: the [first B3 batch](idiomatic-b3-practical-io.md) resolves GAP-003
+for the three historical HTML templates and supplies practical I/O/resource lessons.
+The assessment below remains the B1 baseline.
+
 ## Baseline and scope
 
 Assessment starts at next `3c281f34`; the accepted programme from main PR #1012

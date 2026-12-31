@@ -4,6 +4,44 @@ import "model.panack" as model
 import "contract.panack" as contract
 import stdlib/json as json
 
+record Store {
+  queue: model.Queue,
+  encoded: [Bytes],
+  failure: Option[Str]
+}
+
+// Encode only the changed task. Publish domain state and its representation together.
+pure mutate(current: Store, adding: Bool, text: Str): Store {
+  queue = if adding { model.add(current.queue, text) } else { model.complete(current.queue, text) }
+  task <- queue.result or problem {
+    return { queue, encoded: current.encoded, failure: None() }
+  }
+  wire <- contract.encode(contract.task_value(task)) or problem {
+    return { ..current, failure: Some(problem) }
+  }
+  mut encoded: [Bytes] = []
+  if adding { encoded = current.encoded.append(wire) }
+  else {
+    for index in 0..current.queue.tasks.len() {
+      encoded = encoded.append(if current.queue.tasks[index].id == task.id {
+        wire
+      } else { current.encoded[index] })
+    }
+  }
+  return { queue, encoded, failure: None() }
+}
+
+pure list_body(encoded: [Bytes]): Bytes {
+  // Every fragment came from the JSON encoder; only fixed array punctuation is added.
+  // The fixed 128-task bound also bounds these native byte joins.
+  mut body = "{\"version\":1,\"tasks\":[".encode_utf8()
+  for index in 0..encoded.len() {
+    if index > 0 { body = body.join(",".encode_utf8()) }
+    body = body.join(encoded[index])
+  }
+  body.join("]}".encode_utf8())
+}
+
 async send(response: http.ResponseWriter, status: Nat, value: json.Value): Result[Unit, Str] {
   bytes <- contract.encode(value)
   response.status(status)
@@ -16,7 +54,7 @@ async reject(response: http.ResponseWriter, status: Nat, code: Str, message: Str
   await send(response, status, contract.problem_value({ code, message }))
 }
 
-async handle(queue: State[model.Queue], request: http.Request, response: http.ResponseWriter): Result[Unit, Str] {
+async handle(store: State[Store], request: http.Request, response: http.ResponseWriter): Result[Unit, Str] {
   if request.query != "" {
     return await reject(response, 400, "query", "Query parameters are not supported.")
   }
@@ -25,9 +63,10 @@ async handle(queue: State[model.Queue], request: http.Request, response: http.Re
     return Ok(())
   }
   if request.method == "GET" && request.path == "/tasks" {
-    snapshot = await state.read(queue)
-    values = snapshot.tasks.map(@contract.task_value)
-    return await send(response, 200, contract.envelope("tasks", json.Value.Array(values)))
+    snapshot = await state.read(store)
+    response.header("Content-Type", "application/json")
+    response.send_bytes(list_body(snapshot.encoded))
+    return Ok(())
   }
   if request.method != "POST" || (request.path != "/tasks" && request.path != "/complete") {
     return await reject(response, 404, "route", "Unknown method or path.")
@@ -44,18 +83,21 @@ async handle(queue: State[model.Queue], request: http.Request, response: http.Re
   }
 
   // The returned snapshot belongs to this update, even if another caller updates next.
-  snapshot = await state.update(queue, pure (current: model.Queue): model.Queue => {
-    if adding { model.add(current, text) } else { model.complete(current, text) }
+  snapshot = await state.update(store, pure (current: Store): Store => {
+    mutate(current, adding, text)
   })
-  task <- snapshot.result or problem {
+  Some(problem) <- snapshot.failure {
+    return await reject(response, 500, "encoding", problem)
+  }
+  task <- snapshot.queue.result or problem {
     return await send(response, if problem.code == "full" { 409 } else { 404 }, contract.problem_value(problem))
   }
   await send(response, if adding { 201 } else { 200 }, contract.envelope("task", contract.task_value(task)))
 }
 
 pub async serve(port: Nat): Result[Unit, Str] {
-  queue = await state.create(model.empty())
-  app = http.create_bound_contextual_server("127.0.0.1", port, queue)
+  store = await state.create(Store(model.empty(), [], None()))
+  app = http.create_bound_contextual_server("127.0.0.1", port, store)
   app.fallback(@handle)
   await app.listen() or problem {
     await app.destroy() or cleanup {

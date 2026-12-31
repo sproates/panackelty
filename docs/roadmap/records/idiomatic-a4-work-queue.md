@@ -34,7 +34,8 @@ responses contain `task`; list responses contain `tasks`. Requests and responses
 reject unknown fields, wrong types, duplicate keys and unsupported versions.
 POST requires one Content-Type header exactly `application/json`. Requests with
 queries are rejected. JSON request decoding is bounded to 4096 bytes; client
-response decoding to 131072 bytes. Transport admits at most four requests and 16 open connections. Overflow may\nreturn a plain HTTP 503 before the application runs.
+response decoding to 131072 bytes. Transport admits at most four requests and 16 open connections. Overflow may
+return a plain HTTP 503 before the application runs.
 
 Application errors use `{"version":1,"error":{"code":"...","message":"..."}}`:
 400 malformed input, 415 media type, 422 domain/shape validation, 404 missing task
@@ -83,8 +84,18 @@ unique IDs with each caller's own result; concurrent idempotent completion; full
 capacity; malformed/oversized input; incompatible peers; startup failure,
 shutdown/rebind and empty restart; packed installed service/client use after
 source relocation. Linux additionally exercises console failure with `/dev/full`.
-The complete local gate took 26.84 seconds on the development Mac with reusable
+The complete local gate after the representation change took 21.78 seconds on the development Mac with reusable
 compilation. This is test-run evidence, not a service throughput benchmark.
+
+The first hosted run (53024349134, head 9d7a05f1) failed on both platforms when
+encoding the maximum escaped-title list exceeded the five-second client transport
+deadline. This was an application boundary failure, not accepted flakiness. The
+service now retains each task's JSON representation inside the same atomic Store
+update as the domain state. Only the changed task is encoded; list joins trusted
+fragments. Encoding failure preserves the previous state, and the client returns
+its validated wire document without encoding it again. The original capacity,
+worst-case workload and five-second deadline are retained. Hosted rerun evidence
+is recorded on the PR; no broader JSON/VM optimisation is included here.
 
 Self-review corrected an initial mistaken assumption that listen blocks, accounted
 for worst-case JSON escaping in the response bound, and made admission limits

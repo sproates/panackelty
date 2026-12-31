@@ -92,7 +92,8 @@ The queue retains at most 128 tasks, including completed tasks. Completion does
 not release capacity. The fixed limit keeps both state and a complete list
 response bounded; this first version deliberately has no deletion or pagination.
 JSON requests are limited to 4096 bytes. The underlying HTTP listener also has
-a limit of four admitted requests and 16 open connections, with HTTP 503 on\ncapacity overflow. These limits can reject a request before the
+a limit of four admitted requests and 16 open connections, with HTTP 503 on
+capacity overflow. These limits can reject a request before the
 application produces its JSON error body.
 
 ## One state change, one result
@@ -102,10 +103,17 @@ operations. It knows nothing about sockets or response writers. Each operation
 returns a new queue containing the tasks and the result of that operation.
 
 [service.panack](../../examples/network/work_queue/src/service.panack) stores that
-queue in `State[Queue]`. Adding a task uses a single `state.update` to check the
+queue in `State[Store]`, together with each task's encoded JSON. Adding a task uses a single `state.update` to check the
 bound, assign an ID and append the task. The returned snapshot also contains the
 correct result for that caller. Reading the cell again to find the result would
 be wrong: another request might already have changed it.
+
+The same update encodes just the changed task, using the public JSON encoder. A
+list joins these trusted fragments with fixed array punctuation. Domain state and
+its encoded representation commit together, so a list cannot contain stale task
+data. This avoids re-encoding every unchanged title on each read. A failed encode
+leaves the previous domain state intact. The client also preserves the validated
+wire document rather than encoding it again.
 
 The same rule makes completion idempotent without a read-then-write race. A list
 reads one snapshot, so it does not mix tasks from different versions. Concurrent

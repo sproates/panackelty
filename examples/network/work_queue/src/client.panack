@@ -46,7 +46,8 @@ pub async run(action: Str, base: Str, argument: Str): Result[Bytes, Str] {
       return Error("protocol: Completed task does not match the request.")
     }
   }
-  contract.encode(value)
+  // Validation is complete. Preserve the bounded wire document without encoding it again.
+  Ok(received.body)
 }
 
 pure content_type_name(name: Str): Bool {

@@ -147,6 +147,7 @@ while [ "$index" -le 128 ]; do grep -q "\"title\":\"Task $index " "$work/add-$in
 expect 0 "$panack" run "$work/app.bc" list "$base"
 cp "$work/result.out" "$work/full.out"
 test "$(wc -c < "$work/full.out")" -gt 65536
+curl -fsS --max-time 5 -o /dev/null -w 'Full queue GET: %{time_total} seconds\n' "$base/tasks"
 if [ -e /dev/full ]; then
   status=0
   "$panack" run "$work/app.bc" list "$base" > /dev/full 2> "$work/write.err" || status=$?
@@ -187,6 +188,7 @@ mv "$work/unpacked" "$work/moved-unpacked"
 mv "$work/distribution" "$work/moved-distribution"
 expect 0 env HOME="$work/home" "$panack" work-queue list "$base"
 grep -q '"id":"128"' "$work/result.out"
+grep -q '"done":true' "$work/result.out"
 stop
 env HOME="$work/home" "$panack" work-queue serve "$port" > "$work/server.out" 2> "$work/server.err" &
 server=$!

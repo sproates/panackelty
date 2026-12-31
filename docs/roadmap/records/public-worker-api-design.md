@@ -39,13 +39,15 @@ not runnable examples of today's toolchain.
 
 ```text
 scope[T,E](body: AsyncFn[Scope,Result[T,E]],
+           failure: FailurePolicy = CancelOnError(),
            options: ScopeOptions = scope_defaults()): Result[T,ScopeError[E]]
 spawn[C,R,E](scope: Scope, handler: AsyncFn[C,Result[R,E]], context: C,
              options: SpawnOptions = spawn_defaults()): Result[Task[R,E],SpawnError]
-join[R,E](task: Task[R,E]): Result[Outcome[R,E],JoinError]
+join[R,E](task: Task[R,E]): Result[R,JoinError[E]]
 cancel[R,E](task: Task[R,E]): Result[Unit,ControlError]
 cancel_scope(scope: Scope): Result[Unit,ControlError]
-channel[T](scope: Scope, options: ChannelOptions): Result[Channel[T],ChannelError]
+channel[T](scope: Scope, capacity: Nat,
+           options: ChannelOptions = channel_defaults()): Result[Channel[T],ChannelError]
 send[T](sender: Sender[T], value: T): Result[Unit,ChannelError]
 receive[T](receiver: Receiver[T]): Result[Option[T],ChannelError]
 close[T](sender: Sender[T]): Result[Unit,ChannelError]
@@ -56,13 +58,23 @@ release_channel[T](channel: Channel[T]): Result[Unit,ChannelError]
 `cancel`, `cancel_scope`, `channel`, `close` and `release_channel` are ordinary effectful library
 calls: they perform bounded admission/control work and never wait for capacity.
 `Channel[T]` contains `sender: Sender[T]` and `receiver: Receiver[T]`.
-`Outcome[R,E]` is `Succeeded(R)`, `Failed(E)` or `Cancelled`. Terminal VM faults
-stop the affected scope and are reported by its `ScopeError`, not disguised as E.
+`join` returns the task's R directly on success. `JoinError[E]` is `Failed(E)`,
+`Cancelled` or `InvalidHandle(JoinFault)`; JoinFault distinguishes AlreadyJoined,
+SelfJoin, ForeignScope and ScopeClosed. Terminal VM faults stop the affected scope
+and are reported by its ScopeError, not disguised as E. Public library error types
+provide ordinary render methods limited to 16,384 UTF-8 bytes for the complete
+returned message, including wrappers/labels, with truncation on scalar boundaries
+and an explicit truncation marker. This fits console.write_error_line's message
+limit; a rendering limit does not guarantee that the console itself is writable.
+The default retained failure preview is 4 KiB; a configured larger preview still
+obeys the final render limit. FailurePolicy variants are re-exported
+as workers.CancelOnError() and workers.Isolate() for named scope arguments.
 Named handlers, eligible closures and explicit context records are supported.
 
 Ordinary use should require only a scope, a few spawned handlers and `await join`.
-Channel options require a positive message capacity; byte/depth/value limits have
-safe documented defaults. Advanced budget controls remain available but do not
+Channel capacity is a required positive argument; ChannelOptions contains the
+other byte/depth/value budgets with documented defaults, not a duplicate capacity.
+Likewise failure is a named scope argument, not a duplicate ScopeOptions field. Advanced budget controls remain available but do not
 appear in every introductory example. Explain commitment versus completion and
 worker errors next to the first channel/task examples, not solely in internals.
 
@@ -74,35 +86,11 @@ producer. The producer discovers and reads files incrementally and sends jobs.
 Workers receive until end-of-stream, run the subprocess and send typed results.
 The collector consumes results while production and transformation continue.
 
-Schematic coordinator using the proposed APIs; application context records and
-error-conversion helpers are omitted here, not assumed to be library functions:
-
-```text
-async build_scope(scope: workers.Scope): Result[BuildReport,BuildProblem] {
-  inputs <- workers.channel[BuildJob](scope, input_limits()) or problem {
-    return Error(channel_problem(problem))
-  }
-  results <- workers.channel[BuildResult](scope, result_limits()) or problem {
-    return Error(channel_problem(problem))
-  }
-  collector <- workers.spawn(scope, @collect, collector_context(results.receiver)) or problem {
-    return Error(start_problem(problem))
-  }
-  // Spawn N transform handlers, retaining their typed Task handles.
-  // Then spawn the producer; keep all participants running concurrently.
-  // Join producer, close inputs.sender, join transforms, close results.sender,
-  // and join collector. Convert each Failed/Cancelled outcome explicitly.
-  // On any coordinator Error, scope cancellation joins all unfinished work.
-  return await finish_build(scope, inputs, results, collector)
-}
-```
-
-The comments describe the complete scheduling protocol; `finish_build` is an
-application helper for that sequence, not a proposed magical library operation.
-The implementation batch must replace this schematic with complete executable
-source and show ordinary task/domain-error handling without hiding it in helpers.
-The key liveness property is that the collector runs before producers can fill
-its queue. The coordinator never fills all inputs before starting consumers.
+The [complete usage designs](public-worker-api-examples.md) include a simple
+worker, a two-worker streaming producer/transform/collector pipeline and typed
+failure recovery. Every application helper is included. They replace the earlier
+schematic with omitted orchestration; they remain proposed-API programs pending
+implementation, not claimed executable evidence.
 
 This topology supports continuous discovery. The existing discovery implementation
 may remain bounded at 256 files initially; lifting that application limit is not
@@ -114,7 +102,10 @@ The awaiting caller remains outside the new scope. Its body runs as an owned
 coordinator task. A successful body result closes task/channel admission and waits
 for every admitted child, including descendants, to terminate naturally. It does
 not silently close channels still used by children. Protocols must explicitly
-close senders so consumers can finish. No task or scope capability can escape.
+close senders so consumers can finish. No task or scope capability can escape. After all children terminate, normal
+teardown disposes remaining channels/messages; disposal is not processing
+acknowledgement. Explicit release_channel is for reclaiming records while a scope
+continues, not mandatory end-of-scope boilerplate.
 
 A body `Error(E)` stops admission, requests cancellation of children, aborts
 pending channel operations and returns `ScopeError.Body(E)` only after quiescence.
@@ -124,7 +115,7 @@ that caller is itself cancelled, it is not resumed to receive a report; the pare
 owner waits for the nested scope's cleanup. No source finally/cleanup callback is
 invented. Arbitrary external effects are not rolled back.
 
-`ScopeOptions.failure` selects `CancelOnError` (default) or `Isolate`. Under
+The scope call's named `failure` argument selects `CancelOnError` (default) or `Isolate`. Under
 CancelOnError, the owner observes a task's `Error(E)` through reserved completion
 capacity, stops admission and cancels the coordinator and siblings immediately,
 even when all data channels are full. It returns `ScopeError.TaskFailed` after
@@ -135,7 +126,7 @@ values and has a separately reserved byte budget; it cannot invoke user methods.
 `SpawnOptions.label` is optional bounded text for diagnosis, not task identity.
 
 Select Isolate when typed recovery is needed. Then a task's domain failure does
-not cancel siblings: `join` delivers `Failed(E)` to the caller, which chooses
+not cancel siblings: `join` returns `Error(JoinError.Failed(E))` to the caller, which chooses
 recovery or scope cancellation. In CancelOnError, failure triggers supervision
 rather than promising that a waiting join receives E first. Document this choice
 in the first error-handling example, so fail-fast behaviour never masquerades as
@@ -177,7 +168,8 @@ outnumber task slots, or join existing tasks before spawning more.
 A worker completing releases its active slot. Its typed outcome occupies a
 separately bounded record until joined or scope teardown. `join` consumes that
 record once; alias handles do not duplicate it. Concurrent/second join attempts
-return `AlreadyJoined` (the first join claims it), and self-join returns `SelfJoin`.
+return InvalidHandle(AlreadyJoined) (the first join claims it), and self-join
+returns InvalidHandle(SelfJoin).
 A waiting join cancelled before delivery releases its claim; it does not discard
 the target outcome. Record recycling increments generations, rejecting stale
 handles. Handles are identities, not access to VM pointers. Result snapshot failures
@@ -391,8 +383,10 @@ first cannot hide a failed collector indefinitely. Coordinator Error likewise
 aborts the scope; there is no detached cleanup or implicit retry.
 
 BuildProblem includes affected file, phase and bounded detail. The tool sets the
-failure-preview allowance to 16 KiB and bounds its own rendering to fit (including
-escaping and the existing path-length limit), with the affected file first. A test
+failure-preview allowance to 16 KiB and bounds its domain preview plus scope
+wrapper to fit the final 16,384-byte render limit (including escaping, labels and
+the existing path-length limit), with the affected file and phase first. Any detail
+truncation is explicit; it must not remove the required file/phase information. A test
 must demonstrate exact file/phase fidelity rather than accepting a truncated generic
 message. This is readable failure reporting, not preservation of a heterogeneous
 typed E outside the scope. Typed recovery examples instead select Isolate.
@@ -486,3 +480,16 @@ Final targeted correction review confirmed all four follow-up corrections resolv
 with no remaining blocker in those contracts, and explicitly judged the revised
 design to meet the general-purpose goal. Implementation and executable acceptance
 remain outstanding; no tests were run as part of the independent review.
+
+## Usage-driven refinement
+
+The [three complete usage designs](public-worker-api-examples.md) refine join to
+one Result layer, make message capacity a direct channel argument and supervision
+a named scope argument, and clarify automatic teardown versus explicit close.
+These change proposed API shapes, not implemented code. No implicit error
+conversion, exception handling or new syntax is introduced.
+
+Independent usability review found no blocking issues in the complete examples
+or refined signatures. Its optional rendering-limit refinement is incorporated
+above, and the examples' introduction is simplified. Executable acceptance still
+requires implementation of the public worker API.

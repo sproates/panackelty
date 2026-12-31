@@ -274,8 +274,7 @@ still faults the scope under Isolate; it is not a recoverable SquareProblem.
   `JoinError[E]` has Failed(E), Cancelled and InvalidHandle(JoinFault). JoinFault
   distinguishes AlreadyJoined, SelfJoin, ForeignScope and ScopeClosed. The runtime
   still observes each terminal result exactly once and retains generation checks.
-- **Expose capacity directly:** `channel[T](scope, capacity: Nat,
-  options: ChannelOptions = channel_defaults())`. Capacity is required and positive;
+- **Expose capacity directly:** `channel[T](scope, capacity: Nat, options: ChannelOptions = channel_defaults())`. Capacity is required and positive;
   byte/message/depth/value budgets have documented defaults. It is removed from
   ChannelOptions rather than supplied in two places.
 - **Expose supervision directly:** `scope(body, failure: FailurePolicy =

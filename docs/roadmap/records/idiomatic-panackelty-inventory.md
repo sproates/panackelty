@@ -54,6 +54,8 @@ A completion row must link canonical source, explanation and focused evidence,
 identify supported versions/platforms, and state excluded behaviours. Public API
 coverage is separate from test coverage: a tested API may still be difficult to learn.
 
+Coverage observations also feed the programme's [non-alpha gap classification](idiomatic-panackelty-programme.md#classification-and-release-decisions). Record concrete user friction and proposed/agreed dispositions alongside teaching coverage; a missing lesson is neither automatically a language defect nor automatically a release blocker. GAP-001 in the design records the separate public-worker discovery.
+
 ## Existing project assets
 
 | Project manifest under examples | Current role | Programme treatment |

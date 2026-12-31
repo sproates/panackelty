@@ -13,6 +13,30 @@ records the starting assets, teaching gaps and proposed application portfolio.
 Implementation batches and public publication have not started under this plan.
 No numbered alpha release is assigned.
 
+## Purpose: evidence for the first non-alpha release
+
+Owner clarification, 31 December 2026: the curriculum and applications are also
+a practical readiness assessment for the [first non-alpha milestone, GI#265](https://github.com/sproates/panackelty/issues/265).
+The owner believes the language may be approaching that point, with gaps still
+to discover and fill. That is the motivation, not an evidence-backed declaration
+of proximity or a release commitment. Internal machinery and passing component
+tests do not establish that ordinary users can build complete programs.
+
+Use representative work to test whether someone can learn the language, compose
+its supported APIs, handle errors and resource lifetimes, organise and test a
+project, and install, run and maintain the resulting application. Include people
+and coding agents, without assuming either can rely on private knowledge or
+undocumented native glue. Record difficulty as evidence, even when a workaround
+eventually produces a successful result.
+
+Non-alpha means a coherent, usable and trustworthy supported experience, not
+every imaginable feature. GI#310 contributes readiness evidence to GI#265; it
+does not replace that milestone's other gates or silently require all 60–90
+learning units and all six applications before release. The owner must select
+the representative release scenarios and acceptance criteria explicitly. Do not
+claim a readiness percentage from example counts, nor expand release scope each
+time an interesting idea appears.
+
 ## Two connected deliverables
 
 **The idiom library** is a searchable curriculum of complete, small programs.
@@ -195,12 +219,78 @@ applicable workflow authorisation; this design does not delegate work.
 
 ## Gaps, scope and maintenance
 
-When implementation exposes a missing capability, record the concrete user task,
-current workaround, smallest general improvement and acceptance cases. Decide it
-separately. Do not smuggle a generic scheduler, automatic record codec, persistence system
-or browser platform expansion into an examples batch. Equally, do not teach an
-awkward workaround as the canonical idiom merely to avoid acknowledging a gap.
-Unblocked strands continue while a dependency is assessed.
+When work exposes a gap, record the concrete user task, toolchain revision,
+reproduction, observed difficulty, current workaround and user consequence. Gaps
+can be correctness defects, missing public capability, difficult composition,
+poor diagnostics, documentation/discovery problems, installation friction or
+performance/resource behaviour that makes the intended task impractical. A missing
+feature is not automatically a release blocker; an apparently small documentation
+or lifecycle defect can be one.
+
+### Classification and release decisions
+
+| Classification | Decision criterion | Required record and disposition |
+| --- | --- | --- |
+| Required before first non-alpha | An agreed supported release scenario is incorrect, unreliable, impractical or cannot reasonably be completed through documented public interfaces. Any workaround is unavailable, unsafe, disproportionately awkward or contradicts the promised experience. | Link the affected release scenario and supporting evidence, specify the smallest adequate fix and focused acceptance, assign an owner and linked work item. Release readiness cannot be accepted with this gap unresolved. |
+| Improvement after release | The agreed experience already works dependably through a reasonable documented approach; the change adds convenience, optimisation or capability outside that baseline. | Record the accepted trade-off, usable approach and a revisit trigger. Do not describe the improvement as already delivered or keep the release blocked by it. |
+| Intentional limitation | The restriction is a deliberate, coherent supported boundary, compatible with the selected use cases, and users can discover it before depending on unsupported behaviour. | Record the rationale, affected tasks, documentation and expected diagnostic/boundary checks. A limitation needs explicit acceptance; merely documenting an accidental defect does not legitimise it. |
+
+New observations start **Unclassified**, with a proposed classification where
+evidence permits. This is a triage state, not a fourth way to defer a problem.
+The implementing agent recommends the classification; the owner accepts changes
+to release scope and intentional limitations. Record that decision and its date.
+Do not silently downgrade a blocker to meet a schedule, or automatically turn
+every observation into required language work. Severity, estimated effort and
+release classification are separate fields.
+
+For an unresolved observation affecting a selected release scenario, obtain the
+missing reproduction/evidence or an explicit scope decision before claiming that
+scenario ready. Unclassified ideas outside the selected scope do not indefinitely
+block release. Classification can change when evidence or agreed scope changes;
+preserve the reason and earlier decision rather than rewriting history.
+
+Each gap-ledger entry contains: stable ID; source example/application and user
+task; tested revision/platform; reproduction or evidence link; expected versus
+observed experience; workaround and its cost; proposed/agreed classification;
+affected release criterion; decision owner/date; linked implementation or existing
+issue; focused acceptance; current state and closure evidence. Reuse existing
+issues rather than duplicating programmes. Absence of a test run must remain
+explicit for source/API observations.
+
+Classify at the end of each substantial batch and resolve urgent correctness
+findings immediately. Continue unblocked curriculum/application work while a
+separate capability is assessed. Fixes belong in their appropriate language,
+library, tooling or documentation workstream; this programme does not silently
+authorise a scheduler, codec or persistence redesign.
+
+Closing a required gap means reproducing the previously obstructed workflow on
+the intended supported toolchain, checking the relevant failure/boundary paths,
+updating its guidance and recording accepted evidence. Reuse unchanged evidence
+and run focused checks; do not require a whole-project run to close every gap.
+At the release decision, GI#265 receives the selected scenario results, closed
+required-gap evidence, accepted limitations and deferred improvements. Owner
+acceptance remains distinct from passing individual PR checks.
+
+### First concrete observation: public workers
+
+The application discussion exposed that reusable native worker machinery did not
+give ordinary source programs a general worker-creation/channel interface. The
+earlier array-only proposal also failed the intended general-purpose use case.
+[GI#1013](https://github.com/sproates/panackelty/issues/1013) and
+[PR #1014](https://github.com/sproates/panackelty/pull/1014) own the separate revised
+public-worker design. This is source/API and user-task evidence, not a new runtime
+failure or an implemented feature. It demonstrates why real programming exercises
+matter beyond internal test coverage.
+
+Initial ledger entry **GAP-001** is Unclassified for the non-alpha milestone,
+with required-before-release proposed if general source-level concurrency is an
+agreed release promise. The owner has selected design work, not yet classified
+its release necessity or accepted implementation. Its relevant scenario is a
+streaming developer tool using public workers without native glue. Acceptance
+would require the selected public contract and complete source/saved/installed
+workflow with bounded failure handling and cleanup. The separate worker issue
+owns implementation assessment; the current crawler remains credited, and other
+GI#310 batches need not wait for this gap.
 
 GI#310 owns this curriculum and six-application portfolio. GI#410 remains historical
 candidate coordination; it is not a second checklist for the same applications.

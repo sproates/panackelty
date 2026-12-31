@@ -1,12 +1,15 @@
 # Language and data: worked examples
 
 These 24 learning units combine eight new programs with sixteen retained examples.
-They use the native alpha.20 language/library baseline. Each is a complete program
+They use the native alpha.20 language/library baseline. The eight new source files
+are on `next`; they are not in the published alpha.20 archive. Use a repository
+checkout or your own copy of the linked source with the matching native toolchain.
+Each is a complete program
 with an independently specified output transcript, checked from source and saved
 bytecode. They teach selected contracts, not every operation in a language family.
 
 Start with [installation](INSTALLATION.md) and the [task catalogue](EXAMPLES.md).
-From the repository or extracted archive root:
+From the repository root:
 
 ```sh
 ./bin/panack run examples/configured_port.panack

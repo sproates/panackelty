@@ -42,8 +42,9 @@ it](SHARE_A_TOOL.md); recipients should not need to reconstruct your manifest.
 
 The [24 worked language/data units](LANGUAGE_DATA_EXAMPLES.md) add focused JSON,
 configuration, exact-price, grouped-order, record-update and pattern examples,
-alongside retained fundamentals. Each has a source/saved transcript and a suggested
-adaptation. See the [B2 gap record](../roadmap/records/idiomatic-b2-language-data.md)
+alongside retained fundamentals. The new files are on `next`, not in the published
+alpha.20 archive; use a checkout or your own source copy. Each has a source/saved
+transcript and a suggested adaptation. See the [B2 gap record](../roadmap/records/idiomatic-b2-language-data.md)
 for the numeric conversion, collection and guarded-port issues surfaced while writing them.
 
 ## Small programs and language patterns

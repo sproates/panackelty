@@ -4865,3 +4865,12 @@ retained resource examples and migrated public HTML contracts.
 `tests/html_example_contracts.sh` is shared by this focused gate and the existing
 HTML suites; internal parser/corpus assertions remain in those suites.
 The dedicated `practical_io_examples` profile selects Linux/macOS only.
+
+## Configured developer tasks
+
+`sh tests/developer_tasks.sh` checks strict JSON configuration, source/saved named
+task execution, a 20-file build sequence, launch inputs, failure stop, timeout
+cleanup, packed relocation and installed use. `sh tests/developer_tools.sh`
+retains the existing discovery/build/process boundary cases. The opt-in
+`developer_tasks` profile runs these focused gates on Linux/macOS and reuses
+compilation artifacts/cache; it does not invoke full verification.

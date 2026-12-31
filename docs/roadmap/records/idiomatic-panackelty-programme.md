@@ -1,6 +1,6 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1, first B2/B3 and A1 delivery, 31 December 2026; later implementation remains.
+Programme GI#310. B1, first B2/B3 and A1/A3 delivery, 31 December 2026; later implementation remains.
 
 The owner selected a comprehensive body of idiomatic examples together with
 substantial applications that do useful work. This is not a collection of syntax
@@ -21,7 +21,9 @@ its command/report contract, public-package implementation and focused
 source/saved/installed acceptance. B3 and the remaining application slots continue.
 The [first B3 batch](idiomatic-b3-practical-io.md) adds ten practical I/O/resource
 learning units and migrates the three historical HTML examples to public packages.
-Broader B3 coverage and A2–A6 remain.
+[A3 configured developer tasks](idiomatic-a3-developer-tasks.md) extends the existing
+application and adds six subprocess/composition lessons. Broader B3 coverage and
+A2/A4–A6 remain.
 No numbered alpha release is assigned.
 
 The B2 guarded-port rejection has a [focused compiler correction and regression

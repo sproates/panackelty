@@ -64,6 +64,10 @@ snapshots, a grapheme-aware character count or general source-created workers.
 Native stage shutdown behaviour remains covered by existing resource tests.
 Independent newcomer replay and release-specific website handover remain open.
 
+The later [A3 delivery](idiomatic-a3-developer-tasks.md) supplies the configured
+developer tool and six subprocess/composition lessons. The remaining-work list
+below describes the position at this first B3 batch.
+
 ## Remaining programme work
 
 B3 still needs broader subprocess, timing, HTTP/client/service, supported

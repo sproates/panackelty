@@ -145,3 +145,6 @@ Unchanged compiler, parser, crawler and native resource conformance evidence is
 reused. Full verification is not part of this batch. Subprocess supervision,
 broader HTTP/concurrency teaching, compression, independent newcomer replay and
 the rest of the application portfolio remain separate work.
+
+Continue with [configured developer tasks and subprocess lessons](DEVELOPER_TASKS.md)
+for literal launch inputs, ordered work, child failures and bounded capture.

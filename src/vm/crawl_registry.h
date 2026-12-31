@@ -17,5 +17,7 @@ typedef struct VMCrawlPacing VMCrawlPacing;
 VMCrawlPacing *vm_crawl_pacing_create(void);
 void vm_crawl_pacing_destroy(VMCrawlPacing *);
 void vm_crawl_pacing_close(VMCrawlPacing *);
+void vm_crawl_pacing_forget(VM *);
+Value *vm_crawl_pacing_until(VM *, Value **, VMSchemaHandle *);
 Value *vm_crawl_pacing_call(VM *, Value **, VMSchemaHandle *);
 #endif

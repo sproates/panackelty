@@ -253,19 +253,36 @@ void vm_crawl_registry_commit(VMCrawlRegistry *r)
 
 /* Cooperative tasks claim a start slot immediately before opening HTTP. Waiting
  * callers reserve nothing; source timers recheck the gate after waking. */
+typedef struct CrawlWaiter { VM *owner; uint64_t deadline; struct CrawlWaiter *next; } CrawlWaiter;
 typedef struct CrawlSiteClock { char *origin; size_t length, interval; uint64_t next;
-    struct CrawlSiteClock *link; } CrawlSiteClock;
-struct VMCrawlPacing { CrawlSiteClock *sites; size_t count; bool closed; };
+    CrawlWaiter *waiters; struct CrawlSiteClock *link; } CrawlSiteClock;
+struct VMCrawlPacing { CrawlSiteClock *sites; size_t count, waiting; bool closed; };
 VMCrawlPacing *vm_crawl_pacing_create(void) { return calloc(1,sizeof(VMCrawlPacing)); }
+/* VM addresses are borrowed only for the lifetime of their execution. */
+void vm_crawl_pacing_forget(VM *vm)
+{
+    VMCrawlPacing *p=vm->crawl_pacing;
+    if(!p) return;
+    for(CrawlSiteClock *s=p->sites;s;s=s->link) {
+        CrawlWaiter **at=&s->waiters;
+        while(*at) {
+            CrawlWaiter *w=*at;
+            if(w->owner==vm) { *at=w->next; free(w); p->waiting--; }
+            else at=&w->next;
+        }
+    }
+}
 void vm_crawl_pacing_close(VMCrawlPacing *p) { if(p) p->closed=true; }
 void vm_crawl_pacing_destroy(VMCrawlPacing *p)
 {
     if(!p) return;
     CrawlSiteClock *site=p->sites;
-    while(site) { CrawlSiteClock *next=site->link; free(site->origin); free(site); site=next; }
+    while(site) { CrawlSiteClock *next=site->link;
+        while(site->waiters) { CrawlWaiter *w=site->waiters; site->waiters=w->next; free(w); }
+        free(site->origin); free(site); site=next; }
     free(p);
 }
-Value *vm_crawl_pacing_call(VM *vm,Value **args,VMSchemaHandle *type)
+static Value *pacing(VM *vm,Value **args,VMSchemaHandle *type,Value *until)
 {
     size_t interval;
     if(!vm->crawl_pacing) return failure(type,"site pacing requires an active crawl run");
@@ -276,10 +293,30 @@ Value *vm_crawl_pacing_call(VM *vm,Value **args,VMSchemaHandle *type)
         return failure(type,"invalid crawl pacing policy");
     struct timespec now;
     if(clock_gettime(CLOCK_MONOTONIC,&now) || now.tv_sec<0 || (uint64_t)now.tv_sec>UINT64_MAX/1000000000ULL)
-        return failure(type,"crawl clock unavailable");
+        { vm_crawl_pacing_forget(vm); return failure(type,"crawl clock unavailable"); }
     uint64_t tick=(uint64_t)now.tv_sec*1000000000ULL+(uint64_t)now.tv_nsec;
     uint64_t distance=(uint64_t)interval*1000000ULL;
-    if(tick>UINT64_MAX-distance) return failure(type,"crawl clock overflow");
+    if(tick>UINT64_MAX-distance) { vm_crawl_pacing_forget(vm); return failure(type,"crawl clock overflow"); }
+    uint64_t deadline=UINT64_MAX;
+    if(until) {
+        if(until->kind!=V_INSTANT) return failure(type,"invalid crawl pacing deadline");
+        const PnBigInt *n=&until->as.integer;
+        if(n->sign<0) deadline=0;
+        else {
+            /* Big integers use base 10^9 limbs. Saturate remote future deadlines
+             * at the monotonic clock ceiling, independently of size_t width. */
+            deadline=0;
+            for(size_t i=n->len;i-- > 0;) {
+                if(deadline>(UINT64_MAX-n->limbs[i])/1000000000ULL) { deadline=UINT64_MAX; break; }
+                deadline=deadline*1000000000ULL+n->limbs[i];
+            }
+        }
+
+        if(deadline<=tick) {
+            vm_crawl_pacing_forget(vm);
+            return failure(type,"crawl site deadline expired");
+        }
+    }
     VMCrawlPacing *p=vm->crawl_pacing;
     CrawlSiteClock *site=p->sites;
     size_t length=args[0]->as.bytes.length;
@@ -294,8 +331,43 @@ Value *vm_crawl_pacing_call(VM *vm,Value **args,VMSchemaHandle *type)
         site->link=p->sites; p->sites=site; p->count++;
     }
     if(site->interval!=interval) return failure(type,"conflicting pacing intervals for one origin");
+    CrawlWaiter **at=&site->waiters, *own=NULL;
+    while(*at) {
+        CrawlWaiter *w=*at;
+        if(w->deadline<=tick) { *at=w->next; free(w); p->waiting--; }
+        else { if(w->owner==vm) own=w; at=&w->next; }
+    }
+    if(until && (!own || own->deadline!=deadline)) {
+        vm_crawl_pacing_forget(vm);
+        own=NULL;
+        if(p->waiting==1024) return failure(type,"crawl pacing waiter capacity exceeded");
+        own=calloc(1,sizeof(*own));
+        if(!own) return NULL;
+        own->owner=vm; own->deadline=deadline;
+        at=&site->waiters;
+        while(*at) at=&(*at)->next;
+        *at=own; p->waiting++;
+    }
     size_t wait=site->next>tick ? (size_t)((site->next-tick+999999)/1000000) : 0;
+    /* Legacy callers cannot bypass deadline-aware waiters either. A head that
+     * wakes late still gets its turn, without reserving a future start slot. */
+    if(site->waiters && site->waiters!=own && !wait) wait=1;
+    if(until && (uint64_t)wait*1000000 >= deadline-tick) {
+        vm_crawl_pacing_forget(vm);
+        return failure(type,"crawl site deadline expired");
+    }
     Value *out=result_value(type,value_size(wait),true);
-    if(out && !wait) site->next=tick+distance;
+    if(out && !wait) {
+        site->next=tick+distance;
+        if(own) vm_crawl_pacing_forget(vm);
+    }
+    return out;
+}
+Value *vm_crawl_pacing_call(VM *vm,Value **args,VMSchemaHandle *type)
+{ return pacing(vm,args,type,NULL); }
+Value *vm_crawl_pacing_until(VM *vm,Value **args,VMSchemaHandle *type)
+{
+    Value *out=args && args[2] ? pacing(vm,args,type,args[2]) : failure(type,"invalid crawl pacing deadline");
+    if(!out || !strcmp(out->as.named.name,"Error")) vm_crawl_pacing_forget(vm);
     return out;
 }

@@ -87,7 +87,7 @@ pub async load(base: urls.Url, policy: Policy): Result[Site,Str] {
   }
   Error("robots load ended unexpectedly")
 }
-// Denials do not consume a start slot. Waiting does not reserve future slots.
+// Denials consume no start slot. Waiting uses FIFO admission without reserving future starts.
 pub async permit(site: Site, url: urls.Url, deadline: Instant): Result[Bool,Str] {
   if urls.origin(url) != site.address { return Error("URL belongs to another crawl site") }
   path = urls.fetch_address(url).slice(site.address.len(),urls.fetch_address(url).len())
@@ -96,14 +96,27 @@ pub async permit(site: Site, url: urls.Url, deadline: Instant): Result[Bool,Str]
   if !checked.is_before(deadline) { return Error("crawl site deadline expired") }
   decision <- robots.decide(site.rules,path)
   if !decision.allowed { return Ok(false) }
+  expires = if deadline.is_before(site.expires) { deadline } else { site.expires }
   while true {
-    now <- await time.now() or problem { return Error("crawl clock unavailable") }
-    if !now.is_before(site.expires) { return Error("robots policy expired; prepare the site again") }
-    if !now.is_before(deadline) { return Error("crawl site deadline expired") }
-    delay <- await native.pace(site.address,site.policy.interval_ms)
+    now <- await time.now() or problem {
+      abandoned = await native.pace_until(site.address,site.policy.interval_ms,checked)
+      return Error("crawl clock unavailable")
+    }
+    if !now.is_before(site.expires) {
+      abandoned = await native.pace_until(site.address,site.policy.interval_ms,checked)
+      return Error("robots policy expired; prepare the site again")
+    }
+    if !now.is_before(deadline) {
+      abandoned = await native.pace_until(site.address,site.policy.interval_ms,checked)
+      return Error("crawl site deadline expired")
+    }
+    delay <- await native.pace_until(site.address,site.policy.interval_ms,expires)
     if delay == 0 { return Ok(true) }
-    if !now.add(time.milliseconds(delay)).is_before(deadline) { return Error("crawl site deadline expired") }
-    await time.sleep(time.milliseconds(delay)) or problem { return Error("crawl pacing timer failed") }
+    await time.sleep(time.milliseconds(delay)) or problem {
+      abandoned = await native.pace_until(site.address,site.policy.interval_ms,checked)
+      return Error("crawl pacing timer failed")
+    }
   }
+
   Error("crawl pacing loop ended unexpectedly")
 }

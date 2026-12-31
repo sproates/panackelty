@@ -1044,7 +1044,7 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
     assert(nat != UINT32_MAX);
     for (size_t f = 0; f < loaded.count; f++) for (size_t i = 0; i < loaded.functions[f].ins_count; i++) {
         Instruction *instruction = &loaded.functions[f].ins[i];
-        bool pacing = instruction->op == OP_TYPED_HOST_CALL && !strcmp(instruction->name,"crawl_pace_async");
+        bool pacing = instruction->op == OP_TYPED_HOST_CALL && (!strcmp(instruction->name,"crawl_pace_async") || !strcmp(instruction->name,"crawl_pace_until_async"));
         if (!pacing && (instruction->op != OP_TYPED_NATIVE_AWAIT || (strcmp(instruction->name, "worker_crawl_batch_async") && strcmp(instruction->name, "worker_crawl_schedule_async") && typed_crawl_registry_operation(instruction->name)<0))) continue;
         Opcode original_op = instruction->op;
         if(pacing) {
@@ -1053,6 +1053,13 @@ void crawl_batch_artifact(const char *path, const char *base, const char *receiv
             instruction->type_arguments[0] = nat;
             assert(!verify(&loaded,&error));
             instruction->type_arguments[0] = input;
+            if(!strcmp(instruction->name,"crawl_pace_until_async")) {
+                input=instruction->type_arguments[2];
+                instruction->type_arguments[2]=nat;
+                assert(!verify(&loaded,&error));
+                instruction->type_arguments[2]=input;
+            }
+
         }
         calls++;
         uint32_t target = instruction->target;

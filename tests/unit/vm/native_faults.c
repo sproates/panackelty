@@ -3731,6 +3731,23 @@ static void named_storage_allocation_boundaries(void)
     }
 }
 
+static void pace_expect(VM *vm, VMSchemaHandle *result, uint64_t tick,
+                        uint64_t deadline, size_t expected, bool error)
+{
+    PnBigInt ticks={0};
+    assert(pn_big_from_u64(&ticks,deadline));
+    Value *args[]={value_data(V_STR,(const uint8_t *)"fifo",4),value_size(50),value_big(V_INSTANT,&ticks)};
+    pn_big_free(&ticks);
+    fault_monotonic_time(tick);
+    Value *out=vm_crawl_pacing_until(vm,args,result);
+    size_t observed=SIZE_MAX;
+    assert(out && !strcmp(out->as.named.name,error?"Error":"Ok"));
+    if(error) assert(out->as.named.values[0]->as.bytes.length==27 &&
+        !memcmp(out->as.named.values[0]->as.bytes.data,"crawl site deadline expired",27));
+    else assert(value_index(out->as.named.values[0],&observed) && observed==expected);
+    release(out);
+    for(size_t i=0;i<3;i++) release(args[i]);
+}
 static void crawl_pacing_clock_contracts(void)
 {
     fault_reset(0);
@@ -3767,6 +3784,63 @@ static void crawl_pacing_clock_contracts(void)
         assert(observed && !strcmp(observed->as.named.name, "Ok"));
         assert(value_index(observed->as.named.values[0], &wait) && wait == waits[i]);
         release(observed);
+    }
+    VM later={.crawl_pacing=vm.crawl_pacing};
+    /* Deliberately run the newer worker first at every boundary. */
+    pace_expect(&vm,result,2000000000,3000000000,0,false);
+    pace_expect(&peer,result,2000000000,3000000000,50,false);
+    pace_expect(&later,result,2000000000,3000000000,50,false);
+    pace_expect(&later,result,2050000000,3000000000,1,false);
+    Value *legacy_args[]={value_data(V_STR,(const uint8_t *)"fifo",4),value_size(50)};
+    Value *legacy=vm_crawl_pacing_call(&vm,legacy_args,result);
+    size_t legacy_wait=0;
+    assert(legacy && value_index(legacy->as.named.values[0],&legacy_wait) && legacy_wait==1);
+    release(legacy); release(legacy_args[0]); release(legacy_args[1]);
+    pace_expect(&peer,result,2050000000,3000000000,0,false);
+    pace_expect(&peer,result,2050000000,3000000000,50,false);
+    pace_expect(&peer,result,2100000000,3000000000,1,false);
+    pace_expect(&later,result,2100000000,3000000000,0,false);
+    /* Cancelled head consumes no future slot; the address can be reused. */
+    vm_crawl_pacing_forget(&peer);
+    pace_expect(&vm,result,2100000000,3000000000,50,false);
+    pace_expect(&peer,result,2100000000,3000000000,50,false);
+    pace_expect(&peer,result,2150000000,3000000000,1,false);
+    pace_expect(&vm,result,2150000000,3000000000,0,false);
+    vm_crawl_pacing_forget(&peer);
+    /* Admission exactly at the deadline fails and leaves no phantom slot. */
+    pace_expect(&peer,result,2150000000,2200000000,0,true);
+    pace_expect(&later,result,2200000000,3000000000,0,false);
+    /* A head that expires without another call is removed by its successor. */
+    pace_expect(&peer,result,2200000000,2275000000,50,false);
+    pace_expect(&vm,result,2200000000,3000000000,50,false);
+    pace_expect(&vm,result,2275000000,3000000000,0,false);
+    /* Explicit abandonment (handled error) and a fresh attempt by the same VM. */
+    pace_expect(&peer,result,2275000000,3000000000,50,false);
+    pace_expect(&peer,result,2275000000,2200000000,0,true);
+    pace_expect(&vm,result,2325000000,3000000000,0,false);
+    pace_expect(&peer,result,2325000000,3000000000,50,false);
+    pace_expect(&peer,result,2374999999,3000000000,1,false);
+    pace_expect(&peer,result,2375000000,3000000000,0,false);
+    for(size_t fail=1;;fail++) {
+        VM admission={.crawl_pacing=vm_crawl_pacing_create()};
+        assert(admission.crawl_pacing);
+        pace_expect(&admission,result,4000000000,5000000000,0,false);
+        pace_expect(&admission,result,4000000000,5000000000,50,false);
+        PnBigInt end={0}; assert(pn_big_from_u64(&end,5000000000));
+        Value *a[]={value_data(V_STR,(const uint8_t *)"fifo",4),value_size(50),value_big(V_INSTANT,&end)};
+        pn_big_free(&end);
+        fault_reset(fail); fault_monotonic_time(4050000000);
+        Value *out=vm_crawl_pacing_until(&admission,a,result);
+        bool failed=fault_triggered();
+        assert(failed ? !out : out!=NULL);
+        release(out);
+        fault_reset(0);
+        /* An allocation failure must not advance the site's timestamp. */
+        pace_expect(&admission,result,4050000000,5000000000,failed?0:50,false);
+        for(size_t i=0;i<3;i++) release(a[i]);
+        vm_crawl_pacing_forget(&admission);
+        vm_crawl_pacing_destroy(admission.crawl_pacing);
+        if(!failed) break;
     }
     release(args[0]); release(args[1]);
     vm_crawl_pacing_destroy(vm.crawl_pacing);

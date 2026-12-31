@@ -1,6 +1,6 @@
 30 December: [published-installer discovery](docs/roadmap/records/nightly-published-discovery.md) unifies CI API authentication across the manual, integration and nightly journeys after a macOS HTTP 403. Archive downloads remain anonymous, failures remain failures, and the published installer is unchanged. Focused public-installation acceptance and immediate manual integration replace waiting for another scheduled run. Scheduled activation requires the bounded workflow promotion to `main`.
 
-30 December: [GI#555 terminal-aware diagnostic colours](docs/roadmap/records/terminal-diagnostic-colours.md) adds a shared presentation policy for compiler errors and text explanations. Automatic colour follows each actual stdout/stderr terminal separately; explicit controls and NO_COLOR preserve plain output. Focused installed, PTY, bytecode-parity, existing diagnostic/explanation and real VS Code checks cover the candidate. Other CLI output, compiler-seed/release preparation and owner acceptance remain separate. No full verification or publication.
+31 December: **GI#555 selected scope complete and owner accepted.** [Compiler-error and text-explanation colouring](docs/roadmap/records/terminal-diagnostic-colours.md#owner-acceptance-31-december-2026) is implemented on `next` through PR #1008. Representative real errors and explanations were reviewed; plain-output and focused Linux/macOS evidence is reused. Wider CLI styling is optional and unselected. Compiler-seed preparation and publication remain future-release work. Documentation checks only; no full verification or publication.
 
 30 December: **GI#663 Done — owner accepted unchanged-review reuse.** [PR #1006](https://github.com/sproates/panackelty/pull/1006) is merged into `next` at `31963d32`; [completion evidence](docs/roadmap/records/explain-review-reuse.md#owner-acceptance-30-december-2026) records passing focused Linux/macOS acceptance and complete input validation. Public unchanged reopens measure 0.106s, 0.324s and 0.659s for dispatch, package tool and compiler. Paired uncached medians add 2.9%/1.8% for the large workloads, within the 5% allowance. First-visit optimisation remains a separately selectable future improvement, not an outstanding acceptance gate. The broader performance programme remains open. No full verification, release allocation or publication.
 
@@ -1111,7 +1111,7 @@ allocations are grouped as **Future alpha releases**, without specifying which
 individual release will contain each item. The retained themes are:
 
 - **Everyday development:** GI#139 one-editor support, GI#136 source-aware runtime
-  errors and GI#147 Homebrew installation; GI#555 coloured diagnostics remains a candidate.
+  errors and GI#147 Homebrew installation; GI#555 compiler-error and text-explanation colouring is accepted on `next`, pending release. Wider CLI styling remains an unselected candidate.
 - **Interactive and connected applications:** GI#165 browser event handlers and
   GI#142 bounded service/library contract testing; Docker images and Linux ARM64
   releases remain optional.

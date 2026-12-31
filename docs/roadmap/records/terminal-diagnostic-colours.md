@@ -85,7 +85,28 @@ containing this feature must refresh the compiler seed and package it with the
 native runner providing terminal metadata; mixed old/new installations are not a
 publication claim. This follows the existing candidate-development/release route.
 
-GI#555 remains open for acceptance of this selected first scope and any separately
-chosen extension to other CLI output. The previous individual alpha.18 allocation
-in the issue is superseded by the owner's future-alpha grouping. The website
-handover is recorded for a future release; no live pages or articles change.
+## Owner acceptance, 31 December 2026
+
+The owner accepted the selected first scope: compiler-driver errors and
+non-interactive text explanations. GI#555 is complete for that scope, implemented
+on `next` through PR #1008 and not yet released.
+
+The visual review used real candidate output for a Str-to-Nat binding mismatch,
+an unknown local name and the existing booking explanation. The explanation
+distinguishes the proved `seats - 2` from the unproved `credit - 50` under a
+`credit >= 25` guard. Rendered dark/light examples preserved the emitted colour
+codes, with long paths shortened only in the pictures. All four styled/plain
+transcript pairs matched after removing ANSI codes.
+
+Product source was unchanged from the accepted test revision `efd7c141`.
+[Focused hosted acceptance](https://github.com/sproates/panackelty/actions/runs/52737648594)
+passed on Linux and macOS; the installed-command, PTY, plain-output, bytecode and
+VS Code evidence above is reused. This completion update needs documentation
+checks only. No full verification ran.
+
+Help, status, package messages, native VM failures and interactive-explorer
+styling remain optional, unselected follow-ups, not outstanding acceptance gates.
+Compiler-seed preparation and publication belong to a future release. The previous
+individual alpha.18 allocation is superseded by the future-alpha grouping.
+Existing website handover remains applicable at release; no live page or article
+changes are needed for this acceptance record.

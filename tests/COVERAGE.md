@@ -1604,7 +1604,7 @@ Status meanings:
 
 | Behavior | Evidence | Status and remaining work |
 | --- | --- | --- |
-| Concatenation and scalar interpolation | `runner/vm_unit.panack`; strings functional example | **Partial** — add `Bool` and guarded-scalar interpolation and malformed interpolation tests. |
+| Concatenation and scalar interpolation | `runner/vm_unit.panack`; strings functional example | **Covered for guarded Nat/Int/Dec/Str and ordinary Bool** by `guarded_interpolation.sh`, including source/saved output, repeated and expression interpolation, and retained non-scalar/unresolved rejection. Malformed interpolation is checked by the existing compiler checker suite. |
 | Unicode code-point indexing, length, and reversal | `test_str_unicode_indexing_and_length`, `test_string_methods_reverse_unicode_code_points`, bounds-trap test, strings and two-pointer palindrome functional examples | **Covered** for multibyte code points, receiver-first reversal, algorithmic indexing, and out-of-bounds access. |
 | Conditional expressions, else-if chains and optional `else` | Bootstrap and self-hosted parser/checker/emitter tests; `optional_else` success case; `if_without_else_value` public failure | **Covered** for exhaustive/chained value branches, repeated partial chains, ordered/skipped conditions and bodies, mixed discarded arm values, source spans, async arms, namespace checking, balanced bytecode paths and rejection as a non-`Void` result. |
 | Half-open natural ranges and `for` | accumulator unit test; iterative Euler, FizzBuzz, and numeric-palindrome functional examples; `functional/failures/for_iterable_type` | **Partial** — invalid iterable rejection reaches the public CLI; add empty ranges and invalid bound-type rejection. |

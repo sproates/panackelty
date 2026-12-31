@@ -1,0 +1,12 @@
+Ok(8082)
+Ok(9000)
+Error("Use decimal digits.")
+8082
+Accepted port: 1
+Accepted port: 65535
+Rejected input: [0]
+Rejected input: [65536]
+Rejected input: []
+Rejected input: [100000]
+Rejected input: [λ]
+Rejected input: [-1]

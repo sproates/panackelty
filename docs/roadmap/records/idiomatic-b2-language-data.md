@@ -77,7 +77,7 @@ commitment or an accepted intentional limitation.
 | GAP-005: small JSON lessons | Round trips, schema conversion and resource/error cases now have dedicated public-API examples with exact expected outcomes | Teaching fix delivered by B2. Does not claim a general schema codec or every JSON limit permutation |
 | GAP-006: checked numeric conversion | JSON numbers are Rat; the specification says `.nat()` traps for negative/fractional values, checked conversions are deferred, and no public rational component API is documented. Safe arbitrary JSON count/port decoding lacks a direct checked conversion | Unclassified. Propose required if typed numeric JSON input is a selected release scenario. Design a checked conversion separately and test negative, fractional, integral, zero and large values; no display-string workaround or compiler change in B2 |
 | GAP-007: collection iteration and optional lookup | Public Map has `has/get/put` but no iteration or optional lookup; grouped-order reporting keeps a separate key list and checks membership before `get` | Unclassified. Working documented approach exists, so propose later improvement unless the selected application workload makes the extra bookkeeping unreasonable. Assess a public API separately; this is not evidence of a runtime defect |
-| GAP-008: guarded-port composition rejection | Appending the loop below to the canonical port example's main makes alpha.20's checker report deferred type checks, first at the previously accepted `Port(8082)` recovery. The unchanged four-case example passes | Unclassified. Propose required if this ordinary guarded-input composition is a supported release scenario. Compiler diagnosis remains separate; accept the appended source and saved run with correct valid/rejected boundaries before closure |
+| GAP-008: guarded-port composition rejection | Appending the loop below to the canonical port example's main makes alpha.20's checker report deferred type checks, first at the previously accepted `Port(8082)` recovery. The unchanged four-case example passes | Unclassified. Propose required if this ordinary guarded-input composition is a supported release scenario. Follow-up fixes guarded scalar interpolation; see the [cause and focused acceptance](guarded-interpolation.md). The preserved appended programme is now a source/saved-bytecode regression |
 
 ### Reproduce GAP-008
 
@@ -99,8 +99,9 @@ three deferred type checks, first at the recovery's `Port(8082)`. Removing the
 appended loop restores the passing source/saved transcript. Extracting the recovery
 into a pure helper also retained deferred checks, so no claim of a general
 workaround is made. This is a bounded source rejection reproduction, not a
-runtime crash or a diagnosed root cause. No compiler workaround was added to the
-shipped source. A separate focused investigation should determine the cause.
+runtime crash. The subsequent [compiler fix](guarded-interpolation.md) identifies
+guarded scalar interpolation as the cause and retains this exact programme as a
+regression fixture. No workaround was added to the teaching source.
 
 
 GAP-001 public workers remains with GI#1013. GAP-003 internal HTML example migration
@@ -116,8 +117,8 @@ fallback effects, broader numeric conversion, detailed generic/inference boundar
 opaque consumer modules, stable equal-key ordering and independent newcomer replay.
 Some are teaching tasks; the numeric and collection API proposals remain separate.
 
-Next recommendation is a bounded investigation of GAP-008 while its reproduction
-is fresh. Then interleave an application increment using the existing A1 site-audit
+With the [GAP-008 compiler correction](guarded-interpolation.md), the next proposed
+step is an application increment using the existing A1 site-audit
 asset and B1's proposed local-site acceptance, with its public command/report
 contract agreed before implementation. B3's I/O/resource
 lessons can then grow from the real application. A3 worker integration still

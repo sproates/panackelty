@@ -98,8 +98,7 @@ that absent checkpoints are not counted as successes, and that comparisons and
 both report formats retain exact values. JSON output uses the public encoder;
 ordinary finite-decimal input and addition/subtraction cannot introduce a
 non-terminating decimal. No new compiler, VM, library or installer change was
-needed. The only rejected authoring attempt was a nonexistent Str.contains method
-in a test, replaced with a stronger complete expected-text assertion.
+needed.
 
 Performance scope is the bounded 1024-entry workload in both report formats and
 installed use. Compiled application and fixture artifacts are reused across the

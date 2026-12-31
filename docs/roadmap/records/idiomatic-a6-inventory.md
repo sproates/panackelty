@@ -94,3 +94,8 @@ publication and packed installation after source relocation. Final local and
 hosted exact-head evidence is attached to the delivery PR. Workflow routing,
 fixture inventory, source layout and documentation checks apply; no full
 verification was run. The stable installation remains published alpha.20.
+
+The manual workflow reached GitHub's 25-input limit during dispatch preparation.
+Ledger and inventory now share the `application` choice (`none`, `ledger`,
+`inventory`) while retaining separate isolated jobs and unchanged application
+gates. Routing checks enforce the limit and selection/exclusion contracts.

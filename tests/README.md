@@ -1371,3 +1371,7 @@ and size bounds, stale-size detection, digest cleanup, create-only publication,
 source/saved parity and installed relocation. Multi-chunk reads use an independent
 digest oracle; a 256-file snapshot exercises multi-chunk publication. The exclusive
 manual `inventory` profile runs on Linux/macOS; Linux also checks failed stdout.
+
+Select either application through `profile.yml` with `application=inventory` or
+`application=ledger`; the default `none` retains the existing profile behaviour.
+They share one choice input to stay within GitHub's 25-input dispatch limit.

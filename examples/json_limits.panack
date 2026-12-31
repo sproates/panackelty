@@ -1,0 +1,53 @@
+import stdlib/json as json
+
+pure category(kind: json.ErrorKind): Str {
+  match kind {
+    json.ErrorKind.Syntax() => "syntax",
+    json.ErrorKind.DuplicateKey() => "duplicate key",
+    json.ErrorKind.InputLimit() => "input limit",
+    json.ErrorKind.NestingLimit() => "nesting limit",
+    json.ErrorKind.ValueLimit() => "value limit",
+    json.ErrorKind.StringLimit() => "string limit",
+    json.ErrorKind.NumberLimit() => "number limit",
+    json.ErrorKind.InvalidOptions() => "invalid options",
+    json.ErrorKind.OutputLimit() => "output limit",
+    json.ErrorKind.NonFiniteDecimal() => "no finite decimal"
+  }
+}
+
+parse_case(label: Str, source: Str, options: json.Options = json.defaults()): Void {
+  match json.parse(source, options) {
+    Ok(value) => print("${label}: accepted"),
+    Error(problem) => print("${label}: ${category(problem.kind)}")
+  }
+}
+
+encode_case(label: Str, value: json.Value, options: json.EncodeOptions = json.encode_defaults()): Void {
+  match json.encode(value, options) {
+    Ok(text) => print("${label}: ${text}"),
+    Error(problem) => print("${label}: ${category(problem.kind)}")
+  }
+}
+
+main(): Void {
+  parse_case("malformed", "{")
+  parse_case("duplicate", "{\"name\":1,\"name\":2}")
+  // These limits count UTF-8 bytes, not the three Unicode scalars in the JSON text.
+  parse_case("four bytes", "\"λ\"", { ..json.defaults(), input_bytes: 4 })
+  parse_case("three bytes", "\"λ\"", { ..json.defaults(), input_bytes: 3 })
+  parse_case("child at depth zero", "[0]", { ..json.defaults(), depth: 0 })
+  parse_case("one value only", "[0]", { ..json.defaults(), values: 1 })
+  parse_case("four digits", "1234", { ..json.defaults(), number_digits: 3 })
+  parse_case("decoded string bytes", "\"λ\"", { ..json.defaults(), string_bytes: 1 })
+  parse_case("large exponent", "1e4", { ..json.defaults(), exponent: 3 })
+  parse_case("bad options", "0", { ..json.defaults(), values: 0 })
+
+  encode_case("exact eighth", json.Value.Number(1 / 8))
+  // Formatting to a chosen precision would be a separate, lossy display policy.
+  encode_case("exact third", json.Value.Number(1 / 3))
+  encode_case("small output", json.Value.String("λ"), { ..json.encode_defaults(), output_bytes: 3 })
+  encode_case("duplicate output", json.Value.Object([
+    json.Member("name", json.Value.String("Ada")),
+    json.Member("name", json.Value.String("Ian"))
+  ]))
+}

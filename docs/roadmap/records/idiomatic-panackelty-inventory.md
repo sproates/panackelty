@@ -22,6 +22,10 @@ map operation families, record representative checks and propose the next batch.
 The inventory below remains the original baseline; its unexecuted status must not
 be mistaken for the later, explicitly scoped B1 evidence.
 
+The [B2 delivery](idiomatic-b2-language-data.md) subsequently adds eight source
+programs and assesses 24 language/data units. The counts below remain the dated
+starting snapshot, not the current executable inventory or a completion measure.
+
 ## Coverage ledger: 24 curriculum strands
 
 Paths below are relative to `examples/` unless otherwise stated. Existing means

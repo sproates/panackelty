@@ -1,0 +1,91 @@
+import stdlib/json as json
+
+record Configuration {
+  name: Str,
+  budget: Rat,
+  enabled: Bool
+}
+
+pure member(members: [json.Member], name: Str): Option[json.Value] {
+  for item in members {
+    if item.name == name { return Some(item.value) }
+  }
+  None()
+}
+
+pure configuration_name(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value {
+    if !text.is_non_blank() { return Error("Name must not be blank") }
+    return Ok(text)
+  } or {
+    return Error("Name must be text")
+  }
+}
+
+pure configuration_budget(value: json.Value): Result[Rat, Str] {
+  json.Value.Number(number) <- value {
+    if number <= 0 { return Error("Budget must be positive") }
+    return Ok(number)
+  } or {
+    return Error("Budget must be a number")
+  }
+}
+
+pure configuration_enabled(value: json.Value): Result[Bool, Str] {
+  json.Value.Boolean(flag) <- value { return Ok(flag) }
+  or { return Error("Enabled must be a boolean") }
+}
+
+pure decode_configuration(source: Str): Result[Configuration, Str] {
+  value <- json.parse(source, { ..json.defaults(), input_bytes: 1024, depth: 2, values: 8 })
+    or problem { return Error("Invalid JSON") }
+  json.Value.Object(members) <- value {
+    // This small application chooses a strict schema. It is not a generic codec.
+    for item in members {
+      if item.name != "name" && item.name != "budget" && item.name != "enabled" {
+        return Error("Unknown field: ${item.name}")
+      }
+    }
+    name_value <- match member(members, "name") {
+      Some(found) => Ok(found),
+      None() => Error("Missing name")
+    }
+    name <- configuration_name(name_value)
+
+    budget_value <- match member(members, "budget") {
+      Some(found) => Ok(found),
+      None() => Error("Missing budget")
+    }
+    budget <- configuration_budget(budget_value)
+
+    // Missing is allowed here. Explicit null or the wrong kind is not missing.
+    enabled_value = member(members, "enabled") ?? json.Value.Boolean(false)
+    enabled <- configuration_enabled(enabled_value)
+    return Ok({ name, budget, enabled })
+  } or {
+    return Error("Configuration must be an object")
+  }
+}
+
+show(source: Str): Void {
+  match decode_configuration(source) {
+    Ok(config) => print("${config.name}: budget=${config.budget}, enabled=${config.enabled}"),
+    Error(problem) => print(problem)
+  }
+}
+
+main(): Void {
+  show("{\"name\":\"Ada\",\"budget\":12.5}")
+  show("{\"name\":\"Ada\",\"budget\":1.25e-2,\"enabled\":true}")
+  show("{\"budget\":12.5}")
+  show("{\"name\":null,\"budget\":12.5}")
+  show("{\"name\":\" \",\"budget\":12.5}")
+  show("{\"name\":\"Ada\"}")
+  show("{\"name\":\"Ada\",\"budget\":\"12.5\"}")
+  show("{\"name\":\"Ada\",\"budget\":0}")
+  show("{\"name\":\"Ada\",\"budget\":-1}")
+  show("{\"name\":\"Ada\",\"budget\":1,\"enabled\":null}")
+  show("{\"name\":\"Ada\",\"budget\":1,\"extra\":true}")
+  show("[]")
+  show("{")
+}

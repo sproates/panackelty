@@ -4874,3 +4874,13 @@ cleanup, packed relocation and installed use. `sh tests/developer_tools.sh`
 retains the existing discovery/build/process boundary cases. The opt-in
 `developer_tasks` profile runs these focused gates on Linux/macOS and reuses
 compilation artifacts/cache; it does not invoke full verification.
+
+## Stateful work queue
+
+`sh tests/work_queue.sh` checks the A4 model and strict JSON contract, source/saved
+HTTP service/client operation, concurrent unique IDs and capacity, idempotent
+completion, malformed requests and peers, listener shutdown/restart, and installed
+named dispatch after distribution relocation. A worst-case escaped-title list
+exceeds 64 KiB and exercises bounded client decoding and chunked console output.
+The exclusive `work_queue` manual profile runs this focused gate on Linux/macOS.
+No compiler, HTTP runtime or general worker implementation changes are involved.

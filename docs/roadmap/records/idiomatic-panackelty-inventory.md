@@ -242,3 +242,11 @@ examples/vm_branch_call.panack
 examples/vm_loop.panack
 
 ```
+
+## A4 delivery assessment
+
+The [work queue](idiomatic-a4-work-queue.md) builds on the typed HTTP and State
+patterns with a strict API, atomic mutation/result snapshots, capacity and restart
+semantics, and a separate client. B3-17–B3-21 are documented in the
+[guide](../../guides/WORK_QUEUE.md). This does not add task execution, durable
+storage or public worker spawning. A2/A5/A6 and broader B3/B5 acceptance remain.

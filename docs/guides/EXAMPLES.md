@@ -94,6 +94,7 @@ sites. Project READMEs own invocation arguments, limits and failure semantics.
 | --- | --- | --- |
 | Serve a directory | [Independent HTTP tool](../../tools/http-server/README.md) | Use the installed tool; the [one-client server fixture](../../examples/network/http_server/README.md) is not a long-running service template |
 | Build a typed service and client | [Typed HTTP](../../examples/network/typed_http/README.md) | Explicit JSON-to-domain conversion, bounded requests, separate processes; no automatic record codec |
+| Share a bounded task queue | [Work queue](WORK_QUEUE.md), [application](../../examples/network/work_queue/README.md) | Atomic state/result updates, strict HTTP contracts, concurrent callers, uncertain mutation outcomes and installed use |
 | Configure or stop a server | [Contextual routes](../../examples/network/http_contextual_server/README.md), [listener lifecycle](../../examples/network/http_server_lifecycle/README.md), [HTTP playbook](HTTP_PLAYBOOK.md) | Distinguish immutable configuration, per-request values and shared State |
 | Diagnose an HTTP request | [Diagnostic client](../../examples/network/http_diagnostic_client/README.md) | HTTP error status differs from transport failure; see [client reference](../reference/http-client.md) |
 | Use a lower-level connection | [TCP exchange](../../examples/network/tcp_exchange.panack), [finite TCP service](../../examples/network/tcp_serve.panack) | Needs a peer; explicit bounds and framing, not an HTTP replacement |

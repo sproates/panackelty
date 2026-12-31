@@ -169,3 +169,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Generic elements and additional text modes](records/html-generic-elements-text-modes.md)
 - [Head, document and special-tag recovery](records/html-head-special-tag-recovery.md)
 - [Wrapper attributes and self-closing recovery](records/html-wrapper-attribute-recovery.md)
+
+- [A4 stateful work queue](records/idiomatic-a4-work-queue.md): command/API contract and focused application acceptance under GI#310.

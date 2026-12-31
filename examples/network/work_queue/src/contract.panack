@@ -1,0 +1,143 @@
+pub import stdlib/json as json
+import stdlib/encoding/utf8 as utf8
+pub import "model.panack" as model
+
+pub pure parse(data: Bytes, limit: Nat): Result[json.Value, Str] {
+  text <- utf8.decode(data) or problem { return Error("Body is not UTF-8.") }
+  value <- json.parse(text, json.Options(limit, 8, 2048, limit, 8, 4)) or problem {
+    return Error(problem.render())
+  }
+  Ok(value)
+}
+
+pure fields(value: json.Value, names: [Str]): Result[[json.Member], Str] {
+  members <- object(value)
+  if members.len() != names.len() { return Error("Unexpected or missing fields.") }
+  for member in members {
+    mut found = false
+    for name in names { if member.name == name { found = true } }
+    if !found { return Error("Unknown field: " + member.name) }
+  }
+  Ok(members)
+}
+
+pure field(members: [json.Member], name: Str): Result[json.Value, Str] {
+  for member in members { if member.name == name { return Ok(member.value) } }
+  Error("Missing field: " + name)
+}
+
+pure string(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value { return Ok(text) }
+  or { return Error("Expected a string.") }
+}
+
+pure version(members: [json.Member]): Result[Unit, Str] {
+  value <- field(members, "version")
+  if value != json.Value.Number(1 / 1) { return Error("Expected version 1.") }
+  Ok(())
+}
+
+pub pure request(document: json.Value, name: Str): Result[Str, Str] {
+  members <- fields(document, ["version", name])
+  version(members) or return
+  value <- field(members, name)
+  text <- string(value)
+  if name == "title" { model.title(text) } else { model.identifier(text) }
+}
+
+pub pure task_value(task: model.Task): json.Value {
+  json.Value.Object([
+    json.Member("id", json.Value.String(task.id)),
+    json.Member("title", json.Value.String(task.title)),
+    json.Member("done", json.Value.Boolean(task.done))
+  ])
+}
+
+pub pure envelope(name: Str, value: json.Value): json.Value {
+  json.Value.Object([json.Member("version", json.Value.Number(1 / 1)), json.Member(name, value)])
+}
+
+pub pure problem_value(problem: model.Problem): json.Value {
+  envelope("error", json.Value.Object([
+    json.Member("code", json.Value.String(problem.code)),
+    json.Member("message", json.Value.String(problem.message))
+  ]))
+}
+
+pub pure encode(value: json.Value): Result[Bytes, Str] {
+  text <- json.encode(value) or problem { return Error(problem.render()) }
+  Ok(text.encode_utf8())
+}
+
+pure task(value: json.Value): Result[model.Task, Str] {
+  members <- fields(value, ["id", "title", "done"])
+  raw_id <- field(members, "id")
+  id_text <- string(raw_id)
+  id <- model.identifier(id_text)
+  raw_title <- field(members, "title")
+  title_text <- string(raw_title)
+  title <- model.title(title_text)
+  raw_done <- field(members, "done")
+  done <- boolean(raw_done)
+  Ok({ id, title, done })
+}
+
+pub pure reply(document: json.Value, list: Bool): Result[[model.Task], Str] {
+  name = if list { "tasks" } else { "task" }
+  members <- fields(document, ["version", name])
+  version(members) or return
+  content <- field(members, name)
+  if !list {
+    single <- task(content)
+    return Ok([single])
+  }
+  values <- array(content)
+  if values.len() > 128 { return Error("Too many tasks.") }
+  mut tasks: [model.Task] = []
+  for value in values {
+    decoded <- task(value)
+    expected = tasks.len() + 1
+    if decoded.id != "${expected}" { return Error("Tasks must be in creation order without gaps.") }
+    tasks = tasks.append(decoded)
+  }
+  Ok(tasks)
+}
+
+pub pure error_reply(document: json.Value): Result[model.Problem, Str] {
+  members <- fields(document, ["version", "error"])
+  version(members) or return
+  value <- field(members, "error")
+  detail <- fields(value, ["code", "message"])
+  raw_code <- field(detail, "code")
+  code <- string(raw_code)
+  raw_message <- field(detail, "message")
+  message <- string(raw_message)
+  if code.len() == 0 || code.len() > 32 || message.len() == 0 || message.len() > 1024 {
+    return Error("Invalid error detail.")
+  }
+  // Diagnostics go to a terminal; a peer's JSON escapes must not become controls.
+  for text in [code, message] {
+    data = text.encode_utf8()
+    for index in 0..data.len() {
+      if data.at(index) < 32 || data.at(index) == 127 {
+        return Error("Error detail contains ASCII controls.")
+      }
+    }
+  }
+  Ok({ code, message })
+}
+
+pure object(value: json.Value): Result[[json.Member], Str] {
+  json.Value.Object(items) <- value { return Ok(items) }
+  or { return Error("Expected an object.") }
+}
+
+pure array(value: json.Value): Result[[json.Value], Str] {
+  json.Value.Array(items) <- value { return Ok(items) }
+  or { return Error("Expected an array.") }
+}
+
+pure boolean(value: json.Value): Result[Bool, Str] {
+  json.Value.Boolean(flag) <- value { return Ok(flag) }
+  or { return Error("Expected a boolean.") }
+}

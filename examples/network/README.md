@@ -37,3 +37,9 @@ and State handle in an anonymous handler. The [contextual version](http_state_co
 uses a named handler with the same data in an explicit context. Both increment the
 shared count atomically, await the clock and return the same status/count semantics.
 Both are included in the alpha.20 baseline.
+
+## Stateful application
+
+The [work queue](work_queue/README.md) combines a bounded in-memory service with a
+command-line client. Its [guide](../../docs/guides/WORK_QUEUE.md) explains atomic
+State updates, concurrent requests, strict JSON and installation.

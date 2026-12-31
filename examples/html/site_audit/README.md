@@ -22,7 +22,17 @@ panack site-audit https://example.com/ --max-pages 64 --concurrency 4
 ```
 
 Use the checkout's `./bin/panack` in place of `panack` when developing locally.
-The preparation programme copies the canonical app and its three public packages\ninto a self-contained directory. It changes only dependency paths in the copied\nmanifest; it does not modify the checkout or keep a second checked-in package\ncopy. Use an existing output parent and a new directory name. It refuses existing\ndestinations, links, special files and excessive copy depth/count/file size. Keep\nthe checkout unchanged while preparing; this is not an atomic source snapshot.\n\nTo distribute it, run `panack pack --output ../site-audit.tar.gz` inside the\nprepared directory. Recipients can use `panack install ./site-audit.tar.gz\n--offline`, then `panack site-audit URL`. Packaging is local and publishes nothing.\n\nInstallation takes a private copy; subsequent source edits do not change the
+The preparation programme copies the canonical app and its three public packages
+into a self-contained directory. It changes only dependency paths in the copied
+manifest; it does not modify the checkout or keep a second checked-in package
+copy. Use an existing output parent and a new directory name. It refuses existing
+destinations, links, special files and excessive copy depth/count/file size. Keep
+the checkout unchanged while preparing; this is not an atomic source snapshot.
+
+To distribute it, run `panack pack --output ../site-audit.tar.gz` inside the
+prepared directory. Recipients can use `panack install ./site-audit.tar.gz --offline`, then `panack site-audit URL`. Packaging is local and publishes nothing.
+
+Installation takes a private copy; subsequent source edits do not change the
 installed application. No extra executable needs to be added to PATH. Normal
 application update/removal commands are described in [Applications](https://github.com/sproates/panackelty/blob/next/docs/guides/APPLICATIONS.md).
 Only audit sites you are authorised to access. The checks use a local fixture;
@@ -69,7 +79,10 @@ Top-level JSON fields are `schema`, `seed`, `complete`, `admitted`, `pending`,
 `duplicates`, `excluded`, `invalid_links`, `depth_limited`, `refused`, `findings`,
 `pages` and `problems`. `pages` is sorted by UTF-8 URL bytes, independently of
 completion order. Each page has `url`, `final_url`, `status`, `outcome`, `redirects`,
-`title`, `issues` and `detail`. Missing HTTP status/title values are JSON null. `final_url` is null when a fetch\nfails without a response; a policy skip names the denied/out-of-scope target.\nRedirect counts are retained for completed responses, not reconstructed after\na failed fetch or a policy skip.
+`title`, `issues` and `detail`. Missing HTTP status/title values are JSON null. `final_url` is null when a fetch
+fails without a response; a policy skip names the denied/out-of-scope target.
+Redirect counts are retained for completed responses, not reconstructed after
+a failed fetch or a policy skip.
 Titles and diagnostic detail are limited to 512 characters, with an ellipsis when
 truncated. All external text is escaped in JSON and quoted safely in text output.
 

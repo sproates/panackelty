@@ -130,6 +130,14 @@ filesystem, processes, HTTP, HTML/crawl, testing and supported concurrency.
 Each application's coverage claim must correspond to actual code and an explained
 user-facing task.
 
+B1 records representative input sizes and resource limits for each application,
+including at least one workload beyond a tiny correctness fixture. Depending on
+the task, specify page/file/record counts, input bytes, configured concurrency,
+output bounds, failure mix and relevant near-limit cases. Choose sizes from the intended user workflow;
+record the host and observed behaviour rather than inventing a universal speed
+target. Keep small deterministic correctness cases, with representative-workload
+acceptance selected separately when the application changes.
+
 ## Delivery batches
 
 | Batch | Outcome | Initial scope / likely PRs |
@@ -173,7 +181,13 @@ investigation with a decision point, not an endless prerequisite to functionalit
 Changes required in the compiler or a shared library receive their own risk-based
 checks; an example programme does not waive product correctness requirements.
 
-B5 includes human and agent task replay: locate a relevant pattern, adapt it to a
+B1/B2 include a small discovery-and-adaptation replay using the first catalogue
+entries. Test whether a reader can find the right supported-version pattern and
+handle a realistic failure before expanding the catalogue. Record human results
+and, when separately authorised, agent results; do not label one as the other.
+Fix recurring navigation or explanation problems in the next batch.
+
+B5 broadens this into cross-suite human and agent task replay: locate a relevant pattern, adapt it to a
 new input/domain, run it, handle a realistic failure and explain the result. Record
 where discovery or documentation failed and repair it. Automated transcripts alone
 do not establish teaching quality. Agent participation requires the owner's
@@ -183,7 +197,7 @@ applicable workflow authorisation; this design does not delegate work.
 
 When implementation exposes a missing capability, record the concrete user task,
 current workaround, smallest general improvement and acceptance cases. Decide it
-separately. Do not smuggle a generic scheduler, JSON encoder, persistence system
+separately. Do not smuggle a generic scheduler, automatic record codec, persistence system
 or browser platform expansion into an examples batch. Equally, do not teach an
 awkward workaround as the canonical idiom merely to avoid acknowledging a gap.
 Unblocked strands continue while a dependency is assessed.
@@ -201,3 +215,14 @@ The website will need a curriculum landing page, task/API indexes and applicatio
 walkthroughs once corresponding batches are ready. Record that handover here;
 no website or article publication is authorised by this plan. Existing published
 articles are not changed silently.
+
+## Independent design review, 31 December 2026
+
+Review of revision `40e579c7` found one required correction: JSON encoding is
+already public and used by the typed HTTP contract. The inventory now credits
+that implementation and calls for teaching its limits and explicit domain
+conversion. It no longer treats an encoder as a missing capability. Two
+recommendations are also incorporated: early discovery/adaptation replay in
+B1/B2, and representative workload sizes and limits in application acceptance
+records. No additional blocking design issue was identified. These are design
+changes only; no application capability or execution result is claimed.

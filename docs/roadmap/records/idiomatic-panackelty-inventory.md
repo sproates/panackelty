@@ -44,7 +44,7 @@ owned-method checklist; this snapshot does not claim an exhaustive symbol audit.
 | I18 State and supported concurrency | `state/counter.panack`, contextual/closure HTTP services, `html/crawl_catalogue/` | State ownership, shared-handler behaviour, rolling crawl scheduling, cancellation, admission bounds and ordering; native owners only |
 | I19 TCP and HTTP clients/URLs | `network/tcp_exchange.panack`, `http_diagnostic_client/`, `html/extract_url/` | URL construction, request/response limits, status vs transport/TLS failures, streams and resource completion |
 | I20 HTTP services and contracts | TCP serve, typed/contextual/state/lifecycle servers, ESI includes | Routing, typed contracts, request validation, shared state, readiness/shutdown, bounded serving and client/server tests |
-| I21 JSON and data boundaries | Public `stdlib/json`; no dedicated named JSON example in this snapshot | Exact numeric values, ordered/duplicate members per actual contract, structured errors, limits and explicit domain conversion; encoding is not assumed |
+| I21 JSON and data boundaries | Public `stdlib/json` parser/encoder and `network/typed_http/src/contract.panack` request/response conversion | Dedicated parse/encode lessons, round trips, escaping, exact numbers, object order and duplicate-member rejection, structured errors, output/depth/value/digit limits, `NonFiniteDecimal`, JSON Lines and explicit domain conversion |
 | I22 HTML and crawling | Nine HTML example directories | Selection/extraction, nested sections, dynamic selector identifiers, text vs markup, malformed input, routes, robots, pacing, retry and scope policies |
 | I23 Digest, compression and formatting | `async_digest.panack`, `async_gzip.panack`, decimal example | Resource consumption/finalisation, chunking, invalid compressed input, expansion bounds, exact formatting choices; ordinary hashing only |
 | I24 Testing and diagnosis | `test_booking_limits.panack`, reporting examples, VM walkthroughs, `tools/explain/` | Test organisation, deterministic fixtures, failure reports, source-aware errors, explanation interpretation and installed/source/saved workflows |
@@ -112,15 +112,20 @@ The current example and API-recipe indexes still contain alpha.15/alpha.16 or
 async availability and internal workers. These are evidence that version guidance
 needs a source/release audit, not permission for blanket text replacement.
 Some supported ergonomics appear only inside larger services rather than in an
-easy-to-find focused lesson. There is no dedicated JSON-named example among the
-tracked paths. These are inventory observations, not assertions that the functions
-have no tests or never appear in an application.
+easy-to-find focused lesson. JSON already has a public bounded encoder, documented
+in the [JSON reference](../../reference/json.md) and used by the typed HTTP
+contract. The stdlib overview's statement that encoding is separate work is stale.
+There is no dedicated JSON-named example among the tracked paths; the gap is
+discoverable teaching coverage, not implementation. These are inventory
+observations, not assertions that the functions lack tests or application use.
 
 B1 should deliver the catalogue and accurate entry guidance, map the 24 strands
 to the existing public reference entry points, and review an initial cross-section:
 Option/Result, validation, text/bytes, one async cleanup recipe, one State service,
 the catalogue crawler and developer tools. Select B2's first coherent curriculum
-batch and A1/A3 application acceptance together. Do not rewrite all 81 files before
+batch and A1/A3 application acceptance together. Define representative input sizes
+and bounds for those applications, and run an early catalogue discovery/adaptation
+exercise before expanding the library. Do not rewrite all 81 files before
 users receive a useful improved index and runnable batch.
 
 ## Tracked source snapshot

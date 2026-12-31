@@ -1375,3 +1375,13 @@ manual `inventory` profile runs on Linux/macOS; Linux also checks failed stdout.
 Select either application through `profile.yml` with `application=inventory` or
 `application=ledger`; the default `none` retains the existing profile behaviour.
 They share one choice input to stay within GitHub's 25-input dispatch limit.
+
+## Catalogue collection
+
+`sh tests/catalogue_collector.sh` checks A2 against a local Panackelty HTTP server:
+category identity, duplicate/paginated discovery, exact prices, CSV escaping,
+source/saved serial/concurrent report parity, real overlap, partial failures,
+policy skips, capacity bounds and packed installation after source relocation.
+It also checks retained site-audit distribution preparation after extracting the
+shared helper. The manual profile uses `application=catalogue` on Linux/macOS;
+no live shop or full verification is involved.

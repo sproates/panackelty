@@ -174,3 +174,4 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [A5 exact ledger reconciler](records/idiomatic-a5-ledger.md): transaction/reconciliation contract and focused application acceptance under GI#310.
 - [A6 file inventory](records/idiomatic-a6-inventory.md): snapshot, comparison and publication contract with focused acceptance under GI#310.
+- [A2 catalogue collector](records/idiomatic-a2-catalogue.md): category/product/report contracts and focused installed application acceptance under GI#310.

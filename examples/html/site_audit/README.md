@@ -15,7 +15,7 @@ From the repository root:
 ```sh
 panack run --project examples/html/site_audit/panack.json https://example.com/ --max-pages 64
 panack run --project examples/html/site_audit/panack.json https://example.com/ --json
-panack run examples/html/site_audit/prepare.panack . /tmp site-audit
+panack run examples/html/prepare_application.panack . /tmp site-audit site_audit
 panack deps lock --project /tmp/site-audit/panack.json
 panack install --path /tmp/site-audit --offline
 panack site-audit https://example.com/ --max-pages 64 --concurrency 4

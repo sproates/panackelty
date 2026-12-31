@@ -268,3 +268,13 @@ encoding. Four B3 units (B3-22–B3-25) cover traversal, incremental digest owne
 persisted formats and staged output. Live scans remain explicitly non-atomic;
 this does not introduce stable file handles or a filesystem sandbox. A2 and
 broader B3/B5 remain.
+
+## A2 delivery assessment
+
+The [catalogue collector](idiomatic-a2-catalogue.md) completes the six implemented
+application slots. It turns category/product pages into exact validated records,
+preserves category processing identity and reports incomplete coverage separately
+from malformed products. B3-26–B3-29 teach typed routes, identity, validation and
+concurrent deterministic export. It reuses the public crawler and shares contained
+distribution preparation with A1. Broader B3 teaching, cross-suite coverage and
+independent newcomer/agent replay remain; no whole-programme acceptance is claimed.

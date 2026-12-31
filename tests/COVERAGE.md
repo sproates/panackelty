@@ -4903,3 +4903,12 @@ bounded traversal, stale-size failures and digest release, create-only staging,
 multi-chunk input/output, source/saved execution and installed relocation. Its
 manual `inventory` profile isolates Linux/macOS acceptance. This is focused
 application evidence, not whole-project or non-alpha acceptance.
+
+## Catalogue collection
+
+The focused `tests/catalogue_collector.sh` gate checks strict domain/command rules,
+independent product/CSV expectations, category-specific processing identity,
+pagination/redirect resolution, exact prices, source/saved serial/concurrent parity,
+actual request overlap, partial findings, scope/robots policy, bounds, output
+failure and installed relocation. Shared A1 preparation retains packing/link
+checks. The isolated hosted `application=catalogue` profile runs Linux/macOS.

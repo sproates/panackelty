@@ -1,0 +1,37 @@
+import stdlib/host/async as host
+import stdlib/console/async as console
+import "command.panack" as command
+import "collect.panack" as collect
+import "report.panack" as report
+import "model.panack" as model
+
+async output(text: Str, error: Bool): Result[Unit, Str] {
+  mut cursor = 0
+  while cursor < text.len() {
+    end = if cursor + 2048 < text.len() { cursor + 2048 } else { text.len() }
+    (if error { await console.write_error(text.slice(cursor, end)) } else { await console.write(text.slice(cursor, end)) }) or failure { return Error(failure.render()) }
+    cursor = end
+  }
+  (if error { await console.write_error("\n") } else { await console.write("\n") }) or failure { return Error(failure.render()) }
+  Ok(())
+}
+async fail(code: Nat, message: Str): Unit {
+  await output(message, true) or failure { await host.exit(4) }
+  await host.exit(code)
+  ()
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  if arguments == ["--help"] {
+    await output(command.usage(), false) or failure { await fail(4, failure) }
+    return ()
+  }
+  config <- command.parse(arguments) or failure { await fail(2, failure); return () }
+  result <- await collect.run(config) or failure { await fail(3, failure); return () }
+  summary <- report.render_json(result, config.json) or failure { await fail(4, failure); return () }
+  text <- (if config.json { Ok(summary) } else { report.csv(result) }) or failure { await fail(4, failure); return () }
+  await output(text, false) or failure { await fail(4, failure); return () }
+  if !config.json { await output(summary, true) or failure { await host.exit(4); return () } }
+  await host.exit(model.exit_status(result))
+  ()
+}

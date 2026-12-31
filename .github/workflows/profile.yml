@@ -9,7 +9,7 @@ on:
         description: 'Run one focused application acceptance suite'
         type: choice
         default: none
-        options: [none, ledger, inventory]
+        options: [none, ledger, inventory, catalogue]
       work_queue:
         description: 'Check the stateful work queue and installed client only'
         type: boolean
@@ -116,6 +116,32 @@ permissions:
   contents: read
 
 jobs:
+  catalogue_collector:
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.application == 'catalogue' }}
+    name: Catalogue collector (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      PANACKELTY_COMPILE_CACHE_DIR: ${{ github.workspace }}/build/catalogue-collector-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Check catalogue collection and installed use
+        run: sh tests/catalogue_collector.sh
+      - name: Check documentation and workflow structure
+        run: |
+          make docs
+          sh tests/workflow_yaml.sh
+          sh tests/fixture_inventory.sh
+          git diff --check
   inventory:
     if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.application == 'inventory' }}
     name: Inventory (${{ matrix.runner }})

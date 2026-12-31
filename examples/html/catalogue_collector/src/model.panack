@@ -1,0 +1,70 @@
+import stdlib/json as json
+pub record Seed { category: Str, url: Str }
+pub record Product { category: Str, url: Str, final_url: Str, name: Str, price: Rat }
+pub record Issue { category: Str, url: Str, code: Str, detail: Str, incomplete: Bool }
+pub record Report { unit: Str, complete: Bool, products: [Product], issues: [Issue], admitted: Nat, pending: Nat, duplicates: Nat, scheduler_errors: [Str] }
+
+pub pure label(text: Str, limit: Nat): Bool {
+  data = text.encode_utf8()
+  if data.len() == 0 || data.len() > limit { return false }
+  for index in 0..data.len() {
+    byte = data.at(index)
+    if !((byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || byte == 45 || byte == 95) { return false }
+  }
+  true
+}
+pure whitespace(text: Str): Bool { text == " " || text == "\t" || text == "\n" || text == "\r" }
+pub pure trim(text: Str): Str {
+  mut start = text.len()
+  mut end = text.len()
+  mut found = false
+  for index in 0..text.len() {
+    if !whitespace(text[index]) {
+      if !found { start = index; found = true }
+      end = index + 1
+    }
+  }
+  text.slice(start, end)
+}
+pub pure name(text: Str): Result[Str, Str] {
+  value = trim(text)
+  if !value.is_non_blank() || value.encode_utf8().len() > 512 { return Error("Name must contain 1 to 512 UTF-8 bytes and be nonblank.") }
+  mut checked = ""
+  for index in 0..value.len() { checked += if whitespace(value[index]) { " " } else { value[index] } }
+  if !checked.has_no_control_characters() { return Error("Name contains unsupported control characters.") }
+  Ok(value)
+}
+pub pure price(text: Str): Result[Rat, Str] {
+  value = trim(text)
+  data = value.encode_utf8()
+  mut integer = 0
+  mut fraction = 0
+  mut point = false
+  for index in 0..data.len() {
+    byte = data.at(index)
+    if byte == 46 && !point { point = true; continue }
+    if byte < 48 || byte > 57 { return Error("Price must be unsigned decimal digits with an optional fraction.") }
+    if point { fraction += 1 } else { integer += 1 }
+  }
+  if integer == 0 || integer > 9 || fraction > 6 || (point && fraction == 0) { return Error("Price requires 1–9 integer digits and optionally 1–6 fractional digits.") }
+  // JSON rejects redundant leading zeroes. Strip them without changing the value.
+  mut start = 0
+  while start + 1 < integer && value[start] == "0" { start += 1 }
+  parsed <- json.parse(value.slice(start, value.len()), json.Options(32, 2, 2, 32, 15, 6)) or problem { return Error(problem.render()) }
+  json.Value.Number(amount) <- parsed { return Ok(amount) }
+  or { return Error("Expected a decimal price.") }
+}
+pub pure product_before(a: Product, b: Product): Bool {
+  if a.category != b.category { a.category < b.category } else { a.url < b.url }
+}
+pub pure issue_before(a: Issue, b: Issue): Bool {
+  if a.category != b.category { return a.category < b.category }
+  if a.url != b.url { return a.url < b.url }
+  if a.code != b.code { return a.code < b.code }
+  a.detail < b.detail
+}
+pub pure before(a: Str, b: Str): Bool { a < b }
+pub pure bounded(text: Str): Str { text.slice(0, if text.len() > 512 { 512 } else { text.len() }) }
+pub pure exit_status(report: Report): Nat {
+  if !report.complete { 3 } else if report.issues.len() > 0 { 1 } else { 0 }
+}

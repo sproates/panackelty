@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "tasks": [
+    {
+      "name": "inspect",
+      "steps": [
+        {"name": "lines", "executable": "/usr/bin/wc", "arguments": ["-l", "README.md"]},
+        {"name": "checksum", "executable": "/usr/bin/cksum", "arguments": ["README.md"]}
+      ]
+    },
+    {
+      "name": "message",
+      "steps": [
+        {"name": "uppercase", "executable": "/usr/bin/tr", "arguments": ["a-z", "A-Z"], "stdin": "hello from a configured task\n"}
+      ]
+    }
+  ]
+}

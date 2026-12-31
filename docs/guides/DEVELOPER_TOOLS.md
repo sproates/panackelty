@@ -21,6 +21,11 @@ creates an archive that another user can install with
 `panack install ./dev-tools.tar.gz --offline` using the matching toolchain.
 See [sharing a tool](SHARE_A_TOOL.md) for the complete installation workflow.
 
+The development version also supports [configured task sequences](DEVELOPER_TASKS.md),
+with a strict JSON contract and named steps. That guide explains how to install
+the current source; the pinned published installation above retains its original
+command set.
+
 ## Find inputs
 
 Create a small tree:

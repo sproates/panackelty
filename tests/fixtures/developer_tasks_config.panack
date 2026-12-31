@@ -1,0 +1,77 @@
+import "task_config.panack" as config
+import stdlib/testing as testing
+import stdlib/host as host
+pure repeated(count: Nat): Str { mut result = ""; for index in 0..count { result += "a" }; result }
+pure check(name: Str, condition: Bool): testing.TestResult { testing.expect(name,condition,"configuration verdict differed") }
+
+pure accepts(source: Str): Bool {
+  match config.decode(source) { Ok(tasks) => true, Error(problem) => false }
+}
+main(): Void {
+  base = "{\"schema\":1,\"tasks\":[{\"name\":\"check\",\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\"}]}]}"
+  mut tests: [testing.TestResult] = []
+  tests = tests.append(check("minimal configuration",accepts(base)))
+  for source in ["{}", "[]", "null", "{", "{\"schema\":2,\"tasks\":[]}",
+    "{\"schema\":1,\"tasks\":[]}", "{\"schema\":1.5,\"tasks\":[]}",
+    "{\"schema\":1,\"schema\":1,\"tasks\":[]}",
+    "{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"steps\":[]}]}",
+    "{\"schema\":1,\"tasks\":[{\"name\":\"bad name\",\"steps\":[]}]}"] {
+    tests = tests.append(check("invalid root/task",!accepts(source)))
+  }
+  prefix = "{\"schema\":1,\"tasks\":[{\"name\":\"check\",\"steps\":["
+  suffix = "]}]}"
+  for body in ["null", "[]", "{}",
+    "{\"name\":\"one\",\"executable\":null}",
+    "{\"name\":\"one\",\"executable\":\"\"}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"extra\":true}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"arguments\":null}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"arguments\":[1]}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"stdin\":null}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"directory\":null}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"environment\":null}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"environment\":[\"X=1\",\"X=2\"]}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"environment\":[\"1X=a\"]}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"environment\":[\"=a\"]}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"environment\":[\"X\"]}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\",\"arguments\":[\"\\u0000\"]}",
+    "{\"name\":\"one\",\"executable\":\"/bin/cat\"},{\"name\":\"one\",\"executable\":\"/bin/cat\"}"] {
+    tests = tests.append(check("invalid step",!accepts(prefix+body+suffix)))
+  }
+  valid_step = "{\"name\":\"one\",\"executable\":\"./child\",\"environment\":[],\"arguments\":[\"\",\"literal $(nothing)\"],\"stdin\":\"λ\"}"
+  tests = tests.append(check("literal values and empty environment",accepts(prefix+valid_step+suffix)))
+  mut steps = ""
+  for index in 0..17 {
+    if index > 0 { steps += "," }
+    steps += "{\"name\":\"s${index}\",\"executable\":\"/bin/cat\"}"
+    if index == 15 { tests = tests.append(check("sixteen steps",accepts(prefix+steps+suffix))) }
+  }
+  tests = tests.append(check("seventeen steps",!accepts(prefix+steps+suffix)))
+mut arguments = ""
+for index in 0..65 {
+  if index > 0 { arguments += "," }
+  arguments += "\"a\""
+  if index == 63 { tests = tests.append(check("64 arguments",accepts(prefix+"{\"name\":\"x\",\"executable\":\"/bin/cat\",\"arguments\":["+arguments+"]}"+suffix))) }
+}
+tests = tests.append(check("65 arguments",!accepts(prefix+"{\"name\":\"x\",\"executable\":\"/bin/cat\",\"arguments\":["+arguments+"]}"+suffix)))
+for limit in [4096,4097] {
+  body = "{\"name\":\"x\",\"executable\":\"/bin/cat\",\"stdin\":\""+repeated(limit)+"\"}"
+  tests = tests.append(check("stdin byte boundary",accepts(prefix+body+suffix) == (limit == 4096)))
+}
+for limit in [1024,1025] {
+  body = "{\"name\":\"x\",\"executable\":\"/bin/cat\",\"arguments\":[\""+repeated(limit)+"\"]}"
+  tests = tests.append(check("argument byte boundary",accepts(prefix+body+suffix) == (limit == 1024)))
+}
+mut task_list = ""
+for index in 0..33 {
+  if index > 0 { task_list += "," }
+  task_list += "{\"name\":\"t${index}\",\"steps\":["+valid_step+"]}"
+  if index == 31 { tests = tests.append(check("32 tasks",accepts("{\"schema\":1,\"tasks\":["+task_list+"]}"))) }
+}
+tests = tests.append(check("33 tasks",!accepts("{\"schema\":1,\"tasks\":["+task_list+"]}")))
+duplicate = "{\"name\":\"same\",\"steps\":["+valid_step+"]}"
+tests = tests.append(check("duplicate task names",!accepts("{\"schema\":1,\"tasks\":["+duplicate+","+duplicate+"]}")))
+tests = tests.append(check("root unknown field",!accepts("{\"schema\":1,\"extra\":0,\"tasks\":["+duplicate+"]}")))
+tests = tests.append(check("task unknown field",!accepts("{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"extra\":0,\"steps\":["+valid_step+"]}]}")))
+  failures = testing.report(tests)
+  if failures > 0 { host.exit(1) }
+}

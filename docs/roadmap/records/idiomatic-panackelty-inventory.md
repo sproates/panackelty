@@ -33,6 +33,9 @@ The [first B3 delivery](idiomatic-b3-practical-io.md) subsequently migrates the
 three historical HTML examples to public package projects and adds the practical
 I/O guide. The original path listing below remains a historical snapshot.
 
+[A3 delivery](idiomatic-a3-developer-tasks.md) subsequently adds configured sequences
+to the existing developer tool, with focused installed/workflow acceptance.
+
 ## Coverage ledger: 24 curriculum strands
 
 Paths below are relative to `examples/` unless otherwise stated. Existing means

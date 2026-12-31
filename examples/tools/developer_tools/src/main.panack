@@ -1,6 +1,7 @@
 import "patterns.panack" as patterns
 import "discovery.panack" as discovery
 import "commands.panack" as commands
+import "tasks.panack" as tasks
 import stdlib/host/async as host
 import stdlib/console/async as console
 
@@ -14,6 +15,8 @@ async usage(): Result[Nat, Str] {
   await console.write_line("dev-tools find ROOT INCLUDE [EXCLUDE ...]") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools run INPUT EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools build ROOT OUTPUT INCLUDE EXCLUDE EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
+  await console.write_line("dev-tools tasks CONFIG") or problem { return Error(problem.render()) }
+  await console.write_line("dev-tools task CONFIG NAME") or problem { return Error(problem.render()) }
   Ok(2)
 }
 
@@ -22,6 +25,30 @@ async perform(arguments: [Str]): Result[Nat, Str] {
   if arguments[0] == "--help" {
     ignored <- await usage()
     return Ok(0)
+  }
+  if arguments[0] == "tasks" || arguments[0] == "task" {
+    wanted = if arguments[0] == "tasks" { 2 } else { 3 }
+    if arguments.len() != wanted {
+      await console.write_error_line("Usage: dev-tools tasks CONFIG | dev-tools task CONFIG NAME") or problem { return Error(problem.render()) }
+      return Ok(2)
+    }
+    file <- discovery.path(arguments[1]) or problem {
+      await console.write_error_line(problem) or failure { return Error(failure.render()) }
+      return Ok(2)
+    }
+    configured <- await tasks.load(file) or problem {
+      await console.write_error_line("Configuration: ${problem}") or failure { return Error(failure.render()) }
+      return Ok(2)
+    }
+    if arguments[0] == "tasks" {
+      for task in configured { await console.write_line(task.name) or problem { return Error(problem.render()) } }
+      return Ok(0)
+    }
+    for task in configured {
+      if task.name == arguments[2] { await tasks.run(task,file) or return; return Ok(0) }
+    }
+    await console.write_error_line("Unknown task: " + arguments[2]) or problem { return Error(problem.render()) }
+    return Ok(2)
   }
   if arguments[0] == "run" {
     if arguments.len() < 3 { return await usage() }

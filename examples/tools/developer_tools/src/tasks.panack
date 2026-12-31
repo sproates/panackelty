@@ -1,0 +1,39 @@
+pub import "task_config.panack"::{Task,Step}
+import "task_config.panack" as config
+import "commands.panack" as commands
+import stdlib/filesystem/async as files
+import stdlib/encoding/utf8 as utf8
+import stdlib/console/async as console
+import stdlib/process/async as process
+
+pub async load(file: Path): Result[[Task],Str] {
+  data <- await files.read(file,65536) or problem { return Error(problem.render()) }
+  source <- utf8.decode(data) or problem { return Error("Configuration must be UTF-8") }
+  config.decode(source)
+}
+pub async run(task: Task, file: Path): Result[Unit,Str] {
+  for step in task.steps {
+    directory = if step.directory.is_absolute() { step.directory } else {
+      joined <- file.parent().join(step.directory) or problem { return Error("Invalid working directory") }
+      joined
+    }
+    context = "${task.name}/${step.name}"
+    await console.write_error_line("task ${context}") or problem { return Error(problem.render()) }
+    output <- await commands.execute(step.executable,step.arguments,step.input.encode_utf8(),directory,step.environment)
+      or problem { return Error("${context}: ${problem}") }
+    stdout <- commands.text(output.stdout) or problem { return Error("${context}: ${problem}") }
+    stderr <- commands.text(output.stderr) or problem { return Error("${context}: ${problem}") }
+    await console.write(stdout) or problem { return Error("${context}: ${problem.render()}") }
+    await console.write_error(stderr) or problem { return Error("${context}: ${problem.render()}") }
+    // Keep task diagnostics readable when a child writes an unterminated line.
+    if stderr != "" && !stderr.ends_with("\n") {
+      await console.write_error_line("") or problem { return Error("${context}: ${problem.render()}") }
+    }
+    match output.termination {
+      process.Exited(status) => { if status != 0 { return Error("${context}: process exited ${status}") } },
+      process.Signalled(signal) => { return Error("${context}: process terminated by signal ${signal}") }
+    }
+  }
+  await console.write_error_line("task ${task.name}: complete") or problem { return Error(problem.render()) }
+  Ok(())
+}

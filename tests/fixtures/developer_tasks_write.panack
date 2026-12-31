@@ -1,0 +1,50 @@
+// Generate JSON fixtures through the public encoder, including paths with spaces.
+import stdlib/json as json
+import stdlib/host as host
+import stdlib/filesystem as files
+import stdlib/path as paths
+
+pure strings(values: [Str]): json.Value {
+  json.Value.Array(values.map(pure (value: Str): json.Value => json.Value.String(value)))
+}
+pure step(name: Str, executable: Str, arguments: [Str], directory: Str, input: Str, environment: [Str]): json.Value {
+  json.Value.Object([
+    json.Member("name",json.Value.String(name)), json.Member("executable",json.Value.String(executable)),
+    json.Member("arguments",strings(arguments)), json.Member("directory",json.Value.String(directory)),
+    json.Member("stdin",json.Value.String(input)), json.Member("environment",strings(environment))
+  ])
+}
+pure task(name: Str, steps: [json.Value]): json.Value {
+  json.Value.Object([json.Member("name",json.Value.String(name)),json.Member("steps",json.Value.Array(steps))])
+}
+main(): Unit {
+  args = host.arguments()
+  if args.len() != 4 { host.exit(2) }
+  vm = args[1]; tool = args[2]; kind = args[3]
+  mut tasks: [json.Value] = []
+  if kind == "build" {
+    tasks = [task("build",[
+      step("transform",vm,["run",tool,"build","input","output","**/*.txt","**/generated/**","/usr/bin/tr","a-z","A-Z"],".","",["LC_ALL=C"]),
+      step("verify","/bin/sh",["verify.sh"],".","",["LC_ALL=C"])
+    ])]
+  } else if kind == "literal" {
+    tasks = [task("literal",[
+      step("child","./relative-child",["literal $(touch should-not-exist)"],"sub folder","input λ",["LC_ALL=C","MESSAGE=chosen","EMPTY="])
+    ])]
+  } else {
+    executable = if kind == "missing" { "./missing-executable" } else { "/bin/sh" }
+    tasks = [task("test",[
+      step("first","/bin/sh",["first.sh"],".","",["LC_ALL=C"]),
+      step("problem",executable,[kind+".sh"],".","",["LC_ALL=C"]),
+      step("never","/bin/sh",["never.sh"],".","",["LC_ALL=C"])
+    ])]
+  }
+  if kind == "invalid-unselected" {
+    tasks = tasks.append(task("bad",[json.Value.Object([])]))
+  }
+  value = json.Value.Object([json.Member("schema",json.Value.Number(1/1)),json.Member("tasks",json.Value.Array(tasks))])
+  encoded <- json.encode(value) or problem { host.stderr(problem.render()); host.exit(1) }
+  file <- paths.from_text(args[0]) or problem { host.exit(1) }
+  files.write(file,encoded.encode_utf8()) or problem { host.stderr(problem.render()); host.exit(1) }
+  ()
+}

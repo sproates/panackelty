@@ -147,3 +147,10 @@ and [input/resource guides](ASYNC_INPUT_AND_FILES.md) demonstrate.
 See the [B2 delivery and gap record](../roadmap/records/idiomatic-b2-language-data.md)
 for scope, evidence and remaining curriculum work. Whole-project verification,
 website publication and general-purpose public workers are outside this batch.
+
+## Complete ledger application
+
+The [ledger guide](LEDGER_RECONCILIATION.md) extends these lessons with B2-25–B2-28:
+exact calculation across a complete file, optional checkpoints and identity,
+reconciliation independent of expected values, and reports with meaningful exit
+status. The original 24-unit batch and its historical checks remain unchanged.

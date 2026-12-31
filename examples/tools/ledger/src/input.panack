@@ -1,0 +1,20 @@
+import stdlib/filesystem/async as files
+import stdlib/console/async as console
+import stdlib/path as paths
+
+pub async load(name: Str): Result[Bytes, Str] {
+  if name != "-" {
+    path <- paths.from_text(name) or problem { return Error("Invalid input path.") }
+    data <- await files.read(path, 262144) or problem { return Error(problem.render()) }
+    return Ok(data)
+  }
+  mut data = bytes()
+  while true {
+    chunk <- await console.read(4096) or problem { return Error(problem.render()) }
+    Some(value) <- chunk {
+      if data.len() + value.len() > 262144 { return Error("Input exceeds 256 KiB.") }
+      data = data.join(value)
+    } or { return Ok(data) }
+  }
+  Ok(data)
+}

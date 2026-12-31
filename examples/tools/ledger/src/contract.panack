@@ -1,0 +1,98 @@
+import stdlib/json as json
+import stdlib/encoding/utf8 as utf8
+pub import "model.panack" as model
+
+pure object(value: json.Value, allowed: [Str]): Result[[json.Member], Str] {
+  json.Value.Object(members) <- value {
+    for member in members {
+      mut known = false
+      for name in allowed { if member.name == name { known = true } }
+      if !known { return Error("Unknown object field.") }
+    }
+    return Ok(members)
+  } or { return Error("Expected an object.") }
+}
+
+pure member(members: [json.Member], name: Str): Option[json.Value] {
+  for item in members { if item.name == name { return Some(item.value) } }
+  None()
+}
+
+pure required(members: [json.Member], name: Str): Result[json.Value, Str] {
+  Some(value) <- member(members, name) { return Ok(value) }
+  Error("Missing field: " + name)
+}
+
+pure label(value: json.Value, limit: Nat, identifier: Bool): Result[Str, Str] {
+  json.Value.String(text) <- value {
+    data = text.encode_utf8()
+    if data.len() == 0 || data.len() > limit { return Error("Label length is outside its bound.") }
+    for index in 0..data.len() {
+      byte = data.at(index)
+      letter = (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122)
+      digit = byte >= 48 && byte <= 57
+      punctuation = byte == 45 || byte == 95 || (identifier && (byte == 46 || byte == 58))
+      if !letter && !digit && !punctuation { return Error("Label contains an unsupported character.") }
+    }
+    return Ok(text)
+  } or { return Error("Expected a text label.") }
+}
+
+pure amount(value: json.Value): Result[Rat, Str] {
+  json.Value.Number(number) <- value {
+    if number < -1000000000000 || number > 1000000000000 {
+      return Error("Supplied amounts and balances must be within +/-1000000000000.")
+    }
+    return Ok(number)
+  } or { return Error("Expected an exact JSON number.") }
+}
+
+pure transaction(value: json.Value): Result[model.Transaction, Str] {
+  fields <- object(value, ["id", "amount", "expected_balance"])
+  raw_id <- required(fields, "id")
+  id <- label(raw_id, 64, true)
+  raw_amount <- required(fields, "amount")
+  change <- amount(raw_amount)
+  mut expected_balance: Option[Rat] = None()
+  Some(raw_balance) <- member(fields, "expected_balance") {
+    balance <- amount(raw_balance)
+    expected_balance = Some(balance)
+  }
+  Ok({ id, amount: change, expected_balance })
+}
+
+pure transactions(value: json.Value): Result[[model.Transaction], Str] {
+  json.Value.Array(items) <- value {
+    if items.len() > 1024 { return Error("At most 1024 transactions are allowed.") }
+    mut seen: Set[Str] = set()
+    mut result: [model.Transaction] = []
+    for index in 0..items.len() {
+      entry <- transaction(items[index]) or problem {
+        return Error("Transaction ${index + 1}: ${problem}")
+      }
+      if seen.has(entry.id) { return Error("Duplicate transaction ID: " + entry.id) }
+      seen = seen.add(entry.id)
+      result = result.append(entry)
+    }
+    return Ok(result)
+  } or { return Error("Transactions must be an array.") }
+}
+
+pub pure decode(data: Bytes): Result[model.Ledger, Str] {
+  source <- utf8.decode(data) or problem { return Error("Input must be UTF-8.") }
+  value <- json.parse(source, json.Options(262144, 8, 8192, 262144, 24, 12)) or problem {
+    return Error(problem.render())
+  }
+  fields <- object(value, ["version", "unit", "opening", "expected_closing", "transactions"])
+  version <- required(fields, "version")
+  if version != json.Value.Number(1 / 1) { return Error("Expected version 1.") }
+  raw_unit <- required(fields, "unit")
+  unit <- label(raw_unit, 16, false)
+  raw_opening <- required(fields, "opening")
+  opening <- amount(raw_opening)
+  raw_closing <- required(fields, "expected_closing")
+  expected_closing <- amount(raw_closing)
+  raw_transactions <- required(fields, "transactions")
+  entries <- transactions(raw_transactions)
+  Ok({ unit, opening, expected_closing, transactions: entries })
+}

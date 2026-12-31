@@ -1,5 +1,12 @@
 # Next release status
 
+GI#555: compiler-error and text-explanation colouring is accepted on `next`,
+not yet released. The owner accepted the first scope on 31 December 2026;
+[completion evidence](roadmap/records/terminal-diagnostic-colours.md#owner-acceptance-31-december-2026)
+reuses focused Linux/macOS checks. A future release must refresh the compiler seed
+and pair it with the native terminal metadata support. Wider CLI styling is
+optional and unselected; no release allocation or publication is implied.
+
 [Alpha.20 is published](releases/ALPHA20_RELEASE_ACCEPTANCE.md). Native delivery
 reused accepted packages and focused evidence; no full verification ran. The signed
 macOS installer and public assets passed verification. This Mac now runs alpha.20.

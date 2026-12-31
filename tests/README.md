@@ -1295,3 +1295,14 @@ on quit and Ctrl-C. Set `PANACK_BIN` to an installed executable to repeat the
 checks against the distribution. The source-map CLI suite covers reverse lookup
 and artifact validation. The instruction-source suite checks origins for every
 instruction in its real-source fixtures and unchanged executable bytes.
+
+## Language/data curriculum checks
+
+Run `sh tests/language_data_examples.sh` for the 24 B2 units, using the existing
+named-example source/saved transcript assertions. Run `sh tests/language_guides.sh`
+for the linked canonical port program and the other complete guide examples.
+`sh tests/fixture_inventory.sh` and its mutation suite guard registration; compile
+the runner-smoke fixture without executing the whole functional suite when only
+names/counts change. The manual Validation profile input `language_data_examples`
+runs these focused checks on Linux and macOS and excludes unrelated profiling.
+See the [delivery record](../docs/roadmap/records/idiomatic-b2-language-data.md).

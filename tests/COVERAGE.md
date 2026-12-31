@@ -1,5 +1,14 @@
 # Specification coverage
 
+GI#310 B2 has a [24-unit language/data assessment](../docs/roadmap/records/idiomatic-b2-language-data.md)
+and focused source/saved transcript checks in `tests/language_data_examples.sh`.
+Eight new programs cover JSON round trips/schema/errors, port default/recovery,
+exact formatting, grouped orders, pattern exits and record updates. Inventory
+mutations protect the new registrations. The manual profile's
+`language_data_examples` route checks Linux/macOS without full verification.
+The record preserves an unresolved guarded-port composition rejection (GAP-008);
+these sample passes do not establish that broader compiler case.
+
 GI#136 native failure capture has focused `failure-capture` selections in the
 native module and allocation-fault binaries. They cover bounded instruction/call
 coordinates, pre-entry and call-setup failure, sticky/reset behaviour, async

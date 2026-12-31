@@ -1,6 +1,6 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1 delivery, 31 December 2026; later implementation remains.
+Programme GI#310. B1 and first B2 delivery, 31 December 2026; later implementation remains.
 
 The owner selected a comprehensive body of idiomatic examples together with
 substantial applications that do useful work. This is not a collection of syntax
@@ -12,7 +12,9 @@ This document establishes the programme design. The [inventory](idiomatic-panack
 records the starting assets, teaching gaps and proposed application portfolio.
 B1 delivers the [task catalogue](../../guides/EXAMPLES.md),
 [coverage assessment and representative checks](idiomatic-b1-assessment.md).
-Later curriculum/application implementation and public website publication remain.
+B2 adds [24 language/data units](../../guides/LANGUAGE_DATA_EXAMPLES.md), with
+[focused evidence and new gaps](idiomatic-b2-language-data.md). Broader I/O,
+application implementation and public website publication remain.
 This is delivery of the first batch, not acceptance of the whole programme.
 No numbered alpha release is assigned.
 

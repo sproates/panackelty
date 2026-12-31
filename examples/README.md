@@ -3,6 +3,10 @@
 Start with the [task-oriented catalogue](../docs/guides/EXAMPLES.md) to find a
 pattern by the job you want to do, including prerequisites and known teaching gaps.
 
+The [language/data learning path](../docs/guides/LANGUAGE_DATA_EXAMPLES.md) covers
+24 checked units, including small JSON, error-recovery, exact-price and collection
+programs. It links the canonical source and explains what to try next.
+
 This directory is the single home for user-facing Panackelty example programs.
 Run any example from a repository checkout with:
 

@@ -1,4 +1,3 @@
-// Requires the unreleased alpha.14 toolchain on next.
 record Box[T] {
   item: T
 }

@@ -38,6 +38,14 @@ path to your own copy of the source or manifest. Installation does not make ever
 example a named command. For distributing a program, use [Create a tool and share
 it](SHARE_A_TOOL.md); recipients should not need to reconstruct your manifest.
 
+## Language/data learning path
+
+The [24 worked language/data units](LANGUAGE_DATA_EXAMPLES.md) add focused JSON,
+configuration, exact-price, grouped-order, record-update and pattern examples,
+alongside retained fundamentals. Each has a source/saved transcript and a suggested
+adaptation. See the [B2 gap record](../roadmap/records/idiomatic-b2-language-data.md)
+for the numeric conversion, collection and guarded-port issues surfaced while writing them.
+
 ## Small programs and language patterns
 
 “Current” means a useful current pattern. “Foundation” teaches part of a topic,
@@ -56,7 +64,7 @@ separates inspection, execution and outstanding work.
 | Write reusable generic functions and methods | [Generic functions](../../examples/generic_functions.panack), [owned methods](../../examples/owned_methods.panack), [generic methods](../../examples/generic_methods.panack) | Foundation: receiver ownership and inference; see [method migration](METHOD_MIGRATION.md) for old spellings |
 | Pass a function or retain context | [Callable values](../../examples/callables.panack), [closure service](../../examples/network/http_state_closure/README.md) | Pure array callbacks versus effectful service callbacks; [closures and State](CALLABLES_AND_STATE.md) explains captures |
 | Model data and hide implementation details | [Validated dispatch](../../examples/validated_dispatch.panack), [public API facade](../../examples/namespaces/public_api/main.panack) | Current records, field shorthand and public/private imports; an independent opaque-type lesson remains to add |
-| Distinguish missing values from failed operations | [Option and Result matching](../../examples/option_result.panack) | Foundation: exhaustive `Some`/`None` and `Ok`/`Error`; it does not teach `??` or propagation. See [ergonomics](LANGUAGE_ERGONOMICS.md) |
+| Distinguish missing values from failed operations | [Option and Result matching](../../examples/option_result.panack) | Foundation: exhaustive `Some`/`None` and `Ok`/`Error`; use [configured_port](../../examples/configured_port.panack) for `??`, propagation and recovery. See [ergonomics](LANGUAGE_ERGONOMICS.md) |
 | Propagate an error and still clean up | [Async temporary note](../../examples/async_temporary_note.panack) | Current: `<-`, `or problem`, error conversion, and saving an outcome before explicit cleanup. Returning early before cleanup would leak the file |
 | Validate input against domain rules | [Validated dispatch](../../examples/validated_dispatch.panack), [policies](../../examples/validation_policies.panack), [guards](../../examples/guards.panack) | Current dispatch uses `validate` recovery; inspect failed rules rather than assuming a constructor accepts arbitrary input. [Walkthrough](VALIDATED_DOMAIN_TYPES.md) |
 | Split a project into modules | [Trip planner](../../examples/namespaces/trip_planner/main.panack), [distinct Reading types](../../examples/namespaces/twin_sensors/main.panack), [public facade](../../examples/namespaces/public_api/main.panack) | Foundation: imports, aliases and ownership. Use [Projects](PROJECTS.md) for dependencies and automatic preparation |
@@ -100,10 +108,11 @@ The older [saved-page](../../examples/html/extract_saved_page/main.panack),
 imports. They are historical implementation examples, not public-package templates;
 use the public extraction projects above. Their migration is a recorded teaching gap.
 
-There is no dedicated small JSON example yet. Start with the [JSON reference](../reference/json.md)
-and the [typed HTTP contract](../../examples/network/typed_http/src/contract.panack)
-for parsing, encoding and explicit record conversion. This is a teaching gap,
-not missing JSON support.
+For small JSON programs, start with [round trips](../../examples/json_round_trip.panack),
+[configuration decoding](../../examples/json_configuration.panack) and
+[explicit limits](../../examples/json_limits.panack). The [worked guide](LANGUAGE_DATA_EXAMPLES.md)
+explains them; the [typed HTTP contract](../../examples/network/typed_http/src/contract.panack)
+shows the same boundaries inside a larger application.
 
 ## Explore algorithms or VM execution
 

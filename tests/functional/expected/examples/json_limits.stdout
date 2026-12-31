@@ -1,0 +1,14 @@
+malformed: syntax
+duplicate: duplicate key
+four bytes: accepted
+three bytes: input limit
+child at depth zero: nesting limit
+one value only: value limit
+four digits: number limit
+decoded string bytes: string limit
+large exponent: number limit
+bad options: invalid options
+exact eighth: 0.125
+exact third: no finite decimal
+small output: output limit
+duplicate output: duplicate key

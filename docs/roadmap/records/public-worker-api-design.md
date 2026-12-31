@@ -1,350 +1,488 @@
-# Public workers: bounded concurrent tasks
+# Public workers: scopes, tasks and bounded channels
 
-Design proposal, 31 December 2026. [GI#1013](https://github.com/sproates/panackelty/issues/1013),
-separate from GI#310's examples programme.
-The first consumer is concurrent task execution in the developer tool. No public
-API below is implemented or released by this document; no new keyword, exception
-mechanism or `finally` block is proposed. Implementation requires owner acceptance
-of the reviewed design and a bounded implementation assessment.
+Revised design proposal, 31 December 2026. [GI#1013](https://github.com/sproates/panackelty/issues/1013),
+separate from GI#310 and its examples programme. Supersedes the finite-array-only
+proposal in revision `503c8c45`. No API below is implemented or released by this
+record. No new keyword, exceptions or `finally` block is proposed.
 
-## What users should be able to do
+## Goal and correction of the earlier scope
 
-A Panackelty program should start several independent jobs, supply a typed handler,
-await their completion and inspect every outcome. It should not need a crawler,
-C extension or access to internal worker endpoints. The caller chooses the work
-and concurrency limit; the library owns scheduling and cleanup for that invocation.
+An ordinary Panackelty program must be able to create workers, supply work as it
+arrives, communicate typed values, compose pipelines, observe results and control
+lifetime without a crawler or native extension. A fixed array of jobs is one use
+case, not the public concurrency model. The earlier proposal was a useful bounded
+concurrent map but did not meet this broader goal. Reviewing its internal coherence
+did not establish that its scope was appropriate.
 
-The developer tool currently discovers files and processes them serially in
-[commands.panack](../../../examples/tools/developer_tools/src/commands.panack).
-Each subprocess has explicit arguments/environment, captured streams, a timeout
-and an output limit. The proposed `build --jobs N` runs independent transforms
-concurrently while retaining bounded capture, predictable reports and explicit
-output publication. It is the acceptance consumer, not the definition of the API.
+Use structured ownership rather than detached global workers. A scope owns tasks
+and channels; code inside it decides their topology and protocol. Bounds constrain
+resource use, not whether input must be known in advance. Support unbounded-in-time
+but bounded-in-memory services when explicitly chosen, alongside finite tasks.
+Single-VM execution remains cooperative; external processes and I/O may run
+concurrently, but CPU-bound Panackelty functions do not become multicore execution.
 
-## Recommended first public surface
+## Public model and proposed vocabulary
 
-Use `stdlib/workers` with one scoped operation, `run`. This is a general finite
-worker-pool API for source programs, not a process-specific helper. Avoid returning
-raw task handles or opening a public channel API in the first delivery. A worker
-exists only within one awaited run; no task can escape it.
+`stdlib/workers` supplies opaque `Scope`, `Task[R,E]`, `Sender[T]` and
+`Receiver[T]` capabilities. These are new public scoped types, not a renaming of
+the experimental internal WorkerEndpoint. There are three layers:
 
-Proposed signature, expressed using existing generic/callable notation:
+1. **Scopes, tasks and channels:** the general foundation, independently usable.
+2. **Reusable patterns:** worker pools, producer/consumer pipelines and typed
+   request/reply protocols composed from that foundation.
+3. **Convenience functions:** `map` over an array, built on the same scope/pool
+   implementation, with no separate crawler-specific execution engine.
+
+Proposed signatures use current generic/callable notation. Record field spellings
+and diagnostics require a final implementation assessment; these are design APIs,
+not runnable examples of today's toolchain.
 
 ```text
-pub async run[J,R,E](jobs: [J], handler: AsyncFn[J,Result[R,E]],
-  options: Options = defaults()): Result[Report[R,E], StartError]
+scope[T,E](body: AsyncFn[Scope,Result[T,E]],
+           options: ScopeOptions = scope_defaults()): Result[T,ScopeError[E]]
+spawn[C,R,E](scope: Scope, handler: AsyncFn[C,Result[R,E]], context: C,
+             options: SpawnOptions = spawn_defaults()): Result[Task[R,E],SpawnError]
+join[R,E](task: Task[R,E]): Result[Outcome[R,E],JoinError]
+cancel[R,E](task: Task[R,E]): Result[Unit,ControlError]
+cancel_scope(scope: Scope): Result[Unit,ControlError]
+channel[T](scope: Scope, options: ChannelOptions): Result[Channel[T],ChannelError]
+send[T](sender: Sender[T], value: T): Result[Unit,ChannelError]
+receive[T](receiver: Receiver[T]): Result[Option[T],ChannelError]
+close[T](sender: Sender[T]): Result[Unit,ChannelError]
+release_channel[T](channel: Channel[T]): Result[Unit,ChannelError]
 ```
 
-Named async functions and supported closures are accepted. A non-generic wrapper
-can specialise a generic function where required by existing callable rules.
-Synchronous computations can use an async wrapper. The call is valid wherever
-an async function may currently await a library operation; ordinary effect rules
-still apply. This needs a public native owner behind the wrapper, not source code
-calling today's internal endpoint constructor (there is none).
+`scope`, `join`, `send` and `receive` are async and must be awaited. `spawn`,
+`cancel`, `cancel_scope`, `channel`, `close` and `release_channel` are ordinary effectful library
+calls: they perform bounded admission/control work and never wait for capacity.
+`Channel[T]` contains `sender: Sender[T]` and `receiver: Receiver[T]`.
+`Outcome[R,E]` is `Succeeded(R)`, `Failed(E)` or `Cancelled`. Terminal VM faults
+stop the affected scope and are reported by its `ScopeError`, not disguised as E.
+Named handlers, eligible closures and explicit context records are supported.
 
-Proposed vocabulary:
+Ordinary use should require only a scope, a few spawned handlers and `await join`.
+Channel options require a positive message capacity; byte/depth/value limits have
+safe documented defaults. Advanced budget controls remain available but do not
+appear in every introductory example. Explain commitment versus completion and
+worker errors next to the first channel/task examples, not solely in internals.
 
-| Type / field | Meaning |
-| --- | --- |
-| `Options.parallelism: Nat` | Maximum simultaneously active handlers; default 4, proposed supported range 1–16 |
-| `Options.max_jobs: Nat` | Admission count limit; default 256, proposed maximum 4096 |
-| `Options.timeout: Duration` | Shared work deadline; default 60 seconds; positive only |
-| `Options.failure: FailurePolicy` | `StopOnError` (default) or `ContinueOnError` |
-| `Options.input_bytes: Nat` | Aggregate existing snapshot charge for jobs plus one handler capture snapshot; default 16 MiB |
-| `Options.result_bytes: Nat` | Aggregate retained result/domain-error snapshot charge; default 16 MiB |
-| `Outcome[R,E]` | `Succeeded(R)`, `Failed(E)`, `Trapped(TaskFault)`, `Cancelled`, `NotStarted`, `ResultRejected(LimitProblem)` |
-| `Report[R,E].outcomes` | Exactly one outcome per supplied job, in input order |
-| `Report[R,E].stop` | `Completed`, `JobFailed(index)`, `TaskTrapped(index)`, `Deadline`, `ResultLimit(index)` or `OwnerFailure(RunFault)` |
-| `StartError` | Invalid options, too many jobs, unsupported transfer/capture, input limit, nesting denied, deadline before first admission, or recoverable owner setup failure |
+## A complete topology, not a precomputed array
 
-Names and defaults are proposed API decisions, not measurements. Options use the
-language's existing record/default mechanisms. `TaskFault` and `RunFault` expose
-stable categories and bounded diagnostic text, never raw runtime pointers.
-`LimitProblem` identifies the affected limit without retaining the rejected value.
-All records/enums need normal documented field definitions before implementation.
+For the developer tool, the coordinator creates a bounded input channel and a
+bounded result channel. It starts a result collector, N transform workers and a
+producer. The producer discovers and reads files incrementally and sends jobs.
+Workers receive until end-of-stream, run the subprocess and send typed results.
+The collector consumes results while production and transformation continue.
 
-## How it would read
-
-Illustrative consumer sketch: `workers.run` and its result types are proposed;
-`process.run` and the explicit process command are existing public APIs.
+Schematic coordinator using the proposed APIs; application context records and
+error-conversion helpers are omitted here, not assumed to be library functions:
 
 ```text
-import stdlib/workers as workers
-import stdlib/process/async as process
-
-async transform(job: TransformJob): Result[process.ProcessOutput, BuildProblem] {
-  output <- await process.run(job.command) or problem {
-    return Error(process_problem(job.name, problem))
+async build_scope(scope: workers.Scope): Result[BuildReport,BuildProblem] {
+  inputs <- workers.channel[BuildJob](scope, input_limits()) or problem {
+    return Error(channel_problem(problem))
   }
-  return check_exit(job.name, output)
-}
-
-async build(jobs: [TransformJob]): Result[Unit, BuildProblem] {
-  report <- await workers.run(jobs, @transform) or problem {
+  results <- workers.channel[BuildResult](scope, result_limits()) or problem {
+    return Error(channel_problem(problem))
+  }
+  collector <- workers.spawn(scope, @collect, collector_context(results.receiver)) or problem {
     return Error(start_problem(problem))
   }
-  return await publish_and_report(jobs, report)
+  // Spawn N transform handlers, retaining their typed Task handles.
+  // Then spawn the producer; keep all participants running concurrently.
+  // Join producer, close inputs.sender, join transforms, close results.sender,
+  // and join collector. Convert each Failed/Cancelled outcome explicitly.
+  // On any coordinator Error, scope cancellation joins all unfinished work.
+  return await finish_build(scope, inputs, results, collector)
 }
 ```
 
-The sketch uses the proposed defaults (four active handlers). A caller supplies
-a complete `Options` record to choose different limits. `TransformJob`, conversion
-helpers and publication policy belong to the application. The API itself knows nothing about
-paths, subprocess exit codes, builds, URLs or crawler items.
+The comments describe the complete scheduling protocol; `finish_build` is an
+application helper for that sequence, not a proposed magical library operation.
+The implementation batch must replace this schematic with complete executable
+source and show ordinary task/domain-error handling without hiding it in helpers.
+The key liveness property is that the collector runs before producers can fill
+its queue. The coordinator never fills all inputs before starting consumers.
 
-## Preflight, scheduling and return contract
+This topology supports continuous discovery. The existing discovery implementation
+may remain bounded at 256 files initially; lifting that application limit is not
+needed to prove the API supports an incrementally supplied stream of work.
 
-1. Validate options, handler signature/eligibility, every job and the aggregate
-   input budget before starting any handler or external effect. Empty input returns
-   `Completed` with an empty outcome array after option validation; it creates no
-   worker and performs no snapshot traversal. Allocate bounded owner/outcome
-   records before execution. A `StartError` means no handler ran.
-   Invalid options take precedence over deadline checks. For nonempty input,
-   check the shared deadline between bounded validation/snapshot steps and
-   immediately before first admission. Expiry returns
-   `StartError.DeadlineBeforeStart`, discarding prepared state without effects.
-   A validation error already encountered wins over later expiry; after expiry
-   do not continue scanning for another error. Once the first job is admitted,
-   expiry instead produces a report with stop `Deadline` after cleanup.
-2. Start eligible jobs in input order, at most `parallelism` at a time. Replace
-   each completed job as capacity becomes available; this is rolling scheduling,
-   not fixed waves. Invocation ownership and generations must be renewed on reuse.
-3. Completion order and side-effect order are unspecified. Report order is input
-   order. Every job starts at most once; there is no automatic retry or replay.
-4. Snapshot/validate each R or E before retaining it. A result-budget refusal
-   becomes `ResultRejected`, stops admission and cancels outstanding work.
-   The same outcome applies to configured snapshot value/depth limits; an
-   invalid result schema is a task fault rather than a resource-limit error.
-5. Return only after all started tasks are terminal and owned host operations are
-   quiescent, their resources reconciled, and no callback can access destroyed
-   owner state. Caller-resumed code cannot race still-running pool jobs.
+## Scope lifetime, supervision and errors
 
-The normal result after work starts is `Ok(report)`, including job/domain failures,
-traps, deadline and recoverable owner failures. `Ok` here means a report was
-returned, **not that all jobs succeeded**. The developer tool must inspect outcomes
-and stop reason; `Report` should provide a pure `all_succeeded(): Bool` convenience.
-Fatal VM failure or allocation failure follows the runtime's existing terminal
-policy; no promise is made that every fatal failure can allocate a report.
+The awaiting caller remains outside the new scope. Its body runs as an owned
+coordinator task. A successful body result closes task/channel admission and waits
+for every admitted child, including descendants, to terminate naturally. It does
+not silently close channels still used by children. Protocols must explicitly
+close senders so consumers can finish. No task or scope capability can escape.
 
-With `ContinueOnError`, ordinary `Error(E)` jobs do not stop unrelated jobs. With
-`StopOnError`, the first failure observed by the owner stops further admission;
-already-started jobs are cancelled. This is observation order, not the lowest
-input index. Traps, deadline, result limit and owner failure stop the pool under
-either policy. Already recorded outcomes are immutable. Completion committed before
-stop remains recorded; other started jobs become Cancelled after quiescence;
-unstarted jobs become NotStarted. Preserve the first observed stop reason.
-Cancellation does not establish that an external effect never happened.
+A body `Error(E)` stops admission, requests cancellation of children, aborts
+pending channel operations and returns `ScopeError.Body(E)` only after quiescence.
+Explicit scope cancellation, deadline and VM fault similarly cancel the body and
+children and return typed scope failures to the still-live awaiting caller. If
+that caller is itself cancelled, it is not resumed to receive a report; the parent
+owner waits for the nested scope's cleanup. No source finally/cleanup callback is
+invented. Arbitrary external effects are not rolled back.
 
-A nonzero process exit is a `ProcessOutput`, not automatically a worker failure.
-The application's `check_exit` converts it to `Error(BuildProblem)` when appropriate.
-A callback `Error(E)` is not an exception; other error categories are supervisor
-outcomes and do not add exception catching to the language.
+`ScopeOptions.failure` selects `CancelOnError` (default) or `Isolate`. Under
+CancelOnError, the owner observes a task's `Error(E)` through reserved completion
+capacity, stops admission and cancels the coordinator and siblings immediately,
+even when all data channels are full. It returns `ScopeError.TaskFailed` after
+quiescence. This carries a bounded `FailureSummary` (task ID, optional spawn label,
+standard-rendered error preview and a truncation flag), **not the original E**: a
+scope can contain tasks with unrelated error types. Rendering respects opaque
+values and has a separately reserved byte budget; it cannot invoke user methods.
+`SpawnOptions.label` is optional bounded text for diagnosis, not task identity.
 
-Terminal mapping is explicit: a VM trap maps to `Trapped(TaskFault.Runtime)`;
-`host.exit`, including status zero, maps to `Trapped(TaskFault.Exit(status))`
-because it bypasses the declared Result return; a schema-invalid return maps to
-`Trapped(TaskFault.ResultSchema)`; an unsupported native operation maps to
-`Trapped(TaskFault.UnsupportedOperation)`. All stop the pool under either policy.
-An operation supported by the owner can still return its ordinary typed domain
-error to the handler. Parent cancellation does not produce a report to a cancelled
-caller; cancellation of a started peer is recorded only once it is quiescent.
+Select Isolate when typed recovery is needed. Then a task's domain failure does
+not cancel siblings: `join` delivers `Failed(E)` to the caller, which chooses
+recovery or scope cancellation. In CancelOnError, failure triggers supervision
+rather than promising that a waiting join receives E first. Document this choice
+in the first error-handling example, so fail-fast behaviour never masquerades as
+lossless typed error aggregation. A successfully returning
+scope with any unobserved failed task returns `ScopeError.UnobservedFailure`
+with bounded task IDs/diagnostics rather than silently claiming success. Joining
+observes an outcome even if application code chooses not to act on it. Successful
+unjoined task values may be discarded when the scope finishes. Body failure takes
+precedence over unobserved failures; otherwise preserve the first scope-level
+terminal reason. No complete historical outcome log grows with task count.
 
-## Ownership, data and capabilities
+A trap, handler `host.exit` (including zero), invalid result schema or unsupported
+native operation is a scope-level fault with a distinct bounded category and task
+ID. It cancels the scope; it is not a normal typed task error. Fatal VM/allocation
+failure retains the existing terminal policy and may prevent a report. A nested
+scope fault returns an ordinary `Error(ScopeError)` to its live parent task,
+allowing the parent to choose policy; corruption/fatal VM failure is not isolated.
 
-Use existing verified v10 schemas and bounded snapshot machinery. Jobs, returned
-R/E and captures must be closed immutable transferable values supported by that
-machinery: scalars, text/bytes and recursively eligible records, variants and
-collections. Preserve nominal type identity and generic bindings, not structural
-casts or serialisation guessed from values. Publish the exact supported-type
-matrix during the implementation assessment, including Path, Duration and the
-existing process Command/ProcessOutput families needed by this consumer.
+`cancel(task)` is idempotent request acceptance, not proof of termination. Await
+`join(task)` for its terminal outcome and owned-resource quiescence. A committed
+completion wins over later cancellation. `cancel_scope` may cancel the calling
+participant, so subsequent source code is not promised to run. There is no async
+exception injected into user code. Tasks spawned into the same Scope are siblings
+for lifetime purposes, even when one task called spawn for another: cancelling
+that task does not cancel its shared-scope peers. A nested scope owned by that
+task is cancelled and joined with it. Use a nested scope when a subtask tree must
+share one cancellation boundary; scope cancellation always covers all descendants.
 
-V1 rejects State, worker endpoints, active streams/resource handles and callable
-values nested in jobs/results. The handler itself is the explicit exception for
-a callable; its captures must satisfy the same immutable transfer rule. Reject
-ineligible types statically when known, with runtime validation at the public
-boundary as a backstop. Do not relax existing internal endpoint restrictions.
-A captured mutable State object cannot accidentally become shared pool state.
+## Dynamic admission, joins and nesting
 
-The caller retains its original immutable inputs. The owner snapshots them once
-before admission and retains them until the scope ends; do not charge or copy one
-full capture per waiting job. Input and result budgets reuse the existing snapshot allocation charge, including
-copied nodes, container storage and record/field metadata, not just string/byte
-lengths. Shared aliases follow that machinery's accounting; an equal-sized Bytes
-payload need not fit the nominal byte budget. Record the accounting/version in
-the reference so applications do not treat it as a portable wire-size promise.
-Fixed task/outcome records have separate max_jobs/parallelism bounds. This is not
-a whole-process memory limit: executing handlers, big exact arithmetic, native
-libraries and subprocesses have their own allocation and resource behaviour.
-Snapshot preflight is bounded by the same byte/value/depth discipline as existing
-transport; byte budgets alone must not permit unbounded traversal or metadata.
+Any active participant holding a Scope capability may spawn a child in that scope,
+including from inside another worker. This enables work that creates more work.
+New jobs need not be known at scope entry. Admission after scope-body completion
+or stop returns `ScopeClosed`; admission exceeding active-task/outcome budgets
+returns `AtCapacity` immediately. **Spawn never waits while holding a worker slot.**
+Applications can use a fixed worker pool and bounded job channel when work items
+outnumber task slots, or join existing tasks before spawning more.
 
-The owner derives permitted host operations from the caller's actual invocation
-capabilities, never broader ambient authority. V1 must support the process backend
-needed by the developer tool. Other native operations need an explicit support
-matrix; unsupported operations must fail through a defined task outcome rather
-than hang. Pure Panackelty computation remains supported. There is no silent grant
-of networking, listening, filesystem confinement or a different environment.
-Direct host effects can interleave; deterministic console/filesystem publication
-belongs in caller code after the report. Reject nested `workers.run` in V1 with
-`StartError.NestingDenied`; also reject initiating it from an existing native-owned
-worker invocation, including a crawler callback. The entry-context predicate must
-be checked before creating the new owner.
+A worker completing releases its active slot. Its typed outcome occupies a
+separately bounded record until joined or scope teardown. `join` consumes that
+record once; alias handles do not duplicate it. Concurrent/second join attempts
+return `AlreadyJoined` (the first join claims it), and self-join returns `SelfJoin`.
+A waiting join cancelled before delivery releases its claim; it does not discard
+the target outcome. Record recycling increments generations, rejecting stale
+handles. Handles are identities, not access to VM pointers. Result snapshot failures
+become scope faults with limit/schema categories; never an ill-typed R or E.
 
-## Cancellation, deadlines and external processes
+Nested scopes are supported, not detached: each inherits the earlier ancestor
+deadline and no greater capabilities. Root budgets account for all descendant
+workers, coordinator tasks, channels, pending operations and retained snapshots;
+creating a nested scope cannot multiply the root resource allowance. Scope-local
+limits may be stricter. Parent tasks waiting for nested scopes still occupy their
+slots. Nested-scope creation/admission fails promptly on exhausted budgets, rather
+than waiting for a child slot that the parent itself holds. Explain this case and
+prefer channel-fed pools for recursive fan-out at tight limits.
 
-The timeout is measured once at entry, covers bounded preflight and all work,
-and is never reset per job. Pending process commands use the earlier of their own
-timeout and the pool deadline. Expiry stops new work; it does not make cleanup
-instantaneous. Cancellation of the awaiting parent stops and drains its owned
-pool before the parent owner can be destroyed. A cancelled parent is not resumed
-just to receive a report, and source cleanup handlers are not fabricated.
+The design does not promise arbitrary application protocols are deadlock-free.
+Join cycles and channel cycles can be written. Reject self-join and diagnose known
+waits at deadlines; bounded queues and eventual cancellation are not automatic
+cycle detection. All runnable participants need fair bounded scheduling turns.
 
-The runtime must terminate/reap owned subprocesses and reconcile in-flight
-completions before releasing callback state. Validate actual descendant/pipe
-cleanup against the process backend, not just fake completion events. Existing
-`process_async_destroy` requests cancellation without establishing completion,
-and `process_async_drain` waits on a global active count. Neither alone is a
-per-run quiescence proof. The implementation must track this owner's pending
-process completions and descendants, await only its own cleanup, and demonstrate
-that unrelated invocations are neither drained nor blocked by pool destruction. Native
-resources acquired by a handler require owner-driven release on cancellation;
-source code after an await is not guaranteed to run. Files written or remote
-effects already performed are not rolled back. Documentation must distinguish
-'work deadline reached' from 'scope has finished cleaning up'.
+## Channels and typed communication
 
-V1 has no detached tasks, per-job cancel handle, separate public cancellation token
-or unconditional hard return-time guarantee. A backend that cannot quiesce cannot
-be accepted for V1; an unexpected failure to quiesce must not return a success
-report or free live state. The implementation assessment must specify its terminal
-failure behaviour and cleanup limitations before implementation is approved.
+Channels are bounded MPMC queues. Receive removes one item and transfers it to
+one receiver, not every receiver. FIFO is defined by successful send commitment;
+concurrent senders have no source-order guarantee. Requests can include a scoped
+reply sender to form request/reply protocols. Tagged unions allow heterogeneous
+message variants without erasing types. Values and returned task results remain
+typed; there is no generic untyped mailbox or string-based invocation.
 
-## Developer-tool behaviour
+`send` waits for capacity, then commits exactly once or returns an ordinary error
+if the still-live sender cannot send. Success means queue commitment, not handling,
+output publication or durability. A cancelled task is not resumed merely to return
+an error. Cancellation after commitment does not retract the queued item. Applications
+requiring processing acknowledgement send explicit reply messages with IDs; no
+automatic retries or exactly-once external-effect guarantee is implied.
 
-Propose `panack dev-tools build --jobs N ...`. Omitting `--jobs` preserves the
-existing serial build path, its per-process timeouts and incremental publication.
-Explicit `--jobs N`, including `--jobs 1`, selects the new bounded pool mode and
-its all-transforms-before-publication contract. One worker is useful for comparison
-and deterministic execution order, but is not a claim of identical old semantics. CLI option placement must be
-specified against the existing argument parser, not forwarded to the child by
-accident. Keep current include/exclude, path and process contracts.
+`receive` returns `Some(value)` for a transferred message. `close(sender)` closes
+**the whole channel** idempotently, not just that handle: committed messages drain,
+then receivers get `None`; pending/uncommitted sends fail with `Closed`. With
+multiple producers, the coordinator closes only after they have all finished.
+Closure is explicit, not based on garbage collection or reference counts.
 
-The coordinator discovers and validates the complete plan first: distinct output
-paths, input/output non-overlap, eligibility and bounded inputs. Each job performs
-only a transform and returns captured output. It must not print progress or publish
-its final output file. On `all_succeeded()`, the coordinator publishes outputs in
-input order and then prints ordered per-file progress and summary. On transform
-failure it publishes no transform outputs, reports failures/cancellations and exits
-nonzero. Subprocesses themselves may have effects outside captured stdout; document
-this clearly and do not advertise a sandbox or general transaction.
+`release_channel(channel)` reclaims a channel record only when it is closed,
+drained and has no pending send/receive/completion or lease owned by that queue.
+Otherwise it returns `Busy`, without waiting or dropping data. Channel is an opaque
+owner control object with sender/receiver accessors; applications cannot fabricate
+it from endpoint IDs. Release is available only in its owning scope. Recycling
+increments a generation; alias endpoints then return `ChannelReleased`, not access
+a replacement queue. Endpoint aliases already queued in other channels are
+capability tokens, not pointers or keepalive claims on that channel record; after
+retirement they can still be received but operations return ChannelReleased.
+Their own transport snapshots remain charged until released. Existing received
+immutable values remain valid. This allows
+a long-lived request/reply service to create, use, close and release one reply
+channel per request without exhausting its lifetime channel count. The channel
+budget bounds simultaneously retained records, not all channels ever created.
 
-This intentionally strengthens failure behaviour in the explicit pool mode relative to the existing serial
-build loop, which can publish earlier files before a later transform fails. It is
-an application contract change requiring explicit acceptance and migration notes.
-A publication failure can still leave earlier files published: atomic per-file
-writes are not an atomic multi-file commit. Report the committed prefix and the
-failed target; do not replay transforms automatically. The developer-tool pool sets both input and result snapshot budgets to 32 MiB,
-not the library's 16 MiB defaults. The existing 256-file/64 KiB payload envelope
-alone can consume 16 MiB; metadata, arguments and captures also count. Preflight
-may still reject an oversized plan and must name the exhausted budget. These
-are explicit pool-mode limits, not a guarantee that every formerly valid serial
-command fits. Near-limit acceptance must exercise actual snapshot accounting.
+Scope
+cancellation aborts channels owned by that scope or its descendants. For borrowed
+ancestor channels it removes only the cancelled participants' pending operations;
+it neither closes the ancestor channel nor discards its queued messages or cancels
+unrelated participants. The receive/send commit rules still apply to already
+committed transfers. Owned-channel abort releases/discards its queued messages
+and wakes or cancels waits according to each participant's terminal state.
 
-Keep the existing five-second timeout per subprocess. The proposed shared pool
-timeout defaults to `5 * max(1, job_count) + 30` seconds, allowing the serial
-process-timeout envelope plus a bounded setup allowance; it is not the library's
-60-second default. An optional `--timeout-seconds N` with positive N overrides
-that overall work budget in pool mode; reject it without `--jobs`. It is measured
-from pool entry, including snapshot preflight, not from CLI discovery. The
-allowance is a documented proposed policy, not a measured cleanup bound or a
-guarantee against slow filesystem/setup failures. Test overrides and expiry
-without real five-second sleeps using controlled backend gates. No durable job
-queue, incremental build graph, watch loop or persistence is part of this slice.
+Receive has a single owner-serialised handoff commit. Cancellation before that
+commit leaves the message queued for another receiver. Cancellation after it
+releases/discards the handed-off value with the receiver; it does not requeue it,
+even if source code never resumes to process it. The source-visible `Some` is
+therefore not a durable processing acknowledgement. Race tests must force both
+orders and account for exactly one queue removal and lease release.
 
-## Runtime reuse and implementation assessment
+A message exceeding the per-message budget fails immediately, never waits for an
+impossible capacity. Pending sends reserve from bounded owner accounting before
+snapshot copying; oversubscription cannot allocate unlimited prepared messages.
+Channel message count and snapshot bytes are distinct bounds. Control/completion
+capacity is reserved separately so a full data queue cannot suppress cancellation
+or terminal outcomes. Application-retained received data is outside queue capacity,
+but still inside applicable retained-value accounting where the runtime supports it;
+no whole-process heap bound is claimed.
 
-The existing `worker_group`, `worker_service`, wait and typed transport components
-are reusable foundations, not an already complete source-level pool. In particular,
-worker-group registration currently freezes at start. The owner must implement
-rolling admission using safe slot recycling or coordinated groups; it cannot
-pretend the existing `add` function admits arbitrary work after start.
+Public endpoints can be delegated within their scope and borrowed by descendants.
+The owning ancestor cannot finish until descendants quiesce, so its owner state
+outlives those borrowers. Explicit release may retire a particular channel earlier;
+borrowed alias operations then return ChannelReleased through generation checks. Tasks may receive/capture an endpoint whose owner is
+their own scope or an ancestor. An endpoint may enter a channel message only if
+its owner is the destination channel's owner or an ancestor of that owner: a
+child-owned reply endpoint cannot enter an ancestor queue which may outlive it.
+Unrelated/sibling ownership and upward escapes are rejected. This permits a parent
+to pass its input/output endpoints into a nested processing scope for a genuine
+streaming composition. A parent-owned reply channel can be lent down and returned
+through parent-owned messaging; a child-owned reply channel cannot escape up.
 
-Separate implementation responsibilities:
+Borrowing grants the endpoint's existing operations, including close for a Sender,
+not access to channel-owner release or broader scope authority. Task and Scope
+control capabilities remain restricted to their exact scope. The implementation
+needs verified public capability delegation, lifetime and generation checks;
+today's internal WorkerEndpoint capture/transfer restrictions stay unchanged.
 
-- Compiler/stdlib: public types and wrapper, callable/schema validation, checked
-  generic await results and eligible capture diagnostics.
-- VM owner: an awaited scoped operation, parent cancellation linkage, bounded
-  rolling scheduling, exact-once outcomes and inherited capability validation.
-- Host backends: process progression and real cancellation/quiescence; published
-  support matrix and failures for unsupported operations.
-- Developer tool: plan validation, handler conversion, ordered publication and CLI.
+## Values, capabilities and support boundary
 
-A dedicated new bytecode version is not assumed. Assess whether existing typed
-await/native contract registration suffices, and state verifier, seed and saved
-artifact compatibility implications before implementation. Do not claim a purely
-source-library change or reuse the entire crawler as the worker owner.
+Ordinary contexts, messages and R/E values use existing verified v10 schemas and
+snapshot machinery: eligible immutable scalars, text/bytes, records, variants and
+collections with nominal identity preserved. Snapshot charging includes copied
+nodes, containers and record metadata, not just payload byte lengths. Specify
+value/depth/byte limits and the accounting revision in the reference. Callable
+handlers are explicit admission arguments; closure captures follow these rules.
 
-Single-VM Panackelty execution remains cooperative. Overlapping I/O and external
-processes can proceed concurrently; external processes may use multiple CPU cores.
-This does not make CPU-bound Panackelty handlers run simultaneously on multiple
-cores. No multicore VM promise is hidden in the word worker.
+Scope/Task/Sender/Receiver are controlled exceptions to ordinary snapshot transfer:
+they may appear in task context/capture or scoped messages only under the owner
+and ancestor-borrowing rules above. They cannot be returned from scope, stored in longer-lived State,
+embedded in escaping closures or written to persistent data. State and active
+native streams/resources remain ineligible ordinary payloads in V1. Static checks
+reject known escapes; runtime ownership/generation checks backstop indirect cases.
+This requires a compiler/runtime capability design, not a claim that existing
+ordinary opaque records already enforce lifetimes. Exact nesting/escape examples
+and saved-bytecode rejection are implementation prerequisites.
 
-## Bounded delivery and acceptance
+Capabilities derive from the actual calling invocation, never broader ambient
+authority. Public process execution is required for the developer-tool consumer.
+The first required support matrix includes pure computation, task/channel
+operations, process execution, the filesystem discovery/metadata/read/atomic-write
+operations used by the developer tool, its console reporting, and monotonic
+time/deadlines. Each needs scope-aware progression and cancellation acceptance
+before this consumer can ship; they are not optional follow-ups. HTTP and other
+native operations remain separately assessed and documented. Unsupported
+operations fault clearly rather than hang or secretly grant permission. Existing
+crawler callbacks cannot create a root scope until their owner supplies the same
+verified parent-scope integration; fail explicitly if that bridge is absent.
 
-This design/review is documentation-only. A follow-up implementation assessment
-must close the supported-type/host-operation matrix, rolling-owner mechanism,
-cleanup failure policy and exact public records before selecting implementation.
-Do not reopen the completed concurrency-performance programme wholesale.
+## Bounds and deadlines
 
-Suggested implementation slices: (1) source-owned pool with pure async handlers
-and lifecycle contracts; (2) process backend and cancellation integration; (3)
-developer-tool CLI, publication semantics and installed acceptance. Re-evaluate
-slice boundaries after the assessment; the first public release requires all three.
+A root scope has documented defaults for active workers, coordinator/scope count,
+channels, pending operations, unobserved outcomes, snapshot bytes/value count/depth
+and maximum message size. The implementation assessment must provide one internally
+consistent capacity ledger and reject configurations it cannot honour before body
+execution. Reserve an outcome record before every task/coordinator admission and
+a completion/control slot before each pending operation. Every admitted task has
+room for its terminal state independently of data-channel fullness; terminal
+records are bounded by active plus retained-unjoined tasks. Each task has at most
+one awaited operation pending. Fault previews have a separate bounded reservation
+and cannot require free data-queue capacity. Admission rejects if any reservation
+is unavailable. Implementations may coalesce equivalent records, but must prove
+these invariants under one-event/saturated-control tests. Common controls are concurrency and optional work deadline; detailed
+resource settings have discoverable defaults rather than mandatory boilerplate.
 
-Focused acceptance must include:
+A root's default deadline is absent, supporting long-running bounded services.
+Callers can set a positive duration; nested scopes inherit the minimum remaining
+ancestor deadline. Deadlines include preflight and work, never reset per message.
+Invalid options precede deadline checks. Expiry before the body starts returns
+`ScopeError.DeadlineBeforeStart` with no body effects; after start it cancels the
+scope and returns `ScopeError.Deadline` after cleanup. A root with no deadline can
+wait indefinitely on a broken user protocol; explain this honestly.
 
-- Named/captured/generic handlers, empty input, order, invalid options, forbidden
-  capture/resource types, wrong schemas, nesting and no effects on preflight error.
-- Rolling replacement with a gated slow job, exactly-once admission/outcomes,
-  parallelism cap, domain-error policies, traps and deterministic stop races.
-- Input/result/value/depth budgets; oversized success and error payloads; outcome
-  capacity reserved independently so errors cannot deadlock a full data budget.
-- Parent cancellation/deadline before admission, during a process and racing with
-  completion; real child/descendant cleanup and no post-destruction callback.
-- Source and saved-bytecode parity, relevant verifier rejection, installed-project
-  execution and no capability escalation through closures or native wrappers.
-- Real developer-tool fixtures: paths with spaces/Unicode, reordered completion,
-  nonzero exit, invalid text, output cap, failed publication and exact reporting.
-- A second small non-process workload (for example bounded in-memory record
-  transforms) proving the public owner is not coupled to subprocesses or crawling.
+The runtime must terminate/reap its own subprocesses and reconcile completions
+before releasing owner state. `process_async_destroy` requests cancellation but
+does not establish completion; `process_async_drain` uses a global active count.
+Neither alone proves per-scope quiescence. Demonstrate per-owner cleanup without
+draining unrelated invocations. Work timeout is not a hard cleanup-return deadline.
+A backend unable to establish quiescence cannot be accepted for that scope; its
+failure-to-quiesce terminal policy must be settled before implementation.
 
-Measure serial/default, one-worker and 2/4-worker execution on a fixed corpus.
-Use deterministic gates for correctness and real elapsed measurements separately.
-Report empty-call setup, scheduling/cleanup overhead, throughput and peak memory,
-including a failing run. Recommend numeric acceptance limits from that baseline
-for owner agreement; do not invent a pass threshold after observing results.
-Reuse existing compiler/backend evidence and run checks appropriate to actual
-changes. No full verification is authorised by this design request.
+## Convenience: concurrent map
 
-## Relationship to the examples programme
+Retain an array operation, named `workers.map`, not the entire worker system:
 
-GI#310 continues to describe currently available public concurrency. This separate
-proposal may later enable A3 and additional worker idioms; its implementation is
-not silently a prerequisite for delivering the rest of that programme. No edits
-to #1012, release allocation, stable installation or website publication are part
-of this design. A later API release would need a worker reference, migration notes
-and practical guide; record those as publication follow-ups, not current promises.
+```text
+map[J,R,E](inputs: [J], handler: AsyncFn[J,Result[R,E]],
+           options: MapOptions = map_defaults()): Result[MapReport[R,E],MapError]
+```
 
-## Independent design review, 31 December 2026
+It is async, creates an Isolate scope with a bounded pool and channels, streams
+indexed inputs, collects outcomes while workers run, and returns results in input
+order. Per-item Result[R,E] values are sent as typed message data, preserving E
+rather than triggering the scope's fail-fast diagnostic-summary path. A bounded
+per-input ledger records worker claim before handler execution and terminal result
+commitment, so Cancelled and NotStarted are distinguishable under stop races. Defaults
+may stop admission on the first observed domain failure; an explicit collect-errors
+policy continues. The map collector owns that policy. On stop it cancels producer/worker tasks,
+not its own coordinator, joins them and drains committed item records before
+constructing the report. Joining a sender does not await processing of already
+committed messages, which are owned by the channel. Scope-level traps/owner
+faults return MapError rather than a fabricated complete per-item report. Distinguish Succeeded, Failed, Cancelled and NotStarted per input.
+Report retention has an explicit budget; a caller with a large/infinite stream
+uses the foundation and incremental collector instead of accumulating an array.
+The convenience cannot mint broader authority or bypass scope budgets.
 
-Review found two required contract corrections: distinguish pool-mode budgets
-and deadlines from the existing serial developer-tool behaviour, and classify
-deadline expiry before first admission. Both are specified above. The optional
-clarifications are also incorporated: reuse actual snapshot accounting, map
-exit/schema/unsupported-operation outcomes explicitly, and require per-owner
-process quiescence rather than equating destruction or global drain with cleanup.
-The reviewer found the scoped pool, rolling-admission boundary and cooperative
-execution claims sound. No implementation or execution evidence is claimed by
-this design review. A follow-up review confirmed both required corrections and
-all optional clarifications resolved, with no remaining contradiction in the
-revised passages.
+## Developer-tool acceptance consumer
+
+`dev-tools build --jobs N` selects a channel-fed pool with N transform workers,
+one producer and one collector. Capacity planning includes those extra participants,
+not just N. Omitting `--jobs` preserves the existing serial implementation and
+per-process five-second timeout. Explicit `--jobs 1` selects the new pool protocol,
+not a promise of identical ordering of unrelated external effects.
+
+Keep incremental per-file publication rather than coupling concurrency to a new
+all-or-nothing build transaction. The collector validates each result, writes its
+output atomically per file, and records progress; completed files remain if later
+work fails. Never buffer every result to fake input-order printing: report progress
+in completion order with stable file names, and produce a bounded summary. The
+consumer defines a finite maximum accepted-file count (initially the existing 256)
+and validates destination mapping/overlap before admitting each transform. Preserve
+existing symlink/path limitations; no new sandbox claim.
+
+The producer closes the input channel after discovery. After joining producer and
+all transforms, the coordinator closes results; the collector drains and finishes.
+The consumer selects CancelOnError: every producer, transform and collector
+returns its failure as `Error(BuildProblem)`, which the owner observes on its
+reserved completion path and uses to cancel the coordinator and peers. It does not
+try to send failure notification through a full data queue. Thus joining producer
+first cannot hide a failed collector indefinitely. Coordinator Error likewise
+aborts the scope; there is no detached cleanup or implicit retry.
+
+BuildProblem includes affected file, phase and bounded detail. The tool sets the
+failure-preview allowance to 16 KiB and bounds its own rendering to fit (including
+escaping and the existing path-length limit), with the affected file first. A test
+must demonstrate exact file/phase fidelity rather than accepting a truncated generic
+message. This is readable failure reporting, not preservation of a heterogeneous
+typed E outside the scope. Typed recovery examples instead select Isolate.
+The collector reports each publication before receiving the next result; if
+reporting fails after a write, the error names that file and phase. The progress stream is useful evidence, not a complete commit log: sibling
+failure can cancel the collector after a write commits but before its report.
+Final failure says partial outputs may remain and progress may be incomplete;
+users must inspect/reconcile outputs before retrying. No protected commit/report
+transaction or unbounded retained failure report is implied.
+
+Pool mode documents per-message input/output limits, channel capacities and total
+snapshot reservations with metadata headroom. Keep the current per-process timeout;
+an optional overall `--timeout-seconds N` applies to the whole pool. Do not silently
+inherit the old proposed map's 60-second or 16 MiB aggregate defaults. Subprocesses can
+have effects beyond captured output; successful send is not successful publication.
+A failed write reports the affected file and previously published files without
+claiming rollback. Tests must verify bounded out-of-order progress and failure
+notification while both data queues are full.
+
+## Required demonstration before calling this general-purpose
+
+The first release must demonstrate all of these using the same public primitives:
+
+| Scenario | Required evidence |
+| --- | --- |
+| Streaming producer/consumer | Inputs discovered while workers run; producer can outlive any finite initial batch; queue saturation suspends without unbounded allocation |
+| Multi-stage pipeline | At least two transformation stages and an incremental collector; typed channels, close/drain and failure shutdown |
+| Dynamic tasks and request/reply | A running task admits another task; handles and closed/drained reply channels recycle for more sequential requests than the simultaneous channel budget; capacity rejection is handled |
+| Nested streaming scope | Parent endpoints borrowed by descendants carry a live stream; child-to-parent escape and sibling misuse reject; parent cancellation joins borrowers |
+| Long-lived worker | Several request/reply cycles with no deadline, then explicit termination/closure and complete cleanup |
+| Array convenience | Finite ordered results and error policies over the same foundation; no separate native map-only owner |
+| Developer tool | Real bounded subprocess overlap, incremental publication, failed child/output, cancellation and per-owner process cleanup |
+
+These are acceptance fixtures/workflows, not six new standalone applications.
+No crawler or C extension may be required by the source caller. A review must
+explicitly judge these capabilities against the goal, as well as runtime safety.
+
+## Implementation boundary and focused validation
+
+Reuse worker_group/service, typed snapshots and wait machinery where valid. Current
+worker-group registration freezes at start: dynamic spawn needs safe generation-
+checked slot reuse or coordinated groups, not merely exposing its existing add
+function. Public delegation differs from current invocation-bound internal endpoints.
+Scoped escape restrictions, nested accounting and parent cancellation are material
+compiler/runtime design work. Do not call this a source-only wrapper change.
+
+Before implementation selection, close exact public records/errors/defaults,
+capability lifetime checking, dynamic owner/slot reuse, scope-aware host support and
+quiescence policy. Assess bytecode/verifier/seed compatibility instead of assuming
+a new version is or is not needed. Generality is part of the first public acceptance;
+internal staged deliveries must not be presented as completion of the public API.
+
+Suggested stages: owner/scopes and task lifecycle; typed public channels and
+capability delegation; nested/dynamic composition and process backend; developer
+tool plus convenience and public acceptance. Determine PR sizing after assessment.
+The examples programme continues independently; it can adopt the API after release.
+
+Design changes use documentation/link checks only. Implementation uses focused
+native, compiler, source/saved and installed checks for changed behaviour, with
+schema/escape rejection, aliases/stale handles, close/send races, cancelled joins,
+full-queue control progress, nested quotas, unobserved failures and real process
+cleanup. Preserve successful evidence for unchanged components. No full verification
+is authorised by this request.
+
+Measure empty scope, single task, serial/one-worker/2/4-worker process workloads,
+message throughput and peak memory under saturation. Separate scheduling overhead
+from external-process parallelism. Agree targets from the baseline before acceptance;
+do not restart the prior whole-compiler performance programme. No release allocation,
+stable installation or website publication is authorised. Future public docs must
+include task/channel recipes, clear lifetime/error explanations and the complete
+streaming developer-tool example.
+
+## Review of the general-purpose revision
+
+Independent review explicitly assessed goal fit, not only coherence of a finite
+map. It found the scope/task/channel foundation capable of expressing long-lived
+communicating workers, and identified missing supervision, consumer host support,
+channel reclamation and a nonfunctional proposed nested bridge. The revision
+selects fail-fast versus isolated supervision with explicit typed-error limits,
+makes the consumer's required host operations mandatory, adds generation-checked
+channel release, and specifies ancestor endpoint borrowing instead of that bridge.
+These are design contracts, not assertions of existing compiler/runtime support.
+
+Correction review also required explicit cancellation boundaries for borrowed
+ancestor channels, generation-safe lifetime wording, incomplete progress after
+cancellation between publication/reporting, and Isolate mode inside map so typed
+item errors survive. Those contracts are specified above. The reviewer found no
+further objection to the revised general-purpose scope.
+
+Final targeted correction review confirmed all four follow-up corrections resolved,
+with no remaining blocker in those contracts, and explicitly judged the revised
+design to meet the general-purpose goal. Implementation and executable acceptance
+remain outstanding; no tests were run as part of the independent review.

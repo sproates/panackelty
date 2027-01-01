@@ -12,14 +12,15 @@ operation is a convenience built afterwards, not a substitute for that foundatio
 Execution is cooperative within one VM; subprocess and I/O overlap can use the
 host's parallelism. This programme does not promise multicore Panackelty execution.
 
-PW1 has started with the [reusable execution identity foundation](public-worker-task-foundation.md).
-The [verified capability checkpoint](public-worker-capabilities.md) adds candidate
-compiler/native identity and transfer checks on the source-integration branch.
-The same branch now runs the public scope/spawn/join/cancel example from source
-and saved bytecode, with focused lifecycle and limit checks. This is not full PW1 acceptance.
-The [native scope owner and typed outcomes](public-worker-scope-owner.md) now build on that foundation.
-The integration merged in #1033. The [seed/browser acceptance](public-worker-seed-browser.md)
-records the subsequent fixed-point, cache and browser checks.
+PW1's public scope/spawn/join/cancel implementation is integrated through #1033
+and #1034, with the matched browser candidate in browser #23. The
+[final acceptance ledger](public-worker-pw1-acceptance.md) maps the six gates below
+to existing evidence and the remaining lifecycle, escape and measurement cases.
+PW1 is verification pending; PW2–PW6 are not implemented by these changes.
+The [execution foundation](public-worker-task-foundation.md),
+[native owner](public-worker-scope-owner.md),
+[capability/integration checkpoint](public-worker-capabilities.md) and
+[seed/browser acceptance](public-worker-seed-browser.md) retain the delivery history.
 
 ## What exists, and what needs implementation
 

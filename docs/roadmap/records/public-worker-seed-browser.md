@@ -52,8 +52,9 @@ and website changes remain disabled.
 Validation is limited to seed fixed point, worker/cache contracts, portable bundle
 inventory, native console regressions, browser runtime contracts and real-engine
 acceptance. No full verification or stable installation update is included.
-PW1's remaining lifecycle/performance acceptance ledger must still be reconciled
-before declaring all of PW1 complete. Channels, nesting and owner-aware host I/O
+The [reconciled PW1 ledger](public-worker-pw1-acceptance.md) identifies the remaining
+lifecycle, escape and performance evidence before declaring all of PW1 complete.
+Channels, nesting and owner-aware host I/O
 remain later batches; no multicore execution claim is made.
 
 Website follow-up remains the public-worker reference and guide at its eventual
@@ -64,4 +65,7 @@ native/v10 adapters, seed equality and cache tests. Native console contracts and
 allocation-failure injection pass. The browser passes 33 runtime/asset/release
 contracts, including the full 145-artifact comparison; the new public-worker case
 passes in Chromium, Firefox and WebKit. Broader real-engine and hosted results
-are retained in the delivery PRs rather than treated as full-project validation.
+are retained in the delivery PRs and the reconciled ledger rather than treated as
+full-project validation. Core #1034 merged into `next` as `d76701ed`, reusing
+successful focused Linux/macOS run
+[53175167569](https://github.com/sproates/panackelty/actions/runs/53175167569).

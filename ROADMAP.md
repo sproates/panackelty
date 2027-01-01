@@ -1,8 +1,11 @@
-PW1: #1033 public source integration is merged. The [seed/browser acceptance](docs/roadmap/records/public-worker-seed-browser.md) refreshes the compiler seed, fixes v11 whole-artifact cache reuse and checks the portable browser consumer. Focused validation only; no release or website publication. Final PW1 acceptance remains separate.
+PW1: public source integration and seed/cache acceptance are merged through #1033
+and #1034, with browser #23 supplying the matching unpublished candidate. The
+[reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)
+maps all six gates to focused evidence. PW1 remains verification pending for the
+listed public lifecycle/escape cases and bounded empty-scope/one-task measurements.
+PW2–PW6 remain separate. No full verification, release or website publication.
 
-Public workers: the source-integration branch now runs the first scope/spawn/join example from source and verified saved bytecode. Cancellation, supervision, captures and bounded transfers have focused coverage. See the [integration record](docs/roadmap/records/public-worker-capabilities.md#public-operation-integration); PW1 acceptance and later worker batches remain open.
-
-1 January: **GI#1013 public worker implementation assessment.** The [six-batch plan](docs/roadmap/records/public-worker-implementation.md) reuses the reviewed scope/task/channel design. PW1 delivers the first ordinary source spawn/join program with lifecycle and typed-result checks; later batches cover channels, nesting, owner-aware host services, developer-tool integration and general-purpose acceptance. The candidate compiler and native reader now implement the v11 scoped boundary; the accepted seed remains unchanged. Separate from GI#310; documentation checks only, no full verification or publication.
+1 January: **GI#1013 public worker implementation assessment.** The [six-batch plan](docs/roadmap/records/public-worker-implementation.md) reuses the reviewed scope/task/channel design. PW1 delivers the first ordinary source spawn/join program with lifecycle and typed-result checks; later batches cover channels, nesting, owner-aware host services, developer-tool integration and general-purpose acceptance. The compiler and native reader implement the v11 scoped boundary; the seed refresh is now integrated in #1034. Separate from GI#310; no full verification or publication.
 
 1 January: **GI#310 GAP-007 collection access.** [Map key snapshots and optional lookup](docs/roadmap/records/map-iteration-lookup.md) remove parallel key bookkeeping from the grouped-order example. Existing update/get behaviour is preserved. Focused compiler/runtime and source/saved checks; no full verification or publication.
 

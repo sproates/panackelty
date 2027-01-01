@@ -1,5 +1,9 @@
 # PW1: verified scoped capabilities
 
+Historical checkpoint and integration record. Core #1033 and #1034 are now merged;
+the [current PW1 acceptance ledger](public-worker-pw1-acceptance.md) supersedes
+the seed/browser follow-up and programme-status statements below.
+
 GI#1013, 1 January 2027. Local implementation checkpoint on
 `feature/public-worker-source`, following the [native owner](public-worker-scope-owner.md).
 The capability checkpoint and subsequent runnable public integration are recorded

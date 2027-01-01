@@ -25,6 +25,7 @@ main(): Void {
   cases = [
     Expected("worker_send_async", ["WorkerEndpoint", "Bytes"], "Result[Unit,Str]", [NativeOwner("internal/worker/async.panack", "send")], true, false),
     Expected("worker_receive_async", ["WorkerEndpoint"], "Result[Bytes,Str]", [NativeOwner("internal/worker/async.panack", "receive")], true, false),
+    Expected("numeric_is_integral", ["Rat"], "Bool", [NativeOwner("numeric.panack", "to_nat")], false, true),
     Expected("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"], "Result[Nat,Str]", [NativeOwner("http_stream.panack", "open")], false, false),
     Expected("http_stream_read", ["Nat"], "Result[Bytes,Str]", [NativeOwner("http_stream.panack", "read")], false, false),
     Expected("http_stream_close", ["Nat"], "Result[Unit,Str]", [NativeOwner("http_stream.panack", "close")], false, false),
@@ -203,7 +204,7 @@ main(): Void {
   }
   contracts = native_contracts()
   first = native_contract("http_stream_open_typed").value_or(contracts[0])
-  results = results.append(testing.expect("closed inventory", contracts.len() == 131 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 132 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
     !native_known("crawl_pace_unknown") && !native_known("worker_unknown") && !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_unknown"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))

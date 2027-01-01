@@ -1,5 +1,9 @@
 # B2: language and data learning units
 
+GAP-006 follow-up: [checked Rat-to-Nat conversion](checked-numeric-conversion.md)
+is implemented on next after alpha.20. The gap table below preserves what the
+B2 assessment originally found.
+
 GI#310, 31 December 2026. Builds on [B1](idiomatic-b1-assessment.md) and the
 [programme design](idiomatic-panackelty-programme.md). The
 [worked-example guide](../../guides/LANGUAGE_DATA_EXAMPLES.md) owns the 24-unit

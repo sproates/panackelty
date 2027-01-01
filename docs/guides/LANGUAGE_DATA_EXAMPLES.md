@@ -60,18 +60,18 @@ budget. The example rejects unknown fields deliberately. Missing `enabled` defau
 to `false`; explicit `null` is an error. Other applications may choose a different
 schema policy, but should make that policy visible.
 
-The budget remains a `Rat`. Do not call `.nat()` on arbitrary JSON numbers: it
-traps for negative or fractional values. There is currently no public checked
-Rat-to-Nat conversion. This is a recorded API gap, not an instruction to recover
-from a trap or parse a number's display string.
+The budget remains a `Rat`. For a whole-number count on `next` after alpha.20,
+use [`numeric.to_nat`](../reference/numeric.md) after matching `json.Value.Number`.
+It returns a structured negative/fractional error and does not truncate. A large
+integer may convert successfully but still exceed the application's limit;
+check that limit separately. The [stock report](../../examples/io/stock_report/README.md)
+accepts numeric quantities and demonstrates both decisions.
 
-If you control the input format and need a bounded whole-number count today,
-one explicit alternative is decimal-digit **text**, such as `"quantity": "3"`.
-Adapt [configured port](../../examples/configured_port.panack): bound the text
-length, reject empty input and non-ASCII digits, then call `parse_nat` and apply
-your domain's range. Numeric `3` is a different JSON variant and must not silently
-be accepted by that schema. This changes the input contract; it does not solve
-checked conversion for an existing format with numeric quantities.
+Do not call the partial `.nat()` directly on arbitrary JSON numbers or try to
+recover from its trap. Published alpha.20 lacks the checked API. Its original
+B5 replay used an explicitly different digit-text quantity schema, adapting
+[configured port](../../examples/configured_port.panack). That historical workaround
+remains recorded as evidence; it is unnecessary with the matching new toolchain.
 
 [JSON limits](../../examples/json_limits.panack) handles error categories explicitly.
 Try the UTF-8 input limit first: the JSON text containing `λ` has three Unicode

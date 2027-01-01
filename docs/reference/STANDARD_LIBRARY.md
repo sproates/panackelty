@@ -3,6 +3,9 @@
 This page describes the **alpha.16 standard library**. Use the matching compiler,
 VM and library together. Host I/O examples require the native toolchain.
 
+For the later checked Rat-to-Nat API, see [numeric conversion](numeric.md).
+That module requires the matching development toolchain after alpha.20.
+
 ## Choose an import, keep the function names
 
 ```panack

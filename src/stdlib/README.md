@@ -6,6 +6,11 @@ handling and structured errors. See the [JSON reference](../../docs/reference/js
 Conversion between JSON values and application records remains explicit; there is
 no automatic record codec. See [examples by task](../../docs/guides/EXAMPLES.md).
 
+On `next` after alpha.20, [stdlib/numeric](numeric.panack) adds checked exact
+Rat-to-Nat conversion for numeric input boundaries. Its
+[reference](../../docs/reference/numeric.md) distinguishes conversion failures from
+application count limits. Use the matching compiler, VM and standard library.
+
 The internal `internal/worker/async` module exposes byte send/receive
 operations for native-owned workers. `WorkerEndpoint` values can only be supplied
 by the native owner; ordinary source programs cannot construct an owner or start

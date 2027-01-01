@@ -296,7 +296,7 @@ pure typed_native_names(): [Str] {
     "quotient", "nat", "dec", "format_decimal_numeric", "duration_ticks",
     "instant_add", "instant_difference", "instant_before",
     "sha256_hash", "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix",
-    "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+    "numeric_is_integral", "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
     "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
 }
 pure typed_worker_name(name: Str): Bool {
@@ -394,7 +394,7 @@ pure typed_native_name(name: Str): Bool {
 pure typed_scalar_helper(name: Str): Bool {
   name == "path_join" || name == "path_suffix" || name == "path_parent" ||
     name == "path_is_absolute" || name == "path_with_suffix" ||
-    name == "format_decimal_numeric" || name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
+    name == "numeric_is_integral" || name == "format_decimal_numeric" || name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
     name == "path_native_bytes" || name == "path_display" ||
     name == "path_absolute" || name == "path_directory" ||
     name == "bytes" || name == "$unit" || name == "path_current"

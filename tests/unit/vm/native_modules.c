@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 void decimal_format_contracts(void);
+void checked_numeric_contracts(void);
 void schema_contracts(void);
 void schema_variant_contracts(void);
 void value_depth_contracts(void);
@@ -1932,6 +1933,11 @@ int main(int argc, char **argv)
         puts("native indexed-local contracts: ok");
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "checked-numeric")) {
+        checked_numeric_contracts();
+        puts("native checked numeric contracts: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "decimal-format")) {
         decimal_format_contracts();
         puts("native decimal formatting contracts: ok");
@@ -2066,6 +2072,7 @@ int main(int argc, char **argv)
     append_branches_match_independent_copies();
     record_module_progress("append_branches");
     decimal_format_contracts();
+    checked_numeric_contracts();
     exact_arithmetic_borrows_operands();
     record_module_progress("exact_arithmetic");
     utf8_offsets_preserve_code_points();

@@ -22,6 +22,9 @@ pub record NativeContract {
 
 pub pure native_contracts(): [NativeContract] {
   [
+    NativeContract("numeric_is_integral", ["Rat"], NativeValue("Bool"), false, true,
+      [NativeOwner("numeric.panack", "to_nat")],
+      "builtins_numeric_call", "BUILTIN_ORDINARY", "value", "host_value"),
     NativeContract("worker_send_async", ["WorkerEndpoint", "Bytes"], NativeFallible("Unit", "Str"), true, false,
       [NativeOwner("internal/worker/async.panack", "send")],
       "async_service_only", "BUILTIN_WORKER_SEND", "send", "owned_worker"),
@@ -431,7 +434,7 @@ pub pure native_contract(name: Str): Option[NativeContract] {
     name.starts_with("duration_") || name.starts_with("worker_") || name == "http_bytes_slice" ||
     name == "command_args" || name == "process_exit" ||
     name == "read_file" || name == "read_bytes" || name == "write_bytes" ||
-    name == "file_exists" {
+    name == "file_exists" || name == "numeric_is_integral" {
     for contract in native_contracts() {
       if contract.name == name { found = Some(contract) }
     }

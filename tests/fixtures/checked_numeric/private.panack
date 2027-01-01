@@ -1,0 +1,2 @@
+pure to_nat(value: Rat): Bool { numeric_is_integral(value) }
+main(): Void { print(to_nat(3/1)) }

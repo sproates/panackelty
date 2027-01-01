@@ -55,6 +55,11 @@ decimal representations. Ordinary rational conversion rules still apply: `.nat()
 requires a non-negative integral value; it is not a checked domain decoder.
 Encoding is described below; typed decoding remains explicit.
 
+On the matching development toolchain after alpha.20,
+[`numeric.to_nat`](numeric.md) provides checked conversion of a `Number` payload
+to Nat, with distinct negative/fractional errors. Application count limits remain
+a separate check; see the [stock report](../../examples/io/stock_report/README.md).
+
 ### Limits
 
 `defaults()` returns the following explicit settings. Adjust them with a record

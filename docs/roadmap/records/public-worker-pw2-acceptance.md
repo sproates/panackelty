@@ -2,8 +2,8 @@
 
 GI#1013. Native typed channels and streaming acceptance are merged through #1039
 (`b200b7fb`). [Browser #25](https://github.com/sproates/panackelty-browser/pull/25)
-is the matching unpublished candidate. Its merge remains the delivery gate;
-this ledger does not describe an open browser PR as integrated or released.
+merged as `5d204aa7f0dd23f2cc0a95ec612a6b2a97859bdc`. PW2's implementation
+gates are integrated. This remains an unpublished development pair.
 
 | Gate | Evidence |
 | --- | --- |
@@ -31,7 +31,10 @@ baselines, not performance acceptance thresholds or a multicore claim. No owner
 acceptance of this overhead is implied. Practical overlap and numerical targets
 remain part of PW4/PW5 and final acceptance; no further tuning search is selected.
 
-Once the matching browser PR is integrated, PW2's implementation gates are met.
+Browser PR #25 passed required PR run 53202212639 on
+`b5ba52032f0dd917432af24697e73b53d3cd6639` before merging; publication was
+skipped. The earlier manual run passed but did not satisfy the PR merge gate.
+PW2's implementation gates are met.
 PW3 is next: nested ownership, shared ancestor budgets/deadlines, borrowed
 endpoints and cancellation isolation. PW4–PW6 still cover host services, the
 real developer-tool consumer and general-purpose convenience/acceptance. GI#1013

@@ -69,6 +69,6 @@ run 53188812723 passed on head `04bd6bd9183326e943cdd6a3fb2c20d4213bf9fe`.
 The [streaming-pool acceptance record](public-worker-pool-acceptance.md) now covers
 the multi-worker pipeline, failure/saturation and throughput/reclamation evidence.
 The [PW2 acceptance ledger](public-worker-pw2-acceptance.md) records matching
-browser #25; its integration remains the delivery gate.
+browser #25, now merged as `5d204aa7`; PW2 implementation gates are met.
 Nested scopes, owner-aware host I/O, developer-tool integration and array convenience
 remain PW3–PW6. No full verification, stable installation or publication is included.

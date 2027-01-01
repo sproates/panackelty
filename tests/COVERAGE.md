@@ -10,7 +10,8 @@ WASI/native artifact equality for the exact streaming module pair, source-free
 normal/failure execution, and Chromium/Firefox/WebKit streaming, empty drain,
 error, typed cancellation and Stop/restart checks. [Acceptance ledger](../docs/roadmap/records/public-worker-pw2-acceptance.md).
 Native pressure/reclamation evidence is reused; no browser queue-timing or
-performance claim is made. Browser integration remains pending.
+performance claim is made. Browser #25 merged as `5d204aa7` after required
+PR run 53202212639 passed on head `b5ba5203`; PW2 gates are integrated.
 
 GI#1013 PW2 streaming acceptance: `sh tests/worker_pool.sh` runs 22 source/saved
 or controlled-clock fixtures, native channel tests, queue-pressure observations

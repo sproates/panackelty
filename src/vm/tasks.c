@@ -7,7 +7,7 @@ typedef struct {
     VM vm;
     VMExecution *execution;
     size_t slot, parent;
-    uint64_t deadline, generation;
+    uint64_t deadline, generation, incarnation;
     VMTaskStatus status, outcome;
     Value *result, *input;
     const char *error;
@@ -30,7 +30,7 @@ struct VMTasks {
     size_t count, capacity, event_capacity, event_head, event_count, cursor;
     uint64_t identity, now;
     size_t registered, released, terminal_count, ready_roots;
-    bool pumping, pumped, settle_dirty;
+    bool pumping, pumped, settle_dirty, reusable;
     uint64_t worker_owner;
     VMWorkerAdmission worker_admission;
     void *worker_context;
@@ -51,7 +51,8 @@ static const Task *lookup(const VMTasks *tasks, VMTaskId id)
     if (!tasks || id.session != tasks->identity || !id.slot || id.slot > tasks->count) {
         return NULL;
     }
-    return &tasks->tasks[id.slot - 1];
+    const Task *task = &tasks->tasks[id.slot - 1];
+    return task->status != TASK_INVALID && task->incarnation == id.incarnation ? task : NULL;
 }
 
 static Task *mutable_task(VMTasks *tasks, VMTaskId id)
@@ -121,7 +122,7 @@ static bool register_worker(void *context, VMWorkerOperation operation, Value *e
     task->endpoint = retain(endpoint);
     task->worker_operation = operation;
     if (typed && !task->owner->worker_admission(task->owner->worker_context,
-        (VMOperationId){{task->owner->identity, task->slot}, task->generation},
+        (VMOperationId){{task->owner->identity, task->slot, task->incarnation}, task->generation},
         operation, endpoint, input)) {
         release_request(task);
         *error = "VM trap: typed worker admission failed";
@@ -173,6 +174,13 @@ VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_
     return tasks;
 }
 
+VMTasks *vm_tasks_create_reusable(const VM *vm, size_t tasks, size_t events, const char **error)
+{
+    VMTasks *result = vm_tasks_create(vm, tasks, events, error);
+    if (result) result->reusable = true;
+    return result;
+}
+
 static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Value **arguments,
                       size_t arity, bool captured, uint64_t deadline, const char **error,
                       bool typed, VMSchemaHandle *const *types, size_t type_count)
@@ -180,9 +188,9 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
     *error = NULL;
     Function *function = callable.function;
     const Task *ancestor = lookup(tasks, parent);
-    bool root = !parent.session && !parent.slot;
+    bool root = !parent.session && !parent.slot && !parent.incarnation;
     if (!tasks || !function || (arity && !arguments) || tasks->pumping ||
-        tasks->count == tasks->capacity ||
+        (!tasks->reusable && tasks->count == tasks->capacity) || (tasks->reusable && !root) ||
         (!root &&
          (!ancestor || (ancestor->status != TASK_READY && ancestor->status != TASK_WAITING)))) {
         *error = "task admission rejected";
@@ -191,10 +199,25 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
     if (ancestor && ancestor->deadline < deadline) {
         deadline = ancestor->deadline;
     }
-    Task *task = &tasks->tasks[tasks->count];
+    size_t index = tasks->count;
+    if (tasks->reusable) {
+        for (size_t i = 0; i < tasks->count; i++) {
+            if (tasks->tasks[i].status == TASK_INVALID && tasks->tasks[i].incarnation < UINT64_MAX) {
+                index = i;
+                break;
+            }
+        }
+    }
+    if (index == tasks->capacity) {
+        *error = "task admission rejected";
+        return (VMTaskId){0};
+    }
+    Task *task = &tasks->tasks[index];
+    uint64_t previous_incarnation = task->incarnation;
+
     *task = (Task){.owner = tasks,
                    .vm = tasks->template_vm,
-                   .slot = tasks->count + 1,
+                   .slot = index + 1, .incarnation = previous_incarnation + 1,
                    .parent = parent.slot,
                    .deadline = deadline,
                    .status = TASK_READY};
@@ -216,13 +239,13 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
         if (!vm_coverage_run_close(task->vm.coverage_run)) {
             vm_coverage_gap(tasks->template_vm.coverage);
         }
-        *task = (Task){0};
+        *task = (Task){.incarnation = previous_incarnation};
         return (VMTaskId){0};
     }
     vm_execution_enable_worker(task->execution, register_worker, task);
-    tasks->count++;
+    if (index == tasks->count) tasks->count++;
     if (!task->parent) tasks->ready_roots++;
-    return (VMTaskId){tasks->identity, task->slot};
+    return (VMTaskId){tasks->identity, task->slot, task->incarnation};
 }
 
 VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
@@ -300,7 +323,7 @@ static void cancel_tree(VMTasks *tasks, size_t root)
     /* Reverse creation order is a non-recursive child-before-parent teardown. */
     for (size_t i = tasks->count; i-- > 0;) {
         Task *task = &tasks->tasks[i];
-        if (!terminal(task) && descendant(tasks, task, root)) {
+        if (task->status != TASK_INVALID && !terminal(task) && descendant(tasks, task, root)) {
             finish_body(task, TASK_CANCELLED);
             set_status(task, TASK_CANCELLED);
             tasks->terminal_count++;
@@ -312,7 +335,7 @@ static void cancel_children(VMTasks *tasks, size_t parent)
 {
     for (size_t i = tasks->count; i-- > 0;) {
         Task *task = &tasks->tasks[i];
-        if (task->slot != parent && !terminal(task) && descendant(tasks, task, parent)) {
+        if (task->status != TASK_INVALID && task->slot != parent && !terminal(task) && descendant(tasks, task, parent)) {
             finish_body(task, TASK_CANCELLED);
             set_status(task, TASK_CANCELLED);
             tasks->terminal_count++;
@@ -362,6 +385,18 @@ bool vm_tasks_cancel(VMTasks *tasks, VMTaskId id)
     }
     cancel_tree(tasks, task->slot);
     settle(tasks);
+    return true;
+}
+
+bool vm_tasks_retire(VMTasks *tasks, VMTaskId id)
+{
+    Task *task = mutable_task(tasks, id);
+    if (!task || !tasks->reusable || tasks->pumping || !terminal(task) ||
+        task->execution || task->pending || task->parent) return false;
+    release(task->result);
+    uint64_t incarnation = task->incarnation;
+    *task = (Task){.incarnation = incarnation};
+    tasks->terminal_count--;
     return true;
 }
 
@@ -451,7 +486,7 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget)
     deliver_completions(tasks);
     for (size_t i = 0; i < tasks->count; i++) {
         Task *task = &tasks->tasks[i];
-        if (!terminal(task) && task->deadline != UINT64_MAX && task->deadline <= now) {
+        if (task->status != TASK_INVALID && !terminal(task) && task->deadline != UINT64_MAX && task->deadline <= now) {
             cancel_tree(tasks, task->slot);
         } else if (task->status == TASK_WAITING && !task->pending &&
                    vm_execution_poll_network(task->execution, 0)) {
@@ -532,7 +567,7 @@ uint64_t vm_tasks_next_deadline(const VMTasks *tasks)
     uint64_t deadline = UINT64_MAX;
     for (size_t i = 0; i < tasks->count; i++) {
         const Task *task = &tasks->tasks[i];
-        if (!terminal(task) && task->deadline < deadline) {
+        if (task->status != TASK_INVALID && !terminal(task) && task->deadline < deadline) {
             deadline = task->deadline;
         }
     }

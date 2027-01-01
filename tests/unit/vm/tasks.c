@@ -575,8 +575,93 @@ static void pending_execution_rejects_reentry(void)
     release(value);
 }
 
+static void reusable_roots_keep_incarnations_and_outcomes_separate(void)
+{
+    VM vm = {.program = &program};
+    const char *error = NULL;
+    VMTasks *tasks = vm_tasks_create_reusable(&vm, 2, 2, &error);
+    assert(tasks && !error);
+    Value *value = value_size(42);
+    VMTaskId prior = {0};
+    for (size_t cycle = 0; cycle < 512; cycle++) {
+        VMTaskId task = spawn(tasks, root, 0, value, UINT64_MAX);
+        assert(task.slot == 1 && task.incarnation == cycle + 1);
+        assert(!vm_tasks_retire(tasks, task));
+        if (prior.slot) {
+            assert(vm_tasks_status(tasks, prior) == TASK_INVALID);
+            assert(!vm_tasks_cancel(tasks, prior) && !vm_tasks_retire(tasks, prior));
+        }
+        assert(!vm_tasks_spawn(tasks, task, &functions[0], &value, UINT64_MAX, &error).slot);
+        assert(error);
+        assert(vm_tasks_pump(tasks, 0, 8));
+        assert(vm_tasks_status(tasks, task) == TASK_COMPLETED);
+        assert(vm_tasks_terminal_count(tasks) == 1);
+        Value *saved = retain(vm_tasks_result(tasks, task));
+        assert(saved == value && vm_tasks_retire(tasks, task));
+        assert(vm_tasks_terminal_count(tasks) == 0 && vm_tasks_ready_roots(tasks) == 0);
+        assert(vm_tasks_status(tasks, task) == TASK_INVALID && !vm_tasks_result(tasks, task));
+        assert(saved->kind == V_NAT);
+        release(saved);
+        assert(vm_tasks_next_deadline(tasks) == UINT64_MAX);
+        assert(vm_tasks_pump(tasks, 0, 1)); /* Empty recycled slots are not tasks. */
+        prior = task;
+    }
+    VMTaskId first = spawn(tasks, root, 5, value, UINT64_MAX);
+    VMTaskId second = spawn(tasks, root, 5, value, UINT64_MAX);
+    assert(!vm_tasks_spawn(tasks, root, &functions[0], &value, UINT64_MAX, &error).slot && error);
+    assert(vm_tasks_cancel(tasks, first) && vm_tasks_retire(tasks, first));
+    VMTaskId replacement = spawn(tasks, root, 0, value, UINT64_MAX);
+    assert(replacement.slot == first.slot && replacement.incarnation != first.incarnation);
+    assert(vm_tasks_pump(tasks, 0, 8));
+    assert(vm_tasks_status(tasks, replacement) == TASK_COMPLETED);
+    assert(vm_tasks_status(tasks, second) == TASK_READY); /* Same-scope roots are peers. */
+    assert(vm_tasks_cancel(tasks, second));
+    assert(vm_tasks_retire(tasks, second) && vm_tasks_retire(tasks, replacement));
+    assert(vm_tasks_destroy(tasks));
+    release(value);
+}
+
+static void reusable_roots_discard_old_completions(void)
+{
+    VM vm = {.program = &program};
+    const char *error;
+    VMTasks *tasks = vm_tasks_create_reusable(&vm, 1, 2, &error);
+    Value *value = value_size(7);
+    assert(tasks && !error);
+    VMTaskId old = spawn(tasks, root, 1, value, UINT64_MAX);
+    assert(vm_tasks_pump(tasks, 0, 8));
+    VMOperationId stale = pending(tasks, old, value);
+    assert(vm_tasks_complete(tasks, stale, NULL));
+    assert(vm_tasks_cancel(tasks, old) && vm_tasks_retire(tasks, old));
+    VMTaskId next = spawn(tasks, root, 1, value, UINT64_MAX);
+    assert(!vm_task_id_equal(old, next));
+    assert(vm_tasks_wait(tasks, stale) == TASK_WAIT_NONE);
+    assert(!vm_tasks_complete(tasks, stale, NULL));
+    assert(vm_tasks_pump(tasks, 0, 8));
+    VMOperationId current = pending(tasks, next, value);
+    assert(current.generation == stale.generation);
+    assert(current.task.incarnation != stale.task.incarnation);
+    assert(!vm_tasks_complete(tasks, stale, NULL));
+    assert(vm_tasks_complete(tasks, current, NULL));
+    assert(vm_tasks_pump(tasks, 0, 8));
+    assert(vm_tasks_status(tasks, next) == TASK_COMPLETED);
+    assert(vm_tasks_retire(tasks, next));
+    VMTaskStats stats = vm_tasks_stats(tasks);
+    assert(stats.registered == 2 && stats.released == 2 && stats.queued == 0);
+    assert(vm_tasks_destroy(tasks));
+    tasks = session(1, 1);
+    next = spawn(tasks, root, 0, value, UINT64_MAX);
+    assert(vm_tasks_pump(tasks, 0, 8));
+    assert(!vm_tasks_retire(tasks, next)); /* Legacy fixed admission stays fixed. */
+    assert(!vm_tasks_spawn(tasks, root, &functions[0], &value, UINT64_MAX, &error).slot && error);
+    assert(vm_tasks_destroy(tasks));
+    release(value);
+}
+
 void task_contracts(void)
 {
+    reusable_roots_keep_incarnations_and_outcomes_separate();
+    reusable_roots_discard_old_completions();
     state_waits_wake_at_unchanged_virtual_time();
     ready_roots_follow_admission_and_transitions();
     settlement_after_clean_pumps();

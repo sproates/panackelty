@@ -1116,6 +1116,35 @@ static void task_lifetimes(void)
     assert(operand->refs == 1);
 }
 
+static void reusable_task_lifetimes(void)
+{
+    char *params[] = {"value"};
+    Instruction code[] = {{.op = OP_LOAD, .name = "value"}, {.op = OP_RETURN}};
+    Function function = {.name = "main", .params = params, .param_count = 1, .ins = code, .ins_count = 2};
+    Program program = {.functions = &function, .count = 1};
+    VM vm = {.program = &program};
+    const char *error = NULL;
+    VMTasks *tasks = vm_tasks_create_reusable(&vm, 1, 1, &error);
+    if (tasks) {
+        VMTaskId previous = {0};
+        for (size_t i = 0; i < 3; i++) {
+            VMTaskId task = vm_tasks_spawn(tasks, (VMTaskId){0}, &function, &operand, UINT64_MAX, &error);
+            if (!task.slot) { assert(fault_triggered() && error); break; }
+            assert(!previous.slot || !vm_tasks_cancel(tasks, previous));
+            assert(vm_tasks_pump(tasks, 0, 8));
+            if (!fault_triggered()) assert(vm_tasks_status(tasks, task) == TASK_COMPLETED);
+            Value *saved = retain(vm_tasks_result(tasks, task));
+            assert(vm_tasks_retire(tasks, task));
+            if (!fault_triggered()) assert(saved == operand);
+            release(saved);
+            previous = task;
+            if (fault_triggered()) break;
+        }
+        assert(vm_tasks_destroy(tasks));
+    } else { assert(fault_triggered() && error); }
+    assert(operand->refs == 1);
+}
+
 static void async_lifetimes(void)
 {
     Instruction code[] = {{.op = OP_CONST, .constant = {.tag = 4}},
@@ -3853,6 +3882,20 @@ static void crawl_pacing_clock_contracts(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "task-lifecycle")) {
+        operand = value_size(42);
+        assert(operand);
+        for (task_finish_mode = 0; task_finish_mode < 4; task_finish_mode++) {
+            sweep("task lifecycle", task_lifetimes);
+            sweep("async typed lifecycle", async_lifetimes);
+        }
+        sweep("reusable task lifecycle", reusable_task_lifetimes);
+        release(operand);
+        assert(fault_live() == 0);
+        puts("task lifecycle allocation failures: ok");
+        return 0;
+    }
+
     if (argc == 2 && !strcmp(argv[1], "failure-capture")) {
         operand = value_size(42);
         assert(operand);
@@ -4185,6 +4228,7 @@ int main(int argc, char **argv)
         sweep("task lifecycle", task_lifetimes);
         sweep("async typed lifecycle", async_lifetimes);
     }
+    sweep("reusable task lifecycle", reusable_task_lifetimes);
     release(operand);
 
     left = integer("999999999999999999999999999");

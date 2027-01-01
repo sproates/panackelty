@@ -12,6 +12,9 @@ operation is a convenience built afterwards, not a substitute for that foundatio
 Execution is cooperative within one VM; subprocess and I/O overlap can use the
 host's parallelism. This programme does not promise multicore Panackelty execution.
 
+PW1 has started with the [reusable execution identity foundation](public-worker-task-foundation.md).
+This is an internal prerequisite; the first runnable public slice is not yet delivered.
+
 ## What exists, and what needs implementation
 
 | Boundary | Current evidence | Required change |

@@ -65,7 +65,7 @@ public PW2 example. PW1's earlier measurements remain revision-labelled baseline
 The list below records the original boundary. Public operations and native
 streaming acceptance subsequently merged in #1038/#1039. The
 [current PW2 ledger](public-worker-pw2-acceptance.md) records matching browser #25
-and the remaining integration gate.
+and its completed integration.
 
 - Verified `Channel[T]`, `Sender[T]` and `Receiver[T]` capabilities and same-scope
   endpoint delegation, preserving ordinary snapshot restrictions.

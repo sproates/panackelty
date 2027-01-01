@@ -1,5 +1,7 @@
 # Next release status
 
+GI#1013 PW3 is in progress: [ancestor snapshot quotas](roadmap/records/public-worker-nested-budgets.md) now enforce every enclosing byte ceiling, preserve sibling isolation and retain budget lifetimes through escaped immutable data. Nested scheduling, aggregate count reservations and endpoint borrowing remain. Focused checks only; no publication.
+
 GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
 focused validation. The browser candidate remains unpublished. The
 [reconciled PW1 acceptance ledger](roadmap/records/public-worker-pw1-acceptance.md)
@@ -7,7 +9,7 @@ records the completed public lifecycle/escape cases, corrected compiler rejectio
 and bounded performance baseline. The [PW2 native channel foundation](roadmap/records/public-worker-channels-foundation.md)
 is merged through #1037. The [public channel integration](roadmap/records/public-worker-channel-operations.md)
 adds typed endpoints, asynchronous send/receive and same-scope delegation. The
-producer/consumer is merged in #1038. The [streaming-pool acceptance record](roadmap/records/public-worker-pool-acceptance.md) adds multi-worker source/saved replay, failure/saturation checks and a bounded performance baseline. The [PW2 acceptance ledger](roadmap/records/public-worker-pw2-acceptance.md) includes matching browser #25. Its integration remains the delivery gate; PW3–PW6 and publication are not complete.
+producer/consumer is merged in #1038. The [streaming-pool acceptance record](roadmap/records/public-worker-pool-acceptance.md) adds multi-worker source/saved replay, failure/saturation checks and a bounded performance baseline. The [PW2 acceptance ledger](roadmap/records/public-worker-pw2-acceptance.md) includes matching browser #25. Browser #25 is merged as `5d204aa7`, completing PW2 implementation gates; PW3–PW6 and publication are not complete.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;

@@ -22,11 +22,15 @@ scope ownership, dynamic retirement and shared snapshot quotas. The
 endpoints, asynchronous send/receive, delegation and a runnable producer/consumer.
 The [streaming-pool acceptance record](public-worker-pool-acceptance.md) covers the
 multi-worker pipeline, bounded throughput and reclamation measurements. The [PW2 ledger](public-worker-pw2-acceptance.md) records the matching browser #25
-candidate. Its integration remains the delivery gate; PW3–PW6 remain.
+candidate, now merged as `5d204aa7`. PW2 implementation gates are met; PW3–PW6 remain.
 The [execution foundation](public-worker-task-foundation.md),
 [native owner](public-worker-scope-owner.md),
 [capability/integration checkpoint](public-worker-capabilities.md) and
 [seed/browser acceptance](public-worker-seed-browser.md) retain the delivery history.
+
+PW3 starts with [ancestor snapshot quotas](public-worker-nested-budgets.md). This
+accounting prerequisite is implemented; nested owners, aggregate count admission,
+scheduling and borrowed endpoint authority remain.
 
 ## What exists, and what needs implementation
 

@@ -152,7 +152,8 @@ static void child_limits(ScopedWorkerFixture *f,Value *value)
     assert(!vm_snapshot_budget_value_limits(root,1,1));
     assert(!vm_snapshot_budget_value_limits(a,1025,4));
     assert(!vm_snapshot_budget_value_limits(a,1024,5));
-    assert(!vm_snapshot_budget_child(a,1024,1,1,1,1)); /* PW3 hierarchy is not silently invented. */
+    VMSnapshotBudget *nested=vm_snapshot_budget_child(a,1024,1,1,1,1); assert(nested);
+    vm_snapshot_budget_release(nested);
     vm_snapshot_budget_close(a);
     Value *copy=NULL; assert(vm_snapshot_create(a,f->nat,value,&copy)==SNAPSHOT_CLOSED);
     assert(vm_snapshot_create(b,f->nat,value,&copy)==SNAPSHOT_OK); release(copy);
@@ -160,6 +161,130 @@ static void child_limits(ScopedWorkerFixture *f,Value *value)
     assert(vm_snapshot_create(b,f->nat,value,&copy)==SNAPSHOT_CLOSED);
     vm_snapshot_budget_release(a); vm_snapshot_budget_release(b); vm_snapshot_budget_release(root);
 }
+/* PW3's accounting prerequisite: local ceilings and every ancestor remain
+ * authoritative, including after intermediate owners retire. */
+static void nested_budgets(ScopedWorkerFixture *f,Value *value)
+{
+    VMSnapshotBudget *probe=vm_snapshot_budget_create(4096,16,256); assert(probe);
+    Value *copy=NULL;
+    assert(vm_snapshot_create(probe,f->nat,value,&copy)==SNAPSHOT_OK);
+    size_t charge=vm_snapshot_budget_used(probe); release(copy); vm_snapshot_budget_release(probe);
+    VMSnapshotBudget *root=vm_snapshot_budget_create(charge*3,16,256); assert(root);
+    VMSnapshotBudget *branch=vm_snapshot_budget_child(root,charge*2,16,256,charge*2,4);
+    VMSnapshotBudget *leaf=vm_snapshot_budget_child(branch,charge*2,16,256,charge*2,4);
+    VMSnapshotBudget *peer=vm_snapshot_budget_child(root,charge*3,16,256,charge*3,4);
+    VMSnapshotBudget *cousin=vm_snapshot_budget_child(branch,charge*2,16,256,charge*2,4);
+    assert(branch && leaf && peer && cousin);
+    assert(!vm_snapshot_budget_value_limits(branch,charge,1));
+    assert(!vm_snapshot_budget_child(leaf,charge*3,16,256,charge*2,4));
+    assert(!vm_snapshot_budget_child(leaf,charge*2,17,256,charge*2,4));
+    assert(!vm_snapshot_budget_child(leaf,charge*2,16,257,charge*2,4));
+    assert(!vm_snapshot_budget_child(leaf,charge*2,16,256,charge*2,5));
+    Value *a=NULL,*b=NULL,*c=NULL;
+    assert(vm_snapshot_create(leaf,f->nat,value,&a)==SNAPSHOT_OK);
+    assert(vm_snapshot_create(leaf,f->nat,value,&b)==SNAPSHOT_OK);
+    assert(vm_snapshot_budget_used(root)==charge*2 && vm_snapshot_budget_used(branch)==charge*2);
+    assert(vm_snapshot_budget_used(leaf)==charge*2 && !vm_snapshot_budget_used(peer));
+    assert(vm_snapshot_create(leaf,f->nat,value,&copy)==SNAPSHOT_LIMIT && !copy);
+    assert(vm_snapshot_reason(leaf)==SNAPSHOT_REASON_BYTES);
+    assert(vm_snapshot_create(cousin,f->nat,value,&copy)==SNAPSHOT_LIMIT && !copy);
+    assert(!vm_snapshot_budget_used(cousin)); /* Only the intermediate ceiling is full. */
+    assert(vm_snapshot_create(peer,f->nat,value,&c)==SNAPSHOT_OK);
+    assert(vm_snapshot_create(peer,f->nat,value,&copy)==SNAPSHOT_LIMIT && !copy);
+    assert(vm_snapshot_budget_used(root)==charge*3);
+    release(a); release(b);
+    assert(!vm_snapshot_budget_used(branch) && !vm_snapshot_budget_used(leaf));
+    assert(vm_snapshot_budget_used(root)==charge && vm_snapshot_budget_used(peer)==charge);
+    vm_snapshot_budget_close(branch);
+    assert(vm_snapshot_create(leaf,f->nat,value,&copy)==SNAPSHOT_CLOSED && !copy);
+    assert(vm_snapshot_budget_child_check(leaf,charge,16,256,charge,4)==SNAPSHOT_CLOSED);
+    assert(!vm_snapshot_budget_value_limits(leaf,charge,4));
+    /* A closed branch does not stop a sibling. */
+    assert(vm_snapshot_create(peer,f->nat,value,&a)==SNAPSHOT_OK); release(a);
+    vm_snapshot_budget_close(root);
+    assert(vm_snapshot_create(peer,f->nat,value,&copy)==SNAPSHOT_CLOSED && !copy);
+    vm_snapshot_budget_release(root); vm_snapshot_budget_release(branch);
+    vm_snapshot_budget_release(leaf); vm_snapshot_budget_release(peer); vm_snapshot_budget_release(cousin);
+    /* c retains peer and root after all native owner references are gone. */
+    size_t number=0; assert(pn_big_fits_size(&c->as.integer,&number) && number==42); release(c);
+
+    VMSnapshotBudget *chain[VM_SNAPSHOT_MAX_BUDGET_DEPTH];
+    chain[0]=vm_snapshot_budget_create(4096,16,256); assert(chain[0]);
+    for(size_t i=1;i<VM_SNAPSHOT_MAX_BUDGET_DEPTH;i++) {
+        chain[i]=vm_snapshot_budget_child(chain[i-1],4096,16,256,4096,4); assert(chain[i]);
+    }
+    leaf=chain[VM_SNAPSHOT_MAX_BUDGET_DEPTH-1];
+    assert(vm_snapshot_budget_child_check(leaf,4096,16,256,4096,4)==SNAPSHOT_LIMIT);
+    assert(!vm_snapshot_budget_child(leaf,4096,16,256,4096,4));
+    assert(vm_snapshot_create(leaf,f->nat,value,&copy)==SNAPSHOT_OK);
+    for(size_t i=0;i<VM_SNAPSHOT_MAX_BUDGET_DEPTH;i++) assert(vm_snapshot_budget_used(chain[i])==charge);
+    vm_snapshot_budget_close(chain[0]);
+    assert(vm_snapshot_create(leaf,f->nat,value,&a)==SNAPSHOT_CLOSED && !a);
+    for(size_t i=0;i<VM_SNAPSHOT_MAX_BUDGET_DEPTH;i++) vm_snapshot_budget_release(chain[i]);
+    assert(pn_big_fits_size(&copy->as.integer,&number) && number==42); release(copy);
+}
+#ifdef PANACK_TEST_INJECT
+static void nested_budget_allocation_failures(ScopedWorkerFixture *f,Value *value)
+{
+    size_t baseline=fault_live(),bytes=fault_live_bytes();
+    bool completed=false;
+    for(size_t fail=1;fail<128;fail++) {
+        fault_reset(fail);
+        VMSnapshotBudget *root=vm_snapshot_budget_create(4096,16,256);
+        VMSnapshotBudget *branch=root?vm_snapshot_budget_child(root,4096,16,256,4096,4):NULL;
+        VMSnapshotBudget *leaf=branch?vm_snapshot_budget_child(branch,4096,16,256,4096,4):NULL;
+        Value *copy=NULL;
+        if(leaf) {
+            VMSnapshotStatus status=vm_snapshot_create(leaf,f->nat,value,&copy);
+            assert(status==SNAPSHOT_OK || (status==SNAPSHOT_NO_MEMORY && fault_triggered()));
+        }
+        bool injected=fault_triggered();
+        assert(injected || (root && branch && leaf && copy));
+        vm_snapshot_budget_release(root); vm_snapshot_budget_release(branch); vm_snapshot_budget_release(leaf);
+        release(copy);
+        assert(fault_live()==baseline && fault_live_bytes()==bytes);
+        if(!injected) { completed=true; break; }
+    }
+    fault_reset(0); assert(completed);
+}
+#endif
+
+static void nested_channel_quotas(ScopedWorkerFixture *f,Value *value)
+{
+    VMSnapshotBudget *root=vm_snapshot_budget_create(4096,16,256); assert(root);
+    Value *copy=NULL; assert(vm_snapshot_create(root,f->nat,value,&copy)==SNAPSHOT_OK);
+    size_t charge=vm_snapshot_budget_used(root); release(copy); vm_snapshot_budget_release(root);
+    root=vm_snapshot_budget_create(charge*3,16,256); assert(root);
+    VMSnapshotBudget *branch=vm_snapshot_budget_child(root,charge*2,16,256,charge*2,4);
+    VMSnapshotBudget *peer=vm_snapshot_budget_child(root,charge*2,16,256,charge*2,4); assert(branch && peer);
+    VMWorkerChannels *a=vm_worker_channels_create(51,branch,2,2,4);
+    VMWorkerChannels *b=vm_worker_channels_create(52,peer,1,1,2); assert(a && b);
+    VMChannelOptions limits=options(charge*2); limits.nodes=16; limits.work=256; limits.depth=4;
+    VMChannelId first,second,sibling;
+    assert(vm_worker_channels_open(a,f->nat,1,limits,&first)==CHANNEL_OK);
+    assert(vm_worker_channels_open(a,f->nat,1,limits,&second)==CHANNEL_OK);
+    assert(vm_worker_channels_open(b,f->nat,1,limits,&sibling)==CHANNEL_OK);
+    VMQueueTicket one=send_value(a,first,value,QUEUE_COMMITTED);
+    VMQueueTicket two=send_value(a,first,value,QUEUE_PENDING);
+    assert(!send_value(a,second,value,QUEUE_LIMIT).id); /* Branch, not root/channel ceiling. */
+    VMQueueTicket other=send_value(b,sibling,value,QUEUE_COMMITTED);
+    assert(vm_snapshot_budget_used(root)==charge*3);
+    assert(!send_value(b,sibling,value,QUEUE_LIMIT).id); /* Root ceiling. */
+    (void)one; (void)two;
+    vm_worker_channels_abort(a); vm_worker_channels_destroy(a);
+    assert(!vm_snapshot_budget_used(branch) && vm_snapshot_budget_used(root)==charge);
+    VMWorkerQueue *q=queue(b,sibling); assert(vm_worker_queue_finish_send(q,other));
+    VMQueueTicket receiver={0},message={0}; VMQueueStatus status=vm_worker_queue_receive(q,&receiver);
+    assert(status==QUEUE_RECEIVED && vm_worker_queue_receive_status(q,receiver,&message)==QUEUE_RECEIVED);
+    assert(vm_worker_queue_finish_receive(q,receiver));
+    assert(vm_worker_queue_value(q,message,&copy));
+    size_t n=0; assert(pn_big_fits_size(&copy->as.integer,&n) && n==42);
+    assert(vm_worker_queue_release(q,message));
+    vm_worker_channels_destroy(b);
+    assert(!vm_snapshot_budget_used(root) && !vm_snapshot_budget_used(peer));
+    vm_snapshot_budget_release(branch); vm_snapshot_budget_release(peer); vm_snapshot_budget_release(root);
+}
+
 static void child_quota_and_cancel(ScopedWorkerFixture *f,Value *value)
 {
     VMSnapshotBudget *root=vm_snapshot_budget_create(4096,16,256); assert(root);
@@ -286,7 +411,10 @@ int main(void)
     Value *value=retain(wrapped->as.named.values[0]); release(wrapped);
     shared_quota_and_retirement(&fixture,value);
     closure_and_operation_pressure(&fixture,value); child_limits(&fixture,value);
-    child_quota_and_cancel(&fixture,value);
+    child_quota_and_cancel(&fixture,value); nested_budgets(&fixture,value); nested_channel_quotas(&fixture,value);
+#ifdef PANACK_TEST_INJECT
+    nested_budget_allocation_failures(&fixture,value);
+#endif
     workspace_scaling(&fixture);
     owner_lifetime(&fixture,value);
 #ifdef PANACK_TEST_INJECT

@@ -14,9 +14,10 @@ typedef enum { SNAPSHOT_OK, SNAPSHOT_INVALID, SNAPSHOT_LIMIT, SNAPSHOT_CLOSED,
  * nodes and traversal work (edges and memo lookups). Workspace is allocated once
  * and reported separately; max_nodes is bounded to 4096. */
 VMSnapshotBudget *vm_snapshot_budget_create(size_t bytes, size_t max_nodes, size_t max_work);
-/* One-level child quotas share the root's serial traversal workspace and charge
- * both byte ceilings. Retained values keep their child/root budgets alive after
- * channel retirement. Closing a child never closes its siblings. */
+/* Nested quotas share one serial traversal workspace and charge every ancestor.
+ * At most 64 scope levels plus one channel quota; retained values keep the whole
+ * chain alive after retirement. Closing a child never closes its siblings. */
+#define VM_SNAPSHOT_MAX_BUDGET_DEPTH 65
 VMSnapshotBudget *vm_snapshot_budget_child(VMSnapshotBudget *root, size_t bytes,
     size_t max_nodes, size_t max_work, size_t value_bytes, size_t value_depth);
 VMSnapshotStatus vm_snapshot_budget_child_check(const VMSnapshotBudget *root,size_t bytes,

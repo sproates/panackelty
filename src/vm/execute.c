@@ -2238,6 +2238,18 @@ VMExecution *vm_execution_create_typed_pending(VM *vm, Function *function, Value
     return execution;
 }
 
+VMExecution *vm_execution_create_typed_async(VM *vm, Function *function, Value **arguments,
+    VMSchemaHandle *const *types, size_t type_count, VMServiceWait wait, void *context, const char **error)
+{
+    *error = "invalid typed async worker entry";
+    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+        !function || !function->is_async || function->pure || (type_count && !types)) return NULL;
+    VMExecution *execution = execution_create_captured(vm, function, NULL, arguments,
+        NULL, context, error, types, type_count);
+    if (execution) execution->read_wait = wait;
+    return execution;
+}
+
 bool vm_execution_complete_print(VMExecution *execution, const char *error)
 {
     if (execution->running || execution->status != VM_WAITING || execution->waiting_read ||

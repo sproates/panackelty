@@ -49,6 +49,17 @@ try {
   assert.equal(run(modules, ['worker-application', artifact], execution, savedEnv),
     'typed worker file backend: 10 cases passed\ntyped worker application completion: ok\n');
   assert.deepEqual(fs.readFileSync(artifact), wire, 'saved artifact changed during execution');
+  // Exercise the new owner using independently compiled generic async handlers.
+  fs.mkdirSync(staged, {mode: 0o700});
+  fs.copyFileSync(path.join(root, 'tests/fixtures/workers/scoped_outcomes.panack'), source);
+  const scopedHex = run(vm, ['run', writer, '--project', source], root).trim();
+  assert.match(scopedHex, /^(?:[0-9a-fA-F]{2})+$/);
+  const scopedArtifact = path.join(directory, 'scoped.bc');
+  fs.writeFileSync(scopedArtifact, Buffer.from(scopedHex, 'hex'), {flag: 'wx', mode: 0o600});
+  fs.rmSync(staged, {recursive: true});
+  run(vm, ['check', scopedArtifact], execution, savedEnv);
+  assert.equal(run(modules, ['worker-scope-artifact', scopedArtifact], execution, savedEnv),
+    'scoped typed async artifact: 42\n');
   console.log('typed worker application completion: saved v10 source-free contracts passed');
 } finally {
   fs.rmSync(directory, {recursive: true, force: true});

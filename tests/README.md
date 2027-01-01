@@ -1,7 +1,8 @@
 # Tests
 
-`sh tests/worker_foundation.sh` checks reusable native task identities, stale
-completion rejection, allocation failures and existing saved worker paths. The
+`sh tests/worker_foundation.sh` checks reusable native task identities, scope
+supervision, typed outcomes and join claims, stale completion rejection,
+allocation failures and saved generic async/worker paths. The
 manual `application=worker-foundation` profile runs it on Linux/macOS. This is
 an internal PW1 prerequisite, not public source worker acceptance.
 

@@ -2,9 +2,11 @@
 set -eu
 # Compiler/library inputs and accepted seed are unchanged in this native batch.
 make -j2 native build/vm/test_modules build/vm/test_typed_execution build/fault/test_faults
+build/vm/test_modules worker-scope
 build/vm/test_modules task-core
 build/vm/test_modules worker-execution
 build/fault/test_faults task-lifecycle
+build/fault/test_faults worker-scope
 work=$(mktemp -d "$PWD/build/worker-foundation.XXXXXX")
 trap 'rm -rf "$work"' 0
 sh tests/run_probe.sh --compile tests/runner/typed_execution.panack "$work/writer.bc"

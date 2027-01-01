@@ -1,0 +1,17 @@
+import stdlib/console/async as console
+
+// Native-owner acceptance fixture. This is not the public scope API.
+async coordinator(value: Result[Nat, Nat]): Result[Nat, Nat] {
+  mut count: Nat = 0
+  while count < 4096 { count += 1 }
+  value
+}
+
+async echo[T,E](value: Result[T,E]): Result[T,E] { value }
+
+async unsupported(value: Result[Nat,Nat]): Result[Nat,Nat] {
+  written = await console.write_line("must not print")
+  value
+}
+
+pure main(): Unit { () }

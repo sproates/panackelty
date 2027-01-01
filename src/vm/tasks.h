@@ -66,6 +66,9 @@ bool vm_tasks_enable_network(VMTasks *, VMTaskId);
 /* Native synchronous typed entry with a closed generic environment. */
 VMTaskId vm_tasks_spawn_typed(VMTasks *, VMTaskId, Function *, Value **,
     VMSchemaHandle *const *, size_t, uint64_t, const char **);
+/* Named async root with closed generic arguments; distinct from sync entry. */
+VMTaskId vm_tasks_spawn_typed_async(VMTasks *, Function *, Value **,
+    VMSchemaHandle *const *, size_t, uint64_t, const char **);
 /* Admit a named/closure async callable from this verified program. Explicit arity
  * excludes captures. Successful admission retains captures/arguments in the frame;
  * the caller may release the callable immediately. No capture/State rules change. */

@@ -12,6 +12,8 @@ VMSchemaStatus typed_native_result(VMSchemaOwner *owner, int operation, uint32_t
                                   const Value *native, Value **out);
 /* Native worker completion wrappers require canonical Result contracts.
  * Live endpoint authority is checked separately by the owning service. */
+/* Canonical intrinsic Result[R,E], with no restriction on either payload. */
+bool typed_result_contract(VMSchemaHandle *);
 bool typed_worker_native(const char *name);
 bool typed_state_creator(const char *name);
 bool typed_state_access(const char *name);

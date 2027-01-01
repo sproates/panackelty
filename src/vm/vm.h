@@ -113,6 +113,9 @@ bool vm_execution_complete_worker(VMExecution *, VMWorkerOperation, Value *);
  * handles are retained by the checked frame; async/source completion is separate. */
 VMExecution *vm_execution_create_typed_pending(VM *, Function *, Value **,
     VMSchemaHandle *const *, size_t, VMServiceWait, void *, const char **);
+/* Named async entry retaining the same closed generic environment. */
+VMExecution *vm_execution_create_typed_async(VM *, Function *, Value **,
+    VMSchemaHandle *const *, size_t, VMServiceWait, void *, const char **);
 VMExecution *vm_execution_create_pending(VM *vm, Function *fn, Value **arguments, VMServiceWait wait,
                                          void *context, const char **error);
 /* Deliver a Void acknowledgement or static failure on the owning thread, outside

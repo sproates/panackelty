@@ -227,7 +227,9 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
     task->vm.coverage = vm_coverage_run_collector(task->vm.coverage_run);
     task->async_read = function->is_async;
     task->execution =
-        typed ? vm_execution_create_typed_pending(&task->vm, function, arguments, types, type_count,
+        typed && function->is_async ? vm_execution_create_typed_async(&task->vm, function, arguments,
+            types, type_count, register_request, task, error)
+        : typed ? vm_execution_create_typed_pending(&task->vm, function, arguments, types, type_count,
                                                    register_request, task, error)
         : captured ? vm_execution_create_callable_async(&task->vm, callable, arguments, arity,
                                                       register_request, task, error)
@@ -265,8 +267,23 @@ bool vm_tasks_enable_network(VMTasks *tasks, VMTaskId id)
 VMTaskId vm_tasks_spawn_typed(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
     VMSchemaHandle *const *types, size_t type_count, uint64_t deadline, const char **error)
 {
+    if (function && function->is_async) {
+        *error = "invalid synchronous typed worker entry";
+        return (VMTaskId){0};
+    }
     return spawn(tasks, parent, (VMCallable){function, NULL}, arguments,
                  function ? function->param_count : 0, false, deadline, error, true, types, type_count);
+}
+
+VMTaskId vm_tasks_spawn_typed_async(VMTasks *tasks, Function *function, Value **arguments,
+    VMSchemaHandle *const *types, size_t type_count, uint64_t deadline, const char **error)
+{
+    if (!function || !function->is_async || function->pure) {
+        *error = "invalid typed async worker entry";
+        return (VMTaskId){0};
+    }
+    return spawn(tasks, (VMTaskId){0}, (VMCallable){function, NULL}, arguments,
+                 function->param_count, false, deadline, error, true, types, type_count);
 }
 
 VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *value, Value **arguments,

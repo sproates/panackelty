@@ -26,7 +26,7 @@ evidence. It does not mean that every exported symbol has a dedicated example.
 | I01 Numbers | [Language/data B2](../../guides/LANGUAGE_DATA_EXAMPLES.md), [ledger B2-25–28](../../guides/LEDGER_RECONCILIATION.md) | Exact arithmetic, display policy and reconciliation checked. GAP-006 is resolved on next by [checked Rat-to-Nat conversion](checked-numeric-conversion.md) and the numeric stock replay; alpha.20 remains unchanged |
 | I02 Text | B2 strings/text-preview and [practical input](../../guides/PRACTICAL_IO_EXAMPLES.md) | Unicode scalar/byte distinction, escaped output and split UTF-8 input. No grapheme/locale promise |
 | I03 Bytes/encoding | B2 decode-message, practical input, [B3 composition](../../guides/COMPOSITION_EXAMPLES.md) | Malformed/truncated UTF-8 and arbitrary transport chunks. Body byte counts do not decode chunks |
-| I04 Collections | B2 persistent collections, votes, deduplication, grouped orders; ledger and inventory | Deterministic aggregation/comparison. GAP-007 public iteration/optional lookup remains; these replays do not resolve it |
+| I04 Collections | B2 persistent collections, votes, deduplication, grouped orders; ledger and inventory | Deterministic aggregation/comparison. GAP-007 is resolved on next by [Map keys/lookup](map-iteration-lookup.md), with the grouped-order replay retaining its transcript |
 | I05 Control flow | B2 pattern-search; bounded traversals in [inventory](../../guides/FILE_INVENTORY.md) | Empty input, early exit and bounded iteration. No requirement to rewrite retained recursion examples |
 | I06 Functions/methods | B2 generic functions/methods, owned methods and record updates | Inference, named/default calls and persistence have source/saved transcripts |
 | I07 Callables/effects | B2 callables, body-fold callback, [State/context guide](../../guides/CALLABLES_AND_STATE.md) | Pure accumulation versus ordinary blocking fold and async suspension are explained explicitly |
@@ -82,8 +82,8 @@ two representative applications. Human replay remains. Existing wider installer
 checks are reused, not relabelled as independent evidence.
 Follow-up documentation review is separate from the initial unaided discovery.
 
-GAP-001 public workers and GAP-007 collection APIs retain their separate
-design/classification decisions. GAP-006 now has checked Rat-to-Nat conversion
+GAP-001 public worker creation retains its separate design/classification decision.
+GAP-007 now has Map key snapshots and optional lookup on next. GAP-006 now has checked Rat-to-Nat conversion
 and a numeric-quantity stock replay on next; other checked conversions are not
 implied by that delivery. A missing capability
 is not silently accepted because an example documents a workaround. Review other

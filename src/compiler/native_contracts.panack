@@ -664,6 +664,8 @@ pure value_native_specialisations(): [NativeSpecialisation] {
       [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("map_has", "map_has", 2, true, false, false, true,
       [], "builtins_collections_call", "BUILTIN_ORDINARY"),
+    NativeSpecialisation("map_keys", "map_keys", 1, true, false, false, true,
+      [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("map_get", "map_get", 2, true, false, false, true,
       [], "builtins_collections_call", "BUILTIN_ORDINARY"),
     NativeSpecialisation("$method_put", "$method_put", 3, true, false, false, false,
@@ -754,7 +756,7 @@ pure value_native_candidate(name: Str): Bool {
   name == "read_line" || name == "write_file" || name == "len" || name == "append" ||
   name == "concat" || name == "slice" || name == "starts_with" || name == "starts_with_at" ||
   name == "reverse" || name == "is_digit" || name == "is_letter" || name == "is_whitespace" ||
-  name == "map" || name == "map_put" || name == "map_has" || name == "map_get" ||
+  name == "map_keys" || name == "map" || name == "map_put" || name == "map_has" || name == "map_get" ||
   name == "$method_put" || name == "$method_has" || name == "$method_get" || name == "set" ||
   name == "set_add" || name == "set_has" || name == "$method_add" || name == "bytes" ||
   name == "byte_append" || name == "bytes_concat" || name == "byte_len" || name == "byte_get" ||

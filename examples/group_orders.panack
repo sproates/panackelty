@@ -1,22 +1,16 @@
 import stdlib/format as format
 
 record Order { customer: Str, amount: Rat }
-record Totals { names: [Str], amounts: Map[Str, Rat] }
 
 pure before(left: Str, right: Str): Bool { left < right }
 
-pure group(orders: [Order]): Totals {
-  mut names: [Str] = []
+pure group(orders: [Order]): Map[Str, Rat] {
   mut amounts: Map[Str, Rat] = map()
   for order in orders {
-    if !amounts.has(order.customer) {
-      names = names.append(order.customer)
-      amounts = amounts.put(order.customer, 0 / 1)
-    }
-    amounts = amounts.put(order.customer, amounts.get(order.customer) + order.amount)
+    previous = amounts.lookup(order.customer) ?? 0 / 1
+    amounts = amounts.put(order.customer, previous + order.amount)
   }
-  // Map has no public iteration API: retain the names explicitly for reporting.
-  { names: names.sort_by(@before), amounts }
+  amounts
 }
 
 main(): Void {
@@ -27,10 +21,10 @@ main(): Void {
     { customer: "Ian", amount: -1 / 2 }
   ]
   totals = group(orders)
-  for name in totals.names {
-    print("${name}: ${format.decimal(totals.amounts.get(name), places: 2)}")
+  for name in totals.keys().sort_by(@before) {
+    print("${name}: ${format.decimal(totals.get(name), places: 2)}")
   }
   empty = group([])
-  print("empty customers: ${empty.names.len()}")
+  print("empty customers: ${empty.len()}")
   print("original orders: ${orders.len()}")
 }

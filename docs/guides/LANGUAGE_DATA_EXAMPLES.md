@@ -101,14 +101,14 @@ encoding failure. A value such as `1/3` still has no exact finite-decimal spelli
 choose a rounding policy only when the application's contract calls for it.
 
 [Grouped orders](../../examples/group_orders.panack) composes records, persistent
-maps, an ordered key list and exact sums. Ada's `1/10 + 2/10` displays as `0.30`;
+maps, optional lookup, key snapshots and exact sums. Ada's `1/10 + 2/10` displays as `0.30`;
 Ian's refund reduces `3/2` to `1/1`. Names are sorted for deterministic output.
 The empty input gives no customer records, and the original array stays unchanged.
 
-Map currently has no public iteration or optional lookup. The example retains
-customer names explicitly and checks membership before `get`. That is a working
-public approach, with a recorded ergonomics gap; do not infer a hidden `keys()`
-method. [Unique names](../../examples/unique_names.panack) explains the related
+On `next` after alpha.20, the example uses `lookup(name) ?? 0 / 1` when accumulating
+and `keys().sort_by(@before)` for reporting. It needs the matching new toolchain.
+[Map traversal and lookup](../reference/maps.md) explain snapshot order and missing
+values. Published alpha.20 still requires explicit key bookkeeping and `has/get`. [Unique names](../../examples/unique_names.panack) explains the related
 ordered-deduplication pattern on its own.
 
 ## Choose a unit and try a variation

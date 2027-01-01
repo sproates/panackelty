@@ -258,7 +258,7 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
 static bool typed_native_builtin(const char *name)
 {
     static const char *const allowed[] = {
-        "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+        "map_keys", "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
         "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
         "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
         "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",

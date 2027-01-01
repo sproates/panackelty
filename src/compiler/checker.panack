@@ -2106,7 +2106,13 @@ pub pure check_expression_evidence(
                     }
                   }
                 } else {
-                  if operation == "map" {
+                  if operation == "map_keys" {
+                    shape = type_shape(argument_infos[0].name)
+                    if shape.base == "Map" && shape.arguments.len() == 2 {
+                      result = render_type("Array", [shape.arguments[0]])
+                    } else { diagnostics = diagnostics.append(checker_diagnostic("map_keys expects a Map")) }
+                  } else if operation == "map" {
+
                     result = "Map[$K,$V]"
                   } else {
                     if operation == "map_put" ||

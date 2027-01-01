@@ -26,7 +26,7 @@ const variants = [
   'StringStartsWith', 'StringStartsWithAt', 'StringIsDigit', 'StringIsLetter',
   'StringIsWhitespace', 'StringParseNat', 'StringEncodeUtf8', 'BytesPush', 'BytesAt',
   'BytesLength', 'BytesJoin', 'BytesDecodeUtf8', 'NaturalDivide', 'RationalNat', 'RationalDec',
-  'DurationTicks', 'InstantAdd', 'InstantDifference', 'InstantBefore',
+  'DurationTicks', 'InstantAdd', 'InstantDifference', 'InstantBefore', 'MapKeys',
 ];
 try {
   const input = path.join(root, 'main.panack');

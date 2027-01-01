@@ -355,3 +355,7 @@ while other requests progressed. The collector correctly retained partial result
 the owner subsequently selected a bounded library correction. The linked record
 describes FIFO pacing, deadline/cancellation cleanup and four-worker capacity
 acceptance. This does not accept other gaps or the whole examples programme.
+
+1 January: GAP-007 adds [Map traversal and optional lookup](map-iteration-lookup.md)
+and simplifies the grouped-order example without changing its report. This is
+API follow-up, not an additional curriculum unit or human acceptance replay.

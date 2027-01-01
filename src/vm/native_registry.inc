@@ -208,6 +208,7 @@
     {"map", 0, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"map_put", 3, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"map_has", 2, true, BUILTIN_ORDINARY, builtins_collections_call},
+    {"map_keys", 1, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"map_get", 2, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"$method_put", 3, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"$method_has", 2, true, BUILTIN_ORDINARY, builtins_collections_call},

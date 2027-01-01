@@ -1,0 +1,34 @@
+import stdlib/host as host
+pure read[K,V](values: Map[K,V], key: K): Option[V] { values.lookup(key) }
+pure names[K,V](values: Map[K,V]): [K] { values.keys() }
+main(): Void {
+  empty: Map[Str,Nat] = map()
+  print(empty.keys())
+  print(empty.lookup("absent"))
+  first = empty.put("b", 2).put("a", 1)
+  keys = first.keys()
+  replaced = first.put("b", 3)
+  print(keys)
+  print(replaced.keys())
+  print(first.get("b"))
+  print(replaced.lookup("b"))
+  print(read(replaced, "missing") ?? 99)
+  print(names(replaced))
+  optional: Map[Str,Option[Nat]] = map()
+  missing: Option[Nat] = None()
+  stored = optional.put("none", missing).put("some", Some(0))
+  print(stored.lookup("none"))
+  print(stored.lookup("some"))
+  print(stored.lookup("missing"))
+  ratios: Map[Rat,Str] = map()
+  ratios2 = ratios.put(1/2, "old").put(2/4, "new")
+  print(ratios2.keys())
+  print(ratios2.lookup(3/6))
+  mut many: Map[Nat,Nat] = map()
+  for index in 0..128 { many = many.put(index, index * 2) }
+  saved = many.keys()
+  for key in saved { if many.lookup(key) != Some(key * 2) { host.exit(1) } }
+  many = many.put(0, 999)
+  if saved.len() != 128 || saved[0] != 0 || many.keys()[127] != 0 { host.exit(2) }
+  print("128 entries retained")
+}

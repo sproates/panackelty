@@ -186,3 +186,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [Checked numeric conversion](records/checked-numeric-conversion.md): GAP-006 API, exact failure semantics and numeric-quantity stock replay.
 
 - [Map traversal and optional lookup: GAP-007](records/map-iteration-lookup.md)
+
+- [Public worker implementation assessment and batches](records/public-worker-implementation.md)

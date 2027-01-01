@@ -5,6 +5,11 @@ separate from GI#310 and its examples programme. Supersedes the finite-array-onl
 proposal in revision `503c8c45`. No API below is implemented or released by this
 record. No new keyword, exceptions or `finally` block is proposed.
 
+The [implementation assessment and batches](public-worker-implementation.md) now
+map this reviewed contract to current runtime/compiler boundaries, initial budgets,
+the planned bytecode v11 boundary and the first runnable source slice. This design
+remains the semantic contract; staged implementation is not public completion.
+
 ## Goal and correction of the earlier scope
 
 An ordinary Panackelty program must be able to create workers, supply work as it
@@ -33,8 +38,9 @@ the experimental internal WorkerEndpoint. There are three layers:
 3. **Convenience functions:** `map` over an array, built on the same scope/pool
    implementation, with no separate crawler-specific execution engine.
 
-Proposed signatures use current generic/callable notation. Record field spellings
-and diagnostics require a final implementation assessment; these are design APIs,
+Proposed signatures use current generic/callable notation. The implementation assessment
+sets initial options and error families; PW1 fixes exact error-record payloads
+before coding. These remain design APIs,
 not runnable examples of today's toolchain.
 
 ```text

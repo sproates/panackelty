@@ -13,6 +13,10 @@ The examples expose three refinements: join returns a single Result, channel
 capacity is a direct argument, and supervision is an explicit named scope option.
 The examples use no generic scheduler syntax or exception/finally construct.
 
+The [implementation batches](public-worker-implementation.md) select example 1
+unchanged as PW1's first runnable slice. Examples 2 and 3 remain acceptance
+contracts for the same foundation, not optional substitutes for generality.
+
 ## 1. Start a worker and obtain its value
 
 The worker receives one typed input. Spawning starts it; joining waits for its

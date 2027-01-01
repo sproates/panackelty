@@ -1,6 +1,6 @@
 # Current examples coverage
 
-GI#310, B3 completion batch, 1 January 2027. This reconciles the B1 baseline with
+GI#310, B3 completion and B5 agent replay, 1 January 2027. This reconciles the B1 baseline with
 B2, A1–A6 and the final selected B3 lessons. The dated B1 and initial inventory
 remain historical evidence; their lists of missing lessons are not current status.
 
@@ -12,7 +12,8 @@ and fixture programs are not additional lessons.
 
 The selected B3 curriculum is delivered on integration after its focused checks.
 This is not acceptance of every public operation, independent teaching quality,
-or the first non-alpha release. B5 still owns task replay and final acceptance.
+or the first non-alpha release. The [B5 agent replay](idiomatic-b5-replay.md) adds
+three independent adaptations; human/installed-use acceptance remains.
 
 ## All 24 strands
 
@@ -22,10 +23,10 @@ evidence. It does not mean that every exported symbol has a dedicated example.
 
 | Strand | Current teaching | Evidence and remaining boundary |
 | --- | --- | --- |
-| I01 Numbers | [Language/data B2](../../guides/LANGUAGE_DATA_EXAMPLES.md), [ledger B2-25–28](../../guides/LEDGER_RECONCILIATION.md) | Exact arithmetic, display policy and reconciliation checked. GAP-006 checked Rat conversion remains separate |
+| I01 Numbers | [Language/data B2](../../guides/LANGUAGE_DATA_EXAMPLES.md), [ledger B2-25–28](../../guides/LEDGER_RECONCILIATION.md) | Exact arithmetic, display policy and reconciliation checked. GAP-006 checked Rat conversion remains; B5 stock adaptation reconfirmed its effect on numeric quantity input |
 | I02 Text | B2 strings/text-preview and [practical input](../../guides/PRACTICAL_IO_EXAMPLES.md) | Unicode scalar/byte distinction, escaped output and split UTF-8 input. No grapheme/locale promise |
 | I03 Bytes/encoding | B2 decode-message, practical input, [B3 composition](../../guides/COMPOSITION_EXAMPLES.md) | Malformed/truncated UTF-8 and arbitrary transport chunks. Body byte counts do not decode chunks |
-| I04 Collections | B2 persistent collections, votes, deduplication, grouped orders; ledger and inventory | Deterministic aggregation/comparison. GAP-007 public iteration/optional lookup remains; independent adaptation stays in B5 |
+| I04 Collections | B2 persistent collections, votes, deduplication, grouped orders; ledger and inventory | Deterministic aggregation/comparison. GAP-007 public iteration/optional lookup remains; these replays do not resolve it |
 | I05 Control flow | B2 pattern-search; bounded traversals in [inventory](../../guides/FILE_INVENTORY.md) | Empty input, early exit and bounded iteration. No requirement to rewrite retained recursion examples |
 | I06 Functions/methods | B2 generic functions/methods, owned methods and record updates | Inference, named/default calls and persistence have source/saved transcripts |
 | I07 Callables/effects | B2 callables, body-fold callback, [State/context guide](../../guides/CALLABLES_AND_STATE.md) | Pure accumulation versus ordinary blocking fold and async suspension are explained explicitly |
@@ -33,7 +34,7 @@ evidence. It does not mean that every exported symbol has a dedicated example.
 | I09 Option/defaults | B2 configured-port and Option lesson | Missing input is separate from explicitly invalid input; no new optional syntax |
 | I10 Result/recovery | B2 policies, practical cleanup, stream/gzip closure | Propagation, error translation, saved Result before cleanup and combined failures; no finally block |
 | I11 Validation | B2 domain policies, ledger and catalogue models | Multiple rules and boundary-to-domain conversion; guarded-port compiler defect GAP-008 is fixed |
-| I12 Projects | B2 namespace units, [projects guide](../../guides/PROJECTS.md), six installable application workflows | Manifest/lock, public package imports and relocated execution. Newcomer create/add-dependency replay remains B5 |
+| I12 Projects | B2 namespace units, [projects guide](../../guides/PROJECTS.md), six installable application workflows | Manifest/lock, public package imports and relocated execution. B5 independent agent creation/local HTML dependency replay passed |
 | I13 CLI/console/environment | B3-01–10 practical input; six application command contracts | Missing/empty environment, stdin, output failure, argument and exit policy. Reuse the existing full fixture matrices |
 | I14 Paths/files | Practical I/O and [inventory B3-22–25](../../guides/FILE_INVENTORY.md) | Confined reads, symlinks, lexical paths versus observed files, changing inputs and bounds. No atomic live-tree snapshot or arbitrary non-UTF-8 path guarantee |
 | I15 Resource lifetime | Practical staged publication, inventory, raw stream and gzip | Acquire/work/close, create-only publication, cleanup and alias invalidation. Process termination is not source-level cleanup execution |
@@ -45,7 +46,7 @@ evidence. It does not mean that every exported symbol has a dedicated example.
 | I21 JSON | B2 round-trip/configuration/limits, ledger schema, inventory snapshots | Exact numbers, duplicates, escaping, budgets, NonFiniteDecimal and explicit domain conversion. Automatic record codecs are not promised |
 | I22 HTML/crawl | Practical public-template migration, [extraction](../../guides/HTML_EXTRACTION.md), A1 and [A2 B3-26–29](../../guides/CATALOGUE_COLLECTION.md) | Sections/selectors/fragments, identity, policies and incomplete results. GAP-003 template migration and GAP-009 pacing fairness are resolved |
 | I23 Digest/compression/formatting | Inventory B3-23, B2 exact formatting, [B3-35–36](../../guides/COMPOSITION_EXAMPLES.md) | Chunk consumption, output budgets, invalid/truncated gzip, close/finish ownership. Ordinary hashing only |
-| I24 Testing/diagnosis | [B3-37–39](../../guides/COMPOSITION_EXAMPLES.md), application fixtures | Boundary mutation, reporting exit policy and source/saved trap repair. Independent newcomer/agent replay remains B5 |
+| I24 Testing/diagnosis | [B3-37–39](../../guides/COMPOSITION_EXAMPLES.md), application fixtures | Boundary mutation, reporting exit policy and source/saved trap repair. B5 source/saved failure replay passed; human acceptance remains |
 
 ## Evidence reuse
 
@@ -73,10 +74,11 @@ these new examples do not establish a wider performance or security claim.
 
 ## What remains
 
-B5 must replay discovery and adaptation using the public catalogue, including
-project creation/dependency addition, installation and troubleshooting. Implementer
-checks are not independent newcomer evidence. Human and agent results must be
-labelled separately, and independent agents require the owner's authorisation.
+The [B5 independent agent batch](idiomatic-b5-replay.md) completed discovery,
+adaptation, project creation/local dependency addition, packaging and failure
+recovery across three tasks. Human replay and independent installed-use acceptance
+remain. Existing implementer installation checks are reused, not relabelled.
+Follow-up documentation review is separate from the initial unaided discovery.
 
 GAP-001 public workers, GAP-006 checked numeric conversion and GAP-007 collection
 APIs retain their separate design/classification decisions. A missing capability

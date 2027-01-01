@@ -7,7 +7,15 @@ process and build application; the source remains in one project.
 
 Configured tasks are available on `next`, using the alpha.20 language and public
 APIs. They are not in the earlier published developer-tool example. From the
-repository root, install this development source locally:
+repository root, try it without installing:
+
+```sh
+panack run --project examples/tools/developer_tools/panack.json tasks examples/tools/developer_tools/tasks.example.json
+panack run --project examples/tools/developer_tools/panack.json task examples/tools/developer_tools/tasks.example.json message
+```
+
+This uses the project's manifest and does not register a named application. If
+you want `panack dev-tools` available from any directory, install the source:
 
 ```sh
 panack install --path examples/tools/developer_tools --offline
@@ -108,7 +116,8 @@ before forwarding either. Invalid text stops the task. This interface is capture
 text output, not an interactive terminal, live stream or binary pipeline.
 
 Progress identifies `task-name/step-name` on stderr. Child stdout stays on stdout,
-and child stderr stays on stderr. An unterminated child stderr line gets a newline\nbefore the next task diagnostic. For configured tasks, success exits 0,
+and child stderr stays on stderr. An unterminated child stderr line gets a newline
+before the next task diagnostic. For configured tasks, success exits 0,
 configuration/selection/usage errors exit 2, and execution or output failure exits
 1. A child's nonzero status appears in the diagnostic; it isn't propagated as the
 task runner's own status. The original `run` command still forwards child status.

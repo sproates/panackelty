@@ -42,6 +42,11 @@ path to your own copy of the source or manifest. Installation does not make ever
 example a named command. For distributing a program, use [Create a tool and share
 it](SHARE_A_TOOL.md); recipients should not need to reconstruct your manifest.
 
+Use `panack --help` for the compiler's command synopsis. To check the same project
+as saved bytecode, use `panack compile --project PATH/panack.json -o /tmp/tool.bc`,
+then `panack run /tmp/tool.bc` followed by that application's arguments. Keep the
+same input and compare both the output and exit status, including a failing case.
+
 ## Language/data learning path
 
 The [24 worked language/data units](LANGUAGE_DATA_EXAMPLES.md) add focused JSON,
@@ -65,7 +70,7 @@ separates inspection, execution and outstanding work.
 | Shorten or inspect Unicode text | [Display-name preview](../../examples/text_preview.panack), [strings](../../examples/strings.panack) | Current: scalar positions differ from UTF-8 bytes and user-perceived characters. Empty/zero-width preview is explicit |
 | Decode untrusted bytes | [Decode a message](../../examples/decode_message.panack) | Current: success and malformed UTF-8 are handled separately; this is a whole-buffer decoder, not an incremental text reader |
 | Aggregate and deduplicate data | [Count votes](../../examples/count_votes.panack), [unique names](../../examples/unique_names.panack), [collections and bytes](../../examples/collections_and_bytes.panack) | Current: retain returned persistent collections, check missing map keys, preserve first-seen order; use `sort_by` for stable sorting |
-| Iterate or stop after enough results | [Fizzbuzz](../../examples/fizzbuzz.panack), [bounded use of an infinite stream](../../examples/infinite_stream.panack) | Foundation: ranges and lazy demand; dedicated `break`/`continue` lessons remain to add |
+| Iterate or stop after enough results | [Pattern search](../../examples/pattern_search.panack), [Fizzbuzz](../../examples/fizzbuzz.panack), [bounded use of an infinite stream](../../examples/infinite_stream.panack) | Pattern search teaches `break`/`continue`; ranges and lazy demand cover different iteration needs |
 | Write reusable generic functions and methods | [Generic functions](../../examples/generic_functions.panack), [owned methods](../../examples/owned_methods.panack), [generic methods](../../examples/generic_methods.panack) | Foundation: receiver ownership and inference; see [method migration](METHOD_MIGRATION.md) for old spellings |
 | Pass a function or retain context | [Callable values](../../examples/callables.panack), [closure service](../../examples/network/http_state_closure/README.md) | Pure array callbacks versus effectful service callbacks; [closures and State](CALLABLES_AND_STATE.md) explains captures |
 | Model data and hide implementation details | [Validated dispatch](../../examples/validated_dispatch.panack), [public API facade](../../examples/namespaces/public_api/main.panack) | Current records, field shorthand and public/private imports; an independent opaque-type lesson remains to add |

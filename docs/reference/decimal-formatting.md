@@ -1,6 +1,8 @@
 # Decimal formatting
 
-Development API on `next`; not available in released alpha.16.
+Available in the native alpha.20 toolchain used by the
+[worked examples](../guides/LANGUAGE_DATA_EXAMPLES.md). No development compiler
+is needed for this API.
 
 ```panack
 import stdlib/format as format

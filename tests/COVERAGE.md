@@ -1,3 +1,10 @@
+GI#1013 PW3 native owners: `worker-nested-check` covers tree admission,
+root scheduling, deadline inheritance, task-owned cancellation, retained outcomes,
+sibling/message isolation, 128 retire/recreate cycles and 64 owners. Its instrumented
+variant sweeps 43 allocation sites. The focused worker-pool route also retains
+68 public worker cases and 22 streaming cases with the unchanged compiler seed.
+[Boundary and evidence](../docs/roadmap/records/public-worker-nested-owners.md).
+
 GI#1013 PW3 ancestor budgets: normal/instrumented channel tests cover nested
 quota exhaustion, sibling isolation, ancestor closure, immutable ceiling checks,
 65-record depth refusal and retained-value destruction after owner retirement.

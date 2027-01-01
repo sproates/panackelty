@@ -22,6 +22,7 @@ VMChannelStatus vm_worker_channels_send(VMWorkerChannels *,VMChannelId,const Val
 VMChannelStatus vm_worker_channels_receive(VMWorkerChannels *,VMChannelId,VMQueueStatus *,VMQueueTicket *);
 VMChannelStatus vm_worker_channels_close(VMWorkerChannels *,VMChannelId);
 VMChannelStatus vm_worker_channels_release(VMWorkerChannels *,VMChannelId);
+size_t vm_worker_channels_operations(const VMWorkerChannels *);
 size_t vm_worker_channels_count(const VMWorkerChannels *);
 size_t vm_worker_channels_capacity(const VMWorkerChannels *);
 void vm_worker_channels_abort(VMWorkerChannels *);

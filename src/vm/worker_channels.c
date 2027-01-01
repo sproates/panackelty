@@ -81,9 +81,9 @@ VMChannelStatus vm_worker_channels_open(VMWorkerChannels *r,VMSchemaHandle *type
     r->count++; r->capacity+=capacity;
     *out=(VMChannelId){r->owner,slot->generation,index+1}; return CHANNEL_OK;
 }
-static size_t operations(const VMWorkerChannels *r)
+size_t vm_worker_channels_operations(const VMWorkerChannels *r)
 {
-    size_t count=0;
+    size_t count=0; if(!r) return 0;
     for(size_t i=0;i<r->limit;i++) if(r->slots[i].queue)
         count+=vm_worker_queue_usage(r->slots[i].queue).operations;
     return count;
@@ -97,7 +97,7 @@ static VMChannelStatus begin(VMWorkerChannels *r,VMChannelId id,const Value *val
     Channel *slot=NULL; VMChannelStatus result=resolve(r,id,&slot);
     if(result!=CHANNEL_OK) return result;
     if(!receive && slot->closed) { *status=QUEUE_CLOSED; return CHANNEL_OK; }
-    if(operations(r)>=r->operation_limit) return CHANNEL_CAPACITY;
+    if(vm_worker_channels_operations(r)>=r->operation_limit) return CHANNEL_CAPACITY;
     *status=receive?vm_worker_queue_receive(slot->queue,ticket):vm_worker_queue_send_value(slot->queue,value,ticket);
     return CHANNEL_OK;
 }

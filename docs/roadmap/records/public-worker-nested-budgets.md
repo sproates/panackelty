@@ -56,6 +56,10 @@ No new tuning search or numerical acceptance target is selected.
 
 ## Remaining PW3 implementation
 
+The [nested native owner slice](public-worker-nested-owners.md) now implements
+owner links, aggregate admission, root scheduling and cancellation ownership. The
+following public continuation and endpoint requirements remain the completion gate.
+
 The next coherent slice must connect nested scope continuations to owner records,
 reserve aggregate active-task/task-record/scope/channel/queue/operation capacity,
 inherit the earlier deadline and attach child cancellation to its owning task.

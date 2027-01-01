@@ -23,8 +23,10 @@ working example and passing component checks do not establish every planned gate
   [run 53175520276](https://github.com/sproates/panackelty-browser/actions/runs/53175520276):
   deterministic builds, 33 runtime/asset/release contracts, the 145-artifact
   comparison and all 36 Chromium/Firefox/WebKit cases. GitHub required a PR-event
-  check before merge; the follow-up commit changes no files. Publication remains
-  disabled.
+  check before merge; follow-up head `d2ee1c5506e3b6fdd26693516a6f73999f458bf0`
+  changes no files and passed required
+  [run 53179917192](https://github.com/sproates/panackelty-browser/actions/runs/53179917192).
+  Browser #23 merged into `main` as `74ef15c0`. Publication remained disabled.
 
 ## Gate reconciliation
 

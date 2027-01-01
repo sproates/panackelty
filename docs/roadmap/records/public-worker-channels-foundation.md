@@ -60,7 +60,12 @@ tables, and aggregate operation admission currently scans live queues. Streaming
 throughput, saturation and reclamation measurements belong with the runnable
 public PW2 example. PW1's earlier measurements remain revision-labelled baselines.
 
-## Remaining PW2 work
+## Work remaining at this foundation checkpoint
+
+The list below records the original boundary. Public operations and native
+streaming acceptance subsequently merged in #1038/#1039. The
+[current PW2 ledger](public-worker-pw2-acceptance.md) records matching browser #25
+and the remaining integration gate.
 
 - Verified `Channel[T]`, `Sender[T]` and `Receiver[T]` capabilities and same-scope
   endpoint delegation, preserving ordinary snapshot restrictions.

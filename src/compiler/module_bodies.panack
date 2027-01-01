@@ -1031,6 +1031,22 @@ pure body_call_positional(
           index = index + 1
         }
         children = refined
+        // Check the public wrapper after generic inference. Checking only the
+        // intrinsic in its generic body cannot see a caller's closed result type.
+        if contract.owner.module == ModuleIdentity(ToolchainModulePackage(), "workers.panack") &&
+            (contract.owner.name == "scope" || contract.owner.name == "spawn") {
+          handler_index: Nat = if contract.owner.name == "scope" {0} else {1}
+          if handler_index < children.len() {
+            match children[handler_index].type {
+              Some(handler) => if handler.arguments.len() == 2 &&
+                  body_state_restricted(context, handler.arguments[1], [], true) {
+                diagnostics = diagnostics.append(Diagnostic(
+                  "worker results cannot contain capabilities, callables or State", children[handler_index].span.start))
+              },
+              None() => {}
+            }
+          }
+        }
         if contract.owner == DeclarationIdentity(ModuleIdentity(ToolchainModulePackage(), "format.panack"), "decimal") && children.len() > 0 {
           scalar = body_operation_scalar(context, children[0])
           if !scalar_numeric(scalar) {

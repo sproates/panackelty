@@ -31,6 +31,8 @@ int fault_pthread_create(pthread_t *thread, const pthread_attr_t *attributes,
                          void *(*start)(void *), void *argument);
 size_t fault_attempts(void);
 size_t fault_live(void);
+size_t fault_live_bytes(void);
+size_t fault_peak_bytes(void);
 bool fault_triggered(void);
 void fault_syscall(const char *name, size_t occurrence, int error);
 size_t fault_descriptors(void);
@@ -43,6 +45,7 @@ char *fault_strdup(const char *text);
 int fault_clock_gettime(clockid_t clock, struct timespec *value);
 /* Test-only frozen monotonic clock; zero restores the operating-system clock. */
 void fault_monotonic_time(uint64_t nanoseconds);
+void fault_monotonic_step(uint64_t nanoseconds);
 int fault_pipe(int descriptors[2]);
 pid_t fault_fork(void);
 void fault_process_group(int mode);

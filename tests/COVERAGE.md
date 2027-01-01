@@ -1,5 +1,13 @@
 # Specification coverage
 
+GI#1013 PW1: the [final acceptance ledger](../docs/roadmap/records/public-worker-pw1-acceptance.md)
+maps the six gates to 46 public source/saved cases, retained native contracts and
+controlled one-step deadline/lifecycle replays. Public scope/spawn calls now reject
+known capability-containing results after inference; generic forwarding tests retain
+runtime refusal. The focused worker route also reports bounded native timings and
+instrumented allocation/teardown measurements. This is scoped-task acceptance,
+not completion of channels, nesting, host-service ownership or the whole programme.
+
 GI#310 B5 installed-user replay exposed GAP-010: a stale present lock on a
 dependency-free application passed packing but failed recipient restoration.
 `tests/application_pack_lock.sh` covers absent/current/stale/refreshed locks,

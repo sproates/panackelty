@@ -1,5 +1,9 @@
 # PW1 seed and browser acceptance
 
+This records the first seed/browser delivery. The
+[final PW1 acceptance ledger](public-worker-pw1-acceptance.md) records the subsequent
+compiler escape-check correction, refreshed seed and lifecycle/performance evidence.
+
 GI#1013. Public source integration [PR #1033](https://github.com/sproates/panackelty/pull/1033)
 merged into `next` as `4573d174`, reusing focused Linux/macOS run
 [53170308750](https://github.com/sproates/panackelty/actions/runs/53170308750).

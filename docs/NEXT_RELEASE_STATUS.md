@@ -3,8 +3,8 @@
 GI#1013: public scope/spawn/join/cancel and seed/cache integration merged in #1033
 and #1034; browser #23 supplies the matching unpublished candidate. The
 [reconciled PW1 acceptance ledger](roadmap/records/public-worker-pw1-acceptance.md)
-records passing focused native/browser evidence and the remaining public lifecycle,
-escape and small performance-baseline checks. PW1 is verification pending;
+records the completed public lifecycle/escape cases, corrected compiler rejection
+and bounded performance baseline. Final focused hosted checks gate integration;
 PW2–PW6 and release publication remain separate.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,

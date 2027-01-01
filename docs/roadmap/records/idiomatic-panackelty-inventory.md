@@ -1,5 +1,8 @@
 # Idiomatic Panackelty: starting inventory
 
+This preserves the starting inventory. The [current coverage ledger](idiomatic-coverage-current.md)
+reconciles delivered learning units and remaining acceptance after B3 and A1–A6.
+
 Companion to the [programme design](idiomatic-panackelty-programme.md), GI#310.
 Inventory date: 31 December 2026. Source baseline: main `f328ceac`; examples and
 stdlib paths match next `3c281f34`. The scan found **81 Panackelty source files,

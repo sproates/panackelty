@@ -1,5 +1,8 @@
 # Examples
 
+For timing, HTTP stream/body ownership, bounded gzip and diagnostic repair, see the
+[composition lessons](../docs/guides/COMPOSITION_EXAMPLES.md).
+
 Start with the [task-oriented catalogue](../docs/guides/EXAMPLES.md) to find a
 pattern by the job you want to do, including prerequisites and known teaching gaps.
 

@@ -1,0 +1,5 @@
+// Deliberately unsafe: use --source-errors to locate the failing expression.
+pure pick(items: [Nat], index: Nat): Nat {
+  items[index]
+}
+main(): Void { print(pick([7],2)) }

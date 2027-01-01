@@ -1,0 +1,35 @@
+import stdlib/time/async as time
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+// Reserve the whole operation's budget. Equality is too late in this policy.
+pure fits_before(now: Instant, deadline: Instant, cost: Duration): Bool {
+  now.is_before(deadline) && now.add(cost).is_before(deadline)
+}
+
+async demonstrate(): Result[Unit,Str] {
+  start <- await time.now() or problem { return Error("The monotonic clock is unavailable.") }
+  deadline = start.add(time.milliseconds(10))
+  before = fits_before(start,deadline,time.milliseconds(9))
+  equal = fits_before(start,deadline,time.milliseconds(10))
+  expired = fits_before(deadline,deadline,time.milliseconds(0))
+  await console.write_line("Budget fits: ${before}; boundary: ${equal}; expired: ${expired}") or problem { return Error(problem.render()) }
+  // Arithmetic tests use derived instants; the clock need not hit an exact tick.
+  fraction <- time.from_seconds(1/8) or problem { return Error("Expected exact duration.") }
+  await console.write_line("One eighth second: ${fraction.as_nanoseconds()} ns") or problem { return Error(problem.render()) }
+  match time.from_seconds(1/3) {
+    Ok(value) => { return Error("Fractional nanosecond accepted.") },
+    Error(duration_error) => { await console.write_line("Fractional nanosecond rejected") or problem { return Error(problem.render()) } }
+  }
+  await time.sleep(time.milliseconds(1)) or problem { return Error(problem.render()) }
+  end <- await time.now() or problem { return Error("The monotonic clock is unavailable.") }
+  await console.write_line("Clock did not move backwards: ${!end.is_before(start)}") or problem { return Error(problem.render()) }
+  Ok(())
+}
+async main(): Unit {
+  await demonstrate() or problem {
+    reported = await console.write_error_line(problem)
+    await host.exit(1)
+  }
+  ()
+}

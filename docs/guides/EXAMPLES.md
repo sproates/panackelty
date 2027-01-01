@@ -5,6 +5,10 @@ its project guide; supporting modules belong to that example, not to a second
 copy of the lesson. For syntax questions, use the [language tour](LANGUAGE_TOUR.md)
 and [reference](../reference/SPEC.md).
 
+The [composition guide](COMPOSITION_EXAMPLES.md) covers timing/deadlines, raw streams,
+HTTP body folds, gzip boundaries and diagnostic repair. The [current coverage ledger](../roadmap/records/idiomatic-coverage-current.md)
+maps all 24 teaching strands and distinguishes delivered lessons from remaining acceptance.
+
 ## Choose a toolchain and run a program
 
 The catalogue baseline is **native alpha.20**. At the B1 assessment, the example

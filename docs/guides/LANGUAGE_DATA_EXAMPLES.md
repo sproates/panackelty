@@ -1,6 +1,8 @@
 # Language and data: worked examples
 
-These 24 learning units combine eight new programs with sixteen retained examples.
+The initial 24 learning units combine eight new programs with sixteen retained examples.
+The ledger adds B2-25–B2-28 below; see the [current coverage ledger](../roadmap/records/idiomatic-coverage-current.md)
+for the reconciled B2/B3 curriculum.
 They use the native alpha.20 language/library baseline. The eight new source files
 are on `next`; they are not in the published alpha.20 archive. Use a repository
 checkout or your own copy of the linked source with the matching native toolchain.

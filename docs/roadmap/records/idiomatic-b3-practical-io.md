@@ -43,11 +43,15 @@ This closes GAP-003's internal-API teaching problem for these three templates.
 - A committed report surviving stdout failure on Linux (`/dev/full`).
 - Source/saved transcripts for the three retained console/resource examples.
 - The existing saved-page fixture matrix and query/fragment success and failure
-  cases. Each program has source/saved transcript parity; the focused fixture\n  matrix then reuses the checked saved artifact.
+  cases. Each program has source/saved transcript parity; the focused fixture
+  matrix then reuses the checked saved artifact.
 
 `tests/html_example_contracts.sh` owns the migrated example checks once. The three
 existing parser/query suites invoke it after their unchanged internal unit/corpus
-checks, retaining their complete source matrix. B3 avoids recompiling an unchanged\nentry for every input fixture while preserving all fixture assertions. An initial\nlocal run was stopped after the I/O/resource checks passed because repeated source\ninvocations were taking tens of seconds per fixture. This extraction allows B3 to run only the
+checks, retaining their complete source matrix. B3 avoids recompiling an unchanged
+entry for every input fixture while preserving all fixture assertions. An initial
+local run was stopped after the I/O/resource checks passed because repeated source
+invocations were taking tens of seconds per fixture. This extraction allows B3 to run only the
 changed example contracts. The opt-in practical-I/O hosted route selects Linux and
 macOS and excludes all other profile jobs. No full verification is required.
 
@@ -68,7 +72,10 @@ The later [A3 delivery](idiomatic-a3-developer-tasks.md) supplies the configured
 developer tool and six subprocess/composition lessons. The remaining-work list
 below describes the position at this first B3 batch.
 
-## Remaining programme work
+## Remaining work at the first B3 delivery
+
+The [B3 completion record](idiomatic-b3-completion.md) and [current ledger](idiomatic-coverage-current.md)
+supersede this historical remaining-work list.
 
 B3 still needs broader subprocess, timing, HTTP/client/service, supported
 concurrency and compression teaching, plus the remaining coverage assessment.

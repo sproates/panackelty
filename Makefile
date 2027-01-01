@@ -408,6 +408,12 @@ $(BUILD_DIR)/fault/test_faults: tests/unit/vm/native_faults.c tests/unit/vm/scop
 	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
 
 .PHONY: native-fault-build native-fault
+$(BUILD_DIR)/fault/pw1_acceptance: tests/unit/vm/pw1_acceptance.c tests/unit/vm/scoped_worker_fixture.h $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
+$(BUILD_DIR)/vm/pw1_measure: tests/unit/vm/pw1_acceptance.c $(BUILD_DIR)/fault/injection.o $(filter-out $(BUILD_DIR)/vm/main.o,$(VM_OBJECTS))
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -Itests/unit/vm $(LDFLAGS) $< $(filter-out $(BUILD_DIR)/vm/main.o,$(VM_OBJECTS)) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
 native-fault-build: $(BUILD_DIR)/fault/test_faults
 native-fault: native-fault-build
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/fault/test_faults)"

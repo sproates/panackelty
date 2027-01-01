@@ -16,7 +16,8 @@ PW1's public scope/spawn/join/cancel implementation is integrated through #1033
 and #1034, with the matched browser candidate in browser #23. The
 [final acceptance ledger](public-worker-pw1-acceptance.md) maps the six gates below
 to existing evidence and the remaining lifecycle, escape and measurement cases.
-PW1 is verification pending; PW2–PW6 are not implemented by these changes.
+The final acceptance batch closes PW1 on validated integration; PW2–PW6 are not
+implemented by these changes.
 The [execution foundation](public-worker-task-foundation.md),
 [native owner](public-worker-scope-owner.md),
 [capability/integration checkpoint](public-worker-capabilities.md) and

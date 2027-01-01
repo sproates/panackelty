@@ -12,6 +12,7 @@
 
 /* Fixed bookkeeping avoids recursively allocating from inside the allocator. */
 static void *allocations[32768];
+static size_t allocation_sizes[32768], live_bytes, peak_bytes;
 static size_t live;
 static atomic_size_t attempts, fail_at;
 static pthread_mutex_t allocation_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -20,6 +21,7 @@ static _Atomic(const char *) syscall_name;
 static atomic_size_t syscall_at, syscall_seen;
 static atomic_int syscall_error;
 static atomic_uint_fast64_t monotonic_time;
+static atomic_uint_fast64_t monotonic_step;
 static atomic_bool descriptors[4096];
 static atomic_size_t descriptor_count, child_count;
 static atomic_bool pause_fstat, fstat_paused;
@@ -62,6 +64,8 @@ void fault_reset(size_t allocation)
     pthread_once(&fork_lock_once, register_fork_lock);
     process_group_mode = 0;
     monotonic_time = 0;
+    monotonic_step = 0;
+    peak_bytes = live_bytes;
     attempts = 0;
     fail_at = allocation;
     triggered = false;
@@ -80,6 +84,15 @@ size_t fault_live(void)
     size_t count = live;
     pthread_mutex_unlock(&allocation_lock);
     return count;
+}
+
+size_t fault_live_bytes(void) {
+    pthread_mutex_lock(&allocation_lock); size_t bytes=live_bytes;
+    pthread_mutex_unlock(&allocation_lock); return bytes;
+}
+size_t fault_peak_bytes(void) {
+    pthread_mutex_lock(&allocation_lock); size_t bytes=peak_bytes;
+    pthread_mutex_unlock(&allocation_lock); return bytes;
 }
 
 bool fault_triggered(void)
@@ -118,10 +131,14 @@ static size_t slot(void *pointer)
     abort();
 }
 
-static void *record(void *pointer)
+static void *record(void *pointer, size_t size)
 {
     if (pointer) {
-        allocations[slot(NULL)] = pointer;
+        size_t index = slot(NULL);
+        allocations[index] = pointer;
+        allocation_sizes[index] = size;
+        live_bytes += size;
+        if (live_bytes > peak_bytes) peak_bytes = live_bytes;
         live++;
     }
     return pointer;
@@ -130,7 +147,7 @@ static void *record(void *pointer)
 void *fault_malloc(size_t size)
 {
     pthread_mutex_lock(&allocation_lock);
-    void *result = size && allocation_fails() ? NULL : record(malloc(size));
+    void *result = size && allocation_fails() ? NULL : record(malloc(size), size);
     pthread_mutex_unlock(&allocation_lock);
     return result;
 }
@@ -138,7 +155,7 @@ void *fault_malloc(size_t size)
 void *fault_calloc(size_t count, size_t size)
 {
     pthread_mutex_lock(&allocation_lock);
-    void *result = count && size && allocation_fails() ? NULL : record(calloc(count, size));
+    void *result = count && size && allocation_fails() ? NULL : record(calloc(count, size), count * size);
     pthread_mutex_unlock(&allocation_lock);
     return result;
 }
@@ -151,7 +168,7 @@ void *fault_realloc(void *pointer, size_t size)
         return NULL;
     }
     if (!pointer) {
-        void *result = record(realloc(NULL, size));
+        void *result = record(realloc(NULL, size), size);
         pthread_mutex_unlock(&allocation_lock);
         return result;
     }
@@ -160,6 +177,9 @@ void *fault_realloc(void *pointer, size_t size)
     void *next = realloc(pointer, size);
     if (next) {
         allocations[index] = next;
+        live_bytes = live_bytes - allocation_sizes[index] + size;
+        allocation_sizes[index] = size;
+        if (live_bytes > peak_bytes) peak_bytes = live_bytes;
     }
     pthread_mutex_unlock(&allocation_lock);
     return next;
@@ -169,7 +189,10 @@ void fault_free(void *pointer)
 {
     pthread_mutex_lock(&allocation_lock);
     if (pointer) {
-        allocations[slot(pointer)] = NULL;
+        size_t index = slot(pointer);
+        allocations[index] = NULL;
+        live_bytes -= allocation_sizes[index];
+        allocation_sizes[index] = 0;
         live--;
     }
     free(pointer);
@@ -208,12 +231,14 @@ void fault_monotonic_time(uint64_t nanoseconds)
 {
     monotonic_time = nanoseconds;
 }
+void fault_monotonic_step(uint64_t nanoseconds) { monotonic_step = nanoseconds; }
 
 int fault_clock_gettime(clockid_t clock, struct timespec *value)
 {
     if (syscall_fails("clock_gettime")) return -1;
     uint64_t tick = monotonic_time;
     if (clock == CLOCK_MONOTONIC && tick) {
+        monotonic_time += monotonic_step;
         value->tv_sec = (time_t)(tick / 1000000000);
         value->tv_nsec = (long)(tick % 1000000000);
         return 0;

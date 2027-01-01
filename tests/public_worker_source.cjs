@@ -33,6 +33,15 @@ pure scope_kind(p:w.ScopeError[Str]):Str {
   w.ScopeError.TaskFailed(summary)=>"failed",w.ScopeError.UnobservedFailure(report)=>"unobserved",w.ScopeError.Fault(problem)=>"fault"
  }
 }
+pure expected_fault(problem:w.ScopeError[Str],exiting:Bool):Bool {
+ match problem {
+  w.ScopeError.Fault(f)=>if exiting {f.kind==w.WorkerFaultKind.Exit() && f.exit_status==Some(7)}
+    else {f.kind==w.WorkerFaultKind.Trap() && f.exit_status==None()},
+  w.ScopeError.InvalidOptions(p)=>false,w.ScopeError.DeadlineBeforeStart()=>false,
+  w.ScopeError.Deadline()=>false,w.ScopeError.Cancelled()=>false,w.ScopeError.Body(p)=>false,
+  w.ScopeError.TaskFailed(p)=>false,w.ScopeError.UnobservedFailure(p)=>false
+ }
+}
 
 `;
 const printMain=(failure='w.FailurePolicy.Isolate()',options='w.scope_defaults()')=>`
@@ -46,7 +55,8 @@ let cases=0;
 function saved(name,source,expected,sourceReplay=false) {
  const file=path.join(dir,name+'.panack'),artifact=path.join(dir,name+'.bc');
  fs.writeFileSync(file,source);
- if(sourceReplay && compiler) assert.equal(run(['run',compiler,'run',file]),expected);
+ if((sourceReplay || ['capture','generic-capture','recover'].includes(name)) && compiler)
+  assert.equal(run(['run',compiler,'run',file]),expected);
  const hex=run(['run',writer,'--project',file]).trim(); assert.match(hex,/^[0-9a-f]+$/);
  fs.writeFileSync(artifact,Buffer.from(hex,'hex')); fs.unlinkSync(file);
  run(['check',artifact]); assert.equal(run(['run',artifact]),expected,name);cases++;
@@ -209,6 +219,168 @@ try {
    Ok(task)=>Error("shared depth bypassed the limit")
   }
  }`+printMain('w.FailurePolicy.Isolate()',options(32,64,1048576,4096,65536,3)),'42\n');
+ saved('competing-joins',imports+`
+ async claim(task:w.Task[Nat,Str]):Result[Nat,Str] {
+  match await w.join(task) {
+   Ok(value)=>Ok(value), Error(problem)=>if join_kind(problem)=="joined" {Ok(0)} else {Error(problem.render())}
+  }
+ }
+ async body(s:w.Scope):Result[Nat,Str] {
+  target <- w.spawn(s,@echo,42) or p {return Error(p.render())}
+  a <- w.spawn(s,@claim,target) or p {return Error(p.render())}
+  b <- w.spawn(s,@claim,target) or p {return Error(p.render())}
+  first <- await w.join(a) or p {return Error(p.render())}
+  second <- await w.join(b) or p {return Error(p.render())}
+  if first+second==42 {Ok(42)} else {Error("join was delivered twice")}
+ }`+printMain(),'42\n',true);
+ saved('cancel-waiting-join',imports+`
+ async waiter(task:w.Task[Nat,Str]):Result[Nat,Str] {
+  value <- await w.join(task) or p {return Error(p.render())}
+  Ok(value)
+ }
+ async body(s:w.Scope):Result[Nat,Str] {
+  target <- w.spawn(s,@forever,1) or p {return Error(p.render())}
+  waiting <- w.spawn(s,@waiter,target) or p {return Error(p.render())}
+  mut turns:Nat=0
+  while turns<1000 {turns+=1}
+  claimed=match await w.join(target) {Ok(v)=>false,Error(p)=>join_kind(p)=="joined"}
+  if !claimed {return Error("waiter had no claim")}
+  cancelled <- w.cancel(waiting) or p {return Error(p.render())}
+  stopped <- w.cancel(target) or p {return Error(p.render())}
+  a=match await w.join(waiting) {Ok(v)=>false,Error(p)=>join_kind(p)=="cancelled"}
+  b=match await w.join(target) {Ok(v)=>false,Error(p)=>join_kind(p)=="cancelled"}
+  if a && b {Ok(42)} else {Error("abandoned claim was not released")}
+ }`+printMain(),'42\n',true);
+ saved('cancel-committed',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  task <- w.spawn(s,@echo,42) or p {return Error(p.render())}
+  mut turns:Nat=0
+  while turns<1000 {turns+=1}
+  cancelled <- w.cancel(task) or p {return Error(p.render())}
+  value <- await w.join(task) or p {return Error(p.render())}
+  Ok(value)
+ }`+printMain(),'42\n',true);
+ saved('saturated-unobserved',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  a <- w.spawn(s,@fail,1) or p {return Error(p.render())}
+  b <- w.spawn(s,@fail,2) or p {return Error(p.render())}
+  match w.spawn(s,@echo,3) {Error(p)=>if p==w.SpawnError.AtCapacity(w.LimitKind.TaskRecords()) {Ok(42)} else {Error("wrong limit")},Ok(t)=>Error("record limit ignored")}
+ }`+checkedMain(options(3,3),'scope_kind(p)=="unobserved"'),'true\n',true);
+ for(const [name,handler] of [['trap','values:[Nat]=[]; Ok(values[value])'],
+   ['exit','await host.exit(7); Ok(value)']]) {
+  saved('public-'+name,imports+`async broken(value:Nat):Result[Nat,Str] {${handler}}
+   async body(s:w.Scope):Result[Nat,Str] {
+    t <- w.spawn(s,@broken,0) or p {return Error(p.render())}
+    value <- await w.join(t) or p {return Error(p.render())}
+    Ok(value)
+   }`+checkedMain(options(),`expected_fault(p,${name==='exit'})`),'true\n',true);
+ }
+ // Concrete public calls must diagnose containment, not defer known escapes to
+ // runtime. Generic wrappers below separately exercise the runtime defence.
+ if(compiler) for(const [name,decl,type,value,setup=''] of [
+  ['direct','','w.Scope','s'],
+  ['record','record Box {scope:w.Scope}','Box','Box(s)'],
+  ['array','','[w.Scope]','[s]'],
+  ['generic','record Box[T] {value:T}','Box[w.Scope]','Box(s)'],
+  ['variant','enum Box {Held(w.Scope)}','Box','Box.Held(s)'],
+  ['task','','w.Task[Nat,Str]','task','task <- w.spawn(s,@echo,1) or p {return Error(p.render())};'],
+  ['closure','','Fn[w.Scope]','() => s'],
+ ]) {
+  const file=path.join(dir,'escape-'+name+'.panack');
+  fs.writeFileSync(file,imports+decl+`\nasync body(s:w.Scope):Result[${type},Str] {${setup} Ok(${value})}
+   async main():Unit {value=await w.scope(@body); ()}`);
+  const refused=spawnSync('./panack-vm',['run',compiler,'compile',file,'-o',path.join(dir,'refused.bc')],{encoding:'utf8',env});
+  assert.equal(refused.status,1,refused.stdout+refused.stderr);
+  assert.match(refused.stderr,/worker results cannot contain capabilities, callables or State/,name);
+  assert.ok(!fs.existsSync(path.join(dir,'refused.bc'))); cases++;
+ }
+ if(compiler) for(const [name,source] of [
+  ['error-payload',`async body(s:w.Scope):Result[Nat,w.Scope] {Error(s)}
+   async main():Unit {result=await w.scope(@body); ()}`],
+  ['spawn-result',`async bad(s:w.Scope):Result[w.Scope,Str] {Ok(s)}
+   async body(s:w.Scope):Result[Nat,Str] {result=w.spawn(s,@bad,s); Ok(42)}
+   async main():Unit {result=await w.scope(@body); ()}`],
+ ]) {
+  const file=path.join(dir,name+'.panack'),output=path.join(dir,'refused.bc');
+  fs.writeFileSync(file,imports+source);
+  const refused=spawnSync('./panack-vm',['run',compiler,'compile',file,'-o',output],{encoding:'utf8',env});
+  assert.equal(refused.status,1,refused.stdout+refused.stderr);
+  assert.match(refused.stderr,/worker results cannot contain capabilities, callables or State/);
+  assert.ok(!fs.existsSync(output));cases++;
+ }
+ if(process.env.PANACK_PW1_ACCEPTANCE) {
+  const entry=(body)=>`async main():Nat {match await w.scope(@body,failure:w.FailurePolicy.Isolate()) {
+   Ok(value)=>value,Error(problem)=>0}}\n${body}`;
+  const fixtures=[
+   ['empty',entry('async body(s:w.Scope):Result[Nat,Str] {Ok(42)}')],
+   ['one',entry(`async body(s:w.Scope):Result[Nat,Str] {
+    task <- w.spawn(s,@echo,42) or p {return Error(p.render())}
+    answer <- await w.join(task) or p {return Error(p.render())}
+    Ok(answer)
+   }`)],
+   ['deadline',`async body(s:w.Scope):Result[Nat,Str] {while true {} Ok(0)}
+    async main():Nat {
+     match await w.scope(@body,options:${options(32,64,1048576,4096,65536,32,4096,'Some(time.milliseconds(1))')}) {
+      Ok(value)=>0,Error(problem)=>if scope_kind(problem)=="before" {1} else if scope_kind(problem)=="deadline" {2} else {0}
+     }
+    }`],
+   ['cancel',entry(`async body(s:w.Scope):Result[Nat,Str] {
+    task <- w.spawn(s,@forever,42) or p {return Error(p.render())}
+    cancelled <- w.cancel(task) or p {return Error(p.render())}
+    match await w.join(task) {Ok(value)=>Error("cancel missing"),Error(p)=>if join_kind(p)=="cancelled" {Ok(42)} else {Error(p.render())}}
+   }`)],
+   ['saturated',`async body(s:w.Scope):Result[Nat,Str] {
+    a <- w.spawn(s,@fail,1) or p {return Error(p.render())}
+    b <- w.spawn(s,@fail,2) or p {return Error(p.render())}
+    match w.spawn(s,@echo,3) {Ok(t)=>Error("limit missing"),Error(p)=>if p==w.SpawnError.AtCapacity(w.LimitKind.TaskRecords()) {Ok(42)} else {Error("wrong limit")}}
+   }
+   async main():Nat {match await w.scope(@body,failure:w.FailurePolicy.Isolate(),options:${options(3,3)}) {
+    Ok(value)=>0,Error(p)=>if scope_kind(p)=="unobserved" {42} else {0}}}`],
+  ];
+  for(const [name,handler] of [['trap','values:[Nat]=[]; Ok(values[value])'],['exit','await host.exit(7); Ok(value)']]) {
+   fixtures.push([name,`async broken(value:Nat):Result[Nat,Str] {${handler}}
+    async body(s:w.Scope):Result[Nat,Str] {
+     t <- w.spawn(s,@broken,0) or p {return Error(p.render())}
+     value <- await w.join(t) or p {return Error(p.render())}
+     Ok(value)
+    }
+    async main():Nat {match await w.scope(@body) {Ok(value)=>0,Error(p)=>if expected_fault(p,${name==='exit'}) {42} else {0}}}`]);
+  }
+  for(const [name,source] of fixtures) {
+   const file=path.join(dir,name+'.panack'),bc=path.join(dir,name+'.bc');
+   fs.writeFileSync(file,imports+source.replace('async main():Nat','async entry():Nat')+'\npure main():Unit {()}');
+   fs.writeFileSync(bc,Buffer.from(run(['run',writer,'--project',file]).trim(),'hex'));
+   fs.unlinkSync(file); run(['check',bc]);
+   for(const mode of name==='deadline'?['before','during']:['measure']) {
+    const result=spawnSync(process.env.PANACK_PW1_ACCEPTANCE,[mode,bc],{encoding:'utf8',timeout:30000});
+    assert.equal(result.status,0,result.stdout+result.stderr); console.log(name+' '+mode+'\n'+result.stdout);
+   }
+   if(process.env.PANACK_PW1_MEASURE && ['empty','one'].includes(name)) {
+    for(let repetition=0;repetition<3;repetition++) {
+     const measured=spawnSync(process.env.PANACK_PW1_MEASURE,['timing',bc],{encoding:'utf8',timeout:30000});
+     assert.equal(measured.status,0,measured.stdout+measured.stderr);
+     console.log(name+' timing repetition='+repetition+'\n'+measured.stdout);
+    }
+   }
+  }
+ }
+ for(const [name,decl,type,value,setup=''] of [
+  ['direct','','w.Scope','s'],['array','','[w.Scope]','[s]'],
+  ['record','record Box {scope:w.Scope}','Box','Box(s)'],
+  ['variant','enum Box {Held(w.Scope)}','Box','Box.Held(s)'],
+  ['task','','w.Task[Nat,Str]','task','task <- w.spawn(s,@echo,1) or p {return Error(p.render())};'],
+  ['generic','record Box[T] {value:T}','Box[w.Scope]','Box(s)'],
+  ['closure','','Fn[w.Scope]','() => s']
+ ]) {
+  // This generic forwarding boundary has no concrete T while its body is checked.
+  // Saved-bytecode replay must refuse the closed result before it can escape.
+  saved('indirect-'+name,imports+decl+`\n
+   async invoke[T](handler:AsyncFn[w.Scope,Result[T,Str]]):Result[T,w.ScopeError[Str]] {await w.scope(handler)}
+   async body(s:w.Scope):Result[${type},Str] {${setup} Ok(${value})}
+   async main():Unit {
+    outcome=await invoke(@body)
+    valid=match outcome {Ok(value)=>false,Error(problem)=>scope_kind(problem)=="fault"}
+    written=await console.write_line("\${valid}"); ()
+   }`,'true\n',true);
+ }
  if(process.argv[4]) {
   const faultArtifact=saved('allocation',imports+`async body(s:w.Scope):Result[Nat,Str] {
    task <- w.spawn(s,@echo,42) or p {return Error(p.render())}

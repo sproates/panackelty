@@ -4,8 +4,9 @@ GI#1013, 1 January 2027. The runnable scoped-task implementation and compiler se
 are integrated through core #1033 and #1034. Browser #23 supplies the matching
 unpublished consumer. This ledger reconciles the six gates in the
 [implementation plan](public-worker-implementation.md#first-runnable-slice-pw1)
-against the tests that actually ran. **PW1 remains verification pending:** the
-working example and passing component checks do not establish every planned gate.
+against the tests that actually ran. The final acceptance batch closes the remaining gates below on integration,
+subject to its focused Linux/macOS and matched-browser checks. PW2–PW6 remain
+separate; this is not completion or release of the whole public-worker API.
 
 ## Evidence reused
 
@@ -28,43 +29,88 @@ working example and passing component checks do not establish every planned gate
   [run 53179917192](https://github.com/sproates/panackelty-browser/actions/runs/53179917192).
   Browser #23 merged into `main` as `74ef15c0`. Publication remained disabled.
 
-## Gate reconciliation
+## Final gate reconciliation
 
-| Planned gate | Established evidence | Remaining evidence |
-| --- | --- | --- |
-| 1. Public example, captures, typed failure and schema refusal | Exact example prints 42 from source and source-free saved bytecode. Saved cases cover immutable and generic captures and Isolate recovery. Native admission rejects wrong schemas; descriptor and scoped-operation mutations are rejected. | Run the capture and typed-recovery fixtures through source execution too. The current helper requests source replay only for the exact example. |
-| 2. Dynamic admission and bounded record reuse | Public `reuse`, `delegation`, `scope-capture`, `generic-capture`, `active-capacity` and `draining-admission`; native `reuse_and_join` and `limits_and_identity` exercise 512 cycles, distinct active/outcome limits and reused generations. | No additional gate identified in this reconciliation. Retain these checks when changing admission. |
-| 3. Join claims and cancellation ordering | Native checks cover self/foreign/duplicate joins, abandoned waiting claims and stale aliases. Public checks cover repeated join and idempotent cancellation. | Explicit competing source callers and controlled cancellation on both sides of terminal commitment. Native claim checks alone do not establish the public continuation path. |
-| 4. Terminal policies and bounded completion | Public body failure, explicit cancellation, both supervision policies, unobserved failure, draining and bounded summaries pass. Native tests cover deadline/fault quiescence and outcome exhaustion. | Separate pre-start from running-deadline outcomes (the public test currently accepts either), exercise trap/exit through public scope, and combine saturated outcomes with terminal reporting. Legacy task trap/exit checks are supporting evidence, not this integration proof. |
-| 5. Capability containment and teardown | State refusal, invariant Task payloads, opaque construction, runtime scoped snapshot rejection, closed/foreign/consumed handles and retained plain data after owner destruction pass. | Complete the public negative matrix for direct, record, collection, generic and closure return/escape paths, with saved-artifact/indirect-path coverage. The existing State and native snapshot tests do not prove this whole matrix. |
-| 6. Faults, scheduling, compatibility and bootstrap | Native allocation-failure sweeps, reusable task/worker regressions, verifier mutations, source-free adapters, cache invalidation/refusal and refreshed seed pass. Browser supports the matched v11 candidate. | Explicit one-event public-owner progression under the terminal conditions above. Reuse the existing native fault and compatibility evidence unless those paths change. |
+| Planned gate | Final evidence |
+| --- | --- |
+| 1. Public example, captures, typed failure and schema refusal | Source and source-free saved replay cover the exact example, immutable/generic captures and Isolate recovery. Wrong native schemas and mutated descriptors/operations remain rejected. |
+| 2. Dynamic admission and bounded record reuse | Public delegation, captures, active capacity and draining admission; 100 public spawn/join cycles and 512 native cycles, with separate active/outcome limits and reused generations. |
+| 3. Join claims and cancellation ordering | Competing public callers consume the result once. Cancelling a waiting claimant releases its claim; both tasks can then be joined as cancelled. Public cancellation after commitment preserves the result. Native one-step tests control both sides of commitment explicitly, alongside self/foreign/duplicate/stale cases. |
+| 4. Terminal policies and bounded completion | Public trap and Exit(7) retain distinct fault kinds/status. Fully occupied outcome records still produce an unobserved-failure report. Controlled clocks separately assert DeadlineBeforeStart and Deadline; neither test accepts the other outcome. Body failure, explicit cancellation and both supervision policies retain their existing coverage. |
+| 5. Capability containment and teardown | Concrete direct, record, variant, collection, generic-record, Task and closure results reject at the public source call. Generic forwarding fixtures exercise runtime refusal with source-free artifacts. Existing State and nested snapshot/descriptor negatives remain. Retained ordinary data survives owner teardown. |
+| 6. Faults, scheduling, compatibility and bootstrap | Instrumented saved public programs progress one owner step at a time through normal return, cancellation, saturated outcomes, trap, exit and each deadline boundary. Seven repetitions each restore the initial live-allocation count and requested bytes. Existing fault sweeps, v10 adapters, v11 cache checks and seed equality pass. |
 
-The supporting assertions are in
-[`public_worker_source.cjs`](../../../tests/public_worker_source.cjs),
-[`typed_worker_source.cjs`](../../../tests/typed_worker_source.cjs),
-[`public_worker_seed.cjs`](../../../tests/public_worker_seed.cjs),
-[`worker_scope.c`](../../../tests/unit/vm/worker_scope.c) and
-[`tasks.c`](../../../tests/unit/vm/tasks.c). Missing evidence is not a demonstrated
-runtime defect; it is also not permission to mark the gate complete.
+The final public suite has 46 cases. The controlled clock/allocation fixtures run
+in addition to those cases. All are selected by `tests/worker_foundation.sh`;
+no full verification is needed. The native owner tests still provide deterministic
+internal ordering evidence, while source/saved cases exercise the public wrappers
+and continuation path.
 
-## Bounded close-out
+### Defect corrected during acceptance
 
-One focused acceptance batch should cover the remaining source/saved lifecycle and
-escape cases above, correcting implementation only if those cases reveal a defect.
-Also record the planned empty-scope and one-task timing, allocations and retained
-state: fixed workloads, cold/warm observations and repeated-run spread. Record
-fixed-table and traversal-workspace costs separately from retained snapshots.
-The 512-cycle correctness check is useful evidence of reuse, but is not that
-performance baseline. No timing or allocation measurements have yet been accepted
-for the public path, and no numerical performance threshold is invented here.
+A concrete public `workers.scope` call returning Scope compiled because the
+intrinsic check saw only its generic library wrapper. The compiler now checks
+canonical public scope/spawn handler results after call-site inference, reusing the
+existing recursive containment rule. This covers nested records, collections,
+variants, callbacks and State without banning ordinary same-spelled user types.
+Unknown generic forwarding remains protected by closed-schema runtime admission
+and snapshot checks; this does not introduce a general lifetime checker.
 
-Use the existing focused worker route on Linux/macOS for changed worker paths;
-repeat browser checks only if the candidate compiler/runtime or browser contract
-changes. Do not restart whole-compiler performance work or full verification.
-The implementer owns this close-out; GI#1013 stays open because PW2–PW6 also remain.
+The refreshed seed is
+`49b3ba1e084cefa6889987f679ff7024bccac552293581b71f439007d924bca0`.
+Stages 2, 3 and 4 agree byte-for-byte; standard-library artifacts and output agree
+with the previous `df69369e…` digest. The seed remains encoded as v10 and emits
+v11 for scoped programs. Browser acceptance uses this new matched pair and adds
+concrete escape diagnostics, rather than relying on the previous seed's result.
 
-Channels, nested scopes, owner-aware worker host I/O, the developer-tool pool and
-map convenience belong to those later batches. Execution remains cooperative
-within one VM. This record neither claims multicore execution nor authorises a
-release, stable installation update or website publication. The existing future
-public-worker reference/guide follow-up remains sufficient.
+## Bounded measurements
+
+Local observation: Apple M5 Pro, macOS 26.5, normal native VM built with `-O2`.
+Two fixed saved workloads return 42: an empty scope and one echo task plus join.
+Three fresh measurement processes each read/decode/verify once, execute once cold,
+then execute six times with the verified Program retained. The public scope owner
+is created and destroyed on every invocation. Compilation, process startup and
+instrumentation are excluded from execution timings; read/decode/verify is separate.
+“Cold” means the first invocation in a fresh process, not a flushed filesystem cache.
+
+| Workload | Read/decode/verify range | First invocation range | Warm median (18 observations) | Warm range |
+| --- | --- | --- | --- | --- |
+| Empty scope | 106–1,045 µs | 42–348 µs | 12 µs | 8–20 µs |
+| One spawn/join | 136–145 µs | 57–65 µs | 25 µs | 22–33 µs |
+
+These are small-workload baselines with visible cold-run spread, not throughput,
+speedup or multicore claims. No numerical acceptance threshold was invented.
+
+A separate fault-instrumented build counts requested allocations and bytes, with
+one owner step per poll. It is not used for timing. At default limits:
+
+- Empty scope: 104 allocations, 1,143,444 peak additional requested bytes.
+- One spawn/join: 168 allocations, 1,147,824 peak additional requested bytes.
+- Both: zero retained allocations/bytes after every invocation, across seven runs.
+- Native owner setup: 873,136 bytes. Of this, 852,064 bytes are the shared traversal
+  workspace and its budget object; 21,072 bytes are other owner/task-table setup.
+- The public wrapper separately reserves 262,208 bytes for 64 failure previews.
+
+Peak bytes include transient execution, schema and snapshot allocations above the
+loaded-program baseline. They are not RSS and do not represent a 16 MiB allocation
+merely because that is the retained-snapshot ceiling. Fixed storage dominates this
+small workload. Right-sizing defaults or lazy workspace allocation is a possible
+later optimisation, not a new open-ended performance gate for PW1.
+
+Reproduce with `sh tests/worker_foundation.sh`. The route prints cold/warm samples,
+allocation counts, workspace accounting and retained-state assertions. Hosted
+Linux/macOS logs supply platform-specific observations; the local numbers above
+are not assumed portable.
+
+## Delivery boundary
+
+The implementer has completed the listed lifecycle/escape cases and baseline.
+Final hosted evidence is attached to the delivery PR; completion takes effect on
+integration of that validated revision. GI#1013 stays open for PW2–PW6. Channels,
+nested scopes, owner-aware worker host I/O, the developer-tool pool and map
+convenience remain later batches. Execution is cooperative within one VM.
+
+No stable installation, release or website publication is included. The existing
+future public-worker reference/guide follow-up remains sufficient. The source
+contract already forbids capability results, so the compiler correction enforces
+that contract rather than changing the documented language semantics.

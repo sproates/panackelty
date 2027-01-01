@@ -78,7 +78,13 @@ bool vm_scoped_run_poll(VMScopedRun *run)
 {
     if(run->special || run->error) return true;
     uint64_t now;
-    if(!clock_ticks(&now) || !vm_worker_scope_pump(run->owner,now,1024)) { run->error="VM trap: worker owner failed"; return true; }
+    /* Fault builds also exercise every public continuation with one owner step. */
+#ifdef PANACK_TEST_INJECT
+    const size_t steps=1;
+#else
+    const size_t steps=1024;
+#endif
+    if(!clock_ticks(&now) || !vm_worker_scope_pump(run->owner,now,steps)) { run->error="VM trap: worker owner failed"; return true; }
     return vm_worker_scope_status(run->owner)>=SCOPE_SUCCEEDED;
 }
 Value *vm_scoped_run_result(VMScopedRun *run,const char **error)

@@ -83,6 +83,26 @@ static void limits_and_identity(ScopedWorkerFixture *f, Value *ok)
     vm_worker_scope_cancel(s); assert(vm_worker_scope_status(s)==SCOPE_CANCELLED);
     vm_worker_scope_destroy(other); vm_worker_scope_destroy(s);
 }
+static void cancellation_commit_order(ScopedWorkerFixture *f, Value *ok)
+{
+    for(size_t committed=0; committed<2; committed++) {
+        VMWorkerScope *s=owner(f,SCOPE_ISOLATE,limits(2,3));
+        VMScopedTask body=start(f,s,ok), task=child(f,s,ok);
+        if(committed) {
+            size_t steps=0;
+            while(vm_worker_scope_stats(s).active==2) {
+                assert(vm_worker_scope_pump(s,0,1)); assert(++steps<32);
+            }
+        }
+        assert(vm_worker_scope_cancel_task(s,task)==SCOPED_OK);
+        VMScopedJoin claim; Value *value=NULL;
+        assert(vm_worker_scope_join_begin(s,body,task,&claim)==SCOPED_OK);
+        assert(vm_worker_scope_join_take(s,claim,&value)==(committed?SCOPED_OK:SCOPED_CANCELLED));
+        assert((value!=NULL)==(committed!=0)); release(value);
+        vm_worker_scope_cancel(s); assert(!vm_worker_scope_stats(s).active);
+        vm_worker_scope_destroy(s);
+    }
+}
 static void supervision(ScopedWorkerFixture *f, Value *ok, Value *error)
 {
     for(size_t mode=0;mode<6;mode++) {
@@ -316,7 +336,8 @@ void worker_scope_contracts(void)
     f.program.typed_version=11; assert(verify(&f.program,&version_error));
     owner_capability_contracts(&f,ok);
     transfer_limits_and_draining(&f,ok);
-    reuse_and_join(&f,ok); limits_and_identity(&f,ok); supervision(&f,ok,error); deadlines_faults_and_rejection(&f,ok);
+    reuse_and_join(&f,ok); limits_and_identity(&f,ok); cancellation_commit_order(&f,ok);
+    supervision(&f,ok,error); deadlines_faults_and_rejection(&f,ok);
     release(ok); release(error); scoped_fixture_destroy(&f);
 }
 

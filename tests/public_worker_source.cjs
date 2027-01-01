@@ -316,6 +316,34 @@ try {
     answer <- await w.join(task) or p {return Error(p.render())}
     Ok(answer)
    }`)],
+   ['channel',entry(`async produce(output:w.Sender[Nat]):Result[Unit,Str] {
+    await w.send(output,42) or p {return Error(p.render())}; Ok(())
+   }
+   async body(s:w.Scope):Result[Nat,Str] {
+    c <- w.channel[Nat](s,1) or p {return Error(p.render())}
+    task <- w.spawn(s,@produce,c.sender) or p {return Error(p.render())}
+    value <- await w.receive(c.receiver) or p {return Error(p.render())}
+    await w.join(task) or p {return Error(p.render())}
+    w.close(c.sender) or p {return Error(p.render())}
+    w.release_channel(c) or p {return Error(p.render())}
+    Ok(value ?? 0)
+   }`)],
+   ['channel-cancel',entry(`async blocked(output:w.Sender[Nat]):Result[Unit,Str] {
+    await w.send(output,9) or p {return Error(p.render())}; Ok(())
+   }
+   async body(s:w.Scope):Result[Nat,Str] {
+    c <- w.channel[Nat](s,1) or p {return Error(p.render())}
+    await w.send(c.sender,42) or p {return Error(p.render())}
+    task <- w.spawn(s,@blocked,c.sender) or p {return Error(p.render())}
+    marker <- w.spawn(s,@echo,0) or p {return Error(p.render())}
+    await w.join(marker) or p {return Error(p.render())}
+    w.cancel(task) or p {return Error(p.render())}
+    match await w.join(task) {Ok(v)=>{return Error("cancel missing")},Error(p)=>{}}
+    value <- await w.receive(c.receiver) or p {return Error(p.render())}
+    w.close(c.sender) or p {return Error(p.render())}
+    w.release_channel(c) or p {return Error(p.render())}
+    Ok(value ?? 0)
+   }`)],
    ['deadline',`async body(s:w.Scope):Result[Nat,Str] {while true {} Ok(0)}
     async main():Nat {
      match await w.scope(@body,options:${options(32,64,1048576,4096,65536,32,4096,'Some(time.milliseconds(1))')}) {
@@ -391,6 +419,138 @@ try {
   const fault=spawnSync(path.resolve(process.argv[4]),['typed-scoped-artifact',faultArtifact],{encoding:'utf8',env,timeout:90000});
   assert.ifError(fault.error);assert.equal(fault.status,0,fault.stdout+fault.stderr);
   assert.match(fault.stdout,/allocation failures: ok/);
+ }
+ // Public PW2 channels retain source and source-free saved coverage.
+ const channelArtifact=saved('channels-pipeline',fs.readFileSync('examples/concurrency/typed_channels/main.panack','utf8'),'10\n',true);
+ if(process.argv[5]) {
+  const checked=spawnSync(path.resolve(process.argv[5]),['public-worker-artifact',channelArtifact],{encoding:'utf8',timeout:30000});
+  assert.ifError(checked.error);assert.equal(checked.status,0,checked.stdout+checked.stderr);
+ }
+ saved('channels-drain',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  c <- w.channel[Nat](s,1) or p {return Error(p.render())}
+  await w.send(c.sender,42) or p {return Error(p.render())}
+  w.close(c.sender) or p {return Error(p.render())}
+  w.close(c.sender) or p {return Error(p.render())}
+  if await w.send(c.sender,9)!=Error(w.ChannelError.Closed()) {return Error("send after close")}
+  if w.release_channel(c)!=Error(w.ChannelError.Busy()) {return Error("released buffered message")}
+  first <- await w.receive(c.receiver) or p {return Error(p.render())}
+  last <- await w.receive(c.receiver) or p {return Error(p.render())}
+  if first!=Some(42) || last!=None() {return Error("drain")}
+  w.release_channel(c) or p {return Error(p.render())}
+  replacement <- w.channel[Nat](s,1) or p {return Error(p.render())}
+  if await w.send(c.sender,9)!=Error(w.ChannelError.ChannelReleased()) {return Error("stale sender")}
+  if await w.receive(c.receiver)!=Error(w.ChannelError.ChannelReleased()) {return Error("stale receiver")}
+  if w.release_channel(c)!=Error(w.ChannelError.ChannelReleased()) {return Error("stale control")}
+  Ok(42)
+ }`+printMain(),'42\n',true);
+ saved('channels-retire',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  for i in 0..100 {
+   c <- w.channel[Nat](s,1) or p {return Error(p.render())}
+   w.close(c.sender) or p {return Error(p.render())}
+   w.release_channel(c) or p {return Error(p.render())}
+  }
+  Ok(42)
+ }`+printMain('w.FailurePolicy.Isolate()','{..w.scope_defaults(),channels:1,queued_messages:1}'),'42\n',true);
+ saved('channels-delegate',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  data <- w.channel[Nat](s,1) or p {return Error(p.render())}
+  replies <- w.channel[w.Sender[Nat]](s,1) or p {return Error(p.render())}
+  await w.send(replies.sender,data.sender) or p {return Error(p.render())}
+  reply <- await w.receive(replies.receiver) or p {return Error(p.render())}
+  match reply {None()=>{return Error("missing endpoint")},Some(endpoint)=>{
+   await w.send(endpoint,42) or p {return Error(p.render())}
+  }}
+  answer <- await w.receive(data.receiver) or p {return Error(p.render())}
+  Ok(answer ?? 0)
+ }`+printMain(),'42\n',true);
+ saved('channels-delegated-retirement',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  data <- w.channel[Nat](s,1) or p {return Error(p.render())}
+  replies <- w.channel[w.Sender[Nat]](s,1) or p {return Error(p.render())}
+  await w.send(replies.sender,data.sender) or p {return Error(p.render())}
+  w.close(data.sender) or p {return Error(p.render())}
+  w.release_channel(data) or p {return Error(p.render())}
+  reply <- await w.receive(replies.receiver) or p {return Error(p.render())}
+  match reply {None()=>Error("missing endpoint"),Some(endpoint)=>{
+   if await w.send(endpoint,42)==Error(w.ChannelError.ChannelReleased()) {Ok(42)} else {Error("retired endpoint")}
+  }}
+ }`+printMain(),'42\n',true);
+ for(const [name,worker,fill] of [
+  ['send','async blocked(c:w.Sender[Nat]):Result[Unit,Str] {await w.send(c,9) or p {return Error(p.render())}; Ok(())}','await w.send(c.sender,42) or p {return Error(p.render())}'],
+  ['receive','async blocked(c:w.Receiver[Nat]):Result[Unit,Str] {value <- await w.receive(c) or p {return Error(p.render())}; Ok(())}','']
+ ]) saved('channels-cancel-'+name,imports+worker+`async body(s:w.Scope):Result[Nat,Str] {
+  c <- w.channel[Nat](s,1) or p {return Error(p.render())}
+  ${fill}
+  blocked <- w.spawn(s,@blocked,c.${name==='send'?'sender':'receiver'}) or p {return Error(p.render())}
+  marker <- w.spawn(s,@echo,0) or p {return Error(p.render())}
+  await w.join(marker) or p {return Error(p.render())}
+  w.cancel(blocked) or p {return Error(p.render())}
+  if await w.join(blocked)!=Error(w.JoinError.Cancelled()) {return Error("not cancelled")}
+  ${name==='receive'?'await w.send(c.sender,42) or p {return Error(p.render())}':''}
+  w.close(c.sender) or p {return Error(p.render())}
+  v <- await w.receive(c.receiver) or p {return Error(p.render())}
+  end <- await w.receive(c.receiver) or p {return Error(p.render())}
+  if v!=Some(42) || end!=None() {return Error("cancel changed data")}
+  w.release_channel(c) or p {return Error(p.render())}
+  Ok(42)
+ }`+printMain(),'42\n',true);
+ saved('channels-limit',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  if !(match w.channel[Nat](s,0) {Ok(c)=>false,Error(p)=>p==w.ChannelError.InvalidOptions(w.OptionProblem("channel","capacity and limits must be positive and fit the scope"))}) {return Error("zero capacity")}
+  a <- w.channel[Nat](s,1) or p {return Error(p.render())}
+  if !(match w.channel[Nat](s,1) {Ok(c)=>false,Error(p)=>p==w.ChannelError.AtCapacity(w.LimitKind.Channels())}) {return Error("record capacity")}
+  Ok(42)
+ }`+printMain('w.FailurePolicy.Isolate()','{..w.scope_defaults(),channels:1}'),'42\n',true);
+ saved('channels-byte-limit',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  c <- w.channel[Str](s,1,options:{..w.channel_defaults(),value_bytes:1}) or p {return Error(p.render())}
+  if await w.send(c.sender,"large")!=Error(w.ChannelError.Transfer(w.TransferError.ByteLimit())) {return Error("byte ceiling")}
+  Ok(42)
+ }`+printMain(),'42\n',true);
+ saved('channels-reject-scope-message',imports+`async body(s:w.Scope):Result[Nat,Str] {
+  if match w.channel[w.Scope](s,1) {Ok(c)=>false,Error(p)=>p==w.ChannelError.Transfer(w.TransferError.InvalidCapability())} {Ok(42)} else {Error("scope message")}
+ }`+printMain(),'42\n',true);
+ for(const [field,reason] of [['nodes','NodeLimit'],['work','WorkLimit'],['depth','DepthLimit']]) {
+  saved('channels-'+field,imports+`async body(s:w.Scope):Result[Nat,Str] {
+   c <- w.channel[[Nat]](s,1,options:{..w.channel_defaults(),${field}:1}) or p {return Error(p.render())}
+   if await w.send(c.sender,[1,2])!=Error(w.ChannelError.Transfer(w.TransferError.${reason}())) {return Error("transfer ceiling")}
+   Ok(42)
+  }`+printMain(),'42\n',true);
+ }
+ saved('generic-independent-default',imports+`pure choose[T](value:Nat=42):Nat {value}
+ async body(s:w.Scope):Result[Nat,Str] {Ok(choose[Str]())}`+printMain(),'42\n',true);
+ if(compiler) for(const [name,code,diagnostic] of [
+  ['wrong-send','await w.send(c.sender,"wrong")',/Nat|Str|inference/],
+  ['wrong-right','await w.receive(c.sender)',/Receiver|Sender|inference/],
+  ['private-control','v=c.control',/opaque record representation/],
+  ['forge','v=w.Sender[Nat]()',/opaque record construction/],
+  ['escape-sender','return Ok(c.sender)',/worker results cannot contain capabilities/],
+  ['escape-receiver','return Ok(c.receiver)',/worker results cannot contain capabilities/],
+  ['escape-channel','return Ok(c)',/worker results cannot contain capabilities/]
+ ]) {
+  const file=path.join(dir,name+'.panack');
+  const resultType=name==='escape-sender'?'w.Sender[Nat]':name==='escape-receiver'?'w.Receiver[Nat]':name==='escape-channel'?'w.Channel[Nat]':'Nat';
+  fs.writeFileSync(file,imports+`async body(s:w.Scope):Result[${resultType},Str] {
+   c <- w.channel[Nat](s,1) or p {return Error(p.render())}
+   ${code}
+   ${name.startsWith('escape-')?'':'Ok(42)'}
+  }`+printMain());
+  const result=spawnSync('./panack-vm',['run',compiler,'check',file],{env,encoding:'utf8',timeout:30000});
+  assert.ifError(result.error);assert.equal(result.status,1,result.stdout+result.stderr);assert.match(result.stderr,diagnostic);cases++;
+ }
+
+ if(process.argv[4]) {
+  const file=saved('channel-allocation',imports+`async produce(output:w.Sender[Nat]):Result[Unit,Str] {
+   await w.send(output,42) or p {return Error(p.render())}; Ok(())
+  }
+  async body(s:w.Scope):Result[Nat,Str] {
+   c <- w.channel[Nat](s,1) or p {return Error(p.render())}
+   producer <- w.spawn(s,@produce,c.sender) or p {return Error(p.render())}
+   value <- await w.receive(c.receiver) or p {return Error(p.render())}
+   await w.join(producer) or p {return Error(p.render())}
+   w.close(c.sender) or p {return Error(p.render())}
+   w.release_channel(c) or p {return Error(p.render())}
+   Ok(value ?? 0)
+  }
+  async main():Unit {match await w.scope(@body) {Ok(value)=>(),Error(p)=>()}}`,'');
+  const fault=spawnSync(path.resolve(process.argv[4]),['typed-scoped-artifact',file],{encoding:'utf8',env,timeout:90000});
+  assert.ifError(fault.error);assert.equal(fault.status,0,fault.stdout+fault.stderr);assert.match(fault.stdout,/allocation failures: ok/);
  }
  // v10 cannot reinterpret a scoped operation. No source is needed for this check.
  const wire=fs.readFileSync(artifact);wire.writeUInt16BE(10,9);fs.writeFileSync(artifact,wire);

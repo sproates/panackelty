@@ -1,5 +1,5 @@
 pub record OptionProblem { option: Str, reason: Str }
-pub enum LimitKind { ActiveTasks, TaskRecords }
+pub enum LimitKind { ActiveTasks, TaskRecords, Channels, QueuedMessages, PendingOperations }
 pub enum TransferError { ByteLimit, NodeLimit, WorkLimit, DepthLimit, InvalidSchema, InvalidCapability }
 pub record FailureSummary { task_id: Nat, label: Option[Str], preview: Str, truncated: Bool }
 pub record FailureReport { task_ids: [Nat], total: Nat, first: FailureSummary }

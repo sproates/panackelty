@@ -297,7 +297,7 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
                 if (type->target > SCHEMA_ASYNC || !type->argument_count ||
                     type->argument_count > VM_SCHEMA_MAX_ARITY + 1) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_SCOPED) {
-                if (type->target > SCHEMA_TASK || type->argument_count != (type->target == SCHEMA_TASK ? 2u : 0u)) return SCHEMA_INVALID;
+                if (type->target > SCHEMA_RECEIVER || type->argument_count != (type->target == SCHEMA_SCOPE ? 0u : type->target == SCHEMA_TASK ? 2u : 1u)) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_HOST) {
                 if (type->target > SCHEMA_DIRECTORY_STAGE || type->argument_count != (type->target >= SCHEMA_HTTP_RESPONSE ? 0u : 2u)) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE) {
@@ -2114,7 +2114,7 @@ VMSchemaStatus vm_schema_scoped_create(VMSchemaHandle *type, uint64_t owner,
 {
     if (!out) return SCHEMA_INVALID;
     *out = NULL;
-    if (!type || type->kind != SCHEMA_SCOPED || type->target > SCHEMA_TASK || !owner || !generation ||
+    if (!type || type->kind != SCHEMA_SCOPED || type->target > SCHEMA_RECEIVER || !owner || !generation ||
         (type->target == SCHEMA_SCOPE ? slot != 0 : slot == 0)) return SCHEMA_INVALID;
     VMSchemaBudget *budget = type->owner->budget;
     if (budget->closed) return SCHEMA_CLOSED;
@@ -2246,11 +2246,17 @@ static bool snapshot_parameters(const VMSchemaHandle *type, SchemaWorkspace *wor
     return true;
 }
 
-static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspace, size_t *work, bool scoped)
+typedef enum { SNAPSHOT_PLAIN, SNAPSHOT_CONTEXT, SNAPSHOT_MESSAGE } SnapshotMode;
+static bool snapshot_capability(SnapshotMode mode,unsigned kind,unsigned family)
+{
+    return kind!=SCHEMA_SCOPED || mode==SNAPSHOT_CONTEXT ||
+        (mode==SNAPSHOT_MESSAGE && (family==SCHEMA_SENDER || family==SCHEMA_RECEIVER));
+}
+static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspace, size_t *work, SnapshotMode scoped)
 {
     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK ||
         (type->kind==SCHEMA_CORE&&type->target==SCHEMA_VOID)||
-        type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST || (!scoped && type->kind == SCHEMA_SCOPED)) return false;
+        type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST || !snapshot_capability(scoped,type->kind,type->target)) return false;
     if (type->kind == SCHEMA_GUARD && (!type->guard_base || !snapshot_handle(type->guard_base, workspace, work, scoped))) return false;
     if (type->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, type->target, workspace);
     for (size_t i = 0; i < type->count; i++)
@@ -2259,7 +2265,7 @@ static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspa
     return true;
 }
 
-static bool snapshot_eligible(const VMSchemaHandle *type, bool scoped)
+static bool snapshot_eligible(const VMSchemaHandle *type, SnapshotMode scoped)
 {
     if (!type) return false;
     SchemaWorkspace *workspace = &type->owner->budget->workspace;
@@ -2277,7 +2283,7 @@ static bool snapshot_eligible(const VMSchemaHandle *type, bool scoped)
     for (size_t i = 0; i < workspace->snapshot.count; i++) {
         const VMSchemaType *next = vm_schema_type(type->owner, workspace->snapshot.pending[i]);
         if(next->kind==SCHEMA_CORE&&next->target==SCHEMA_VOID)return false;
-        if (next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_ENDPOINT || next->kind == SCHEMA_STATE || next->kind == SCHEMA_HOST || (!scoped && next->kind == SCHEMA_SCOPED)) return false;
+        if (next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_ENDPOINT || next->kind == SCHEMA_STATE || next->kind == SCHEMA_HOST || !snapshot_capability(scoped,next->kind,next->target)) return false;
         if (next->kind == SCHEMA_GUARD) snapshot_expression(workspace, vm_schema_guard(type->owner, next->target)->base);
         if (next->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, next->target, workspace);
         for (size_t j = 0; j < next->argument_count; j++)
@@ -2288,9 +2294,11 @@ static bool snapshot_eligible(const VMSchemaHandle *type, bool scoped)
 }
 
 bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
-{ return snapshot_eligible(type, false); }
+{ return snapshot_eligible(type, SNAPSHOT_PLAIN); }
 bool vm_schema_scoped_snapshot_eligible(const VMSchemaHandle *type)
-{ return snapshot_eligible(type, true); }
+{ return snapshot_eligible(type, SNAPSHOT_CONTEXT); }
+bool vm_schema_channel_snapshot_eligible(const VMSchemaHandle *type)
+{ return snapshot_eligible(type, SNAPSHOT_MESSAGE); }
 
 void vm_schema_value_release(VMSchemaHandle *type)
 {

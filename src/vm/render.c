@@ -58,7 +58,14 @@ static bool render_scalar(Buffer *b, const Value *v, bool display)
     case V_STATE:
         return buffer_text(b, "<State>");
     case V_SCOPED:
-        return buffer_text(b, v->as.scoped.family ? "<Task>" : "<Scope>");
+        switch(v->as.scoped.family) {
+        case SCHEMA_SCOPE: return buffer_text(b,"<Scope>");
+        case SCHEMA_TASK: return buffer_text(b,"<Task>");
+        case SCHEMA_CHANNEL_CONTROL: return buffer_text(b,"<ChannelControl>");
+        case SCHEMA_SENDER: return buffer_text(b,"<Sender>");
+        case SCHEMA_RECEIVER: return buffer_text(b,"<Receiver>");
+        default: return buffer_text(b,"<scoped capability>");
+        }
     case V_WORKER_ENDPOINT:
         return buffer_text(b, "<WorkerEndpoint>");
     case V_CLOSURE:

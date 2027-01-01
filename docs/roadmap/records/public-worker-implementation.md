@@ -17,9 +17,11 @@ through #1036, with the matched unpublished browser candidate in browser #24. Th
 [final acceptance ledger](public-worker-pw1-acceptance.md) maps the six gates below
 to completed lifecycle, escape, bootstrap and measurement evidence.
 PW2's [native channel foundation](public-worker-channels-foundation.md) adds
-scope ownership, dynamic retirement and shared snapshot quotas. Public typed
-capabilities, send/receive continuations and the streaming example remain PW2
-work; PW2–PW6 are not complete.
+scope ownership, dynamic retirement and shared snapshot quotas. The
+[public channel integration](public-worker-channel-operations.md) adds typed
+endpoints, asynchronous send/receive, delegation and a runnable producer/consumer.
+Broader streaming-pool acceptance, bounded throughput measurements and the matched
+browser consumer remain PW2 work; PW2–PW6 are not complete.
 The [execution foundation](public-worker-task-foundation.md),
 [native owner](public-worker-scope-owner.md),
 [capability/integration checkpoint](public-worker-capabilities.md) and

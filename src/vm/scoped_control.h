@@ -3,7 +3,7 @@
 #include "vm.h"
 /* One retained request per execution. Only an owning adapter completes it,
  * between VM dispatches; completion never executes source code inline. */
-typedef enum { SCOPED_RUN, SCOPED_SPAWN, SCOPED_JOIN, SCOPED_CANCEL, SCOPED_STOP } VMScopedOperation;
+typedef enum { SCOPED_RUN, SCOPED_SPAWN, SCOPED_JOIN, SCOPED_CANCEL, SCOPED_STOP, SCOPED_CHANNEL, SCOPED_SEND, SCOPED_RECEIVE, SCOPED_CLOSE, SCOPED_RELEASE } VMScopedOperation;
 typedef struct {
     VMScopedOperation operation;
     size_t count;

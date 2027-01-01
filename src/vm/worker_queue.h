@@ -52,6 +52,10 @@ VMWorkerQueue *vm_worker_queue_create_shared(size_t messages,size_t buffered,siz
 /* Synchronous admission borrows input only until return. No original reference
  * survives success, rejection or allocation failure. A free message slot and
  * its outcome record are checked before copying; publication is allocation-free. */
+/* Trusted registry configuration, before the first send/receive. Enables
+ * same-scope endpoint transfer only; never expose owner selection to source. */
+bool vm_worker_queue_scope(VMWorkerQueue *,uint64_t owner);
+VMSnapshotReason vm_worker_queue_transfer_reason(const VMWorkerQueue *);
 VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *value, VMQueueTicket *ticket);
 /* Borrowed received/discarded snapshot. Retain a value/member before releasing
  * the message lease. Its full reservation may outlive this queue. */

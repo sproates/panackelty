@@ -16,6 +16,9 @@ typedef struct {
     Value *payload, *label;
     bool claimed, joining;
     VMScopedJoin join;
+    VMWorkerQueue *waiting_queue;
+    VMQueueTicket waiting_ticket;
+    bool receiving;
 } Record;
 struct VMWorkerScope {
     VMTasks *tasks;
@@ -59,8 +62,25 @@ static Record *lookup(VMWorkerScope *s, VMScopedTask id, VMScopedResult *error)
     *error = SCOPED_OK;
     return r;
 }
+static void channel_wait_clear(Record *r)
+{
+    VMWorkerQueue *q=r->waiting_queue;
+    if(!q) return;
+    if(r->receiving) {
+        VMQueueTicket message={0};
+        vm_worker_queue_cancel_receive(q,r->waiting_ticket);
+        VMQueueStatus status=vm_worker_queue_receive_status(q,r->waiting_ticket,&message);
+        vm_worker_queue_finish_receive(q,r->waiting_ticket);
+        if(status==QUEUE_RECEIVED) vm_worker_queue_release(q,message);
+    } else {
+        vm_worker_queue_cancel_send(q,r->waiting_ticket);
+        vm_worker_queue_finish_send(q,r->waiting_ticket);
+    }
+    r->waiting_queue=NULL; r->waiting_ticket=(VMQueueTicket){0}; r->receiving=false;
+}
 static void discard(Record *r)
 {
+    channel_wait_clear(r);
     release(r->payload); release(r->label);
     vm_schema_handle_release(r->result);
     *r = (Record){.generation = r->generation};
@@ -110,7 +130,7 @@ VMChannelStatus vm_worker_scope_channel_open(VMWorkerScope *s,VMSchemaHandle *ty
 {
     if(out) *out=(VMChannelId){0};
     if(!s || !out || s->busy || s->status==SCOPE_NEW) return CHANNEL_INVALID;
-    if(closed(s)) return CHANNEL_SCOPE_CLOSED;
+    if(closed(s) || s->stopping) return CHANNEL_SCOPE_CLOSED;
     if(!s->channels) {
         s->channels=vm_worker_channels_create(s->identity,s->snapshots,s->channel_limit,
             s->channel_capacity,s->channel_operations);
@@ -298,6 +318,7 @@ static void collect(VMWorkerScope *s)
         if (r->state != RECORD_ACTIVE) continue;
         VMTaskStatus status = vm_tasks_status(s->tasks, r->execution);
         if (status < TASK_COMPLETED) continue;
+        channel_wait_clear(r);
         VMScopedTask finished=identity(s,i);
         for(size_t j=0;j<s->limits.task_records;j++) {
             Record *target=&s->records[j];
@@ -367,6 +388,105 @@ static Value *control_result(VMSchemaHandle *type, VMScopedResult status, Value 
     if(code) vm_schema_variant_create(type,status==SCOPED_OK?0:1,&code,1,&out);
     release(code); release(inner); return out;
 }
+static VMScopedResult channel_status(VMChannelStatus status)
+{
+    switch(status) {
+    case CHANNEL_OK: return SCOPED_OK;
+    case CHANNEL_FOREIGN: return SCOPED_FOREIGN;
+    case CHANNEL_RELEASED: return SCOPED_CHANNEL_RELEASED;
+    case CHANNEL_SCOPE_CLOSED: return SCOPED_CLOSED;
+    case CHANNEL_BUSY: return SCOPED_CHANNEL_BUSY;
+    case CHANNEL_NO_MEMORY: return SCOPED_NO_MEMORY;
+    case CHANNEL_CAPACITY: return SCOPED_OPERATION_LIMIT;
+    case CHANNEL_INVALID: return SCOPED_CAPABILITY;
+    }
+    return SCOPED_INVALID;
+}
+static VMScopedResult channel_identity(VMWorkerScope *s,const Value *value,unsigned family,
+    VMChannelId *id,VMWorkerQueue **queue)
+{
+    *queue=NULL;
+    if(!checked_capability(value,family) || vm_schema_handle_owner(value_schema(value))!=s->program->schema_owner)
+        return SCOPED_CAPABILITY;
+    if(value->as.scoped.owner!=s->identity) return SCOPED_FOREIGN;
+    *id=(VMChannelId){value->as.scoped.owner,value->as.scoped.generation,value->as.scoped.slot};
+    VMScopedResult status=channel_status(vm_worker_channels_resolve(s->channels,*id,queue));
+    if(status!=SCOPED_OK) return status;
+    bool same=false;
+    VMSchemaStatus checked=vm_schema_handle_equal(vm_schema_handle_argument(value_schema(value),0),vm_worker_queue_type(*queue),&same);
+    return checked==SCHEMA_NO_MEMORY?SCOPED_NO_MEMORY:checked==SCHEMA_OK && same?SCOPED_OK:SCOPED_CAPABILITY;
+}
+static VMScopedResult channel_create(VMWorkerScope *s,const VMScopedRequest *request,Value **out)
+{
+    VMScopedResult status=vm_worker_scope_check_capability(s,request->arguments[0]);
+    if(status!=SCOPED_OK) return status;
+    size_t capacity=0,n[5]={0};
+    if(!value_index(request->arguments[1],&capacity) || !capacity) return SCOPED_CHANNEL_OPTIONS;
+    for(size_t i=0;i<5;i++) if(!value_index(request->arguments[2]->as.named.values[i],&n[i]) || !n[i]) return SCOPED_CHANNEL_OPTIONS;
+    VMChannelOptions options={n[0],n[1],n[2],n[3],n[4]};
+    if(vm_snapshot_budget_child_check(s->snapshots,n[0],n[2],n[3],n[1],n[4])!=SNAPSHOT_OK) return SCOPED_CHANNEL_OPTIONS;
+    VMSchemaHandle *type=vm_schema_handle_argument(request->result,0);
+    VMSchemaHandle *payload=vm_schema_handle_argument(type,0);
+    if(!vm_schema_channel_snapshot_eligible(payload)) return SCOPED_CAPABILITY;
+    if(vm_worker_channels_count(s->channels)>=s->channel_limit) return SCOPED_CHANNEL_LIMIT;
+    if(capacity>s->channel_capacity-vm_worker_channels_capacity(s->channels)) return SCOPED_QUEUE_LIMIT;
+    VMChannelId id; VMChannelStatus opened=vm_worker_scope_channel_open(s,payload,capacity,options,&id);
+    if(opened!=CHANNEL_OK) return channel_status(opened);
+    Value *fields[3]={0}; VMSchemaStatus made=SCHEMA_OK;
+    for(size_t i=0;i<3 && made==SCHEMA_OK;i++) {
+        VMSchemaHandle *field=NULL; made=vm_schema_record_field(type,i,&field);
+        if(made==SCHEMA_OK) made=vm_schema_scoped_create(field,id.owner,id.slot,id.generation,&fields[i]);
+        vm_schema_handle_release(field);
+    }
+    if(made==SCHEMA_OK) made=vm_schema_record_create(type,fields,3,out);
+    for(size_t i=0;i<3;i++) release(fields[i]);
+    return made==SCHEMA_OK?SCOPED_OK:SCOPED_NO_MEMORY;
+}
+static VMScopedResult channel_control(VMWorkerScope *s,Record *r,const VMScopedRequest *request,Value **out)
+{
+    if(request->operation==SCOPED_CHANNEL) return channel_create(s,request,out);
+    const Value *handle=request->arguments[0];
+    if(request->operation==SCOPED_RELEASE) handle=handle->as.named.values[0];
+    VMChannelId id; VMWorkerQueue *q=NULL;
+    VMScopedResult status=channel_identity(s,handle,request->operation==SCOPED_RELEASE?SCHEMA_CHANNEL_CONTROL:
+        request->operation==SCOPED_RECEIVE?SCHEMA_RECEIVER:SCHEMA_SENDER,&id,&q);
+    if(status!=SCOPED_OK) return status;
+    if(request->operation==SCOPED_CLOSE || request->operation==SCOPED_RELEASE) {
+        status=channel_status(request->operation==SCOPED_CLOSE?vm_worker_channels_close(s->channels,id):vm_worker_channels_release(s->channels,id));
+        if(status==SCOPED_OK) *out=retain(value_unit());
+        return status;
+    }
+    bool receiving=request->operation==SCOPED_RECEIVE;
+    VMQueueStatus queued=QUEUE_INVALID; VMQueueTicket message={0};
+    if(!r->waiting_queue) {
+        VMQueueTicket ticket={0};
+        VMChannelStatus admitted=receiving?vm_worker_channels_receive(s->channels,id,&queued,&ticket):
+            vm_worker_channels_send(s->channels,id,request->arguments[1],&queued,&ticket);
+        if(admitted!=CHANNEL_OK) return channel_status(admitted);
+        if(ticket.id) { r->waiting_queue=q; r->waiting_ticket=ticket; r->receiving=receiving; }
+    } else queued=receiving?vm_worker_queue_receive_status(q,r->waiting_ticket,&message):vm_worker_queue_send_status(q,r->waiting_ticket);
+    if(queued==QUEUE_PENDING) return SCOPED_WAITING;
+    if(queued==QUEUE_NO_MEMORY) return SCOPED_NO_MEMORY;
+    if(receiving && (queued==QUEUE_RECEIVED || queued==QUEUE_CLOSED)) {
+        Value *value=NULL; VMSchemaStatus made;
+        if(queued==QUEUE_RECEIVED) {
+            if(vm_worker_queue_receive_status(q,r->waiting_ticket,&message)!=QUEUE_RECEIVED || !vm_worker_queue_value(q,message,&value)) return SCOPED_FAULT;
+            made=vm_schema_variant_create(vm_schema_handle_argument(request->result,0),1,&value,1,out);
+        } else made=vm_schema_variant_create(vm_schema_handle_argument(request->result,0),0,NULL,0,out);
+        status=made==SCHEMA_OK?SCOPED_OK:SCOPED_NO_MEMORY;
+    } else if(!receiving && queued==QUEUE_COMMITTED) { *out=retain(value_unit()); status=SCOPED_OK; }
+    else if(queued==QUEUE_CLOSED) status=SCOPED_CHANNEL_CLOSED;
+    else if(queued==QUEUE_ABORTED || queued==QUEUE_CANCELLED) status=SCOPED_CLOSED;
+    else if(queued==QUEUE_LIMIT || queued==QUEUE_INVALID) {
+        VMSnapshotReason reason=vm_worker_queue_transfer_reason(q);
+        status=reason==SNAPSHOT_REASON_BYTES?SCOPED_BYTE_LIMIT:reason==SNAPSHOT_REASON_NODES?SCOPED_NODE_LIMIT:
+            reason==SNAPSHOT_REASON_WORK?SCOPED_WORK_LIMIT:reason==SNAPSHOT_REASON_DEPTH?SCOPED_DEPTH_LIMIT:
+            reason==SNAPSHOT_REASON_CAPABILITY?SCOPED_CAPABILITY:SCOPED_TRANSFER;
+    } else status=SCOPED_FAULT;
+    channel_wait_clear(r);
+    return status;
+}
+
 static bool control(VMWorkerScope *s,size_t slot)
 {
     Record *r=&s->records[slot];
@@ -375,7 +495,12 @@ static bool control(VMWorkerScope *s,size_t slot)
     VMScopedTask caller=identity(s,slot), target={0};
     VMScopedResult status=SCOPED_INVALID; Value *payload=NULL,*reply=NULL;
     if(request->operation==SCOPED_RUN) return false; /* PW3 owns nested scopes. */
-    if(request->operation==SCOPED_SPAWN) {
+    if(request->operation>=SCOPED_CHANNEL) {
+        status=channel_control(s,r,request,&payload);
+        if(status==SCOPED_WAITING) return true;
+        if(status==SCOPED_NO_MEMORY) { release(payload); allocation_failure(s); return true; }
+        if(status==SCOPED_FAULT) { release(payload); s->stats.fault=SCOPED_FAULT_INTERNAL; stop(s,SCOPE_FAULT); return true; }
+    } else if(request->operation==SCOPED_SPAWN) {
         status=vm_worker_scope_check_capability(s,request->arguments[0]);
         Value *label=request->arguments[3];
         if(label->as.named.variant_index && label->as.named.values[0]->as.bytes.length>256) status=SCOPED_INVALID;

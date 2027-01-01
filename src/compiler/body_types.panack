@@ -15,7 +15,7 @@ pub import project/src/compiler/types::{SourceSpan}
 pub pure body_scoped_capability(type: SignatureType): Bool {
   match type.identity {
     SignatureNominal(identity) => identity.module == ModuleIdentity(ToolchainModulePackage(), "workers.panack") &&
-      (identity.name == "Scope" || identity.name == "Task"),
+      (identity.name == "Scope" || identity.name == "Task" || identity.name == "ChannelControl" || identity.name == "Sender" || identity.name == "Receiver"),
     SignatureCore(name) => false, SignatureParameter(owner, index) => false,
     SignatureCallable(effect) => false, SignatureHole(owner, path, index) => false
   }

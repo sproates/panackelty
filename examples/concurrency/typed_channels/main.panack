@@ -1,0 +1,34 @@
+import stdlib/workers as workers
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+async produce(output: workers.Sender[Nat]): Result[Unit,Str] {
+  for value in 1..5 {
+    await workers.send(output, value) or problem { return Error(problem.render()) }
+  }
+  workers.close(output) or problem { return Error(problem.render()) }
+  Ok(())
+}
+async collect(input: workers.Receiver[Nat]): Result[Nat,Str] {
+  mut total: Nat = 0
+  while true {
+    next <- await workers.receive(input) or problem { return Error(problem.render()) }
+    match next { Some(value) => { total += value }, None() => { return Ok(total) } }
+  }
+  Ok(total)
+}
+async pipeline(scope: workers.Scope): Result[Nat,Str] {
+  channel <- workers.channel[Nat](scope, capacity: 1) or problem { return Error(problem.render()) }
+  producer <- workers.spawn(scope, @produce, channel.sender) or problem { return Error(problem.render()) }
+  collector <- workers.spawn(scope, @collect, channel.receiver) or problem { return Error(problem.render()) }
+  await workers.join(producer) or problem { return Error(problem.render()) }
+  total <- await workers.join(collector) or problem { return Error(problem.render()) }
+  workers.release_channel(channel) or problem { return Error(problem.render()) }
+  Ok(total)
+}
+async main(): Unit {
+  match await workers.scope(@pipeline) {
+    Ok(total) => { written = await console.write_line("${total}"); () },
+    Error(problem) => { reported = await console.write_error_line(problem.render()); await host.exit(1) }
+  }
+}

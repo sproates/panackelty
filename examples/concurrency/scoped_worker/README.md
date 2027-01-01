@@ -31,6 +31,8 @@ recover. An unjoined task failure still fails the scope under Isolate.
 
 This first slice supports named handlers, transferable captures, worker-created
 work, cancellation and deadlines. Execution is cooperative in one VM. Nested
-scopes, channels and host I/O within workers belong to later batches; unsupported
+scopes and host I/O within workers belong to later batches; unsupported
 worker operations produce a scope fault. The console write in this example runs
 after the scope has finished.
+
+For bounded typed messaging, see the [producer/consumer example](../typed_channels/README.md).

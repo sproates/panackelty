@@ -202,7 +202,7 @@ pure module_effect_name(effect: SignatureEffect): Str {
 // Infer only their direct wrappers, transitively through checked identities.
 // Unknown/indirect calls and ordinary host services never acquire this permission.
 pure module_local_primitive(name: Str): Bool {
-  name == "scoped_spawn" || name == "scoped_cancel" || name == "scoped_stop" || name == "http_body" || name == "http_body_size" || name == "http_body_append" ||
+  name == "scoped_spawn" || name == "scoped_cancel" || name == "scoped_stop" || name == "scoped_channel" || name == "scoped_close" || name == "scoped_release" || name == "http_body" || name == "http_body_size" || name == "http_body_append" ||
   name == "http_state_create" || name == "http_state_setup_error" ||
     name == "http_state_fail_setup" || name == "http_state_register" ||
     name == "http_writer_get_status" || name == "http_writer_get_headers" ||

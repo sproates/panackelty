@@ -1121,7 +1121,32 @@ static bool scoped_option(TcpType t, VMSchemaCore core)
         enum_contract(t.owner,tcp_target(t),"Option",1,names,2,true,false) && tcp_core(tcp_child(t,0),core);
 }
 static bool scoped_family(TcpType t, unsigned family)
-{ return tcp_kind(t)==SCHEMA_SCOPED && tcp_target(t)==family && tcp_arity(t)==(family?2u:0u); }
+{ return tcp_kind(t)==SCHEMA_SCOPED && tcp_target(t)==family && tcp_arity(t)==(family==SCHEMA_SCOPE?0u:family==SCHEMA_TASK?2u:1u); }
+static bool scoped_channel_record(TcpType t,bool options)
+{
+    static const char *const fields[]={"control","sender","receiver"};
+    static const char *const limits[]={"bytes","value_bytes","nodes","work","depth"};
+    if(tcp_kind(t)!=SCHEMA_NOMINAL || tcp_arity(t)!=(options?0u:1u)) return false;
+    const VMSchemaRecord *r=vm_schema_record(t.owner,tcp_target(t)); uint32_t arity;
+    if(!r || r->package!=SCHEMA_TOOLCHAIN || strcmp(r->package_name,"") || strcmp(r->package_version,"") ||
+       strcmp(r->module,"workers.panack") || strcmp(r->name,options?"ChannelOptions":"Channel") ||
+       r->opaque!=!options || r->field_count!=(options?5u:3u) || vm_schema_enum(t.owner,tcp_target(t)) ||
+       vm_schema_guard(t.owner,tcp_target(t)) || !vm_schema_binder(t.owner,r->binder,&arity) || arity!=(options?0u:1u)) return false;
+    for(size_t i=0;i<r->field_count;i++) {
+        const VMSchemaField *f=vm_schema_field(t.owner,r->field_start+i);
+        if(!f || strcmp(f->name,options?limits[i]:fields[i])) return false;
+        const VMSchemaType *type=vm_schema_type(t.owner,f->type);
+        if(options) { if(!type || type->kind!=SCHEMA_CORE || type->target!=SCHEMA_NAT) return false; }
+        else {
+            uint32_t argument;
+            if(!type || type->kind!=SCHEMA_SCOPED || type->target!=SCHEMA_CHANNEL_CONTROL+i || type->argument_count!=1 ||
+               !vm_schema_argument(t.owner,type->argument_start,&argument)) return false;
+            const VMSchemaType *parameter=vm_schema_type(t.owner,argument);
+            if(!parameter || parameter->kind!=SCHEMA_PARAMETER || parameter->binder!=r->binder || parameter->target) return false;
+        }
+    }
+    return true;
+}
 static bool scoped_record(TcpType t, bool options)
 {
     static const char *const option_fields[]={"active_tasks","scopes","task_records","channels","queued_messages","pending_operations","snapshot_bytes","value_bytes","value_nodes","value_work","value_depth","failure_preview_bytes","deadline"};
@@ -1148,10 +1173,24 @@ static bool scoped_record(TcpType t, bool options)
 }
 static bool scoped_signature(int op, TcpType *a, size_t count, TcpType r)
 {
-    static const size_t arities[]={3,4,1,1,1};
-    if(op<0 || op>4 || count!=arities[op] || !scoped_result(r)) return false;
+    static const size_t arities[]={3,4,1,1,1,3,2,1,1,1};
+    if(op<0 || op>SCOPED_RELEASE || count!=arities[op] || !scoped_result(r)) return false;
     for(size_t i=0;i<count;i++) if(a[i].owner!=r.owner) return false;
     size_t work=0; TcpType success=tcp_child(r,0), error=tcp_child(r,1);
+    if(op>=SCOPED_CHANNEL) {
+        if(!tcp_core(error,SCHEMA_NAT)) return false;
+        if(op==SCOPED_CHANNEL) return scoped_family(a[0],SCHEMA_SCOPE) && tcp_core(a[1],SCHEMA_NAT) &&
+            scoped_channel_record(a[2],true) && scoped_channel_record(success,false);
+        if(op==SCOPED_RELEASE) return scoped_channel_record(a[0],false) && tcp_core(success,SCHEMA_UNIT);
+        if(!scoped_family(a[0],op==SCOPED_RECEIVE?SCHEMA_RECEIVER:SCHEMA_SENDER)) return false;
+        if(op==SCOPED_RECEIVE) {
+            static const char *const names[]={"None","Some"};
+            return tcp_kind(success)==SCHEMA_NOMINAL && tcp_arity(success)==1 &&
+                enum_contract(success.owner,tcp_target(success),"Option",1,names,2,true,false) &&
+                tcp_same(tcp_child(a[0],0),tcp_child(success,0),&work);
+        }
+        return tcp_core(success,SCHEMA_UNIT) && (op==SCOPED_CLOSE || tcp_same(tcp_child(a[0],0),a[1],&work));
+    }
     if(op==0 || op==1) {
         TcpType handler=a[op==0?0:1];
         if(tcp_kind(handler)!=SCHEMA_CALLABLE || tcp_target(handler)!=SCHEMA_ASYNC || tcp_arity(handler)!=2 ||

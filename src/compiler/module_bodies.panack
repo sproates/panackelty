@@ -649,7 +649,11 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
             match body_signature(context.signatures, helper) {
               None() => { diagnostics = diagnostics.append(Diagnostic("missing default declaration", span.start)) },
               Some(signature) => {
-                checked = body_call_positional(current, BodyDeclaration(signature.binding), ordered_values, [], [], span, visible, path.append(index), None(),
+                // Defaults inherit the call's explicit generic arguments even
+                // when neither earlier parameters nor the default mention them.
+                helper_types = if signature.parameters.len() == types.len() { types } else { [] }
+                helper_spans = if signature.parameters.len() == types.len() { type_spans } else { [] }
+                checked = body_call_positional(current, BodyDeclaration(signature.binding), ordered_values, helper_types, helper_spans, span, visible, path.append(index), None(),
                   if slot < expectations.len() { expectations[slot] } else { None() })
                 name = "$argument${index}"
                 identity = BodyLocalIdentity(context.owner, path.concat([index, 0]), name)
@@ -4529,7 +4533,8 @@ pure check_body_field(context: BodyContext, checked: BodyResult, field: Str): Bo
               checked.body.span.start
             )
             )
-          } else if signature.binding.is_opaque && signature.binding.identity.module != context.representation_module {
+          } else if signature.binding.is_opaque && signature.binding.identity.module != context.representation_module &&
+            !(signature.binding.identity == DeclarationIdentity(ModuleIdentity(ToolchainModulePackage(), "workers.panack"), "Channel") && (field == "sender" || field == "receiver")) {
             reason = "Opaque record fields are private to their defining module."
             accepted = Some(false)
             diagnostics = diagnostics.append(Diagnostic(

@@ -65,6 +65,14 @@ traps for negative or fractional values. There is currently no public checked
 Rat-to-Nat conversion. This is a recorded API gap, not an instruction to recover
 from a trap or parse a number's display string.
 
+If you control the input format and need a bounded whole-number count today,
+one explicit alternative is decimal-digit **text**, such as `"quantity": "3"`.
+Adapt [configured port](../../examples/configured_port.panack): bound the text
+length, reject empty input and non-ASCII digits, then call `parse_nat` and apply
+your domain's range. Numeric `3` is a different JSON variant and must not silently
+be accepted by that schema. This changes the input contract; it does not solve
+checked conversion for an existing format with numeric quantities.
+
 [JSON limits](../../examples/json_limits.panack) handles error categories explicitly.
 Try the UTF-8 input limit first: the JSON text containing `λ` has three Unicode
 scalars but four UTF-8 bytes, including its quotes. A four-byte limit accepts it;
@@ -85,6 +93,12 @@ displaying `0.33`. Multiplying the original by three still gives `1/1`. It contr
 HalfEven and HalfAwayFromZero at a tie, and Floor for a negative value. Dynamic
 precision is validated before formatting. `.dec()` is only used for the known
 finite fraction one eighth; it is not a rounding operation.
+
+For an exact finite-decimal report rather than rounded display, see the ledger's
+[`decimal` helper](../../examples/tools/ledger/src/report.panack) and
+[report contract](LEDGER_RECONCILIATION.md). It encodes a `json.Value.Number` and handles
+encoding failure. A value such as `1/3` still has no exact finite-decimal spelling;
+choose a rounding policy only when the application's contract calls for it.
 
 [Grouped orders](../../examples/group_orders.panack) composes records, persistent
 maps, an ordered key list and exact sums. Ada's `1/10 + 2/10` displays as `0.30`;

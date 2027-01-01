@@ -178,3 +178,5 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [B3 composition completion](records/idiomatic-b3-completion.md): timing, streaming, resources and diagnosis.
 - [Current examples coverage](records/idiomatic-coverage-current.md): reconciled 24-strand teaching and remaining B5 acceptance.
+
+- [B5 independent agent replay](records/idiomatic-b5-replay.md): discovery, adaptation, observed friction and remaining human/installed-use acceptance.

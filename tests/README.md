@@ -1,5 +1,12 @@
 # Tests
 
+For documentation repairs backed by accepted executable evidence, the manual
+profile's `application=documents` route runs document/link and workflow-contract
+checks only. Select it after reviewing the diff and identifying the evidence
+being reused; it does not execute examples or replace checks for changed code.
+The [B5 replay record](../docs/roadmap/records/idiomatic-b5-replay.md) demonstrates
+that distinction. Every product profile job is excluded from this selection.
+
 For the selected B3 composition lessons, run `sh tests/composition_examples.sh`.
 It checks source/saved timing, gzip and HTTP stream/body examples, a controlled TLS
 failure, boundary-test mutation and diagnostic repair. The manual profile's

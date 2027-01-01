@@ -1,6 +1,6 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 acceptance remains. Updated 1 January 2027.
+Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 independent agent replay delivered; human/installed-use acceptance and release handover remain. Updated 1 January 2027.
 
 The owner selected a comprehensive body of idiomatic examples together with
 substantial applications that do useful work. This is not a collection of syntax
@@ -32,8 +32,10 @@ change reports and four filesystem/digest composition units (B3-22–B3-25).
 application slots and adds four extraction/concurrency/export units (B3-26–B3-29).
 The [B3 completion batch](idiomatic-b3-completion.md) adds timing, stream/body folds,
 gzip failures and testing/diagnosis lessons. The [current coverage ledger](idiomatic-coverage-current.md)
-reconciles 67 distinct units across all 24 strands. B5 independent usability replay,
-cross-suite acceptance and release-specific handover remain; implemented sources
+reconciles 67 distinct units across all 24 strands. B5 human usability replay,
+cross-suite acceptance and release-specific handover continue. The
+[B5 agent replay](idiomatic-b5-replay.md) records three independent adaptations
+and the resulting documentation repairs; implemented sources
 and teaching coverage do not establish whole-programme acceptance.
 No numbered alpha release is assigned.
 

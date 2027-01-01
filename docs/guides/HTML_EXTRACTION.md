@@ -7,15 +7,15 @@ functions can later be called from an HTTP handler or a
 
 ## Setup
 
-Use a toolchain matching this repository's packages. The published alpha.16
-binary does not provide the newer opaque HTML API and project commands described
-here; a matching source build supplies `bin/panack`. You need only the `panack`
-command on PATH for the following steps, not knowledge of its installation layout.
+Use the installed native alpha.20 toolchain for this guide. It supports the opaque
+HTML API and project commands below; no compiler source build is required. You
+need only `panack` on PATH. The HTML package is a separate dependency, so choose
+the same released version when acquiring it:
 
 ```sh
 panack init page-links
 cd page-links
-panack deps add html --git https://github.com/sproates/panackelty.git --ref next --subdir packages/html
+panack deps add html --git https://github.com/sproates/panackelty.git --ref v0.1.0-alpha.20 --subdir packages/html
 ```
 
 The first dependency acquisition needs Git and network access. Panack records the
@@ -125,7 +125,25 @@ prices can pair unrelated fields when a card is missing one of them.
 
 The complete [product extractor](../../examples/html/extract_products/src/main.panack)
 uses a `required` helper to turn missing fields into useful errors and returns
-ordinary `Product` records. From a source checkout, run its checked fixture:
+ordinary `Product` records. If your domain permits a missing price, keep that
+decision inside the same card. Within a function returning `Result[...,Str]`:
+
+```panack
+price_element <- card.select_first(".price") or problem { return Error(problem.render()) }
+mut price: Option[Str] = None()
+Some(element) <- price_element {
+  amount <- element.text() or problem { return Error(problem.render()) }
+  price = Some(amount)
+}
+```
+
+Store `price` as an `Option[Str]` in your record. `None()` means no matching element;
+`Some("")` means a present element with empty text. Selector or text-extraction
+errors still propagate. Never fill a missing field by searching the next card
+or the whole document. For nested records, use the scoped section walkthrough
+below rather than assuming descendant queries stop at a nested card.
+
+From a source checkout, run the required-price example's checked fixture:
 
 ```sh
 ./bin/panack run --project examples/html/extract_products/panack.json tests/fixtures/html_document/products.html

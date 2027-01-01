@@ -1,16 +1,16 @@
 # Next release status
 
-GI#1013: [verified scoped capabilities](roadmap/records/public-worker-capabilities.md)
-are a local checkpoint on `feature/public-worker-source`. Candidate v11 descriptors,
-owner-bound values and scoped-transfer checks pass focused local validation. Public
-source scope/spawn/join/cancel operations remain in progress; PW1 is not accepted.
-No hosted integration, compiler-seed update or release is implied.
+GI#1013: public scope/spawn/join/cancel integration merged in #1033. The
+[seed and browser acceptance](roadmap/records/public-worker-seed-browser.md)
+refreshes the compiler seed, verifies v11 cache reuse and exercises public workers
+in the browser. This is development acceptance, not release publication or final
+acceptance of all PW1 gates.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;
 [completion evidence](roadmap/records/terminal-diagnostic-colours.md#owner-acceptance-31-december-2026)
-reuses focused Linux/macOS checks. A future release must refresh the compiler seed
-and pair it with the native terminal metadata support. Wider CLI styling is
+reuses focused Linux/macOS checks. The PW1 seed refresh includes this compiler work; a future release must pair it
+with the native terminal metadata support. Wider CLI styling is
 optional and unselected; no release allocation or publication is implied.
 
 [Alpha.20 is published](releases/ALPHA20_RELEASE_ACCEPTANCE.md). Native delivery

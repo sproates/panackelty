@@ -14,6 +14,7 @@ vm_files='disassemble.c disassemble.h native_registry.inc digest.c digest.h gzip
 # rejects native host capabilities. Keep both implementations and declarations.
 vm_files="$vm_files worker_group.c worker_group.h worker_queue.c worker_queue.h worker_service.c worker_service.h worker_wait.c worker_wait.h crawl_delivery.c crawl_delivery.h crawl_emitter.c crawl_emitter.h crawl_invocation.c crawl_invocation.h crawl_registry.c crawl_registry.h crawl_run.c crawl_run.h crawl_schedule.c crawl_schedule.h"
 vm_files="$vm_files failure_report.c failure_report.h"
+vm_files="$vm_files worker_scope.c worker_scope.h scoped_control.c scoped_control.h scoped_preview.c scoped_preview.h scoped_run.c scoped_run.h"
 for file in $vm_files; do cp "$root/src/vm/$file" "$out/vm/$file"; done
 # Reject an incomplete source bundle before publishing it. Every local header
 # included by a bundled source must be present, including transitive includes.
@@ -46,6 +47,7 @@ hash_file() {
   printf 'format=1\n'
   printf 'panackelty_version=%s\n' "$version"
   printf 'bytecode_version=10\n'
+  printf 'supported_bytecode_versions=10,11\n'
   printf 'compiler_seed_sha256=%s\n' "$seed_sha"
   find "$out/vm" "$out/stdlib" -type f | LC_ALL=C sort | while read -r file; do
     printf 'sha256 %s %s\n' "$(hash_file "$file")" "${file#"$out/"}"
@@ -63,5 +65,6 @@ hash_file() {
 grep -qx 'format=1' "$out/MANIFEST"
 grep -qx "panackelty_version=$version" "$out/MANIFEST"
 grep -qx 'bytecode_version=10' "$out/MANIFEST"
+grep -qx 'supported_bytecode_versions=10,11' "$out/MANIFEST"
 grep -qx "compiler_seed_sha256=$seed_sha" "$out/MANIFEST"
 echo "browser-runtime bundle: ok"

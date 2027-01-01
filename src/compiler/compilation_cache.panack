@@ -118,7 +118,7 @@ cache_input_key(entry: Str, root: Str, stdlib: Str, descriptor: Bytes, compiler:
           encode_text(compiler), source_map_blob(compiler_bytes),
           encode_text(vm), source_map_blob(vm_bytes), source_map_blob(descriptor)
         ]
-        chunks = chunks.append(encode_text("typed-v10"))
+        chunks = chunks.append(encode_text("typed-v10-v11"))
         mut total: Nat = 0
         for index in 0..names.len() {
           name: Str = names[index]

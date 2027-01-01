@@ -7,8 +7,9 @@
 
 #include <stdlib.h>
 #include <string.h>
-#ifndef __wasi__
+#include <stdio.h>
 #include <errno.h>
+#ifndef __wasi__
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
@@ -149,7 +150,16 @@ VMConsoleWrite *console_write_start_mode(VM *vm, const Value *message, bool stan
         return operation;
     }
 #ifdef __wasi__
-    operation->result = write_error(operation->operation_name, "unsupported_host", 0);
+    /* WASI standard streams are bounded host sinks. No native thread or file
+     * descriptor ownership is needed; resume through the usual completion. */
+    Value *success = host_variant("Ok", value_unit());
+    if (!success) { free(operation); return NULL; }
+    FILE *stream = standard_error ? stderr : stdout;
+    bool written = fwrite(message->as.bytes.data, 1, message->as.bytes.length, stream) == message->as.bytes.length;
+    if (written && newline) written = fputc('\n', stream) != EOF;
+    if (written) written = fflush(stream) == 0;
+    operation->result = written ? success : write_error(operation->operation_name, "io_error", errno);
+    if (!written) release(success);
     operation->done = true;
 #else
     unsigned count = atomic_load(&active_writes);

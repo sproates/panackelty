@@ -1,4 +1,5 @@
 #!/bin/sh
+sh tests/application_pack_lock.sh
 . tests/unit/harness/common.sh
 pid=
 cleanup() {

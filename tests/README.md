@@ -1,5 +1,13 @@
 # Tests
 
+`sh tests/application_pack_lock.sh` checks publisher/recipient agreement for
+dependency-free applications with absent, current, stale and refreshed locks.
+It verifies that refusal writes neither archive nor checksum and leaves the
+lock unchanged, then runs the recipient restoration policy on the corrected
+archive. Build with `make native package-tool` first. The publishing suite includes
+this regression; the manual `application=pack-lock` profile runs it alone on
+Linux and macOS, without installation, network acquisition or full verification.
+
 For documentation repairs backed by accepted executable evidence, the manual
 profile's `application=documents` route runs document/link and workflow-contract
 checks only. Select it after reviewing the diff and identifying the evidence

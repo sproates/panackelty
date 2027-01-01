@@ -1,5 +1,14 @@
 # Specification coverage
 
+GI#310 B5 installed-user replay exposed GAP-010: a stale present lock on a
+dependency-free application passed packing but failed recipient restoration.
+`tests/application_pack_lock.sh` covers absent/current/stale/refreshed locks,
+unchanged lock and absent outputs on refusal, and corrected-archive restoration.
+The publishing suite includes it; `application=pack-lock` selects only this
+regression and documentation/workflow checks on Linux/macOS. The
+[replay record](../docs/roadmap/records/idiomatic-b5-installed.md) distinguishes
+independent installed-agent evidence from the focused correction checks.
+
 GI#310 B3 composition uses `tests/composition_examples.sh` for exact source/saved
 transcripts, controlled HTTP stream/body and TLS cases, gzip failure/ownership,
 boundary-test mutation and source-diagnostic repair. The [current ledger](../docs/roadmap/records/idiomatic-coverage-current.md)

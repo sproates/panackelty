@@ -83,3 +83,7 @@ handover remain explicit. Existing installed application checks are still valid,
 but are not relabelled as independent usability evidence. The owner must select
 representative first non-alpha scenarios; this record does not create a release
 gate requiring every lesson or claim that GI#310 is entirely accepted.
+
+The subsequent [installed-user replay](idiomatic-b5-installed.md) completes the
+representative agent installed-use batch and records its publisher-lock correction.
+The limitations above describe this initial batch; human acceptance remains.

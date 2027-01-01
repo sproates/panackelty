@@ -12,6 +12,7 @@
 #include "console_write.h"
 #include "crawl_registry.h"
 #include "typed_worker_fixture.h"
+#include "scoped_worker_fixture.h"
 #include "typed_callable_fixture.h"
 #include "typed_closure_fixture.h"
 #include "typed_state_fixture.h"
@@ -995,6 +996,46 @@ static void sweep(const char *name, void (*operation_fn)(void))
     fault_reset(0);
     operation_fn();
     assert(fault_live() == baseline);
+}
+
+static ScopedWorkerFixture scoped_fixture;
+static Value *scoped_context;
+static bool scoped_error_case;
+static void scoped_owner_allocations(void)
+{
+    VM vm={.program=&scoped_fixture.program}; const char *error=NULL;
+    VMScopedLimits limits={2,3,1048576,64,256,UINT64_MAX};
+    VMWorkerScope *scope=vm_worker_scope_create(&vm,limits,SCOPE_ISOLATE,&error);
+    if (!scope) { assert(error && fault_triggered()); return; }
+    VMScopedTask body, task;
+    VMScopedResult admitted=vm_worker_scope_start(scope,&scoped_fixture.functions[0],scoped_context,NULL,0,&body);
+    if (admitted==SCOPED_OK) {
+        VMSchemaHandle *types[]={scoped_fixture.nat,scoped_fixture.nat};
+        admitted=vm_worker_scope_spawn(scope,&scoped_fixture.functions[1],scoped_context,types,2,&task);
+        if (admitted==SCOPED_OK) {
+            VMScopedJoin claim;
+            assert(vm_worker_scope_join_begin(scope,body,task,&claim)==SCOPED_WAITING);
+            assert(vm_worker_scope_pump(scope,0,4));
+            Value *payload=NULL;
+            VMScopedResult joined=vm_worker_scope_join_take(scope,claim,&payload);
+            if (!fault_triggered()) assert(joined==(scoped_error_case?SCOPED_FAILED:SCOPED_OK) && payload);
+            release(payload);
+            assert(vm_worker_scope_pump(scope,0,SCOPED_BODY_STEPS*2));
+            if (!fault_triggered()) assert(vm_worker_scope_status(scope)==(scoped_error_case?SCOPE_BODY_FAILED:SCOPE_SUCCEEDED));
+        } else assert(fault_triggered() && admitted==SCOPED_NO_MEMORY);
+    } else assert(fault_triggered() && admitted==SCOPED_NO_MEMORY);
+    vm_worker_scope_destroy(scope);
+}
+static void scoped_owner_sweeps(void)
+{
+    fault_reset(0); assert(scoped_fixture_init(&scoped_fixture));
+    for (size_t mode=0; mode<2; mode++) {
+        scoped_error_case=mode!=0;
+        scoped_context=scoped_fixture_value(&scoped_fixture,scoped_error_case); assert(scoped_context);
+        sweep("scoped owner lifecycle",scoped_owner_allocations);
+        release(scoped_context);
+    }
+    scoped_fixture_destroy(&scoped_fixture);
 }
 
 static Value *http_values[6];
@@ -3882,6 +3923,12 @@ static void crawl_pacing_clock_contracts(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "worker-scope")) {
+        scoped_owner_sweeps();
+        assert(fault_live() == 0);
+        puts("scoped owner allocation failures: ok");
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "task-lifecycle")) {
         operand = value_size(42);
         assert(operand);
@@ -4229,6 +4276,7 @@ int main(int argc, char **argv)
         sweep("async typed lifecycle", async_lifetimes);
     }
     sweep("reusable task lifecycle", reusable_task_lifetimes);
+    scoped_owner_sweeps();
     release(operand);
 
     left = integer("999999999999999999999999999");

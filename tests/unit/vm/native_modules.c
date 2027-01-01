@@ -43,6 +43,8 @@ void async_contracts(void);
 void tcp_contracts(void);
 void tcp_server_contracts(void);
 void task_contracts(void);
+void worker_scope_contracts(void);
+void worker_scope_artifact(const char *);
 void worker_execution_contracts(void);
 void task_artifact(const char *path);
 void worker_dispatch_artifact(const char *path);
@@ -1922,6 +1924,14 @@ int main(int argc, char **argv)
     if (argc == 5 && !strcmp(argv[1], "worker-http")) {
         worker_http_artifact(argv[2], argv[3], argv[4]);
         return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "worker-scope-artifact")) {
+        worker_scope_artifact(argv[2]);
+        return 0;
+    }
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "worker-scope"))) {
+        worker_scope_contracts();
+        if (argc == 2) { puts("native scoped worker contracts: ok"); return 0; }
     }
     if (argc == 2 && !strcmp(argv[1], "worker-execution")) {
         worker_execution_contracts();

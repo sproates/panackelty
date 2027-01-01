@@ -150,12 +150,17 @@ bool typed_worker_result_schema(const VMSchemaOwner *owner, uint32_t expression,
         (!send || (value && value->kind == SCHEMA_CORE && value->target == SCHEMA_UNIT));
 }
 
-static bool worker_result_type(VMSchemaHandle *type)
+bool typed_result_contract(VMSchemaHandle *type)
 {
     static const char *const names[] = {"Ok", "Error"};
-    if (!type || vm_schema_handle_kind(type) != SCHEMA_NOMINAL || vm_schema_handle_arity(type) != 2 ||
-        !enum_contract(vm_schema_handle_owner(type), vm_schema_handle_target(type), "Result", 2,
-                       names, 2, false, true)) return false;
+    return type && vm_schema_handle_kind(type) == SCHEMA_NOMINAL && vm_schema_handle_arity(type) == 2 &&
+        enum_contract(vm_schema_handle_owner(type), vm_schema_handle_target(type), "Result", 2,
+                      names, 2, false, true);
+}
+
+static bool worker_result_type(VMSchemaHandle *type)
+{
+    if (!typed_result_contract(type)) return false;
     VMSchemaHandle *failure = vm_schema_handle_argument(type, 1);
     return vm_schema_handle_kind(failure) == SCHEMA_CORE && vm_schema_handle_target(failure) == SCHEMA_STR;
 }

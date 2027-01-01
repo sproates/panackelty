@@ -107,6 +107,7 @@ typedef bool (*VMServiceWait)(void *context, Value *value, const char **error);
 typedef enum { VM_WORKER_NONE, VM_WORKER_SEND, VM_WORKER_RECEIVE } VMWorkerOperation;
 
 typedef bool (*VMWorkerWait)(void *, VMWorkerOperation, Value *, Value *, const char **);
+bool vm_execution_unsupported_service(const VMExecution *);
 bool vm_execution_enable_worker(VMExecution *, VMWorkerWait, void *);
 bool vm_execution_complete_worker(VMExecution *, VMWorkerOperation, Value *);
 /* Closed generic environment for native synchronous typed worker entry. Borrowed

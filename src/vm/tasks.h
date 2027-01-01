@@ -2,6 +2,7 @@
 #define PANACKELTY_TASKS_H
 
 #include "vm.h"
+#include "scoped_control.h"
 
 /* Experimental, single-thread native task owner. No stable ABI, source spawning
  * or OS callback API. Network service requires an explicit native grant. Async
@@ -82,6 +83,8 @@ VMTaskId vm_tasks_spawn_callable(VMTasks *tasks, VMTaskId parent, Value *callabl
  * even if its operation was just delivered. Budget counts dispatched VM steps,
  * not cleanup/event work or wall-clock time. Returns false on invalid/re-entry.
  */
+const VMScopedRequest *vm_tasks_scoped_request(const VMTasks *, VMTaskId);
+bool vm_tasks_complete_scoped(VMTasks *, VMTaskId, Value *, const char *);
 bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget);
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId task);
 /* READY roots only; descendants do not contribute to this count. */
@@ -93,6 +96,7 @@ VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId task);
  * only for TASK_COMPLETED. Errors are static strings. Exit status is meaningful
  * only for TASK_EXITED. Records remain inspectable in task-creation order. */
 Value *vm_tasks_result(const VMTasks *tasks, VMTaskId task);
+bool vm_tasks_unsupported_service(const VMTasks *, VMTaskId);
 const char *vm_tasks_error(const VMTasks *tasks, VMTaskId task);
 size_t vm_tasks_exit_status(const VMTasks *tasks, VMTaskId task);
 /* Exposes the pending fake print or read and its retained input. Complete is a typed

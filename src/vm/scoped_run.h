@@ -1,0 +1,9 @@
+#ifndef PANACKELTY_SCOPED_RUN_H
+#define PANACKELTY_SCOPED_RUN_H
+#include "scoped_control.h"
+typedef struct VMScopedRun VMScopedRun;
+VMScopedRun *vm_scoped_run_create(VM *, const VMScopedRequest *, const char **);
+bool vm_scoped_run_poll(VMScopedRun *);
+Value *vm_scoped_run_result(VMScopedRun *, const char **);
+void vm_scoped_run_destroy(VMScopedRun *);
+#endif

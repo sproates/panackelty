@@ -306,8 +306,8 @@ record ResourceVisit {
 }
 
 pure resource_type(context: BodyContext, type: SignatureType,
-  environment: Option[ResourceVisit], visited: [ResourceVisit], worker_only: Bool): Bool {
-  mut restricted = body_scoped_capability(type)
+  environment: Option[ResourceVisit], visited: [ResourceVisit], worker_only: Bool, allow_scoped: Bool): Bool {
+  mut restricted = !allow_scoped && body_scoped_capability(type)
   match type.identity {
     SignatureCore(name) => {
       restricted = name == "WorkerEndpoint" || (!worker_only &&
@@ -315,13 +315,13 @@ pure resource_type(context: BodyContext, type: SignatureType,
          name == "HttpConnectionState" || name == "DirectoryStage" || name == "HttpStream" ||
          name == "Sha256Context" || name == "GzipDecoder" || name == "Task" || name == "Void"))
       for argument in type.arguments {
-        restricted = restricted || resource_type(context, argument, environment, visited, worker_only)
+        restricted = restricted || resource_type(context, argument, environment, visited, worker_only, allow_scoped)
       }
     },
     SignatureNominal(identity) => {
       mut arguments: [Bool] = []
       for argument in type.arguments {
-        arguments = arguments.append(resource_type(context, argument, environment, visited, worker_only))
+        arguments = arguments.append(resource_type(context, argument, environment, visited, worker_only, allow_scoped))
       }
       current = ResourceVisit(identity, arguments)
       mut seen = false
@@ -332,7 +332,7 @@ pure resource_type(context: BodyContext, type: SignatureType,
           Some(signature) => {
             for slot in signature.slots {
               restricted = restricted || resource_type(context, slot.type, Some(current),
-                visited.append(current), worker_only)
+                visited.append(current), worker_only, allow_scoped)
             }
           }
         }
@@ -355,11 +355,15 @@ pure resource_type(context: BodyContext, type: SignatureType,
 }
 
 pub pure anonymous_resource_type(context: BodyContext, type: SignatureType): Bool {
-  resource_type(context, type, None(), [], false)
+  resource_type(context, type, None(), [], false, false)
 }
 
 pub pure body_worker_endpoint_type(context: BodyContext, type: SignatureType): Bool {
-  resource_type(context, type, None(), [], true)
+  resource_type(context, type, None(), [], true, false)
+}
+
+pub pure anonymous_capture_resource_type(context: BodyContext, type: SignatureType): Bool {
+  resource_type(context, type, None(), [], false, true)
 }
 
 pub pure body_scalar(value: SignatureType): Str {

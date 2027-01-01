@@ -1,0 +1,83 @@
+pub import stdlib/workers/types::{OptionProblem, LimitKind, TransferError, FailureSummary, FailureReport, WorkerFaultKind, WorkerFault}
+pub import stdlib/workers/join::{JoinFault, JoinError}
+pub import stdlib/workers/control::{ControlFault, ControlError}
+pub import stdlib/workers/spawn::{SpawnError}
+pub import stdlib/workers/scope::{ScopeError}
+// Scoped cooperative tasks. A scope waits for all admitted work before returning.
+pub opaque record Scope {}
+pub opaque record Task[R,E] {}
+pub enum FailurePolicy { CancelOnError, Isolate }
+pub record ScopeOptions {
+  active_tasks: Nat, scopes: Nat, task_records: Nat, channels: Nat,
+  queued_messages: Nat, pending_operations: Nat, snapshot_bytes: Nat,
+  value_bytes: Nat, value_nodes: Nat, value_work: Nat, value_depth: Nat,
+  failure_preview_bytes: Nat, deadline: Option[Duration]
+}
+pub record SpawnOptions { label: Option[Str] }
+pub pure scope_defaults(): ScopeOptions {
+  ScopeOptions(32,8,64,32,256,32,16777216,1048576,4096,65536,32,4096,None())
+}
+pub pure spawn_defaults(): SpawnOptions { SpawnOptions(None()) }
+
+record NativeFailure {
+  code: Nat, task: Nat, label: Str, has_label: Bool, preview: Str, truncated: Bool,
+  total: Nat, task_ids: [Nat], exit_status: Nat, fault: Nat
+}
+pure summary(problem: NativeFailure): FailureSummary {
+  FailureSummary(problem.task, if problem.has_label {Some(problem.label)} else {None()}, problem.preview, problem.truncated)
+}
+pub async scope[T,E](body: AsyncFn[Scope,Result[T,E]], failure: FailurePolicy = CancelOnError(),
+  options: ScopeOptions = scope_defaults()): Result[T,ScopeError[E]] {
+  outcome <- await scoped_run_async(body, if failure == Isolate() {1} else {0}, options) or problem {
+    if problem.code == 100 { return Error(ScopeError.InvalidOptions(OptionProblem(problem.label, problem.preview))) }
+    if problem.code == 101 { return Error(ScopeError.DeadlineBeforeStart()) }
+    if problem.code == 5 { return Error(ScopeError.TaskFailed(summary(problem))) }
+    if problem.code == 6 { return Error(ScopeError.UnobservedFailure(FailureReport(problem.task_ids, problem.total, summary(problem)))) }
+    if problem.code == 7 { return Error(ScopeError.Cancelled()) }
+    if problem.code == 8 { return Error(ScopeError.Deadline()) }
+    kind = if problem.fault == 2 {WorkerFaultKind.Exit()} else if problem.fault == 3 {WorkerFaultKind.UnsupportedOperation()}
+      else if problem.fault == 4 {WorkerFaultKind.InvalidResult()} else if problem.fault == 5 {WorkerFaultKind.TransferFailure()}
+      else if problem.fault == 7 {WorkerFaultKind.BackendFailure()} else {WorkerFaultKind.Trap()}
+    return Error(ScopeError.Fault(WorkerFault(kind,problem.task,if problem.fault == 2 {Some(problem.exit_status)} else {None()})))
+  }
+  match outcome { Ok(value) => Ok(value), Error(problem) => Error(ScopeError.Body(problem)) }
+}
+pub spawn[C,R,E](scope: Scope, handler: AsyncFn[C,Result[R,E]], context: C,
+  options: SpawnOptions = spawn_defaults()): Result[Task[R,E],SpawnError] {
+  match options.label {
+    Some(label) => { if label.encode_utf8().length() > 256 { return Error(SpawnError.InvalidOptions(OptionProblem("label","maximum is 256 UTF-8 bytes"))) } },
+    None() => {}
+  }
+  task <- scoped_spawn(scope, handler, context, options.label) or code {
+    if code == 4 { return Error(SpawnError.ScopeClosed()) }
+    if code == 5 { return Error(SpawnError.ForeignScope()) }
+    if code == 9 { return Error(SpawnError.AtCapacity(LimitKind.ActiveTasks())) }
+    if code == 10 { return Error(SpawnError.AtCapacity(LimitKind.TaskRecords())) }
+    if code == 11 { return Error(SpawnError.InvalidHandler()) }
+    reason = if code == 20 {TransferError.ByteLimit()} else if code == 21 {TransferError.NodeLimit()}
+      else if code == 22 {TransferError.WorkLimit()} else if code == 23 {TransferError.DepthLimit()}
+      else if code == 24 {TransferError.InvalidCapability()} else {TransferError.InvalidSchema()}
+    return Error(SpawnError.InvalidContext(reason))
+  }
+  Ok(task)
+}
+pub async join[R,E](task: Task[R,E]): Result[R,JoinError[E]] {
+  result <- await scoped_join_async(task) or code {
+    if code == 3 { return Error(JoinError.Cancelled()) }
+    fault = if code == 7 {JoinFault.AlreadyJoined()} else if code == 8 {JoinFault.SelfJoin()}
+      else if code == 5 {JoinFault.ForeignScope()} else {JoinFault.ScopeClosed()}
+    return Error(JoinError.InvalidHandle(fault))
+  }
+  match result { Ok(value) => Ok(value), Error(problem) => Error(JoinError.Failed(problem)) }
+}
+pure control(code: Nat): ControlError {
+  ControlError.InvalidHandle(if code == 7 {ControlFault.AlreadyJoined()} else if code == 5 {ControlFault.ForeignScope()} else {ControlFault.ScopeClosed()})
+}
+pub cancel[R,E](task: Task[R,E]): Result[Unit,ControlError] {
+  result <- scoped_cancel(task) or code { return Error(control(code)) }
+  Ok(result)
+}
+pub cancel_scope(scope: Scope): Result[Unit,ControlError] {
+  result <- scoped_stop(scope) or code { return Error(control(code)) }
+  Ok(result)
+}

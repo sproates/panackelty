@@ -325,6 +325,12 @@ pure typed_invocation_name(name: Str): Bool {
   typed_invocation_async(name) || name == "host_sleep" || name == "instant_now" ||
     name == "environment_get" || name == "environment_has" || name == "command_args"
 }
+pure typed_scoped_name(name: Str): Bool {
+  name == "scoped_run_async" || name == "scoped_spawn" || name == "scoped_join_async" ||
+    name == "scoped_cancel" || name == "scoped_stop"
+}
+pure typed_scoped_async(name: Str): Bool { name == "scoped_run_async" || name == "scoped_join_async" }
+
 pure typed_host_async(name: Str): Bool {
   if typed_invocation_async(name) || name == "async_fake_read" { return true }
   for stem in typed_host_stems() { if name == stem + "_async" { return true } }
@@ -386,7 +392,7 @@ pure typed_state_name(name: Str): Bool {
 pure typed_native_name(name: Str): Bool {
   if typed_worker_name(name) { return true }
   if typed_state_name(name) { return true }
-  if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) { return true }
+  if typed_scoped_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) { return true }
   if typed_native_result_name(name) { return true }
   for allowed in typed_native_names() { if name == allowed { return true } }
   false
@@ -514,7 +520,7 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
     return Error("typed type table limit")
   }
   encoded = buffers.empty().push(kind).join(encode_u32(target)).join(encode_u32(binder))
-    .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 || kind == 8 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
+    .join(encode_u32(if kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 || kind == 8 || kind == 9 { current.argument_count } else { 0 })).join(encode_u32(children.len()))
   Ok(TypeEntry(TypeTable(current.types.append(type), current.bytes.join(encoded),
     current.arguments.join(arguments), current.argument_count + children.len(), current.depths, current.origins), current.types.len()))
 }
@@ -1069,7 +1075,8 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
             return append_code(part, instruction(result.table, buffers.empty().push(36).join(encode_name(name))
               .push(1).join(encode_u32(argument.index)).join(encode_u32(result.index)), true, false))
           }
-          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+          if typed_scalar_helper(name) || typed_native_result_name(name) || typed_worker_name(name) || typed_state_name(name) || typed_scoped_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+            if typed_scoped_name(name) && awaiting != typed_scoped_async(name) { return Error("typed scoped effect mismatch") }
             if typed_host_name(name) && awaiting != typed_host_async(name) { return Error("typed filesystem native effect mismatch") }
             if typed_http_name(name) && awaiting != typed_http_async(name) { return Error("typed HTTP native effect mismatch") }
             if typed_tcp_name(name) && !awaiting { return Error("typed TCP native requires await") }
@@ -1091,7 +1098,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
               converted <- convert(context, part, actual, contract.expected)
               joined <- append_code(output, converted)
               output = joined
-              if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+              if typed_scoped_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
                 argument <- intern_type(context,output.table,contract.expected,0)
                 argument_schemas = argument_schemas.join(encode_u32(argument.index))
                 output = Lowered(argument.table,output.bytes,output.count,output.pushes,output.terminal,output.breaks)
@@ -1102,8 +1109,8 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
             result_type = if exiting { SignatureType(SignatureCore("Void"), []) } else { checked_result }
             result <- intern_type(context, output.table, result_type, 0)
             output = Lowered(result.table, output.bytes, output.count, output.pushes, output.terminal, output.breaks)
-            if typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
-              return append_code(output,instruction(output.table,buffers.empty().push(if typed_host_name(name) { 36 } else if typed_http_name(name) { 35 } else { 34 })
+            if typed_scoped_name(name) || typed_tcp_name(name) || typed_http_name(name) || typed_host_name(name) {
+              return append_code(output,instruction(output.table,buffers.empty().push(if typed_scoped_name(name) { 37 } else if typed_host_name(name) { 36 } else if typed_http_name(name) { 35 } else { 34 })
                 .join(encode_name(name)).push(body.children.len()).join(argument_schemas).join(encode_u32(result.index)),!exiting,exiting))
             }
             if name == "state_create" || name == "state_create_async" {
@@ -1256,7 +1263,7 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
         name <- match call.node {
           BodyNode.BodyCall(target, types, evidence) => {
             match target {
-              BodyCore(native) => if typed_worker_name(native) || typed_state_async(native) || typed_tcp_name(native) || typed_http_async(native) || typed_host_async(native) || native == "$intrinsic_call" { Ok(native) }
+              BodyCore(native) => if typed_scoped_async(native) || typed_worker_name(native) || typed_state_async(native) || typed_tcp_name(native) || typed_http_async(native) || typed_host_async(native) || native == "$intrinsic_call" { Ok(native) }
                 else { Error("unsupported typed async native: " + native) },
               BodyDeclaration(binding) => if binding.kind == ModuleFunction() && binding.intrinsic == None() {
                 Ok(typed_function_name(binding, context.names))

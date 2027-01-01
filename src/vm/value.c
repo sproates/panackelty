@@ -814,6 +814,9 @@ static CaptureCheck value_graph_check(Value *const *values, size_t count, bool s
             child_count = value->as.sequence.storage ? value->as.sequence.storage->count
                                                     : value->as.sequence.count;
             break;
+        case V_SCOPED:
+            if(state_payload) { status=CAPTURE_REJECTED; goto done; }
+            break;
         case V_STATE:
             if (state_payload) { status = CAPTURE_REJECTED; goto done; }
             break;

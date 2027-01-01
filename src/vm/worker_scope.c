@@ -1,5 +1,6 @@
 #include "worker_scope.h"
 #include "typed_native.h"
+#include "scoped_control.h"
 #include <stdlib.h>
 
 /* Execution slots and outcome slots deliberately have separate generations.
@@ -12,8 +13,9 @@ typedef struct {
     VMScopedTask claimant;
     RecordState state;
     VMSchemaHandle *result;
-    Value *payload;
-    bool claimed;
+    Value *payload, *label;
+    bool claimed, joining;
+    VMScopedJoin join;
 } Record;
 struct VMWorkerScope {
     VMTasks *tasks;
@@ -57,7 +59,7 @@ static Record *lookup(VMWorkerScope *s, VMScopedTask id, VMScopedResult *error)
 }
 static void discard(Record *r)
 {
-    release(r->payload);
+    release(r->payload); release(r->label);
     vm_schema_handle_release(r->result);
     *r = (Record){.generation = r->generation};
 }
@@ -80,8 +82,10 @@ VMWorkerScope *vm_worker_scope_create(const VM *vm, VMScopedLimits limits,
     s->tasks = vm_tasks_create_reusable(vm, limits.active_tasks, limits.active_tasks, error);
     s->identity = vm_worker_owner_identity();
     if (!s->records || !s->snapshots || !s->tasks || !s->identity) {
+        const char *failure = !s->records || !s->snapshots ? "native VM out of memory" :
+            !s->tasks ? *error : "native scoped worker identity exhausted";
         vm_worker_scope_destroy(s);
-        *error = "native scoped worker owner unavailable";
+        *error = failure;
         return NULL;
     }
     *error = NULL;
@@ -159,8 +163,19 @@ VMScopedResult vm_worker_scope_task_identity(VMWorkerScope *s, const Value *valu
     return SCOPED_OK;
 }
 
+static VMScopedResult transfer_reason(VMWorkerScope *s)
+{
+    switch(vm_snapshot_reason(s->snapshots)) {
+    case SNAPSHOT_REASON_BYTES:return SCOPED_BYTE_LIMIT;
+    case SNAPSHOT_REASON_NODES:return SCOPED_NODE_LIMIT;
+    case SNAPSHOT_REASON_WORK:return SCOPED_WORK_LIMIT;
+    case SNAPSHOT_REASON_DEPTH:return SCOPED_DEPTH_LIMIT;
+    case SNAPSHOT_REASON_CAPABILITY:return SCOPED_CAPABILITY;
+    default:return SCOPED_TRANSFER;
+    }
+}
 static VMScopedResult admit(VMWorkerScope *s, Function *fn, Value *context,
-    VMSchemaHandle *const *types, size_t count, VMScopedTask *out, bool body)
+    VMSchemaHandle *const *types, size_t count, VMScopedTask *out, bool body, Value *callable)
 {
     if (!out) return SCOPED_INVALID;
     *out = (VMScopedTask){0};
@@ -174,23 +189,40 @@ static VMScopedResult admit(VMWorkerScope *s, Function *fn, Value *context,
     size_t index = 0;
     while (index < s->program->count && &s->program->functions[index] != fn) index++;
     if (index == s->program->count || index > UINT32_MAX || !fn->is_async || fn->pure ||
-        fn->param_count != 1 || (count && !types)) return SCOPED_INVALID_HANDLER;
+        fn->param_count != 1 + (callable ? callable->as.named.count : 0) || (count && !types)) return SCOPED_INVALID_HANDLER;
     VMSchemaCall *call = NULL;
-    VMSchemaStatus checked = vm_schema_call_create(s->program->schema_owner, (uint32_t)index, types, count, &call);
+    VMSchemaStatus checked;
+    if (callable && callable->as.named.schema_call) {
+        call=callable->as.named.schema_call;
+        checked=vm_schema_call_retain(call)?SCHEMA_OK:SCHEMA_LIMIT;
+        if(checked!=SCHEMA_OK) call=NULL;
+    } else checked=vm_schema_call_create(s->program->schema_owner,(uint32_t)index,types,count,&call);
     if (checked != SCHEMA_OK) return checked == SCHEMA_NO_MEMORY ? allocation_failure(s) : SCOPED_INVALID_HANDLER;
-    VMSchemaHandle *input = vm_schema_call_parameter(call, 0), *result = vm_schema_call_result(call);
+    VMSchemaHandle *input = vm_schema_call_parameter(call, callable ? callable->as.named.count : 0), *result = vm_schema_call_result(call);
     VMScopedResult status = SCOPED_INVALID_HANDLER;
-    Value *copy = NULL;
+    Value *copy = NULL, *entry = NULL;
     if (!typed_result_contract(result) || !vm_schema_snapshot_eligible(result) ||
-        !vm_schema_snapshot_eligible(input)) goto done;
-    VMSnapshotStatus transfer = vm_snapshot_create(s->snapshots, input, context, &copy);
+        !(callable ? vm_schema_scoped_snapshot_eligible(input) : vm_schema_snapshot_eligible(input))) goto done;
+    VMSnapshotStatus transfer = callable ? vm_snapshot_create_scoped(s->snapshots,input,context,s->identity,&copy) : vm_snapshot_create(s->snapshots, input, context, &copy);
     if (transfer != SNAPSHOT_OK) {
-        status = transfer == SNAPSHOT_NO_MEMORY ? SCOPED_NO_MEMORY : SCOPED_TRANSFER;
+        status = transfer == SNAPSHOT_NO_MEMORY ? SCOPED_NO_MEMORY : callable?transfer_reason(s):SCOPED_TRANSFER;
         goto done;
     }
+if(callable) {
+    Value *captures[VM_SCHEMA_MAX_ARITY]={0};
+    size_t captures_count=callable->as.named.count;
+    VMSchemaStatus captured=SCHEMA_OK;
+    for(size_t i=0;i<captures_count;i++) {
+        VMSnapshotStatus transferred=vm_snapshot_create_scoped(s->snapshots,vm_schema_call_parameter(call,i),callable->as.named.values[i],s->identity,&captures[i]);
+        if(transferred!=SNAPSHOT_OK) { captured=transferred==SNAPSHOT_NO_MEMORY?SCHEMA_NO_MEMORY:SCHEMA_INVALID; break; }
+    }
+    if(captured==SCHEMA_OK) captured=vm_schema_closure_create(value_schema(callable),call,fn->name,captures,captures_count,&entry);
+    for(size_t i=0;i<captures_count;i++) release(captures[i]);
+    if(captured!=SCHEMA_OK) { status=captured==SCHEMA_NO_MEMORY?SCOPED_NO_MEMORY:transfer_reason(s); goto done; }
+}
     if (!vm_schema_handle_retain(result)) { status = SCOPED_NO_MEMORY; goto done; }
     const char *error = NULL;
-    VMTaskId execution = vm_tasks_spawn_typed_async(s->tasks, fn, &copy, types, count,
+    VMTaskId execution = callable ? vm_tasks_spawn_callable(s->tasks,(VMTaskId){0},entry,&copy,1,s->limits.deadline,&error) : vm_tasks_spawn_typed_async(s->tasks, fn, &copy, types, count,
                                                     s->limits.deadline, &error);
     if (!execution.slot) {
         vm_schema_handle_release(result);
@@ -205,16 +237,24 @@ static VMScopedResult admit(VMWorkerScope *s, Function *fn, Value *context,
     if (body) { s->body = *out; s->status = SCOPE_RUNNING; }
     status = SCOPED_OK;
 done:
-    release(copy);
+    release(entry); release(copy);
     vm_schema_call_release(call);
     return status == SCOPED_NO_MEMORY ? allocation_failure(s) : status;
 }
 VMScopedResult vm_worker_scope_start(VMWorkerScope *s, Function *f, Value *v,
     VMSchemaHandle *const *types, size_t n, VMScopedTask *out)
-{ return admit(s, f, v, types, n, out, true); }
+{ return admit(s, f, v, types, n, out, true, NULL); }
 VMScopedResult vm_worker_scope_spawn(VMWorkerScope *s, Function *f, Value *v,
     VMSchemaHandle *const *types, size_t n, VMScopedTask *out)
-{ return admit(s, f, v, types, n, out, false); }
+{ return admit(s, f, v, types, n, out, false, NULL); }
+
+VMScopedResult vm_worker_scope_admit_callable(VMWorkerScope *s, Value *handler, Value *context, bool body, VMScopedTask *out)
+{
+    VM vm={.program=s?s->program:NULL};
+    VMCallable callable=vm_resolve_callable(&vm,handler,1);
+    if(!callable.function || !callable.closure || callable.closure->as.named.count>VM_SCHEMA_MAX_ARITY) return SCOPED_INVALID_HANDLER;
+    return admit(s,callable.function,context,NULL,0,out,body,handler);
+}
 
 static void stop(VMWorkerScope *s, VMScopedStatus reason)
 {
@@ -230,8 +270,13 @@ static void collect(VMWorkerScope *s)
         if (r->state != RECORD_ACTIVE) continue;
         VMTaskStatus status = vm_tasks_status(s->tasks, r->execution);
         if (status < TASK_COMPLETED) continue;
+        VMScopedTask finished=identity(s,i);
+        for(size_t j=0;j<s->limits.task_records;j++) {
+            Record *target=&s->records[j];
+            if(target->claimed && same(target->claimant,finished)) { target->claimed=false; target->claimant=(VMScopedTask){0}; }
+        }
         r->state = status == TASK_CANCELLED ? RECORD_CANCELLED : RECORD_FAULT;
-        VMScopedFault fault = status == TASK_EXITED ? SCOPED_FAULT_EXIT : SCOPED_FAULT_EXECUTION;
+        VMScopedFault fault = status == TASK_EXITED ? SCOPED_FAULT_EXIT : vm_tasks_unsupported_service(s->tasks,r->execution) ? SCOPED_FAULT_UNSUPPORTED : SCOPED_FAULT_EXECUTION;
         if (status == TASK_EXITED) s->stats.exit_status = vm_tasks_exit_status(s->tasks, r->execution);
 
         if (status == TASK_COMPLETED) {
@@ -255,7 +300,7 @@ static void collect(VMWorkerScope *s)
         VMScopedTask task = identity(s, i);
         if (r->state == RECORD_FAULT) {
             reason = SCOPE_FAULT;
-            if (!s->stats.fault) s->stats.fault = fault;
+            if (!s->stats.fault) { s->stats.fault = fault; s->stats.fault_task=task; }
         }
         if (same(task, s->body)) {
             s->body_payload = r->payload; r->payload = NULL;
@@ -282,6 +327,62 @@ static void finish(VMWorkerScope *s)
     s->status = s->stopping ? s->stopping : s->stats.unobserved ? SCOPE_UNOBSERVED_FAILURE : SCOPE_SUCCEEDED;
     vm_snapshot_budget_close(s->snapshots);
 }
+static Value *control_result(VMSchemaHandle *type, VMScopedResult status, Value *payload, bool joining)
+{
+    Value *inner=NULL,*out=NULL;
+    if(joining && (status==SCOPED_OK || status==SCOPED_FAILED)) {
+        if(vm_schema_variant_create(vm_schema_handle_argument(type,0),status==SCOPED_FAILED?1:0,&payload,1,&inner)!=SCHEMA_OK) return NULL;
+        payload=inner; status=SCOPED_OK;
+    }
+    Value *code=status==SCOPED_OK?retain(payload):value_size(status);
+    if(code) vm_schema_variant_create(type,status==SCOPED_OK?0:1,&code,1,&out);
+    release(code); release(inner); return out;
+}
+static bool control(VMWorkerScope *s,size_t slot)
+{
+    Record *r=&s->records[slot];
+    const VMScopedRequest *request=vm_tasks_scoped_request(s->tasks,r->execution);
+    if(!request) return false;
+    VMScopedTask caller=identity(s,slot), target={0};
+    VMScopedResult status=SCOPED_INVALID; Value *payload=NULL,*reply=NULL;
+    if(request->operation==SCOPED_RUN) return false; /* PW3 owns nested scopes. */
+    if(request->operation==SCOPED_SPAWN) {
+        status=vm_worker_scope_check_capability(s,request->arguments[0]);
+        Value *label=request->arguments[3];
+        if(label->as.named.variant_index && label->as.named.values[0]->as.bytes.length>256) status=SCOPED_INVALID;
+        if(status==SCOPED_OK) status=vm_worker_scope_admit_callable(s,request->arguments[1],request->arguments[2],false,&target);
+        if(status==SCOPED_OK) {
+            s->records[target.slot-1].label=retain(label);
+            status=vm_worker_scope_task_capability(s,target,vm_schema_handle_argument(request->result,0),&payload);
+        }
+    } else if(request->operation==SCOPED_STOP) {
+        status=vm_worker_scope_check_capability(s,request->arguments[0]);
+        if(status==SCOPED_OK) { vm_worker_scope_cancel(s); return true; }
+    } else {
+        status=vm_worker_scope_task_identity(s,request->arguments[0],&target);
+        if(status==SCOPED_OK && request->operation==SCOPED_CANCEL) {
+            status=vm_worker_scope_cancel_task(s,target);
+            if(status==SCOPED_OK) payload=retain(value_unit());
+        } else if(status==SCOPED_OK && request->operation==SCOPED_JOIN) {
+            if(!r->joining) {
+                status=vm_worker_scope_join_begin(s,caller,target,&r->join);
+                r->joining=status==SCOPED_OK || status==SCOPED_WAITING;
+            }
+            if(r->joining) status=vm_worker_scope_join_take(s,r->join,&payload);
+            if(status==SCOPED_WAITING) return true;
+            r->joining=false;
+        }
+    }
+    /* Cancellation can have destroyed the caller and its request. */
+    if(r->state!=RECORD_ACTIVE || s->stopping) { release(payload); return true; }
+    reply=control_result(request->result,status,payload,request->operation==SCOPED_JOIN);
+    release(payload);
+    if(!reply) { allocation_failure(s); return true; }
+    bool delivered=vm_tasks_complete_scoped(s->tasks,r->execution,reply,NULL); release(reply);
+    if(!delivered) { s->stats.fault=SCOPED_FAULT_INTERNAL; stop(s,SCOPE_FAULT); }
+    return true;
+}
+
 bool vm_worker_scope_pump(VMWorkerScope *s, uint64_t now, size_t steps)
 {
     if (!s || s->busy || now < s->now || s->status == SCOPE_NEW) return false;
@@ -296,7 +397,11 @@ bool vm_worker_scope_pump(VMWorkerScope *s, uint64_t now, size_t steps)
         for (size_t i = 0; i < s->limits.task_records; i++)
             if (s->records[i].state == RECORD_ACTIVE &&
                 vm_tasks_status(s->tasks, s->records[i].execution) == TASK_WAITING) {
-                if (!s->stats.fault) s->stats.fault = SCOPED_FAULT_UNSUPPORTED;
+                s->busy=false;
+                bool handled=control(s,i);
+                s->busy=true;
+                if(handled) continue;
+                if (!s->stats.fault) { s->stats.fault = SCOPED_FAULT_UNSUPPORTED; s->stats.fault_task=identity(s,i); }
                 stop(s, SCOPE_FAULT);
             }
         collect(s);
@@ -375,4 +480,12 @@ void vm_worker_scope_destroy(VMWorkerScope *s)
     release(s->body_payload);
     vm_snapshot_budget_close(s->snapshots); vm_snapshot_budget_release(s->snapshots);
     free(s->records); free(s);
+}
+
+bool vm_worker_scope_value_limits(VMWorkerScope *s,size_t bytes,size_t depth)
+{ return s && s->status==SCOPE_NEW && vm_snapshot_budget_value_limits(s->snapshots,bytes,depth); }
+bool vm_worker_scope_diagnostic(const VMWorkerScope *s,size_t slot,VMScopedTask *task,Value **label,Value **payload)
+{
+    if(!s || slot>=s->limits.task_records || s->records[slot].state!=RECORD_ERROR || same(identity(s,slot),s->body)) return false;
+    *task=identity(s,slot); *label=s->records[slot].label; *payload=s->records[slot].payload; return true;
 }

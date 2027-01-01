@@ -15,9 +15,10 @@ host's parallelism. This programme does not promise multicore Panackelty executi
 PW1 has started with the [reusable execution identity foundation](public-worker-task-foundation.md).
 The [verified capability checkpoint](public-worker-capabilities.md) adds candidate
 compiler/native identity and transfer checks on the source-integration branch.
-Public source operations remain in progress; this is not PW1 acceptance.
+The same branch now runs the public scope/spawn/join/cancel example from source
+and saved bytecode, with focused lifecycle and limit checks. This is not full PW1 acceptance.
 The [native scope owner and typed outcomes](public-worker-scope-owner.md) now build on that foundation.
-These are internal prerequisites; the first runnable public slice is not yet delivered.
+The integration remains on its development branch pending the focused merge gate.
 
 ## What exists, and what needs implementation
 

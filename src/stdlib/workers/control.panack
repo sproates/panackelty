@@ -1,0 +1,12 @@
+import stdlib/workers/message::{clipped}
+pub enum ControlFault { AlreadyJoined, ForeignScope, ScopeClosed }
+pub enum ControlError { InvalidHandle(ControlFault) }
+impl ControlError {
+  pub pure render(): Str {
+    match self { InvalidHandle(fault) => match fault {
+      AlreadyJoined() => "This task outcome has already been consumed.",
+      ForeignScope() => "This capability belongs to another scope.",
+      ScopeClosed() => "This scope is closed."
+    } }
+  }
+}

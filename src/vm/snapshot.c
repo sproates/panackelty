@@ -8,12 +8,13 @@
 typedef struct {
     const Value *source;
     Value *copy;
-    size_t children, next, parent, variant;
+    size_t children, next, parent, variant, depth, height;
     bool complete;
 } Entry;
 struct VMSnapshotBudget {
-    size_t refs, limit, used, nodes, work, workspace;
+    size_t refs, limit, used, nodes, work, workspace, value_bytes, value_depth;
     bool closed, busy;
+    VMSnapshotReason reason;
     Entry *entries;
     size_t *order;
     Value **children;
@@ -40,6 +41,12 @@ VMSnapshotBudget *vm_snapshot_budget_create(size_t bytes, size_t nodes, size_t w
     budget->workspace = sizeof(*budget) + nodes * (sizeof(Entry) + sizeof(size_t)) + work * sizeof(Value *);
     return budget;
 }
+bool vm_snapshot_budget_value_limits(VMSnapshotBudget *b,size_t bytes,size_t depth)
+{
+    if(!b || b->busy || b->used || b->closed || !bytes || bytes>b->limit || !depth || depth>32) return false;
+    b->value_bytes=bytes; b->value_depth=depth; return true;
+}
+VMSnapshotReason vm_snapshot_reason(const VMSnapshotBudget *b) { return b?b->reason:SNAPSHOT_REASON_SCHEMA; }
 void vm_snapshot_budget_close(VMSnapshotBudget *budget) { if (budget) budget->closed = true; }
 void vm_snapshot_budget_release(VMSnapshotBudget *budget)
 {
@@ -84,13 +91,14 @@ static const Value *child_at(const Entry *entry, size_t index)
     return value->kind == V_RECORD || value->kind == V_VARIANT ?
         value->as.named.values[index] : value->as.sequence.items[index];
 }
-static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t work, uint64_t owner)
+static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t work, uint64_t owner, VMSnapshotReason *reason)
 {
     const Value *value = entry->source;
     if (!value || (!owner && (value->worker_endpoint_contained || value->key_forbidden))) return SNAPSHOT_INVALID;
     if (!charge(total, 1, sizeof(ExtendedValue), limit)) return SNAPSHOT_LIMIT;
     switch (value->kind) {
     case V_SCOPED:
+        if(owner && value->as.scoped.owner!=owner) *reason=SNAPSHOT_REASON_CAPABILITY;
         return owner && value->as.scoped.owner == owner && value_schema(value) &&
             vm_schema_handle_kind(value_schema(value)) == SCHEMA_SCOPED ? SNAPSHOT_OK : SNAPSHOT_INVALID;
     case V_UNIT: case V_BOOL: return SNAPSHOT_OK;
@@ -111,7 +119,8 @@ static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t
         entry->children = value->as.sequence.count;
         if ((entry->children && !value->as.sequence.items) ||
             (value->kind == V_MAP && entry->children % 2)) return SNAPSHOT_INVALID;
-        if (entry->children > work || !charge(total, entry->children, sizeof(Value *), limit)) return SNAPSHOT_LIMIT;
+        if(entry->children>work) { *reason=SNAPSHOT_REASON_WORK; return SNAPSHOT_LIMIT; }
+        if(!charge(total,entry->children,sizeof(Value *),limit)) return SNAPSHOT_LIMIT;
         return SNAPSHOT_OK;
     case V_RECORD: case V_VARIANT: {
         if (!value_schema(value) || !value->as.named.name ||
@@ -123,7 +132,8 @@ static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t
         const VMSchemaEnum *group = vm_schema_enum(owner, target);
         if (!record || (value->kind == V_VARIANT) != (group != NULL)) return SNAPSHOT_INVALID;
         entry->children = value->as.named.count;
-        if (entry->children > VM_SCHEMA_MAX_ARITY || entry->children > work) return SNAPSHOT_LIMIT;
+        if (entry->children > VM_SCHEMA_MAX_ARITY) return SNAPSHOT_LIMIT;
+        if (entry->children > work) { *reason=SNAPSHOT_REASON_WORK; return SNAPSHOT_LIMIT; }
         if (!text_charge(total, value->as.named.name, limit) ||
             !charge(total, entry->children, sizeof(Value *), limit)) return SNAPSHOT_LIMIT;
         if (value->kind == V_RECORD) {
@@ -221,14 +231,16 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
     if (!out) return SNAPSHOT_INVALID;
     *out = NULL;
     if (!budget || !type || !source || budget->busy) return SNAPSHOT_INVALID;
+    budget->reason=SNAPSHOT_REASON_SCHEMA;
     if (budget->closed) return SNAPSHOT_CLOSED;
     if (!(owner ? vm_schema_scoped_snapshot_eligible(type) : vm_schema_snapshot_eligible(type))) return SNAPSHOT_INVALID;
-    budget->busy = true;
+    budget->busy = true; budget->reason=SNAPSHOT_REASON_BYTES;
     size_t count = 1, ordered = 0, current = 0, work = 0, copy_work = 0;
     size_t total = sizeof(VMSnapshotReservation), limit = budget->limit - budget->used;
+    if(budget->value_bytes && limit>budget->value_bytes) limit=budget->value_bytes;
     Entry *entries = budget->entries;
-    entries[0] = (Entry){.source = source, .parent = SIZE_MAX};
-    VMSnapshotStatus status = layout(&entries[0], &total, limit, budget->work, owner);
+    entries[0] = (Entry){.source = source, .parent = SIZE_MAX, .height = 1};
+    VMSnapshotStatus status = layout(&entries[0], &total, limit, budget->work, owner, &budget->reason);
     /* Iterative depth-first planning detects active-path cycles, then records
      * child-before-parent copy order. Each memo comparison consumes work. */
     while (status == SNAPSHOT_OK) {
@@ -236,28 +248,36 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
         if (entry->next == entry->children) {
             entry->complete = true; budget->order[ordered++] = current;
             if (entry->parent == SIZE_MAX) break;
+            Entry *parent = &entries[entry->parent];
+            if (parent->height < entry->height + 1) parent->height = entry->height + 1;
             current = entry->parent; continue;
         }
-        if (work++ >= budget->work) { status = SNAPSHOT_LIMIT; break; }
+        if (work++ >= budget->work) { budget->reason=SNAPSHOT_REASON_WORK; status = SNAPSHOT_LIMIT; break; }
         const Value *child = child_at(entry, entry->next++);
         size_t found = 0;
         for (; found < count; found++) {
-            if (work++ >= budget->work) { status = SNAPSHOT_LIMIT; break; }
+            if (work++ >= budget->work) { budget->reason=SNAPSHOT_REASON_WORK; status = SNAPSHOT_LIMIT; break; }
             if (entries[found].source == child) break;
         }
         if (status != SNAPSHOT_OK) break;
-        if (found + 1 > budget->work - copy_work) { status = SNAPSHOT_LIMIT; break; }
+        if (found + 1 > budget->work - copy_work) { budget->reason=SNAPSHOT_REASON_WORK; status = SNAPSHOT_LIMIT; break; }
         copy_work += found + 1;
-        if (copy_work > budget->work - work) { status = SNAPSHOT_LIMIT; break; }
+        if (copy_work > budget->work - work) { budget->reason=SNAPSHOT_REASON_WORK; status = SNAPSHOT_LIMIT; break; }
         if (found < count) {
             if (!entries[found].complete) status = SNAPSHOT_INVALID;
+            else if (budget->value_depth && entry->depth + entries[found].height >= budget->value_depth) {
+                budget->reason=SNAPSHOT_REASON_DEPTH; status=SNAPSHOT_LIMIT;
+            }
+            if (entry->height < entries[found].height + 1) entry->height = entries[found].height + 1;
             continue;
         }
-        if (count == budget->nodes) { status = SNAPSHOT_LIMIT; break; }
-        entries[count] = (Entry){.source = child, .parent = current};
+        if (count == budget->nodes) { budget->reason=SNAPSHOT_REASON_NODES; status = SNAPSHOT_LIMIT; break; }
+        if(budget->value_depth && entry->depth+1>=budget->value_depth) { budget->reason=SNAPSHOT_REASON_DEPTH; status=SNAPSHOT_LIMIT; break; }
+        entries[count] = (Entry){.source = child, .parent = current, .depth=entry->depth+1, .height=1};
         current = count++;
-        status = layout(&entries[current], &total, limit, budget->work, owner);
+        status = layout(&entries[current], &total, limit, budget->work, owner, &budget->reason);
     }
+    if(status==SNAPSHOT_INVALID && budget->reason!=SNAPSHOT_REASON_CAPABILITY) budget->reason=SNAPSHOT_REASON_SCHEMA;
     bool matches = false;
     size_t schema_work = 0;
     if (status == SNAPSHOT_OK) {
@@ -273,6 +293,9 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
             entries[i].variant, &matches, &schema_work);
         status = schema_status(checked);
         if (status == SNAPSHOT_OK && !matches) status = SNAPSHOT_INVALID;
+    }
+    if(status==SNAPSHOT_OK && budget->value_bytes && schema_work>budget->work-work-copy_work) {
+        budget->reason=SNAPSHOT_REASON_WORK; status=SNAPSHOT_LIMIT;
     }
     VMSnapshotReservation *reservation = NULL;
     if (status == SNAPSHOT_OK) {
@@ -295,10 +318,14 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
         if (status != SNAPSHOT_OK) break;
         status = copy_entry(budget, entry, &schema_work);
         if (status == SNAPSHOT_OK) { value_extended(entry->copy)->snapshot = reservation; reservation->refs++; }
+        if(status==SNAPSHOT_OK && budget->value_bytes && schema_work>budget->work-work-copy_work) {
+            budget->reason=SNAPSHOT_REASON_WORK; status=SNAPSHOT_LIMIT;
+        }
     }
     if (status == SNAPSHOT_OK) *out = retain(entries[0].copy);
     for (size_t i = 0; i < count; i++) { release(entries[i].copy); entries[i] = (Entry){0}; }
     vm_snapshot_value_release(reservation);
+    if(status==SNAPSHOT_INVALID && budget->reason!=SNAPSHOT_REASON_CAPABILITY) budget->reason=SNAPSHOT_REASON_SCHEMA;
     budget->busy = false;
     return status;
 }

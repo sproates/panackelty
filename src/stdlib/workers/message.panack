@@ -1,0 +1,6 @@
+// Rendering remains bounded even when a domain error is large.
+pub pure clipped(text: Str): Str {
+  if text.encode_utf8().length() <= 16384 { return text }
+  end = if text.len() < 4090 {text.len()} else {4090}
+  text.slice(0,end) + " [truncated]"
+}

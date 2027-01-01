@@ -1081,3 +1081,9 @@ Stages 2–4 are byte-identical. Standard-library conformance remains
 `dae3879804075aa6675ccbd510eb0499324888b86e1fb63abf525930ae28b409`.
 The [delivery record](../roadmap/records/decimal-formatting-implementation.md)
 tracks outstanding acceptance; this is not a release.
+
+The public-worker branch builds its candidate compiler and typed writer with the
+accepted seed. Its ordinary source runner and source-free saved artifacts execute
+the first public scope/spawn/join example. This does not replace the accepted seed
+or establish final v11 browser/cache/seed acceptance. Existing v10 worker adapters
+remain covered by the focused worker route.

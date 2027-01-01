@@ -5,6 +5,7 @@
 #include "typed_native.h"
 #include "decode.h"
 #include "render.h"
+#include "scoped_preview.h"
 #include <stdlib.h>
 #include <assert.h>
 
@@ -286,8 +287,27 @@ static void capability_contracts(void)
     }
 }
 
+static void preview_contracts(void)
+{
+    Value *values[]={value_size(0),value_size(1234567890123ULL),
+        value_data(V_STR,(const uint8_t *)"aé中z",7),value_data(V_BYTES,(const uint8_t *)"abc",3)};
+    char output[128]; bool cut;
+    for(size_t i=0;i<sizeof(values)/sizeof(values[0]);i++) {
+        Buffer expected={0}; assert(values[i] && render(&expected,values[i],false));
+        size_t length=vm_scoped_preview(values[i],output,sizeof(output)-1,&cut);
+        assert(!cut && length==expected.length && !strcmp(output,expected.data));
+        free(expected.data);
+    }
+    assert(vm_scoped_preview(values[2],output,2,&cut)==1 && cut && !strcmp(output,"a"));
+    assert(vm_scoped_preview(values[2],output,5,&cut)==3 && cut && !strcmp(output,"aé"));
+    assert(vm_scoped_preview(values[1],output,4,&cut)==4 && cut && !strcmp(output,"1234"));
+    assert(vm_scoped_preview(values[0],output,0,&cut)==0 && cut);
+    for(size_t i=0;i<sizeof(values)/sizeof(values[0]);i++) release(values[i]);
+}
+
 void worker_scope_contracts(void)
 {
+    preview_contracts();
     capability_contracts();
     ScopedWorkerFixture f; assert(scoped_fixture_init(&f));
     Value *ok=scoped_fixture_value(&f,false), *error=scoped_fixture_value(&f,true); assert(ok && error);
@@ -343,4 +363,31 @@ void worker_scope_artifact(const char *path)
     vm_worker_scope_destroy(scope); release(context); free_program(&program);
     size_t n=0; assert(pn_big_fits_size(&joined->as.integer,&n) && n==42); release(joined);
     puts("scoped typed async artifact: 42");
+}
+
+void public_worker_artifact(const char *path)
+{
+    FILE *file=fopen(path,"rb"); assert(file && !fseek(file,0,SEEK_END));
+    long size=ftell(file); assert(size>0 && !fseek(file,0,SEEK_SET));
+    uint8_t *bytes=malloc((size_t)size); assert(bytes);
+    assert(fread(bytes,1,(size_t)size,file)==(size_t)size && !fclose(file));
+    Program program={0}; const char *error=NULL;
+    assert(decode(bytes,(size_t)size,&program,&error)); free(bytes);
+    assert(verify(&program,&error));
+    size_t checked=0;
+    for(size_t i=0;i<program.count;i++) for(size_t j=0;j<program.functions[i].ins_count;j++) {
+        Instruction *in=&program.functions[i].ins[j];
+        if(in->op!=OP_SCOPED_CALL) continue;
+        Instruction original=*in;
+        in->name="scoped_unknown"; assert(!verify(&program,&error)); *in=original;
+        in->arity++; assert(!verify(&program,&error)); *in=original;
+        in->target=UINT32_MAX; assert(!verify(&program,&error)); *in=original;
+        assert(in->count); uint32_t type=in->type_arguments[0];
+        in->type_arguments[0]=in->target; assert(!verify(&program,&error)); in->type_arguments[0]=type;
+        in->op=OP_CALL; in->count=0; in->type_arguments=NULL;
+        assert(!verify(&program,&error)); *in=original;
+        assert(verify(&program,&error)); checked++;
+    }
+    assert(checked>=3); free_program(&program);
+    puts("public scoped operation contracts: ok");
 }

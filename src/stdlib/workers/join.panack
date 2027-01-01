@@ -1,0 +1,17 @@
+import stdlib/workers/message::{clipped}
+pub enum JoinFault { AlreadyJoined, SelfJoin, ForeignScope, ScopeClosed }
+pub enum JoinError[E] { Failed(E), Cancelled, InvalidHandle(JoinFault) }
+impl[E] JoinError[E] {
+  pub pure render(): Str {
+    match self {
+      Failed(problem) => "Worker failed. Its typed error is available in Failed.",
+      Cancelled() => "Worker was cancelled.",
+      InvalidHandle(fault) => match fault {
+        AlreadyJoined() => "This task outcome has already been claimed or joined.",
+        SelfJoin() => "A task cannot join itself.",
+        ForeignScope() => "This task belongs to another scope.",
+        ScopeClosed() => "The task's scope is closed."
+      }
+    }
+  }
+}

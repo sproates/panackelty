@@ -3353,3 +3353,14 @@ must match the existing registry pin before publication; the external record
 cannot authorise changed application contents. Eligible retirement compares and
 removes the matching record, preserving altered records for diagnosis.
 See [the contract and acceptance limits](INDEPENDENT_HTTP_TOOL.md).
+
+### Public scoped worker integration
+
+The candidate public worker API uses `scoped_control` to retain a typed request
+from an execution, `worker_scope` to admit and supervise cooperative tasks, and
+`scoped_run` to drive a root scope from the ordinary CLI. Requests complete between
+VM dispatches. `scoped_preview` writes bounded failure summaries into storage
+reserved before dispatch. The separate scoped snapshot path permits same-owner
+capabilities in contexts and captures, while result snapshots still forbid them.
+See the [integration record](../roadmap/records/public-worker-capabilities.md#public-operation-integration)
+for tested behaviour and the remaining consumer/acceptance work.

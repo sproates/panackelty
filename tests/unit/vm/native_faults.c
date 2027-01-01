@@ -2703,7 +2703,7 @@ static void worker_source_send_allocations(void)
 
 static uint8_t *typed_artifact;
 static size_t typed_artifact_length;
-static bool typed_native_artifact, typed_async_artifact, typed_tcp_artifact;
+static bool typed_native_artifact, typed_async_artifact, typed_tcp_artifact, typed_scoped_artifact;
 static void typed_execution_allocations(void)
 {
     Program program = {0}; const char *error = NULL;
@@ -2745,7 +2745,7 @@ static void typed_execution_allocations(void)
                                 typed_native_artifact ? args : NULL);
         for (size_t i = 0; i < 4; i++) release(args[i]);
         if (result) {
-            assert(result->kind == V_RECORD && value_schema(result));
+            assert(typed_scoped_artifact ? result->kind == V_UNIT : result->kind == V_RECORD && value_schema(result));
             free_program(&program); /* Escaped typed values retain schemas. */
             release(result);
         } else {
@@ -4024,7 +4024,8 @@ int main(int argc, char **argv)
     }
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
         !strcmp(argv[1], "typed-tcp-artifact") || !strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") ||
-        !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
+        !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact") || !strcmp(argv[1], "typed-scoped-artifact"))) {
+        typed_scoped_artifact = !strcmp(argv[1], "typed-scoped-artifact");
         typed_native_artifact = !strcmp(argv[1], "typed-native-artifact");
         typed_async_artifact = !strcmp(argv[1], "typed-async-artifact");
         typed_tcp_artifact = !strcmp(argv[1], "typed-tcp-artifact");

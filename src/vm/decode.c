@@ -580,6 +580,7 @@ static bool instruction(Reader *r, Instruction *in)
     case OP_TYPED_FUNCTION:
         in->name = text(r, true);
         return in->name && u32(r, &in->target);
+    case OP_SCOPED_CALL:
     case OP_TYPED_HOST_CALL:
     case OP_TYPED_HTTP_CALL:
     case OP_TYPED_TCP_AWAIT:

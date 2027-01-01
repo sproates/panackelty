@@ -1,0 +1,7 @@
+pub record OptionProblem { option: Str, reason: Str }
+pub enum LimitKind { ActiveTasks, TaskRecords }
+pub enum TransferError { ByteLimit, NodeLimit, WorkLimit, DepthLimit, InvalidSchema, InvalidCapability }
+pub record FailureSummary { task_id: Nat, label: Option[Str], preview: Str, truncated: Bool }
+pub record FailureReport { task_ids: [Nat], total: Nat, first: FailureSummary }
+pub enum WorkerFaultKind { Trap, Exit, InvalidResult, UnsupportedOperation, TransferFailure, BackendFailure }
+pub record WorkerFault { kind: WorkerFaultKind, task_id: Nat, exit_status: Option[Nat] }

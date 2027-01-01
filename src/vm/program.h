@@ -116,6 +116,7 @@ typedef enum {
     OP_TYPED_TCP_AWAIT = 34,
     OP_TYPED_HTTP_CALL = 35,
     OP_TYPED_HOST_CALL = 36,
+    OP_SCOPED_CALL = 37,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

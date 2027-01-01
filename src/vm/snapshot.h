@@ -14,6 +14,11 @@ typedef enum { SNAPSHOT_OK, SNAPSHOT_INVALID, SNAPSHOT_LIMIT, SNAPSHOT_CLOSED,
  * nodes and traversal work (edges and memo lookups). Workspace is allocated once
  * and reported separately; max_nodes is bounded to 4096. */
 VMSnapshotBudget *vm_snapshot_budget_create(size_t bytes, size_t max_nodes, size_t max_work);
+typedef enum { SNAPSHOT_REASON_SCHEMA, SNAPSHOT_REASON_BYTES, SNAPSHOT_REASON_NODES,
+    SNAPSHOT_REASON_WORK, SNAPSHOT_REASON_DEPTH, SNAPSHOT_REASON_CAPABILITY } VMSnapshotReason;
+VMSnapshotReason vm_snapshot_reason(const VMSnapshotBudget *);
+/* Optional per-value ceilings for public scoped transfers; configure before use. */
+bool vm_snapshot_budget_value_limits(VMSnapshotBudget *, size_t bytes, size_t depth);
 void vm_snapshot_budget_close(VMSnapshotBudget *budget);
 void vm_snapshot_budget_release(VMSnapshotBudget *budget);
 size_t vm_snapshot_budget_used(const VMSnapshotBudget *budget);

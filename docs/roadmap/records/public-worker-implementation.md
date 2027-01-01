@@ -184,7 +184,10 @@ all control categories; an undersized internal ledger is rejected, not papered o
 by dropping completion events.
 
 The owner lives until every task, operation, lease and native producer has relinquished
-its references. Add per-owner process accounting with completion acknowledgement;
+its references. Plain immutable result snapshots may outlive the scope through
+separate reference-counted budget reservations; they must not keep the scheduler
+alive or prevent scope return. Test retained returned data after owner teardown.
+Add per-owner process accounting with completion acknowledgement;
 requesting cancellation is not quiescence. Root entry initially belongs to the ordinary CLI async invocation. Existing
 crawler/server callback owners must reject public scope entry before body effects
 unless an explicitly verified parent-owner bridge is installed; no ambient root

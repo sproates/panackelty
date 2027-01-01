@@ -66,7 +66,8 @@ pub import project/src/compiler/owned_intrinsics::{
   OwnedIntrinsic.DurationTicks,
   OwnedIntrinsic.InstantAdd,
   OwnedIntrinsic.InstantDifference,
-  OwnedIntrinsic.InstantBefore
+  OwnedIntrinsic.InstantBefore,
+  OwnedIntrinsic.MapKeys
 }
 pub import project/src/compiler/module_signatures::{
   SignatureEffect,
@@ -507,16 +508,17 @@ pure encode_OwnedIntrinsic(pool: CachePool, value: OwnedIntrinsic): Bytes {
     DurationTicks() => encode_u32(33),
     InstantAdd() => encode_u32(34),
     InstantDifference() => encode_u32(35),
-    InstantBefore() => encode_u32(36)
+    InstantBefore() => encode_u32(36),
+    MapKeys() => encode_u32(37)
   }
 }
 
 pure decode_OwnedIntrinsic(reader: CacheReader): CacheRead[OwnedIntrinsic] {
   tag = read_count(reader)
-  if !tag.reader.valid || tag.value >= 37 {
+  if !tag.reader.valid || tag.value >= 38 {
     CacheRead(failed(tag.reader), ArrayMap())
   } else {
-    if tag.value < 18 {
+    if tag.value < 19 {
       if tag.value < 9 {
       if tag.value < 4 {
       if tag.value < 2 {
@@ -552,7 +554,7 @@ pure decode_OwnedIntrinsic(reader: CacheReader): CacheRead[OwnedIntrinsic] {
     }
     }
     } else {
-      if tag.value < 13 {
+      if tag.value < 14 {
       if tag.value < 11 {
       if tag.value < 10 {
       CacheRead(tag.reader, SetHas())
@@ -563,98 +565,102 @@ pure decode_OwnedIntrinsic(reader: CacheReader): CacheRead[OwnedIntrinsic] {
       if tag.value < 12 {
       CacheRead(tag.reader, ArrayConcat())
     } else {
+      if tag.value < 13 {
       CacheRead(tag.reader, MapLength())
-    }
-    }
     } else {
-      if tag.value < 15 {
-      if tag.value < 14 {
       CacheRead(tag.reader, SetLength())
-    } else {
-      CacheRead(tag.reader, ArrayLength())
+    }
+    }
     }
     } else {
       if tag.value < 16 {
+      if tag.value < 15 {
+      CacheRead(tag.reader, ArrayLength())
+    } else {
       CacheRead(tag.reader, StringLength())
+    }
     } else {
       if tag.value < 17 {
       CacheRead(tag.reader, StringSlice())
     } else {
+      if tag.value < 18 {
       CacheRead(tag.reader, StringReverse())
-    }
-    }
-    }
-    }
-    }
     } else {
-      if tag.value < 27 {
-      if tag.value < 22 {
-      if tag.value < 20 {
-      if tag.value < 19 {
       CacheRead(tag.reader, StringStartsWith())
-    } else {
-      CacheRead(tag.reader, StringStartsWithAt())
     }
-    } else {
-      if tag.value < 21 {
-      CacheRead(tag.reader, StringIsDigit())
-    } else {
-      CacheRead(tag.reader, StringIsLetter())
+    }
+    }
     }
     }
     } else {
-      if tag.value < 24 {
+      if tag.value < 28 {
       if tag.value < 23 {
-      CacheRead(tag.reader, StringIsWhitespace())
+      if tag.value < 21 {
+      if tag.value < 20 {
+      CacheRead(tag.reader, StringStartsWithAt())
     } else {
-      CacheRead(tag.reader, StringParseNat())
+      CacheRead(tag.reader, StringIsDigit())
+    }
+    } else {
+      if tag.value < 22 {
+      CacheRead(tag.reader, StringIsLetter())
+    } else {
+      CacheRead(tag.reader, StringIsWhitespace())
+    }
     }
     } else {
       if tag.value < 25 {
+      if tag.value < 24 {
+      CacheRead(tag.reader, StringParseNat())
+    } else {
       CacheRead(tag.reader, StringEncodeUtf8())
+    }
     } else {
       if tag.value < 26 {
       CacheRead(tag.reader, BytesPush())
     } else {
+      if tag.value < 27 {
       CacheRead(tag.reader, BytesAt())
-    }
-    }
-    }
-    }
     } else {
-      if tag.value < 32 {
-      if tag.value < 29 {
-      if tag.value < 28 {
       CacheRead(tag.reader, BytesLength())
-    } else {
-      CacheRead(tag.reader, BytesJoin())
+    }
+    }
+    }
     }
     } else {
+      if tag.value < 33 {
       if tag.value < 30 {
+      if tag.value < 29 {
+      CacheRead(tag.reader, BytesJoin())
+    } else {
       CacheRead(tag.reader, BytesDecodeUtf8())
+    }
     } else {
       if tag.value < 31 {
       CacheRead(tag.reader, NaturalDivide())
     } else {
+      if tag.value < 32 {
       CacheRead(tag.reader, RationalNat())
-    }
-    }
-    }
     } else {
-      if tag.value < 34 {
-      if tag.value < 33 {
       CacheRead(tag.reader, RationalDec())
-    } else {
-      CacheRead(tag.reader, DurationTicks())
+    }
+    }
     }
     } else {
       if tag.value < 35 {
+      if tag.value < 34 {
+      CacheRead(tag.reader, DurationTicks())
+    } else {
       CacheRead(tag.reader, InstantAdd())
+    }
     } else {
       if tag.value < 36 {
       CacheRead(tag.reader, InstantDifference())
     } else {
+      if tag.value < 37 {
       CacheRead(tag.reader, InstantBefore())
+    } else {
+      CacheRead(tag.reader, MapKeys())
     }
     }
     }
@@ -2793,7 +2799,8 @@ pure collect_OwnedIntrinsic(pool: CachePool, value: OwnedIntrinsic): CachePool {
     DurationTicks() => pool,
     InstantAdd() => pool,
     InstantDifference() => pool,
-    InstantBefore() => pool
+    InstantBefore() => pool,
+    MapKeys() => pool
   }
 }
 

@@ -1,0 +1,1 @@
+main(): Void { values: Map[Str,Nat] = map(); print(values.get("absent")) }

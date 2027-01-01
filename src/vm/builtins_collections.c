@@ -19,7 +19,20 @@ Value *builtins_collections_call(VM *vm, const char *name, Value **a)
                    : value_sequence(!strcmp(name, "map") ? V_MAP : V_SET, NULL, 0);
     }
 
+    if (!strcmp(name, "map_keys")) {
+        REQUIRE(a[0]->kind == V_MAP, "VM trap: map_keys requires Map");
+        size_t count = a[0]->as.sequence.count / 2;
+        if (!count) return value_sequence(V_ARRAY, NULL, 0);
+        Value **items = malloc(count * sizeof(Value *));
+        if (!items) return NULL;
+        for (size_t i = 0; i < count; i++) items[i] = a[0]->as.sequence.items[i * 2];
+        Value *result = value_sequence(V_ARRAY, items, count);
+        free(items);
+        return result;
+    }
+
     if (!strcmp(name, "$method_has")) {
+
         REQUIRE(a[0]->kind == V_MAP || a[0]->kind == V_SET, "VM trap: has requires Map or Set");
     }
 

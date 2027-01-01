@@ -1,5 +1,11 @@
 # Tests
 
+`sh tests/map_access.sh` checks Map snapshots, optional lookup, native ownership,
+generic inference/rejection, intrinsic cache tags and the grouped-order replay.
+The manual `application=map-access` profile runs the focused gate on Linux/macOS.
+The normal functional runner includes `map_access`; native modules include the
+selected `map-access` contract.
+
 `sh tests/checked_numeric.sh` checks exact Rat-to-Nat conversion, native type
 defence and privacy, the compiler seed, retained rational behaviour and the stock
 report with numeric quantities. The manual `application=numeric` profile runs it

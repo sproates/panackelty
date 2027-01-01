@@ -1846,6 +1846,42 @@ static void closure_environment_contracts(void)
 
 void state_cell_contracts(void);
 
+static void map_access_contracts(void)
+{
+    const Builtin *entry = builtin("map_keys");
+    assert(entry && entry->pure && entry->arity == 1);
+    VM vm = {0};
+    Value *key = value_data(V_STR, (const uint8_t *)"key", 3);
+    Value *value = value_size(42);
+    Value *items[] = {key, value};
+    Value *map = value_sequence(V_MAP, items, 2);
+    Value *args[] = {map};
+    Value *keys = builtin_call(&vm, "map_keys", args);
+    assert(keys && !vm.error && keys->kind == V_ARRAY && keys->as.sequence.count == 1);
+    assert(keys->as.sequence.items[0] == key && key->refs == 3 && value->refs == 2);
+    release(map);
+    assert(key->refs == 2 && value->refs == 1);
+    release(key);
+    assert(keys->as.sequence.items[0]->as.bytes.length == 3);
+    release(keys);
+    release(value);
+    map = value_sequence(V_MAP, NULL, 0);
+    args[0] = map;
+    keys = builtin_call(&vm, "map_keys", args);
+    assert(keys && keys->kind == V_ARRAY && keys->as.sequence.count == 0);
+    release(keys);
+    release(map);
+    Value *invalid[] = {value_size(1), value_sequence(V_SET, NULL, 0),
+        value_sequence(V_ARRAY, NULL, 0), value_unit()};
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+        VM bad = {0};
+        args[0] = invalid[i];
+        assert(!builtin_call(&bad, "map_keys", args));
+        assert(bad.error && strstr(bad.error, "requires Map"));
+        release(invalid[i]);
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "tcp-zero-grace")) {
@@ -1931,6 +1967,11 @@ int main(int argc, char **argv)
     indexed_locals_preserve_bindings();
     if (argc == 2 && !strcmp(argv[1], "locals")) {
         puts("native indexed-local contracts: ok");
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "map-access")) {
+        map_access_contracts();
+        puts("native map access contracts: ok");
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "checked-numeric")) {
@@ -2073,6 +2114,7 @@ int main(int argc, char **argv)
     record_module_progress("append_branches");
     decimal_format_contracts();
     checked_numeric_contracts();
+    map_access_contracts();
     exact_arithmetic_borrows_operands();
     record_module_progress("exact_arithmetic");
     utf8_offsets_preserve_code_points();

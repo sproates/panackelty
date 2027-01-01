@@ -184,3 +184,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [B5 installed-user replay](records/idiomatic-b5-installed.md): archive installation, relocated named use, failure recovery, update/rollback and the publisher-lock correction.
 
 - [Checked numeric conversion](records/checked-numeric-conversion.md): GAP-006 API, exact failure semantics and numeric-quantity stock replay.
+
+- [Map traversal and optional lookup: GAP-007](records/map-iteration-lookup.md)

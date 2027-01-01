@@ -129,3 +129,9 @@ bytecode-v9 call instructions. The clock reuses the monotonic implementation of
 Neither read creates a worker or suspends. Their public owners are
 `stdlib/time/async.now` and `stdlib/environment/async.get`; matching filenames
 in application code do not grant access to these internal primitives.
+
+The additive `map_keys(Map[K,V]) -> Array[K]` native operation backs the owned
+`Map.keys` method after alpha.20. It takes one borrowed map and returns an owned
+array retaining its keys in current storage order. Wrong receiver kinds trap.
+The generic `Map.lookup` method constructs Option in core source using existing
+operations. Bytecode remains version 10 and requires a matching toolchain.

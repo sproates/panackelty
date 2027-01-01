@@ -25,3 +25,5 @@ Use these pages to check exact behaviour. For worked examples, start with the
 
 - [Source coverage](SOURCE_COVERAGE.md): collection and measurement contracts.
 - [Executable-source inventory](SOURCE_INVENTORY.md): recorded compiler evidence.
+
+- [Map traversal and optional lookup](maps.md)

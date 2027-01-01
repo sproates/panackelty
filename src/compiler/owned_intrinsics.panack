@@ -37,7 +37,8 @@ pub enum OwnedIntrinsic {
   DurationTicks,
   InstantAdd,
   InstantDifference,
-  InstantBefore
+  InstantBefore,
+  MapKeys
 }
 
 pub record OwnedIntrinsicDeclaration {
@@ -60,6 +61,7 @@ pub pure owned_intrinsic_declarations(): [OwnedIntrinsicDeclaration] {
     OwnedIntrinsicDeclaration(AsyncCallableCall(), "AsyncFn", "call", ["R"], ["AsyncFn[R]"], "R"),
     OwnedIntrinsicDeclaration(MapPut(), "Map", "put", ["K", "V"], ["Map[K,V]", "K", "V"], "Map[K,V]"),
     OwnedIntrinsicDeclaration(MapGet(), "Map", "get", ["K", "V"], ["Map[K,V]", "K"], "V"),
+    OwnedIntrinsicDeclaration(MapKeys(), "Map", "keys", ["K", "V"], ["Map[K,V]"], "Array[K]"),
     OwnedIntrinsicDeclaration(MapHas(), "Map", "has", ["K", "V"], ["Map[K,V]", "K"], "Bool"),
     OwnedIntrinsicDeclaration(SetAdd(), "Set", "add", ["T"], ["Set[T]", "T"], "Set[T]"),
     OwnedIntrinsicDeclaration(SetHas(), "Set", "has", ["T"], ["Set[T]", "T"], "Bool"),
@@ -103,6 +105,7 @@ pub pure owned_intrinsic_lowering(id: OwnedIntrinsic): Str {
     MapPut() => "map_put",
     MapGet() => "map_get",
     MapHas() => "map_has",
+    MapKeys() => "map_keys",
     SetAdd() => "set_add",
     SetHas() => "set_has",
     ArrayAppend() => "append",

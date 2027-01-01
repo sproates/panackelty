@@ -403,6 +403,7 @@ pure specialised_tests(): [testing.TestResult] {
     ExpectedMetadata("map", 0, true, true, false, false, false),
     ExpectedMetadata("map_put", 3, true, false, false, false, false),
     ExpectedMetadata("map_has", 2, true, false, false, false, false),
+    ExpectedMetadata("map_keys", 1, true, false, false, false, false),
     ExpectedMetadata("map_get", 2, true, false, false, false, false),
     ExpectedMetadata("$method_put", 3, false, false, false, false, false),
     ExpectedMetadata("$method_has", 3, false, false, false, false, false),
@@ -584,7 +585,7 @@ pure specialised_tests(): [testing.TestResult] {
   }
   fixed = native_contracts()
   specialised = native_specialisations()
-  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 93))
+  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 94))
   results = results.append(testing.equal_str("specialised contracts valid", validate_specialisations(fixed, specialised), ""))
   for contract in specialised {
     results = results.append(testing.expect("specialised lookup/" + contract.name,
@@ -672,6 +673,7 @@ pure specialised_tests(): [testing.TestResult] {
     "    {\"map\", 0, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"map_put\", 3, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"map_has\", 2, true, BUILTIN_ORDINARY, builtins_collections_call},",
+    "    {\"map_keys\", 1, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"map_get\", 2, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"$method_put\", 3, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"$method_has\", 2, true, BUILTIN_ORDINARY, builtins_collections_call},",

@@ -289,7 +289,7 @@ pure typed_native_result_name(name: Str): Bool {
     name == "path_from_text" || name == "path_from_native"
 }
 pure typed_native_names(): [Str] {
-  ["map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+  ["map_keys", "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
     "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
     "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
     "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
@@ -400,7 +400,7 @@ pure typed_scalar_helper(name: Str): Bool {
     name == "bytes" || name == "$unit" || name == "path_current"
 }
 pure collection_native_name(name: Str): Bool {
-  name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
+  name == "map_keys" || name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
     name == "map_has" || name == "set_add" || name == "set_has"
 }
 pure declaration_index(context: Context, identity: DeclarationIdentity): Result[Nat, Str] {
@@ -1133,11 +1133,11 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
               .push(choice.index).join(encode_u16(choice.count)), true, false))
           }
           empty_collection = name == "map" || name == "set"
-          is_map = name == "map_put" || name == "map_get" || name == "map_has"
+          is_map = name == "map_keys" || name == "map_put" || name == "map_get" || name == "map_has"
           if !collection_native_name(name) {
             return Error("unsupported typed native call: " + name)
           }
-          arity = if empty_collection { 0 } else if name == "map_put" { 3 } else { 2 }
+          arity = if empty_collection { 0 } else if name == "map_keys" { 1 } else if name == "map_put" { 3 } else { 2 }
           if body.children.len() != arity { return Error("typed collection call arity") }
           mut output = empty
           if !empty_collection {

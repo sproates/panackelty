@@ -12,6 +12,8 @@ maps all 24 teaching strands and distinguishes delivered lessons from remaining 
 ## Choose a toolchain and run a program
 
 The catalogue baseline is **native alpha.20**, with explicitly labelled later additions.
+The updated [grouped-order example](../../examples/group_orders.panack) uses
+the new [Map methods](../reference/maps.md) and also needs the later toolchain.
 The [numeric stock report](../../examples/io/stock_report/README.md) needs the matching
 development toolchain after alpha.20. At the B1 assessment, the example
 sources, standard library, HTTP/HTML/crawl packages and compiler seed matched the alpha.20

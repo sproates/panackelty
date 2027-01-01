@@ -1157,7 +1157,9 @@ modified. `Map[K,V]` provides `map.put(key, value)`, `map.has(key)`, and
 `map.get(key)`. `Set[T]` provides `set.add(value)` and `set.has(value)`. Updates
 return new collections rather than mutating their receivers. Map keys and set
 elements are currently restricted to scalar types, including `Rat` and `Unit`. `get` traps when a key is
-missing, so callers should use `has` until generic optional lookup is added.
+missing. On `next` after alpha.20, `map.lookup(key): Option[V]` handles absence and
+`map.keys(): [K]` exposes a snapshot in existing last-put order. See the
+[Map reference](maps.md) for replacement order, lifetime and cost.
 
 Receiver operations use owned dot calls.
 The former global primitive aliases and receiver-to-global sugar remain rejected;

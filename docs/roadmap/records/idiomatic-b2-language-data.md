@@ -1,5 +1,7 @@
 # B2: language and data learning units
 
+GAP-007 was subsequently resolved on next by [Map traversal and optional lookup](map-iteration-lookup.md). The original observations below remain historical evidence.
+
 GAP-006 follow-up: [checked Rat-to-Nat conversion](checked-numeric-conversion.md)
 is implemented on next after alpha.20. The gap table below preserves what the
 B2 assessment originally found.

@@ -1,0 +1,19 @@
+// Checked exact conversion for numeric input boundaries.
+pub enum NatConversionError { Negative, Fractional }
+
+impl NatConversionError {
+  pub pure render(): Str {
+    match self {
+      Negative() => "Cannot convert a negative value to Nat.",
+      Fractional() => "Cannot convert a fractional value to Nat."
+    }
+  }
+}
+
+// Negative takes precedence when the value is also fractional. Nat is unbounded;
+// application-specific count/size limits belong after this conversion.
+pub pure to_nat(value: Rat): Result[Nat,NatConversionError] {
+  if value < 0 { return Error(Negative()) }
+  if !numeric_is_integral(value) { return Error(Fractional()) }
+  Ok(value.nat())
+}

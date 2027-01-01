@@ -46,7 +46,7 @@ grep -F 'examples list missing new_example' "$work/make.out" >/dev/null
 test ! -e "$work/phase-started" || fail 'expensive phase started before rejection'
 # A deliberately maintained inventory is accepted, without rewriting goldens.
 replace tests/runner/main.panack 's/expected_count: Nat = if selected == "" { 54 }/expected_count: Nat = if selected == "" { 55 }/'
-replace tests/functional/cases/runner_smoke/main.panack 's/"option_result"/"new_example", "option_result"/; s/tests: 670/tests: 673/'
+replace tests/functional/cases/runner_smoke/main.panack 's/"option_result"/"new_example", "option_result"/; s/tests: 673/tests: 676/'
 sh "$root/tests/fixture_inventory.sh" "$tree"
 reset_tree
 replace tests/functional/cases/runner_smoke/main.panack 's/"generic_functions", "generic_methods"/"generic_methods", "generic_functions"/'
@@ -74,8 +74,8 @@ reset_tree
 replace tests/functional/cases/runner_smoke/main.panack 's/"generic_methods"/"owned_methods"/'
 reject duplicate-list 'duplicate examples entry owned_methods'
 reset_tree
-replace tests/functional/cases/runner_smoke/main.panack 's/tests: 670/tests: 583/'
-reject total 'transcript total is 583, inventory requires 670'
+replace tests/functional/cases/runner_smoke/main.panack 's/tests: 673/tests: 583/'
+reject total 'transcript total is 583, inventory requires 673'
 reset_tree
 replace tests/functional/cases/runner_smoke/main.panack 's/examples = /renamed_examples = /'
 reject format 'expected declaration not found'

@@ -264,7 +264,7 @@ static bool typed_native_builtin(const char *name)
         "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
         "quotient", "nat", "dec", "format_decimal_numeric", "duration_ticks", "sha256_hash",
         "instant_add", "instant_difference", "instant_before",
-        "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+        "numeric_is_integral", "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
         "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current",
         "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix"
     };

@@ -68,8 +68,12 @@ half = (1/2).dec() // Dec, exactly 0.5
 value is integral and non-negative; otherwise it traps without truncating.
 `value.dec()` accepts `Rat` and returns its exact finite
 `Dec` representation, or traps when the reduced denominator contains factors
-other than two and five. Rounded decimal conversion and checked `Result`
-conversion APIs remain deferred. These operations are pure despite being partial.
+other than two and five. These operations are pure despite being partial.
+For recoverable Rat-to-Nat conversion, use
+[`stdlib/numeric.to_nat`](numeric.md), which returns `Result[Nat,NatConversionError]`.
+It reports `Negative` or `Fractional` without rounding, with negative values
+taking precedence. This checked API is available on `next` after alpha.20;
+rounded decimal and other checked numeric conversions remain deferred.
 
 `a.divide(b)` accepts two `Nat` values and returns their truncated natural
 quotient; it traps for a zero divisor. This explicit operation replaces former

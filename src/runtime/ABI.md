@@ -84,6 +84,13 @@ changes require a new bytecode version or an explicit ABI-version mechanism.
 | `dec` | `(Rat) -> Dec`, pure, exact finite decimal conversion | Wrong runtime type or non-terminating decimal |
 | `quotient` | `(Nat, Nat) -> Nat`, pure, truncating quotient | Wrong runtime types or zero divisor |
 
+The additive `numeric_is_integral` operation, introduced after alpha.20, is a pure
+`(Rat) -> Bool` predicate private to `stdlib/numeric.to_nat`. It checks whether the
+canonical reduced denominator is one, including for negative integers. The public
+wrapper checks negativity separately. Wrong runtime types trap; the predicate
+does not format, divide, round or allocate a new numeric value. Bytecode remains
+version 10; compiler, library and VM must all include the new declaration.
+
 The native verifier checks arities and purity; runtime checks remain mandatory
 for forged bytecode. `Rat` arithmetic is implemented by the existing `BINARY`
 instruction with normalized arbitrary-precision values.

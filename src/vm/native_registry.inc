@@ -50,6 +50,7 @@
     {"worker_send_value_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},
     {"worker_receive_value_async", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},
 /* Fixed-signature operations. */
+    {"numeric_is_integral", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"worker_send_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},
     {"worker_receive_async", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},
     {"http_stream_open_typed", 6, false, BUILTIN_ORDINARY, http_stream_typed_call},

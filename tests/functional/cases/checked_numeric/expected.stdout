@@ -1,0 +1,14 @@
+Ok(0)
+Ok(3)
+Ok(3)
+Ok(0)
+Error(Negative())
+Error(Fractional())
+Error(Negative())
+Ok(184467440737095516160000000000000000000000000001)
+Error(Fractional())
+Cannot convert a negative value to Nat.
+Cannot convert a fractional value to Nat.
+Ok(4)
+[Ok(0), Ok(2), Error(Fractional())]
+180

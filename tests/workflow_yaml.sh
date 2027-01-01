@@ -44,8 +44,8 @@ inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('in
 abort 'workflow dispatch exceeds GitHub input limit' if inputs.size > 25
 application = inputs.fetch('application')
 abort 'application route must be opt-in' unless application['default'] == 'none'
-abort 'application route choices changed' unless application['options'] == ['none', 'ledger', 'inventory', 'catalogue', 'composition', 'documents', 'pack-lock']
-applications = {'inventory' => 'inventory', 'ledger' => 'ledger', 'catalogue_collector' => 'catalogue', 'composition_examples' => 'composition', 'application_pack_lock' => 'pack-lock'}
+abort 'application route choices changed' unless application['options'] == ['none', 'ledger', 'inventory', 'catalogue', 'composition', 'documents', 'pack-lock', 'numeric']
+applications = {'inventory' => 'inventory', 'ledger' => 'ledger', 'catalogue_collector' => 'catalogue', 'composition_examples' => 'composition', 'application_pack_lock' => 'pack-lock', 'checked_numeric' => 'numeric'}
 profile.fetch('jobs').each do |name, job|
   expected = name == 'documentation_replay' ? 'documents' : applications.fetch(name, 'none')
   abort "application route selects #{name} incorrectly" unless job.fetch('if').include?("inputs.application == '#{expected}'")

@@ -182,3 +182,5 @@ Dated plans describe the decision at that time; they do not override published r
 - [B5 independent agent replay](records/idiomatic-b5-replay.md): discovery, adaptation, observed friction and remaining human/installed-use acceptance.
 
 - [B5 installed-user replay](records/idiomatic-b5-installed.md): archive installation, relocated named use, failure recovery, update/rollback and the publisher-lock correction.
+
+- [Checked numeric conversion](records/checked-numeric-conversion.md): GAP-006 API, exact failure semantics and numeric-quantity stock replay.

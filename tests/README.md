@@ -1,5 +1,11 @@
 # Tests
 
+`sh tests/checked_numeric.sh` checks exact Rat-to-Nat conversion, native type
+defence and privacy, the compiler seed, retained rational behaviour and the stock
+report with numeric quantities. The manual `application=numeric` profile runs it
+on Linux and macOS. The normal functional runner includes `checked_numeric`; the
+native module suite includes `checked_numeric_contracts`.
+
 `sh tests/application_pack_lock.sh` checks publisher/recipient agreement for
 dependency-free applications with absent, current, stale and refreshed locks.
 It verifies that refusal writes neither archive nor checksum and leaves the

@@ -23,7 +23,7 @@ evidence. It does not mean that every exported symbol has a dedicated example.
 
 | Strand | Current teaching | Evidence and remaining boundary |
 | --- | --- | --- |
-| I01 Numbers | [Language/data B2](../../guides/LANGUAGE_DATA_EXAMPLES.md), [ledger B2-25–28](../../guides/LEDGER_RECONCILIATION.md) | Exact arithmetic, display policy and reconciliation checked. GAP-006 checked Rat conversion remains; B5 stock adaptation reconfirmed its effect on numeric quantity input |
+| I01 Numbers | [Language/data B2](../../guides/LANGUAGE_DATA_EXAMPLES.md), [ledger B2-25–28](../../guides/LEDGER_RECONCILIATION.md) | Exact arithmetic, display policy and reconciliation checked. GAP-006 is resolved on next by [checked Rat-to-Nat conversion](checked-numeric-conversion.md) and the numeric stock replay; alpha.20 remains unchanged |
 | I02 Text | B2 strings/text-preview and [practical input](../../guides/PRACTICAL_IO_EXAMPLES.md) | Unicode scalar/byte distinction, escaped output and split UTF-8 input. No grapheme/locale promise |
 | I03 Bytes/encoding | B2 decode-message, practical input, [B3 composition](../../guides/COMPOSITION_EXAMPLES.md) | Malformed/truncated UTF-8 and arbitrary transport chunks. Body byte counts do not decode chunks |
 | I04 Collections | B2 persistent collections, votes, deduplication, grouped orders; ledger and inventory | Deterministic aggregation/comparison. GAP-007 public iteration/optional lookup remains; these replays do not resolve it |
@@ -82,8 +82,10 @@ two representative applications. Human replay remains. Existing wider installer
 checks are reused, not relabelled as independent evidence.
 Follow-up documentation review is separate from the initial unaided discovery.
 
-GAP-001 public workers, GAP-006 checked numeric conversion and GAP-007 collection
-APIs retain their separate design/classification decisions. A missing capability
+GAP-001 public workers and GAP-007 collection APIs retain their separate
+design/classification decisions. GAP-006 now has checked Rat-to-Nat conversion
+and a numeric-quantity stock replay on next; other checked conversions are not
+implied by that delivery. A missing capability
 is not silently accepted because an example documents a workaround. Review other
 baseline observations during B5 rather than converting all of them into required
 language changes. The owner still selects the first non-alpha release scenarios.

@@ -11,7 +11,9 @@ maps all 24 teaching strands and distinguishes delivered lessons from remaining 
 
 ## Choose a toolchain and run a program
 
-The catalogue baseline is **native alpha.20**. At the B1 assessment, the example
+The catalogue baseline is **native alpha.20**, with explicitly labelled later additions.
+The [numeric stock report](../../examples/io/stock_report/README.md) needs the matching
+development toolchain after alpha.20. At the B1 assessment, the example
 sources, standard library, HTTP/HTML/crawl packages and compiler seed matched the alpha.20
 tag exactly. This establishes source compatibility, not a new acceptance run on
 every installed platform. Use a matching compiler, VM, library and project
@@ -125,6 +127,9 @@ resource-lifetime and public HTML lessons. The formerly internal
 [query](../../examples/html/query_saved_page/README.md) and
 [fragment](../../examples/html/extract_fragment/README.md) projects now declare
 public `html/document` dependencies and have source/saved acceptance.
+
+For checked whole-number JSON quantities, use the [stock report](../../examples/io/stock_report/README.md)
+and [numeric API](../reference/numeric.md) on the matching development toolchain.
 
 For small JSON programs, start with [round trips](../../examples/json_round_trip.panack),
 [configuration decoding](../../examples/json_configuration.panack) and

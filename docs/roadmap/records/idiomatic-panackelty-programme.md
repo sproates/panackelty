@@ -37,7 +37,9 @@ cross-suite acceptance and release-specific handover continue. The
 [B5 agent replay](idiomatic-b5-replay.md) records three independent adaptations
 and the resulting documentation repairs. The [installed-user follow-up](idiomatic-b5-installed.md)\nadds archive installation, named use, update/rollback and a publisher-lock correction. Implemented sources
 and teaching coverage do not establish whole-programme acceptance.
-No numbered alpha release is assigned.
+GAP-006 now has a [checked numeric API and stock replay](checked-numeric-conversion.md)
+on next, removing the digit-text quantity workaround. Other API decisions remain
+separate. No numbered alpha release is assigned.
 
 The B2 guarded-port rejection has a [focused compiler correction and regression
 record](guarded-interpolation.md). It does not change the programme's release

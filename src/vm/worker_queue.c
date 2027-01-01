@@ -19,7 +19,8 @@ typedef struct {
 } Receiver;
 
 struct VMWorkerQueue {
-    uint64_t identity, sequence;
+    uint64_t identity, sequence, scope_owner;
+    VMSnapshotReason transfer_reason;
     Message *messages;
     Receiver *receivers;
     size_t message_limit, buffer_limit, receiver_limit, byte_limit, bytes;
@@ -229,7 +230,7 @@ VMWorkerQueue *vm_worker_queue_create_shared(size_t messages,size_t buffer,size_
     VMSnapshotBudget *root,size_t bytes,VMSchemaHandle *type,size_t nodes,size_t work,
     size_t value_bytes,size_t depth)
 {
-    if(!type || !vm_schema_snapshot_eligible(type)) return NULL;
+    if(!type || !vm_schema_channel_snapshot_eligible(type)) return NULL;
     VMWorkerQueue *queue=vm_worker_queue_create(messages,buffer,receivers,bytes);
     if(!queue) return NULL;
     queue->snapshots=vm_snapshot_budget_child(root,bytes,nodes,work,value_bytes,depth);
@@ -239,8 +240,13 @@ VMWorkerQueue *vm_worker_queue_create_shared(size_t messages,size_t buffer,size_
     queue->type=type; return queue;
 }
 
+bool vm_worker_queue_scope(VMWorkerQueue *q,uint64_t owner)
+{ if(!q || !q->snapshots || !owner || q->sequence) return false; q->scope_owner=owner; return true; }
+VMSnapshotReason vm_worker_queue_transfer_reason(const VMWorkerQueue *q)
+{ return q?q->transfer_reason:SNAPSHOT_REASON_SCHEMA; }
 VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *value, VMQueueTicket *out)
 {
+    if(queue) queue->transfer_reason=SNAPSHOT_REASON_BYTES;
     if (out) *out = (VMQueueTicket){0};
     if (!queue || !queue->snapshots || !value || !out) return QUEUE_INVALID;
     if (queue->closed) return queue->aborted ? QUEUE_ABORTED : QUEUE_CLOSED;
@@ -251,7 +257,8 @@ VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *valu
     }
     if (!message) return QUEUE_LIMIT;
     Value *copy = NULL;
-    VMSnapshotStatus status = vm_snapshot_create(queue->snapshots, queue->type, value, &copy);
+    VMSnapshotStatus status = queue->scope_owner ? vm_snapshot_create_scoped(queue->snapshots, queue->type, value, queue->scope_owner, &copy) : vm_snapshot_create(queue->snapshots, queue->type, value, &copy);
+    queue->transfer_reason=vm_snapshot_reason(queue->snapshots);
     switch (status) {
     case SNAPSHOT_INVALID: return QUEUE_INVALID;
     case SNAPSHOT_LIMIT: return QUEUE_LIMIT;

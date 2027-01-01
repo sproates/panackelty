@@ -5,11 +5,11 @@
 #include "snapshot.h"
 #include "worker_channels.h"
 
-/* Internal PW1 owner, not a public embedding
+/* Internal scoped-task/channel owner, not a public embedding
  * ABI. IDs/claims are trusted adapter records; never decode them from source
  * integers. The verified-value boundary below supplies source authority.
  * Single owning thread; no host services, nesting or reentrant entry.
- * Native channel ownership is available; source channel operations are separate.
+ * Public channel operations complete between dispatches through owned tickets.
  * Allocation/VM faults are terminal integration failures, never user Error(E).
  * The verified Program must outlive the owner. Returned data may outlive both. */
 typedef struct VMWorkerScope VMWorkerScope;
@@ -26,7 +26,9 @@ typedef enum {
     SCOPED_FOREIGN, SCOPED_INVALID, SCOPED_ALREADY_JOINED, SCOPED_SELF_JOIN,
     SCOPED_ACTIVE_LIMIT, SCOPED_RECORD_LIMIT, SCOPED_INVALID_HANDLER,
     SCOPED_TRANSFER, SCOPED_NO_MEMORY, SCOPED_FAULT,
-    SCOPED_BYTE_LIMIT=20, SCOPED_NODE_LIMIT, SCOPED_WORK_LIMIT, SCOPED_DEPTH_LIMIT, SCOPED_CAPABILITY
+    SCOPED_BYTE_LIMIT=20, SCOPED_NODE_LIMIT, SCOPED_WORK_LIMIT, SCOPED_DEPTH_LIMIT, SCOPED_CAPABILITY,
+    SCOPED_CHANNEL_RELEASED=30, SCOPED_CHANNEL_CLOSED, SCOPED_CHANNEL_BUSY,
+    SCOPED_CHANNEL_LIMIT, SCOPED_QUEUE_LIMIT, SCOPED_OPERATION_LIMIT, SCOPED_CHANNEL_OPTIONS
 } VMScopedResult;
 typedef struct {
     size_t active_tasks, task_records, snapshot_bytes, value_nodes, value_work;

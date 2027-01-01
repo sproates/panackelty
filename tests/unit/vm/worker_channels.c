@@ -3,10 +3,12 @@
 #endif
 #include "worker_channels.h"
 #include "scoped_worker_fixture.h"
+#include "render.h"
 #ifdef PANACK_TEST_INJECT
 #include "fault_injection.h"
 #endif
 #include <assert.h>
+#include <stdlib.h>
 
 static VMChannelOptions options(size_t bytes)
 { return (VMChannelOptions){bytes,bytes,16,256,32}; }
@@ -30,6 +32,45 @@ static Value *receive(VMWorkerChannels *r,VMChannelId id)
     assert(vm_worker_queue_finish_receive(q,receiver));
     assert(vm_worker_queue_release(q,message));
     assert(!vm_worker_queue_release(q,message)); return value;
+}
+static void endpoint_authority(void)
+{
+    VMSchemaType types[]={{SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_SCOPED,SCHEMA_SENDER,VM_SCHEMA_CLOSED,0,1},
+        {SCHEMA_SCOPED,SCHEMA_RECEIVER,VM_SCHEMA_CLOSED,0,1},
+        {SCHEMA_SCOPED,SCHEMA_CHANNEL_CONTROL,VM_SCHEMA_CLOSED,0,1}};
+    uint32_t argument=0;
+    VMSchemaInput input={NULL,0,types,4,&argument,1,NULL,0,NULL,0};
+    VMSchemaBudget *budget=vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status; VMSchemaOwner *owner=vm_schema_owner_create(budget,&input,&status);
+    assert(owner && status==SCHEMA_OK); VMSchemaHandle *sender=NULL,*receiver=NULL,*control=NULL;
+    assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&sender)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&receiver)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,3,VM_SCHEMA_CLOSED,NULL,0,&control)==SCHEMA_OK);
+    assert(vm_schema_channel_snapshot_eligible(sender) && !vm_schema_snapshot_eligible(sender));
+    assert(!vm_schema_channel_snapshot_eligible(control));
+    VMSnapshotBudget *root=vm_snapshot_budget_create(4096,16,256); assert(root);
+    VMWorkerChannels *r=vm_worker_channels_create(20,root,2,2,2); assert(r); VMChannelId id;
+    assert(vm_worker_channels_open(r,control,1,options(4096),&id)==CHANNEL_INVALID);
+    assert(vm_worker_channels_open(r,sender,1,options(4096),&id)==CHANNEL_OK);
+    Value *foreign=NULL,*wrong=NULL,*valid=NULL,*copy=NULL;
+    assert(vm_schema_scoped_create(sender,21,1,1,&foreign)==SCHEMA_OK);
+    assert(!send_value(r,id,foreign,QUEUE_INVALID).id);
+    assert(vm_worker_queue_transfer_reason(queue(r,id))==SNAPSHOT_REASON_CAPABILITY);
+    assert(!vm_snapshot_budget_used(root));
+    assert(vm_schema_scoped_create(receiver,20,1,1,&wrong)==SCHEMA_OK);
+    assert(!send_value(r,id,wrong,QUEUE_INVALID).id && !vm_snapshot_budget_used(root));
+    assert(vm_schema_scoped_create(sender,20,1,1,&valid)==SCHEMA_OK);
+    Buffer rendered={0}; assert(render(&rendered,valid,false) && !strcmp(rendered.data,"<Sender>")); free(rendered.data);
+    rendered=(Buffer){0}; assert(render(&rendered,wrong,false) && !strcmp(rendered.data,"<Receiver>")); free(rendered.data);
+    assert(vm_snapshot_create(root,sender,valid,&copy)==SNAPSHOT_INVALID && !copy);
+    VMQueueTicket ticket=send_value(r,id,valid,QUEUE_COMMITTED);
+    assert(vm_worker_queue_finish_send(queue(r,id),ticket)); copy=receive(r,id);
+    assert(copy!=valid && copy->as.scoped.owner==20 && copy->as.scoped.family==SCHEMA_SENDER);
+    release(foreign); release(wrong); release(valid); vm_worker_channels_destroy(r);
+    vm_snapshot_budget_release(root); vm_schema_handle_release(sender); vm_schema_handle_release(receiver);
+    vm_schema_handle_release(control); vm_schema_owner_release(owner); vm_schema_budget_release(budget);
+    assert(copy->as.scoped.generation==1); release(copy);
 }
 static void shared_quota_and_retirement(ScopedWorkerFixture *f,Value *value)
 {
@@ -239,6 +280,7 @@ static void owner_allocation_failures(ScopedWorkerFixture *f)
 #endif
 int main(void)
 {
+    endpoint_authority();
     ScopedWorkerFixture fixture; assert(scoped_fixture_init(&fixture));
     Value *wrapped=scoped_fixture_value(&fixture,false); assert(wrapped);
     Value *value=retain(wrapped->as.named.values[0]); release(wrapped);

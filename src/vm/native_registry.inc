@@ -54,6 +54,11 @@
     {"scoped_join_async", 1, false, BUILTIN_SCOPED, async_service_only},
     {"scoped_cancel", 1, false, BUILTIN_SCOPED, scoped_execution_only},
     {"scoped_stop", 1, false, BUILTIN_SCOPED, scoped_execution_only},
+    {"scoped_channel", 3, false, BUILTIN_SCOPED, scoped_execution_only},
+    {"scoped_send_async", 2, false, BUILTIN_SCOPED, async_service_only},
+    {"scoped_receive_async", 1, false, BUILTIN_SCOPED, async_service_only},
+    {"scoped_close", 1, false, BUILTIN_SCOPED, scoped_execution_only},
+    {"scoped_release", 1, false, BUILTIN_SCOPED, scoped_execution_only},
 /* Fixed-signature operations. */
     {"numeric_is_integral", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"worker_send_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},

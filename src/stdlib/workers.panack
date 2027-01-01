@@ -1,3 +1,4 @@
+pub import stdlib/workers/channel::{ChannelError}
 pub import stdlib/workers/types::{OptionProblem, LimitKind, TransferError, FailureSummary, FailureReport, WorkerFaultKind, WorkerFault}
 pub import stdlib/workers/join::{JoinFault, JoinError}
 pub import stdlib/workers/control::{ControlFault, ControlError}
@@ -6,6 +7,13 @@ pub import stdlib/workers/scope::{ScopeError}
 // Scoped cooperative tasks. A scope waits for all admitted work before returning.
 pub opaque record Scope {}
 pub opaque record Task[R,E] {}
+record ChannelControl[T] {}
+pub opaque record Sender[T] {}
+pub opaque record Receiver[T] {}
+// Only sender and receiver are public projections; construction/control stay private.
+pub opaque record Channel[T] { control: ChannelControl[T], sender: Sender[T], receiver: Receiver[T] }
+pub record ChannelOptions { bytes: Nat, value_bytes: Nat, nodes: Nat, work: Nat, depth: Nat }
+pub pure channel_defaults(): ChannelOptions { ChannelOptions(4194304,1048576,4096,65536,32) }
 pub enum FailurePolicy { CancelOnError, Isolate }
 pub record ScopeOptions {
   active_tasks: Nat, scopes: Nat, task_records: Nat, channels: Nat,
@@ -79,5 +87,41 @@ pub cancel[R,E](task: Task[R,E]): Result[Unit,ControlError] {
 }
 pub cancel_scope(scope: Scope): Result[Unit,ControlError] {
   result <- scoped_stop(scope) or code { return Error(control(code)) }
+  Ok(result)
+}
+
+pure channel_problem(code: Nat): ChannelError {
+  if code == 4 { return ChannelError.ScopeClosed() }
+  if code == 5 { return ChannelError.ForeignScope() }
+  if code == 30 { return ChannelError.ChannelReleased() }
+  if code == 31 { return ChannelError.Closed() }
+  if code == 32 { return ChannelError.Busy() }
+  if code == 33 { return ChannelError.AtCapacity(LimitKind.Channels()) }
+  if code == 34 { return ChannelError.AtCapacity(LimitKind.QueuedMessages()) }
+  if code == 35 { return ChannelError.AtCapacity(LimitKind.PendingOperations()) }
+  if code == 36 { return ChannelError.InvalidOptions(OptionProblem("channel","capacity and limits must be positive and fit the scope")) }
+  reason = if code == 20 {TransferError.ByteLimit()} else if code == 21 {TransferError.NodeLimit()}
+    else if code == 22 {TransferError.WorkLimit()} else if code == 23 {TransferError.DepthLimit()}
+    else if code == 24 {TransferError.InvalidCapability()} else {TransferError.InvalidSchema()}
+  ChannelError.Transfer(reason)
+}
+pub channel[T](scope: Scope, capacity: Nat, options: ChannelOptions = channel_defaults()): Result[Channel[T],ChannelError] {
+  result <- scoped_channel[T](scope,capacity,options) or code { return Error(channel_problem(code)) }
+  Ok(result)
+}
+pub async send[T](sender: Sender[T], value: T): Result[Unit,ChannelError] {
+  result <- await scoped_send_async(sender,value) or code { return Error(channel_problem(code)) }
+  Ok(result)
+}
+pub async receive[T](receiver: Receiver[T]): Result[Option[T],ChannelError] {
+  result <- await scoped_receive_async(receiver) or code { return Error(channel_problem(code)) }
+  Ok(result)
+}
+pub close[T](sender: Sender[T]): Result[Unit,ChannelError] {
+  result <- scoped_close(sender) or code { return Error(channel_problem(code)) }
+  Ok(result)
+}
+pub release_channel[T](channel: Channel[T]): Result[Unit,ChannelError] {
+  result <- scoped_release(channel) or code { return Error(channel_problem(code)) }
   Ok(result)
 }

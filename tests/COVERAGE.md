@@ -1,5 +1,19 @@
 # Specification coverage
 
+GI#1013 PW2 public integration: the worker route now covers 68 public source/saved
+cases, including the capacity-one producer/consumer, close/drain/release and stale
+aliases, same-scope endpoint delegation (including retired endpoints in transit),
+cancelled senders/receivers, byte/node/work/depth limits, private control and
+construction refusals, direction/type errors and capability-result escapes.
+Independent generic-default coverage guards the compiler correction exposed by
+`channel[Nat](scope, capacity: 1)`. Native mutation tests exercise the channel
+operation contracts; native endpoint tests reject foreign-scope and wrong-direction
+transfers while ordinary snapshots still reject endpoints. One-step channel
+completion/cancellation replays restore live allocations/bytes, and the public
+channel artifact runs through the allocation-failure sweep. See the
+[integration record](../docs/roadmap/records/public-worker-channel-operations.md)
+for the narrower delivery boundary and remaining PW2 acceptance.
+
 GI#1013 PW2: `tests/unit/vm/worker_channels.c` checks the native registry and
 shared root/channel snapshot limits, ordinary typed payload rejection, foreign
 and stale identities, close/drain/Busy release, 256 retirement cycles, aggregate

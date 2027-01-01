@@ -55,7 +55,7 @@ typedef enum {
 } VMSchemaTypeKind;
 
 /* v11 scoped families are not nominal records or legacy endpoints. */
-typedef enum { SCHEMA_SCOPE, SCHEMA_TASK } VMSchemaScoped;
+typedef enum { SCHEMA_SCOPE, SCHEMA_TASK, SCHEMA_CHANNEL_CONTROL, SCHEMA_SENDER, SCHEMA_RECEIVER } VMSchemaScoped;
 
 typedef enum { SCHEMA_HTTP_SERVER, SCHEMA_HTTP_CONNECTION, SCHEMA_HTTP_RESPONSE, SCHEMA_HTTP_STREAM, SCHEMA_SHA256_CONTEXT, SCHEMA_GZIP_DECODER, SCHEMA_DIRECTORY_STAGE } VMSchemaHost;
 
@@ -335,6 +335,7 @@ VMSchemaStatus vm_schema_callable_create(VMSchemaHandle *, uint32_t function,
 /* Scoped transfers permit capability contracts; the snapshot traversal still
  * checks every capability against its owning scope. */
 bool vm_schema_scoped_snapshot_eligible(const VMSchemaHandle *type);
+bool vm_schema_channel_snapshot_eligible(const VMSchemaHandle *type);
 bool vm_schema_snapshot_eligible(const VMSchemaHandle *);
 bool vm_schema_handle_retain(VMSchemaHandle *handle);
 void vm_schema_handle_release(VMSchemaHandle *handle);

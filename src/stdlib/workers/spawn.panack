@@ -10,7 +10,7 @@ impl SpawnError {
       InvalidOptions(problem) => clipped("Invalid worker option " + problem.option + ": " + problem.reason),
       ScopeClosed() => "Cannot spawn into a closed scope.",
       ForeignScope() => "Cannot spawn into another scope.",
-      AtCapacity(limit) => match limit { LimitKind.ActiveTasks() => "The active-task limit has been reached.", LimitKind.TaskRecords() => "The task-record limit has been reached. Join completed tasks to reclaim records." },
+      AtCapacity(limit) => match limit { LimitKind.Channels() => "The channel limit has been reached.", LimitKind.QueuedMessages() => "The queued-message limit has been reached.", LimitKind.PendingOperations() => "The pending-operation limit has been reached.", LimitKind.ActiveTasks() => "The active-task limit has been reached.", LimitKind.TaskRecords() => "The task-record limit has been reached. Join completed tasks to reclaim records." },
       InvalidHandler() => "The worker handler is not eligible for scoped execution.",
       InvalidContext(problem) => "The worker context could not be transferred. Inspect InvalidContext for the cause."
     }

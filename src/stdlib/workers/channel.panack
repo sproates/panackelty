@@ -1,0 +1,26 @@
+pub import stdlib/workers/types::{OptionProblem, LimitKind, TransferError}
+import stdlib/workers/message::{clipped}
+pub enum ChannelError {
+  InvalidOptions(OptionProblem), ScopeClosed, ForeignScope, ChannelReleased,
+  Closed, Busy, AtCapacity(LimitKind), Transfer(TransferError)
+}
+impl ChannelError {
+  pub pure render(): Str {
+    match self {
+      InvalidOptions(problem) => clipped("Invalid channel option " + problem.option + ": " + problem.reason),
+      ScopeClosed() => "This channel's scope is closed.",
+      ForeignScope() => "This channel belongs to another scope.",
+      ChannelReleased() => "This channel has been released.",
+      Closed() => "This channel is closed for sending.",
+      Busy() => "Close and drain the channel before releasing it.",
+      AtCapacity(limit) => match limit {
+        LimitKind.Channels() => "The channel-record limit has been reached.",
+        LimitKind.QueuedMessages() => "The aggregate channel capacity has been reached.",
+        LimitKind.PendingOperations() => "The pending-operation limit has been reached.",
+        LimitKind.ActiveTasks() => "The active-task limit has been reached.",
+        LimitKind.TaskRecords() => "The task-record limit has been reached."
+      },
+      Transfer(problem) => "The message could not be transferred. Inspect Transfer for the cause."
+    }
+  }
+}

@@ -47,7 +47,7 @@ VMChannelStatus vm_worker_channels_open(VMWorkerChannels *r,VMSchemaHandle *type
     VMChannelOptions options,VMChannelId *out)
 {
     if(out) *out=(VMChannelId){0};
-    if(!r || !out || !type || !capacity || !vm_schema_snapshot_eligible(type)) return CHANNEL_INVALID;
+    if(!r || !out || !type || !capacity || !vm_schema_channel_snapshot_eligible(type)) return CHANNEL_INVALID;
     if(r->closed) return CHANNEL_SCOPE_CLOSED;
     VMSnapshotStatus checked=vm_snapshot_budget_child_check(r->root,options.bytes,options.nodes,
         options.work,options.value_bytes,options.depth);
@@ -60,6 +60,7 @@ VMChannelStatus vm_worker_channels_open(VMWorkerChannels *r,VMSchemaHandle *type
     VMWorkerQueue *queue=vm_worker_queue_create_shared(capacity+r->operation_limit,capacity,
         r->operation_limit,r->root,options.bytes,type,options.nodes,options.work,options.value_bytes,options.depth);
     if(!queue) return CHANNEL_NO_MEMORY;
+    if(!vm_worker_queue_scope(queue,r->owner)) { vm_worker_queue_destroy(queue); return CHANNEL_INVALID; }
     Channel *slot=&r->slots[index];
     slot->queue=queue; slot->generation++; slot->capacity=capacity; slot->closed=false;
     r->count++; r->capacity+=capacity;

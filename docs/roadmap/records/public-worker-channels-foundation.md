@@ -5,6 +5,11 @@ GI#1013. Builds on completed PW1 (core #1036, browser #24), using the
 implements native channel ownership and accounting. It does not yet expose
 channels to Panackelty source or complete PW2.
 
+This foundation merged in #1037. The subsequent
+[public channel integration](public-worker-channel-operations.md) connects its
+native machinery to source operations; the boundary below describes this original
+foundation revision.
+
 ## Implemented boundary
 
 `VMWorkerScope` attaches a registry lazily on first channel admission. Existing

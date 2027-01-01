@@ -988,17 +988,26 @@ pure body_scoped_type(name: Str, arguments: [SignatureType]): SignatureType {
   SignatureType(SignatureNominal(DeclarationIdentity(ModuleIdentity(ToolchainModulePackage(), "workers.panack"), name)), arguments)
 }
 pure body_scoped_name(name: Str): Bool {
-  name == "scoped_run_async" || name == "scoped_spawn" || name == "scoped_join_async" || name == "scoped_cancel" || name == "scoped_stop"
+  name == "scoped_run_async" || name == "scoped_spawn" || name == "scoped_join_async" || name == "scoped_cancel" || name == "scoped_stop" || name == "scoped_channel" || name == "scoped_send_async" || name == "scoped_receive_async" || name == "scoped_close" || name == "scoped_release"
 }
 pure body_check_scoped(context: BodyContext, name: Str, children: [BoundBody], types: [SignatureType],
   span: SourceSpan, diagnostics: [Diagnostic], deferred: [SourceSpan]): BodyResult {
-  arity: Nat = if name == "scoped_run_async" { 3 } else if name == "scoped_spawn" { 4 } else { 1 }
-  if types.len() != 0 || children.len() != arity { return body_failure("invalid scoped operation arguments", span) }
+  arity: Nat = if name == "scoped_run_async" || name == "scoped_channel" { 3 } else if name == "scoped_spawn" { 4 } else if name == "scoped_send_async" { 2 } else { 1 }
+  if types.len() != (if name == "scoped_channel" { 1 } else { 0 }) || children.len() != arity { return body_failure("invalid scoped operation arguments", span) }
   nat = SignatureType(SignatureCore("Nat"), [])
   scope = body_scoped_type("Scope", [])
   mut inputs: [SignatureType] = []
   mut output = body_intrinsic_result(SignatureType(SignatureCore("Unit"), []), nat)
-  if name == "scoped_run_async" || name == "scoped_spawn" {
+  if name == "scoped_channel" {
+    inputs = [scope, nat, body_scoped_type("ChannelOptions", [])]
+    output = body_intrinsic_result(body_scoped_type("Channel", types), nat)
+  } else if name == "scoped_send_async" || name == "scoped_receive_async" || name == "scoped_close" || name == "scoped_release" {
+    target = match children[0].type { Some(value) => value, None() => { return body_failure("channel operation requires a typed endpoint", span) } }
+    family = if name == "scoped_receive_async" { "Receiver" } else if name == "scoped_release" { "Channel" } else { "Sender" }
+    if target.identity != body_scoped_type(family, []).identity || target.arguments.len() != 1 { return body_failure("channel operation requires " + family + "[T]", span) }
+    inputs = if name == "scoped_send_async" { [target, target.arguments[0]] } else { [target] }
+    if name == "scoped_receive_async" { output = body_intrinsic_result(SignatureType(SignatureCore("Option"), target.arguments), nat) }
+  } else if name == "scoped_run_async" || name == "scoped_spawn" {
     index: Nat = if name == "scoped_run_async" { 0 } else { 1 }
     handler = match children[index].type { Some(value) => value, None() => { return body_failure("scoped operation requires an async handler", span) } }
     if handler.identity != SignatureCallable(SignatureAsync()) || handler.arguments.len() != 2 {

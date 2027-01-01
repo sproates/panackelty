@@ -718,7 +718,17 @@ pure scoped_native_specialisations(): [NativeSpecialisation] {
     NativeSpecialisation("scoped_cancel", "scoped_cancel", 1, false, false, false, true,
       [NativeOwner("workers.panack", "cancel")], "scoped_execution_only", "BUILTIN_SCOPED"),
     NativeSpecialisation("scoped_stop", "scoped_stop", 1, false, false, false, true,
-      [NativeOwner("workers.panack", "cancel_scope")], "scoped_execution_only", "BUILTIN_SCOPED")
+      [NativeOwner("workers.panack", "cancel_scope")], "scoped_execution_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_channel", "scoped_channel", 3, false, false, false, true,
+      [NativeOwner("workers.panack", "channel")], "scoped_execution_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_send_async", "scoped_send_async", 2, false, true, false, true,
+      [NativeOwner("workers.panack", "send")], "async_service_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_receive_async", "scoped_receive_async", 1, false, true, false, true,
+      [NativeOwner("workers.panack", "receive")], "async_service_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_close", "scoped_close", 1, false, false, false, true,
+      [NativeOwner("workers.panack", "close")], "scoped_execution_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_release", "scoped_release", 1, false, false, false, true,
+      [NativeOwner("workers.panack", "release_channel")], "scoped_execution_only", "BUILTIN_SCOPED")
   ]
 }
 

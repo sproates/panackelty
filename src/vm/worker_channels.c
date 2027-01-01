@@ -9,6 +9,21 @@ struct VMWorkerChannels {
     size_t limit,capacity_limit,operation_limit,count,capacity;
     bool closed;
 };
+#ifdef PANACK_TEST_INJECT
+VMChannelTestStats vm_worker_channels_test_stats(const VMWorkerChannels *r)
+{
+    VMChannelTestStats stats={0};
+    if(!r) return stats;
+    stats.channels=r->count; stats.capacity=r->capacity;
+    for(size_t i=0;i<r->limit;i++) if(r->slots[i].queue) {
+        VMQueueTestStats q=vm_worker_queue_test_stats(r->slots[i].queue);
+        stats.queues.buffered+=q.buffered; stats.queues.sends+=q.sends;
+        stats.queues.receives+=q.receives; stats.queues.leases+=q.leases;
+        stats.full+=q.buffered==r->slots[i].capacity;
+    }
+    return stats;
+}
+#endif
 VMWorkerChannels *vm_worker_channels_create(uint64_t owner,VMSnapshotBudget *root,
     size_t channels,size_t capacity,size_t operations)
 {

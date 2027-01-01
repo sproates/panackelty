@@ -12,6 +12,9 @@ struct VMScopedRun {
     char *preview;
     const char *option,*reason,*error;
 };
+#ifdef PANACK_TEST_INJECT
+VMWorkerScope *vm_scoped_run_test_owner(VMScopedRun *run) { return run?run->owner:NULL; }
+#endif
 static bool clock_ticks(uint64_t *now)
 {
     struct timespec t;

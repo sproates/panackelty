@@ -6,4 +6,7 @@ VMScopedRun *vm_scoped_run_create(VM *, const VMScopedRequest *, const char **);
 bool vm_scoped_run_poll(VMScopedRun *);
 Value *vm_scoped_run_result(VMScopedRun *, const char **);
 void vm_scoped_run_destroy(VMScopedRun *);
+#ifdef PANACK_TEST_INJECT
+struct VMWorkerScope *vm_scoped_run_test_owner(VMScopedRun *);
+#endif
 #endif

@@ -1,3 +1,12 @@
+GI#1013 PW2 streaming acceptance: `sh tests/worker_pool.sh` runs 22 source/saved
+or controlled-clock fixtures, native channel tests, queue-pressure observations
+and separate normal-build timing. It covers empty input, 1/2/4/16 transforms,
+capacity 1/2/8, 40 retire/recreate cycles, missing/duplicate/corrupt results,
+admission refusal, task failure, trap, cancellation and deadline under pressure.
+Seven instrumented repetitions return to the loaded-program allocation baseline.
+The focused `worker-pool` hosted route runs Linux/macOS without rebuilding the
+unchanged compiler. [Evidence and limits](../docs/roadmap/records/public-worker-pool-acceptance.md).
+
 # Specification coverage
 
 GI#1013 PW2 public integration: the worker route now covers 68 public source/saved

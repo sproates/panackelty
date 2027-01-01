@@ -7,8 +7,7 @@ records the completed public lifecycle/escape cases, corrected compiler rejectio
 and bounded performance baseline. The [PW2 native channel foundation](roadmap/records/public-worker-channels-foundation.md)
 is merged through #1037. The [public channel integration](roadmap/records/public-worker-channel-operations.md)
 adds typed endpoints, asynchronous send/receive and same-scope delegation. The
-producer/consumer runs from source and saved bytecode. Broader streaming-pool,
-performance and matching browser acceptance remain; PW2–PW6 and publication are not complete.
+producer/consumer is merged in #1038. The [streaming-pool acceptance record](roadmap/records/public-worker-pool-acceptance.md) adds multi-worker source/saved replay, failure/saturation checks and a bounded performance baseline. Matching browser acceptance remains; PW2–PW6 and publication are not complete.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;

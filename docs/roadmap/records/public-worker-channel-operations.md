@@ -64,8 +64,10 @@ Inventory is not browser runtime acceptance of this new candidate.
 
 ## Remaining acceptance
 
-This delivers public channel operations, not final PW2 acceptance. The reviewed
-multi-worker streaming pool, broader failure/saturation acceptance, bounded
-throughput/reclamation measurements and matching browser candidate remain.
+Public channel operations merged in #1038 as `e9c0ef7f`, after focused Linux/macOS
+run 53188812723 passed on head `04bd6bd9183326e943cdd6a3fb2c20d4213bf9fe`.
+The [streaming-pool acceptance record](public-worker-pool-acceptance.md) now covers
+the multi-worker pipeline, failure/saturation and throughput/reclamation evidence.
+The matching browser candidate remains before final PW2 acceptance.
 Nested scopes, owner-aware host I/O, developer-tool integration and array convenience
 remain PW3–PW6. No full verification, stable installation or publication is included.

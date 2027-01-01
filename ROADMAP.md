@@ -3,7 +3,7 @@ PW1 is complete through merged core #1036 and browser #24. The
 maps all six gates to focused evidence. PW2's [native channel foundation](docs/roadmap/records/public-worker-channels-foundation.md)
 is merged in #1037. The [public channel operations](docs/roadmap/records/public-worker-channel-operations.md)
 add typed endpoints, asynchronous messaging, delegation and a runnable producer/consumer.
-Broader streaming-pool, performance and matching browser acceptance remain. PW2–PW6 are not complete.
+Public operations are merged in #1038. The [streaming-pool acceptance and measurements](docs/roadmap/records/public-worker-pool-acceptance.md) cover bounded queues, failure shutdown and reclamation. Matching browser acceptance remains; PW2–PW6 are not complete.
 No full verification, release or website publication.
 
 1 January: **GI#1013 public worker implementation assessment.** The [six-batch plan](docs/roadmap/records/public-worker-implementation.md) reuses the reviewed scope/task/channel design. PW1 delivers the first ordinary source spawn/join program with lifecycle and typed-result checks; later batches cover channels, nesting, owner-aware host services, developer-tool integration and general-purpose acceptance. The compiler and native reader implement the v11 scoped boundary; the seed refresh is now integrated in #1034. Separate from GI#310; no full verification or publication.

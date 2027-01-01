@@ -96,4 +96,10 @@ bool vm_worker_queue_discarded(VMWorkerQueue *queue, VMQueueTicket *message);
 VMQueueUsage vm_worker_queue_usage(const VMWorkerQueue *queue);
 void vm_worker_queue_destroy(VMWorkerQueue *queue);
 
+#ifdef PANACK_TEST_INJECT
+/* Sampling only in instrumented tests; no counters or hot-path work in releases. */
+typedef struct { size_t buffered, sends, receives, leases; } VMQueueTestStats;
+VMQueueTestStats vm_worker_queue_test_stats(const VMWorkerQueue *);
+#endif
+
 #endif

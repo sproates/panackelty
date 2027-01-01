@@ -20,6 +20,10 @@ size_t vm_snapshot_budget_used(const VMSnapshotBudget *budget);
 size_t vm_snapshot_budget_workspace(const VMSnapshotBudget *budget);
 VMSnapshotStatus vm_snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *type,
                                     const Value *source, Value **out);
+/* Internal scope-context boundary. Only the owning adapter supplies owner;
+ * source integers never select it. Ordinary snapshots still reject capabilities. */
+VMSnapshotStatus vm_snapshot_create_scoped(VMSnapshotBudget *, VMSchemaHandle *,
+                                         const Value *, uint64_t owner, Value **out);
 /* Called only by Value destruction. Each copied node retains its reservation,
  * including independently owned copies of normally immortal Bool/Unit values. */
 void vm_snapshot_value_release(VMSnapshotReservation *reservation);

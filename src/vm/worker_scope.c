@@ -67,7 +67,7 @@ VMWorkerScope *vm_worker_scope_create(const VM *vm, VMScopedLimits limits,
 {
     *error = "invalid scoped worker configuration";
     if (!vm || !vm->program || !vm->program->verified_typed ||
-        vm->program->typed_version != 10 || !vm->program->schema_owner || vm->execution ||
+        !program_typed_version(vm->program->typed_version) || !vm->program->schema_owner || vm->execution ||
         !limits.active_tasks || limits.task_records < limits.active_tasks ||
         limits.task_records > SIZE_MAX / sizeof(Record) || !limits.snapshot_bytes ||
         !limits.value_nodes || limits.value_nodes > 4096 || !limits.value_work ||
@@ -100,6 +100,65 @@ static VMScopedResult allocation_failure(VMWorkerScope *s)
     finish(s);
     return SCOPED_NO_MEMORY;
 }
+
+/* Only the owner turns execution identities into source capabilities. Task
+ * payload arguments must match its retained canonical Result contract. */
+VMScopedResult vm_worker_scope_capability(VMWorkerScope *s, VMSchemaHandle *type, Value **out)
+{
+    if (!out) return SCOPED_INVALID;
+    *out = NULL;
+    if (closed(s)) return SCOPED_CLOSED;
+    if (!type || vm_schema_handle_owner(type) != s->program->schema_owner || vm_schema_handle_kind(type) != SCHEMA_SCOPED ||
+        vm_schema_handle_target(type) != SCHEMA_SCOPE) return SCOPED_INVALID;
+    VMSchemaStatus status = vm_schema_scoped_create(type, s->identity, 0, 1, out);
+    return status == SCHEMA_OK ? SCOPED_OK : status == SCHEMA_NO_MEMORY ? allocation_failure(s) : SCOPED_INVALID;
+}
+VMScopedResult vm_worker_scope_task_capability(VMWorkerScope *s, VMScopedTask id,
+                                              VMSchemaHandle *type, Value **out)
+{
+    if (!out) return SCOPED_INVALID;
+    *out = NULL;
+    VMScopedResult status;
+    Record *r = lookup(s, id, &status);
+    if (!r) return status;
+    if (!type || vm_schema_handle_owner(type) != s->program->schema_owner || vm_schema_handle_kind(type) != SCHEMA_SCOPED ||
+        vm_schema_handle_target(type) != SCHEMA_TASK || !r->result || same(id, s->body)) return SCOPED_INVALID;
+    for (size_t i = 0; i < 2; i++) {
+        bool equal = false;
+        VMSchemaStatus checked = vm_schema_handle_equal(vm_schema_handle_argument(type, i),
+            vm_schema_handle_argument(r->result, i), &equal);
+        if (checked != SCHEMA_OK || !equal) return SCOPED_INVALID;
+    }
+    VMSchemaStatus checked = vm_schema_scoped_create(type, id.owner, id.slot, id.generation, out);
+    return checked == SCHEMA_OK ? SCOPED_OK : checked == SCHEMA_NO_MEMORY ? allocation_failure(s) : SCOPED_INVALID;
+}
+static bool checked_capability(const Value *value, VMSchemaScoped family)
+{
+    bool matches = false;
+    return value && value->kind == V_SCOPED && value->as.scoped.family == (uint32_t)family &&
+        value_schema(value) && vm_schema_handle_kind(value_schema(value)) == SCHEMA_SCOPED &&
+        vm_schema_runtime_check(value_schema(value), value, &matches) == SCHEMA_OK && matches;
+}
+VMScopedResult vm_worker_scope_check_capability(VMWorkerScope *s, const Value *value)
+{
+    if (closed(s)) return SCOPED_CLOSED;
+    if (!checked_capability(value, SCHEMA_SCOPE) || vm_schema_handle_owner(value_schema(value)) != s->program->schema_owner) return SCOPED_INVALID;
+    return value->as.scoped.owner == s->identity && value->as.scoped.generation == 1 ? SCOPED_OK : SCOPED_FOREIGN;
+}
+VMScopedResult vm_worker_scope_task_identity(VMWorkerScope *s, const Value *value, VMScopedTask *out)
+{
+    if (!out) return SCOPED_INVALID;
+    *out = (VMScopedTask){0};
+    if (closed(s)) return SCOPED_CLOSED;
+    if (!checked_capability(value, SCHEMA_TASK) || vm_schema_handle_owner(value_schema(value)) != s->program->schema_owner) return SCOPED_INVALID;
+    VMScopedTask id = {value->as.scoped.owner, value->as.scoped.generation, value->as.scoped.slot};
+    VMScopedResult status;
+    if (!lookup(s, id, &status)) return status;
+    if (same(id, s->body)) return SCOPED_INVALID;
+    *out = id;
+    return SCOPED_OK;
+}
+
 static VMScopedResult admit(VMWorkerScope *s, Function *fn, Value *context,
     VMSchemaHandle *const *types, size_t count, VMScopedTask *out, bool body)
 {

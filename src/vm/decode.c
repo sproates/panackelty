@@ -175,7 +175,7 @@ static VMSchemaStatus decode_schema_tables(const uint8_t *data, size_t length,
     for (size_t i = 0; i < types && !r.error; i++) {
         uint8_t kind;
         if (!u8(&r, &kind)) break;
-        if (kind > SCHEMA_HOST) { fail(&r, "unknown schema type"); break; }
+        if (kind > SCHEMA_SCOPED) { fail(&r, "unknown schema type"); break; }
         type[i].kind = (VMSchemaTypeKind)kind;
         if (!u32(&r, &type[i].target) || !u32(&r, &type[i].binder) ||
             !u32(&r, &type[i].argument_start) || !u32(&r, &type[i].argument_count)) break;
@@ -721,7 +721,7 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
         *error = r.error;
         return false;
     }
-    if (version != 10) {
+    if (!program_typed_version(version)) {
         *error = "unsupported bytecode version";
         return false;
     }
@@ -761,7 +761,13 @@ bool decode(const uint8_t *data, size_t length, Program *p, const char **error)
             if (status != SCHEMA_OK) fail(&r, status == SCHEMA_NO_MEMORY ? "out of memory" : "invalid typed schemas");
         }
         vm_schema_budget_release(budget);
-        p->typed_version = 10;
+        p->typed_version = version;
+        if (version == 10 && p->schema_owner) {
+            for (size_t i = 0; vm_schema_type(p->schema_owner, i); i++)
+                if (vm_schema_type(p->schema_owner, i)->kind == SCHEMA_SCOPED)
+                    fail(&r, "scoped capabilities require bytecode v11");
+        }
+
     }
     for (size_t i = 0; i < count && !r.error; i++) {
         Function *f = &p->functions[i];

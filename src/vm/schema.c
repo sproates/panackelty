@@ -284,7 +284,7 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
             if (type->binder != VM_SCHEMA_CLOSED || type->target >= in->record_count ||
                 type->argument_start || type->argument_count) return SCHEMA_INVALID;
         } else if (type->kind == SCHEMA_NOMINAL || type->kind == SCHEMA_COLLECTION ||
-                   type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST) {
+                   type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST || type->kind == SCHEMA_SCOPED) {
             if (type->binder != VM_SCHEMA_CLOSED ||
                 !slice(type->argument_start, type->argument_count, in->argument_count)) {
                 return SCHEMA_INVALID;
@@ -296,6 +296,8 @@ static VMSchemaStatus validate(const VMSchemaInput *in, size_t *text_size,
             } else if (type->kind == SCHEMA_CALLABLE) {
                 if (type->target > SCHEMA_ASYNC || !type->argument_count ||
                     type->argument_count > VM_SCHEMA_MAX_ARITY + 1) return SCHEMA_INVALID;
+            } else if (type->kind == SCHEMA_SCOPED) {
+                if (type->target > SCHEMA_TASK || type->argument_count != (type->target == SCHEMA_TASK ? 2u : 0u)) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_HOST) {
                 if (type->target > SCHEMA_DIRECTORY_STAGE || type->argument_count != (type->target >= SCHEMA_HTTP_RESPONSE ? 0u : 2u)) return SCHEMA_INVALID;
             } else if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE) {
@@ -1389,7 +1391,7 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
             pending[count++] = next->guard_base; continue;
         }
         if (nominal && (next->kind == SCHEMA_NOMINAL || next->kind == SCHEMA_ENDPOINT ||
-                        next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_STATE || next->kind == SCHEMA_HOST)) continue;
+                        next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_STATE || next->kind == SCHEMA_HOST || next->kind == SCHEMA_SCOPED)) continue;
         if (next->kind != SCHEMA_COLLECTION) return SCHEMA_INVALID;
         for (size_t i = 0; i < next->count; i++) {
             if (count == VM_SCHEMA_MAX_DEPTH + 1) return SCHEMA_LIMIT;
@@ -1419,14 +1421,15 @@ static VMSchemaStatus structural_check(const VMSchemaHandle *type,
                 continue;
             }
             if (expected->kind == SCHEMA_NOMINAL || expected->kind == SCHEMA_ENDPOINT ||
-                expected->kind == SCHEMA_CALLABLE || expected->kind == SCHEMA_STATE || expected->kind == SCHEMA_HOST) {
-                ValueKind kind = expected->kind == SCHEMA_HOST ? host_value_kind(expected->target) :
+                expected->kind == SCHEMA_CALLABLE || expected->kind == SCHEMA_STATE || expected->kind == SCHEMA_HOST || expected->kind == SCHEMA_SCOPED) {
+                ValueKind kind = expected->kind == SCHEMA_SCOPED ? V_SCOPED : expected->kind == SCHEMA_HOST ? host_value_kind(expected->target) :
                     expected->kind == SCHEMA_STATE ? V_STATE :
                     expected->kind == SCHEMA_CALLABLE ? V_CLOSURE :
                     expected->kind == SCHEMA_ENDPOINT ? V_WORKER_ENDPOINT :
                     expected->enum_group ? V_VARIANT : V_RECORD;
                 if (actual->kind != kind || !value_schema(actual) ||
                     (kind == V_CLOSURE && actual->as.named.count && !actual->as.named.schema_call)) return SCHEMA_OK;
+                if (expected->kind == SCHEMA_SCOPED && (actual->as.scoped.family != expected->target || !actual->as.scoped.owner || !actual->as.scoped.generation || (expected->target == SCHEMA_SCOPE ? actual->as.scoped.slot != 0 : actual->as.scoped.slot == 0))) return SCHEMA_OK;
                 if (expected->kind == SCHEMA_HOST && host_value_contract(actual) != value_schema(actual)) return SCHEMA_OK;
                 bool equal = false;
                 VMSchemaStatus status = handle_equal_work(expected, value_schema(actual), &equal,
@@ -1577,7 +1580,7 @@ static VMSchemaStatus members_check(VMSchemaHandle *type, bool is_variant, size_
         if (status != SCHEMA_OK) return status;
         if(member->kind==SCHEMA_CORE&&member->target==SCHEMA_VOID){vm_schema_handle_release(member);return SCHEMA_INVALID;}
         bool accepted = false;
-        if (member->kind == SCHEMA_COLLECTION || member->kind == SCHEMA_ENDPOINT || member->kind == SCHEMA_CALLABLE || member->kind == SCHEMA_STATE || member->kind == SCHEMA_HOST || member->kind == SCHEMA_GUARD ||
+        if (member->kind == SCHEMA_COLLECTION || member->kind == SCHEMA_ENDPOINT || member->kind == SCHEMA_CALLABLE || member->kind == SCHEMA_STATE || member->kind == SCHEMA_HOST || member->kind == SCHEMA_SCOPED || member->kind == SCHEMA_GUARD ||
             (member->kind == SCHEMA_NOMINAL && values[i] && value_schema(values[i])))
             status = vm_schema_runtime_check_work(member, values[i], &accepted, work);
         else status = structural_check(member, values[i], &accepted, work, false);
@@ -1617,11 +1620,12 @@ VMSchemaStatus vm_schema_runtime_check_work(const VMSchemaHandle *type, const Va
         *matches = vm_schema_scalar_accepts(type, value);
         return SCHEMA_OK;
     }
-    if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST) {
-        ValueKind kind = type->kind == SCHEMA_HOST ? host_value_kind(type->target) :
+    if (type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST || type->kind == SCHEMA_SCOPED) {
+        ValueKind kind = type->kind == SCHEMA_SCOPED ? V_SCOPED : type->kind == SCHEMA_HOST ? host_value_kind(type->target) :
             type->kind == SCHEMA_STATE ? V_STATE :
             type->kind == SCHEMA_CALLABLE ? V_CLOSURE : V_WORKER_ENDPOINT;
         if (value->kind != kind || !value_schema(value) || (kind == V_CLOSURE && value->as.named.count && !value->as.named.schema_call)) return SCHEMA_OK;
+        if (type->kind == SCHEMA_SCOPED && (value->as.scoped.family != type->target || !value->as.scoped.owner || !value->as.scoped.generation || (type->target == SCHEMA_SCOPE ? value->as.scoped.slot != 0 : value->as.scoped.slot == 0))) return SCHEMA_OK;
         if (type->kind == SCHEMA_HOST && host_value_contract(value) != value_schema(value)) return SCHEMA_OK;
         return handle_equal_work(type, value_schema(value), matches, work, VM_SCHEMA_MAX_VALUE_WORK);
     }
@@ -1785,7 +1789,7 @@ static VMSchemaStatus conversion_types(const VMSchemaHandle *source, const VMSch
         }
         return SCHEMA_OK;
     }
-    if (source->kind == SCHEMA_ENDPOINT || source->kind == SCHEMA_STATE || source->kind == SCHEMA_HOST) {
+    if (source->kind == SCHEMA_ENDPOINT || source->kind == SCHEMA_STATE || source->kind == SCHEMA_HOST || source->kind == SCHEMA_SCOPED) {
         bool equal = false;
         VMSchemaStatus status = handle_equal_work(source, target, &equal, work, VM_SCHEMA_MAX_VALUE_WORK);
         return status == SCHEMA_OK && !equal ? SCHEMA_INVALID : status;
@@ -2105,6 +2109,26 @@ VMSchemaStatus vm_schema_host_create(VMSchemaHandle *type, Value **out)
     return SCHEMA_OK;
 }
 
+VMSchemaStatus vm_schema_scoped_create(VMSchemaHandle *type, uint64_t owner,
+    size_t slot, uint64_t generation, Value **out)
+{
+    if (!out) return SCHEMA_INVALID;
+    *out = NULL;
+    if (!type || type->kind != SCHEMA_SCOPED || type->target > SCHEMA_TASK || !owner || !generation ||
+        (type->target == SCHEMA_SCOPE ? slot != 0 : slot == 0)) return SCHEMA_INVALID;
+    VMSchemaBudget *budget = type->owner->budget;
+    if (budget->closed) return SCHEMA_CLOSED;
+    if (!budget_fits(budget, sizeof(ExtendedValue)) || !vm_schema_handle_retain(type)) return SCHEMA_LIMIT;
+    Value *value = value_new_extended(V_SCOPED);
+    if (!value) { vm_schema_handle_release(type); return SCHEMA_NO_MEMORY; }
+    budget->used += sizeof(ExtendedValue);
+    value_extended(value)->schema_type = type;
+    value->as.scoped.owner = owner; value->as.scoped.slot = slot;
+    value->as.scoped.generation = generation; value->as.scoped.family = type->target;
+    *out = value;
+    return SCHEMA_OK;
+}
+
 VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *type, uint64_t service,
     uint64_t generation, size_t queue, Value **out)
 {
@@ -2222,20 +2246,20 @@ static bool snapshot_parameters(const VMSchemaHandle *type, SchemaWorkspace *wor
     return true;
 }
 
-static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspace, size_t *work)
+static bool snapshot_handle(const VMSchemaHandle *type, SchemaWorkspace *workspace, size_t *work, bool scoped)
 {
     if ((*work)++ >= VM_SCHEMA_MAX_VALUE_WORK ||
         (type->kind==SCHEMA_CORE&&type->target==SCHEMA_VOID)||
-        type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST) return false;
-    if (type->kind == SCHEMA_GUARD && (!type->guard_base || !snapshot_handle(type->guard_base, workspace, work))) return false;
+        type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_STATE || type->kind == SCHEMA_HOST || (!scoped && type->kind == SCHEMA_SCOPED)) return false;
+    if (type->kind == SCHEMA_GUARD && (!type->guard_base || !snapshot_handle(type->guard_base, workspace, work, scoped))) return false;
     if (type->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, type->target, workspace);
     for (size_t i = 0; i < type->count; i++)
         if ((type->kind != SCHEMA_NOMINAL || (workspace->snapshot.stored[type->target] & (UINT64_C(1) << i))) &&
-            !snapshot_handle(type->arguments[i], workspace, work)) return false;
+            !snapshot_handle(type->arguments[i], workspace, work, scoped)) return false;
     return true;
 }
 
-bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
+static bool snapshot_eligible(const VMSchemaHandle *type, bool scoped)
 {
     if (!type) return false;
     SchemaWorkspace *workspace = &type->owner->budget->workspace;
@@ -2247,13 +2271,13 @@ bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
     memset(workspace->snapshot.types, 0, type->owner->tables.type_count * sizeof(bool));
     memset(workspace->snapshot.declarations, 0, type->owner->tables.record_count * sizeof(bool));
     workspace->snapshot.count = 0;
-    if (!snapshot_handle(type, workspace, &work)) return false;
+    if (!snapshot_handle(type, workspace, &work, scoped)) return false;
     /* Inspect unused variants, empty collections and recursive declarations as
      * contracts, so absent children cannot hide a callable, endpoint or State type. */
     for (size_t i = 0; i < workspace->snapshot.count; i++) {
         const VMSchemaType *next = vm_schema_type(type->owner, workspace->snapshot.pending[i]);
         if(next->kind==SCHEMA_CORE&&next->target==SCHEMA_VOID)return false;
-        if (next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_ENDPOINT || next->kind == SCHEMA_STATE || next->kind == SCHEMA_HOST) return false;
+        if (next->kind == SCHEMA_CALLABLE || next->kind == SCHEMA_ENDPOINT || next->kind == SCHEMA_STATE || next->kind == SCHEMA_HOST || (!scoped && next->kind == SCHEMA_SCOPED)) return false;
         if (next->kind == SCHEMA_GUARD) snapshot_expression(workspace, vm_schema_guard(type->owner, next->target)->base);
         if (next->kind == SCHEMA_NOMINAL) snapshot_declaration(type->owner, next->target, workspace);
         for (size_t j = 0; j < next->argument_count; j++)
@@ -2262,6 +2286,11 @@ bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
     }
     return true;
 }
+
+bool vm_schema_snapshot_eligible(const VMSchemaHandle *type)
+{ return snapshot_eligible(type, false); }
+bool vm_schema_scoped_snapshot_eligible(const VMSchemaHandle *type)
+{ return snapshot_eligible(type, true); }
 
 void vm_schema_value_release(VMSchemaHandle *type)
 {

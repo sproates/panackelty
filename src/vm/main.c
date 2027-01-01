@@ -119,7 +119,7 @@ int main(int argc, char **argv)
         return 0;
     }
     if (!strcmp(argv[1], "disasm")) {
-        if (p.typed_version != 10) {
+        if (!program_typed_version(p.typed_version)) {
             free(data);
             free_program(&p);
             fputs("error: native disassembly requires typed v10 bytecode\n", stderr);

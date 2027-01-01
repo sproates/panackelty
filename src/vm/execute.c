@@ -415,7 +415,7 @@ static bool frame_push_typed_indexed(VMExecution *execution, Function *function,
                                     VMSchemaHandle *const *types, size_t type_count, size_t index)
 {
     Program *program = execution->vm->program;
-    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed) {
+    if (!program || !program_typed_version(program->typed_version) || !program->schema_owner || !program->verified_typed) {
         execution->vm->error = "VM trap: typed artifact execution is not implemented";
         return false;
     }
@@ -445,7 +445,7 @@ static bool frame_push_typed(VMExecution *execution, Function *function, Value *
     Program *program = execution->vm->program;
     if (!type_count && (!program || (!program->schema_owner && !program->typed_version && !program->verified_typed)))
         return frame_push_raw(execution, function, arguments, NULL);
-    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed ||
+    if (!program || !program_typed_version(program->typed_version) || !program->schema_owner || !program->verified_typed ||
         !function || (function->param_count && !arguments)) {
         execution->vm->error = "VM trap: typed artifact execution is not implemented";
         return false;
@@ -604,7 +604,7 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
     if (!vm || !vm->program || !callable.function) return false;
     if (program_function(vm->program, callable.function->name) != callable.function ||
         builtin(callable.function->name)) return false;
-    if (vm->program->typed_version == 10) {
+    if (program_typed_version(vm->program->typed_version)) {
         Value *value = callable.closure;
         if (!vm->program->verified_typed || !value || value->kind != V_CLOSURE ||
             !value_schema(value) || !value->as.named.name ||
@@ -642,7 +642,7 @@ VMCallable vm_resolve_callable(const VM *vm, Value *value, size_t arity)
 {
     VMCallable result = {0};
     if (!vm || !vm->program || !value || (value->kind != V_STR && value->kind != V_CLOSURE)) return result;
-    if (vm->program->typed_version == 10 && value->kind != V_CLOSURE) return result;
+    if (program_typed_version(vm->program->typed_version) && value->kind != V_CLOSURE) return result;
     if (value->kind == V_CLOSURE) {
         if (!value->as.named.name) return result;
         result = (VMCallable){program_function(vm->program, value->as.named.name), value};
@@ -1814,7 +1814,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                  instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE) &&
                 (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
-                 vm->program->typed_version != 10)) {
+                 !program_typed_version(vm->program->typed_version))) {
                 vm->error = "VM trap: invalid typed call environment";
                 break;
             }
@@ -2064,7 +2064,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 release(callable);
                 break;
             }
-            if (vm->program->typed_version == 10) {
+            if (program_typed_version(vm->program->typed_version)) {
                 VMCallable resolved = vm_resolve_callable(vm, callable, instruction->arity);
                 if (!resolved.function) vm->error = "VM trap: invalid typed callable";
                 else {
@@ -2230,7 +2230,7 @@ VMExecution *vm_execution_create_typed_pending(VM *vm, Function *function, Value
     VMSchemaHandle *const *types, size_t type_count, VMServiceWait wait, void *context, const char **error)
 {
     *error = "invalid typed worker entry";
-    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+    if (!vm || !vm->program || !vm->program->verified_typed || !program_typed_version(vm->program->typed_version) ||
         !function || function->is_async || (type_count && !types)) return NULL;
     VMExecution *execution = execution_create_captured(vm, function, NULL, arguments,
         NULL, context, error, types, type_count);
@@ -2242,7 +2242,7 @@ VMExecution *vm_execution_create_typed_async(VM *vm, Function *function, Value *
     VMSchemaHandle *const *types, size_t type_count, VMServiceWait wait, void *context, const char **error)
 {
     *error = "invalid typed async worker entry";
-    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+    if (!vm || !vm->program || !vm->program->verified_typed || !program_typed_version(vm->program->typed_version) ||
         !function || !function->is_async || function->pure || (type_count && !types)) return NULL;
     VMExecution *execution = execution_create_captured(vm, function, NULL, arguments,
         NULL, context, error, types, type_count);

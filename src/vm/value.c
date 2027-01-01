@@ -31,8 +31,8 @@ static Value *allocate_value(ValueKind kind, bool extended)
         v->extended = extended;
         v->refs = 1;
         v->kind = kind;
-        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT;
-        v->worker_endpoint_contained = kind == V_WORKER_ENDPOINT;
+        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT || kind == V_SCOPED;
+        v->worker_endpoint_contained = kind == V_WORKER_ENDPOINT || kind == V_SCOPED;
     }
     return v;
 }
@@ -704,8 +704,8 @@ static Value *allocate_named(ValueKind kind, const char *name, char **names, Val
     Value *v = malloc(header + bytes);
     if (!v) return NULL;
     *v = (Value){.refs = 1, .kind = kind, .named_packed = true, .extended = extended,
-                 .key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT,
-                 .worker_endpoint_contained = kind == V_WORKER_ENDPOINT, .as.named = {0}};
+                 .key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT || kind == V_SCOPED,
+                 .worker_endpoint_contained = kind == V_WORKER_ENDPOINT || kind == V_SCOPED, .as.named = {0}};
     if (extended) {
         ExtendedValue *full = value_extended(v);
         full->schema_type = NULL;

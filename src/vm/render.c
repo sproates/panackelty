@@ -57,6 +57,8 @@ static bool render_scalar(Buffer *b, const Value *v, bool display)
     switch (v->kind) {
     case V_STATE:
         return buffer_text(b, "<State>");
+    case V_SCOPED:
+        return buffer_text(b, v->as.scoped.family ? "<Task>" : "<Scope>");
     case V_WORKER_ENDPOINT:
         return buffer_text(b, "<WorkerEndpoint>");
     case V_CLOSURE:

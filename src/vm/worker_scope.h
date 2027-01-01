@@ -4,9 +4,9 @@
 #include "tasks.h"
 #include "snapshot.h"
 
-/* Native PW1 owner, not a source capability representation or public embedding
+/* Internal PW1 owner, not a public embedding
  * ABI. IDs/claims are trusted adapter records; never decode them from source
- * integers. The future verified capability layer supplies that authority.
+ * integers. The verified-value boundary below supplies source authority.
  * Single owning thread; no host services, channels, nesting or reentrant entry.
  * Allocation/VM faults are terminal integration failures, never user Error(E).
  * The verified Program must outlive the owner. Returned data may outlive both. */
@@ -43,6 +43,11 @@ typedef struct {
 
 VMWorkerScope *vm_worker_scope_create(const VM *, VMScopedLimits, VMScopedPolicy,
                                       const char **error);
+/* Internal verified-value boundary. These do not run source code. */
+VMScopedResult vm_worker_scope_capability(VMWorkerScope *, VMSchemaHandle *, Value **);
+VMScopedResult vm_worker_scope_task_capability(VMWorkerScope *, VMScopedTask, VMSchemaHandle *, Value **);
+VMScopedResult vm_worker_scope_check_capability(VMWorkerScope *, const Value *);
+VMScopedResult vm_worker_scope_task_identity(VMWorkerScope *, const Value *, VMScopedTask *);
 /* Named async entry with one data context and canonical Result[R,E]. Closed
  * generic arguments are retained by execution. No user code runs on admission.
  * Start admits the coordinator; spawn admits independent same-scope peers. */

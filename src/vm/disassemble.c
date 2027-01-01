@@ -180,7 +180,7 @@ static bool schemas(FILE *out, const VMSchemaOwner *owner)
 bool disassemble_program(FILE *out, const Program *program)
 {
     if (!out || !program || !program->verified_function_order ||
-        program->typed_version != 10 || !program->verified_typed) return false;
+        !program_typed_version(program->typed_version) || !program->verified_typed) return false;
     fputs("BYTECODE|10\n", out);
     if (program->schema_owner && !schemas(out, program->schema_owner)) return false;
     for (size_t i = 0; i < program->count; i++) {

@@ -237,7 +237,7 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
     if (from->kind == SCHEMA_CORE)
         return from->target == to->target || (!invariant && from->target == SCHEMA_NAT && to->target == SCHEMA_INT);
     if ((from->kind != SCHEMA_NOMINAL && from->kind != SCHEMA_COLLECTION &&
-         from->kind != SCHEMA_ENDPOINT && from->kind != SCHEMA_CALLABLE && from->kind != SCHEMA_STATE && from->kind != SCHEMA_HOST) ||
+         from->kind != SCHEMA_ENDPOINT && from->kind != SCHEMA_CALLABLE && from->kind != SCHEMA_STATE && from->kind != SCHEMA_HOST && from->kind != SCHEMA_SCOPED) ||
         (from->target != to->target && !(from->kind == SCHEMA_CALLABLE && !invariant &&
             from->target == SCHEMA_PURE && to->target == SCHEMA_IMPURE)) ||
         from->argument_count != to->argument_count)
@@ -247,7 +247,7 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
         if (!vm_schema_argument(owner, from->argument_start + i, &a) ||
             !vm_schema_argument(owner, to->argument_start + i, &b) ||
             !typed_conversion_possible(owner, a, b, depth + 1, work,
-                invariant || from->kind == SCHEMA_ENDPOINT || from->kind == SCHEMA_CALLABLE || from->kind == SCHEMA_STATE || from->kind == SCHEMA_HOST)) return false;
+                invariant || from->kind == SCHEMA_ENDPOINT || from->kind == SCHEMA_CALLABLE || from->kind == SCHEMA_STATE || from->kind == SCHEMA_HOST || from->kind == SCHEMA_SCOPED)) return false;
     }
     return true;
 }
@@ -276,7 +276,7 @@ static bool typed_native_builtin(const char *name)
 
 static bool verify_typed_profile(const Program *p, const char **error)
 {
-    if (p->typed_version != 10 || !p->schema_owner) goto invalid;
+    if (!program_typed_version(p->typed_version) || !p->schema_owner) goto invalid;
     uint32_t native_results[TYPED_NATIVE_RESULT_COUNT];
     for (size_t i = 0; i < TYPED_NATIVE_RESULT_COUNT; i++) native_results[i] = UINT32_MAX;
     /* Use a private ordered view; publish verified flags only after all checks. */
@@ -297,6 +297,7 @@ static bool verify_typed_profile(const Program *p, const char **error)
         if (type->kind == SCHEMA_CORE || type->kind == SCHEMA_PARAMETER || type->kind == SCHEMA_COLLECTION ||
             type->kind == SCHEMA_ENDPOINT || type->kind == SCHEMA_CALLABLE || type->kind == SCHEMA_STATE ||
             type->kind == SCHEMA_GUARD || type->kind == SCHEMA_HOST) continue;
+        if (type->kind == SCHEMA_SCOPED && p->typed_version == 11) continue;
         if (type->kind != SCHEMA_NOMINAL) goto invalid;
     }
     for (size_t i = 0; i < p->count; i++) {
@@ -465,7 +466,7 @@ bool verify(Program *p, const char **error)
             for (size_t i = 0; i < p->count; i++) p->functions[i].local_effect = false;
         }
         if (!verify_schema_functions(p, error)) return false;
-        if (p->typed_version != 10) {
+        if (!program_typed_version(p->typed_version)) {
             *error = "typed artifact execution is not implemented";
             return false;
         }
@@ -531,7 +532,7 @@ bool verify(Program *p, const char **error)
                 *error = "invalid jump target";
                 return false;
             }
-            if ((instruction->op > OP_AWAIT_VALUE && !(p->typed_version == 10 &&
+            if ((instruction->op > OP_AWAIT_VALUE && !(program_typed_version(p->typed_version) &&
                  (instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_TYPED_CLOSURE || instruction->op == OP_TYPED_FUNCTION ||
                   instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT ||
                   instruction->op == OP_TYPED_RECORD ||
@@ -545,7 +546,7 @@ bool verify(Program *p, const char **error)
                 instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE || instruction->op == OP_AWAIT_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                 instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT) {
                 const Builtin *b = builtin(instruction->op == OP_TYPED_TCP_AWAIT ? typed_tcp_backend(instruction->name) : instruction->op == OP_TYPED_HTTP_CALL ? typed_http_backend(instruction->name) : instruction->name);
-                if (b && p->typed_version != 10 &&
+                if (b && !program_typed_version(p->typed_version) &&
                     (!strcmp(b->name, "worker_crawl_run_async") || !strcmp(b->name, "worker_crawl_batch_async") || !strcmp(b->name, "worker_crawl_schedule_async") || typed_crawl_registry_operation(b->name) >= 0 || !strcmp(b->name, "worker_send_value_async") || !strcmp(b->name, "worker_receive_value_async"))) {
                     *error = "composite worker operations require typed bytecode";
                     return false;
@@ -557,7 +558,7 @@ bool verify(Program *p, const char **error)
                 }
                 instruction->resolved_builtin = b;
                 instruction->resolved_function = b ? NULL : called;
-                if (!b && p->typed_version == 10 &&
+                if (!b && program_typed_version(p->typed_version) &&
                     (instruction->op == OP_CALL || instruction->op == OP_AWAIT_CALL ||
                      instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL)) {
                     instruction->target = (uint32_t)(called - p->functions);
@@ -605,6 +606,6 @@ bool verify(Program *p, const char **error)
     p->verified_function_order = true;
     p->resolved_calls = true;
     p->resolved_locals = true;
-    p->verified_typed = p->typed_version == 10;
+    p->verified_typed = program_typed_version(p->typed_version);
     return true;
 }

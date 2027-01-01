@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-# Compiler/library inputs and accepted seed are unchanged in this native batch.
+# Candidate compiler contracts, scoped values and existing owner lifecycles.\n# Reuse the accepted seed; no seed promotion or whole-project validation.
 make -j2 native build/vm/test_modules build/vm/test_typed_execution build/fault/test_faults
 build/vm/test_modules worker-scope
 build/vm/test_modules task-core

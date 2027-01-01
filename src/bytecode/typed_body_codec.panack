@@ -1,4 +1,4 @@
-import project/src/compiler/body_types::{body_signatures}
+import project/src/compiler/body_types::{body_signatures, body_scoped_capability}
 pub import project/src/compiler/module_bindings::{ModuleIdentity, LoadedModule, DeclarationIdentity}
 pub import project/src/compiler/module_resolution::{ModuleBindingGraph}
 import stdlib/bytes as buffers
@@ -476,8 +476,14 @@ pure intern_type(context: Context, table: TypeTable, type: SignatureType, depth:
       if selected >= context.records || type.arguments.len() != context.declarations[selected].parameters.len() {
         return Error("unsupported typed nominal type")
       }
-      kind = if context.declarations[selected].binding.kind == ModuleGuardedType() { 7 } else { 1 }
-      target = selected
+      if body_scoped_capability(type) {
+        kind = 9
+        target = if identity.name == "Scope" { 0 } else { 1 }
+        if type.arguments.len() != (if target == 0 { 0 } else { 2 }) { return Error("typed scoped capability arity") }
+      } else {
+        kind = if context.declarations[selected].binding.kind == ModuleGuardedType() { 7 } else { 1 }
+        target = selected
+      }
     },
     SignatureParameter(owner, index) => {
       selected <- declaration_index(context, owner)
@@ -2220,7 +2226,9 @@ pure compile_typed_modules_mode(graph: ModuleBindingGraph, modules: [LoadedModul
   variants = encode_u32(enum_count).join(encode_u32(variant_count)).join(encode_u32(payload_count))
     .join(enum_bytes).join(variant_bytes).join(payload_bytes)
   if schemas.length() > 262144 || function_schemas.length() > 163840 || variants.length() > 196608 { return Error("typed section limit") }
-  output = "PANACKBC".encode_utf8().push(0).join(encode_u16(10)).join(encode_u16(functions.len()))
+  mut version: Nat = 10
+  for type in table.types { if body_scoped_capability(type) { version = 11 } }
+  output = "PANACKBC".encode_utf8().push(0).join(encode_u16(version)).join(encode_u16(functions.len()))
     .join(encode_u32(schemas.length())).join(schemas)
     .join(encode_u32(function_schemas.length())).join(function_schemas)
     .join(encode_u32(variants.length())).join(variants).join(code)

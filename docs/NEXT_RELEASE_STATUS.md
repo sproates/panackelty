@@ -1,5 +1,11 @@
 # Next release status
 
+GI#1013: [verified scoped capabilities](roadmap/records/public-worker-capabilities.md)
+are a local checkpoint on `feature/public-worker-source`. Candidate v11 descriptors,
+owner-bound values and scoped-transfer checks pass focused local validation. Public
+source scope/spawn/join/cancel operations remain in progress; PW1 is not accepted.
+No hosted integration, compiler-seed update or release is implied.
+
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;
 [completion evidence](roadmap/records/terminal-diagnostic-colours.md#owner-acceptance-31-december-2026)

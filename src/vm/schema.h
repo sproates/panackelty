@@ -51,8 +51,11 @@ typedef enum {
 typedef enum { SCHEMA_STANDALONE, SCHEMA_MANIFEST, SCHEMA_TOOLCHAIN } VMSchemaPackage;
 
 typedef enum {
-    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE, SCHEMA_STATE, SCHEMA_GUARD, SCHEMA_HOST
+    SCHEMA_CORE, SCHEMA_NOMINAL, SCHEMA_PARAMETER, SCHEMA_COLLECTION, SCHEMA_ENDPOINT, SCHEMA_CALLABLE, SCHEMA_STATE, SCHEMA_GUARD, SCHEMA_HOST, SCHEMA_SCOPED
 } VMSchemaTypeKind;
+
+/* v11 scoped families are not nominal records or legacy endpoints. */
+typedef enum { SCHEMA_SCOPE, SCHEMA_TASK } VMSchemaScoped;
 
 typedef enum { SCHEMA_HTTP_SERVER, SCHEMA_HTTP_CONNECTION, SCHEMA_HTTP_RESPONSE, SCHEMA_HTTP_STREAM, SCHEMA_SHA256_CONTEXT, SCHEMA_GZIP_DECODER, SCHEMA_DIRECTORY_STAGE } VMSchemaHost;
 
@@ -289,6 +292,10 @@ VMSchemaStatus vm_schema_state_create(VMSchemaHandle *, Value *initial, Value **
  * backing state before publication. This never adopts an existing raw value. */
 VMSchemaStatus vm_schema_http_response_type(VMSchemaOwner *owner, VMSchemaHandle **out);
 VMSchemaStatus vm_schema_host_create(VMSchemaHandle *type, Value **out);
+/* Native mint only; no bytecode constructor. Scope has zero type arguments;
+ * Task has invariant success/error arguments. IDs carry no native pointers. */
+VMSchemaStatus vm_schema_scoped_create(VMSchemaHandle *, uint64_t owner,
+    size_t slot, uint64_t generation, Value **);
 VMSchemaStatus vm_schema_endpoint_create(VMSchemaHandle *, uint64_t service,
     uint64_t generation, size_t queue, Value **out);
 /* Value destruction only: drops its charged header and retained type. */
@@ -325,6 +332,9 @@ VMSchemaStatus vm_schema_callable_create(VMSchemaHandle *, uint32_t function,
                                          const char *name, Value **out);
 /* Closed contract graph, including unused variants and empty containers.
  * Callables, endpoints and State are excluded. Bounded scratch space is owner-local. */
+/* Scoped transfers permit capability contracts; the snapshot traversal still
+ * checks every capability against its owning scope. */
+bool vm_schema_scoped_snapshot_eligible(const VMSchemaHandle *type);
 bool vm_schema_snapshot_eligible(const VMSchemaHandle *);
 bool vm_schema_handle_retain(VMSchemaHandle *handle);
 void vm_schema_handle_release(VMSchemaHandle *handle);

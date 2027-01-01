@@ -110,11 +110,13 @@ Value *vm_scoped_run_result(VMScopedRun *run,const char **error)
         has_label?retain(label->as.named.values[0]):text(run->special==100?run->option:""),value_bool(has_label),
         run->special==100?text(run->reason):value_data(V_STR,(uint8_t *)(run->preview?run->preview:""),length),value_bool(truncated),
         value_size(stats.unobserved),allocation_ok?value_sequence(V_ARRAY,ids,count):NULL,value_size(stats.exit_status),value_size(run->admission_fault?run->admission_fault:stats.fault)};
-    for(size_t i=0;i<count;i++) release(ids[i]); free(ids);
+    for(size_t i=0;i<count;i++) release(ids[i]);
+    free(ids);
     Value *failure=NULL,*out=NULL;
     for(size_t i=0;i<10;i++) if(!fields[i]) allocation_ok=false;
     if(allocation_ok && vm_schema_record_create(vm_schema_handle_argument(run->result,1),fields,10,&failure)==SCHEMA_OK) out=wrapped(run->result,1,failure);
-    for(size_t i=0;i<10;i++) release(fields[i]); release(failure);
+    for(size_t i=0;i<10;i++) release(fields[i]);
+    release(failure);
     if(!out) *error="native VM out of memory";
     return out;
 }

@@ -18,7 +18,8 @@ compiler/native identity and transfer checks on the source-integration branch.
 The same branch now runs the public scope/spawn/join/cancel example from source
 and saved bytecode, with focused lifecycle and limit checks. This is not full PW1 acceptance.
 The [native scope owner and typed outcomes](public-worker-scope-owner.md) now build on that foundation.
-The integration remains on its development branch pending the focused merge gate.
+The integration merged in #1033. The [seed/browser acceptance](public-worker-seed-browser.md)
+records the subsequent fixed-point, cache and browser checks.
 
 ## What exists, and what needs implementation
 

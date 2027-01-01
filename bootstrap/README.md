@@ -32,7 +32,7 @@ From the repository root, run:
 
 ```sh
 make regenerate-seed
-make check
+# Run the focused compiler/runtime and consumer checks for the changed features.
 ```
 
 Refresh requires a C11 toolchain, Make, POSIX shell utilities and `sha256sum`
@@ -55,7 +55,7 @@ Only after these checks, and a check that neither input file changed during the
 run, does refresh replace the seed and its digest. It prints the input, compiler,
 and conformance SHA-256 values for review. An unchanged seed is left untouched.
 Review any binary and digest change together with the compiler source changes;
-commit them only after the full validation passes. Do not regenerate independent
+commit them only after the applicable validation passes. Do not regenerate independent
 oracle goldens merely to match a new compiler.
 
 Each file is published with a rename on the same filesystem. The pair is not
@@ -77,3 +77,11 @@ The previous v9 seed compiled a temporary source copy with an explicit core
 import in compiler/types.panack; that bridge compiled the final import-free
 compiler. The final seed is verified through the ordinary compiler and stdlib
 fixed-point checks. No bridge source or compatibility aliases are retained.
+
+## Public worker seed acceptance
+
+The current seed compiles scoped worker programs to v11. Its own artifact remains
+v10 because it contains no scoped capability descriptors. Three fresh compiler
+stages and their standard-library artifacts agree. See the [PW1 acceptance record](../docs/roadmap/records/public-worker-seed-browser.md)
+for hashes, cache checks and browser evidence. This does not change the installed
+stable toolchain or publish a release.

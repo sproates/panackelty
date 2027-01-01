@@ -2,16 +2,16 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
-The development launcher and direct compiler emit only v10 for standalone
-sources and resolved applications. The launcher rejects a request for v9
-output before touching the destination. The VM accepts only v10 for checking,
+The development launcher and direct compiler emit v11 for programs containing public scoped capabilities
+and v10 for other standalone sources and resolved applications during integration. The launcher rejects a request for v9
+output before touching the destination. The VM accepts v10 and v11 for checking,
 execution and disassembly, including nested programs. Recompile saved v9
 programs from source before using this toolchain.
 The launcher sets `PANACKELTY_VM_PATH` to the absolute VM path. Direct compiler
 calls need that setting to check or disassemble saved programs.
 Library-only checks keep their existing semantic checks.
 
-Whole-artifact lookup checks the v10 header and digest. The typed writer uses its
+Whole-artifact lookup checks a supported v10/v11 header and digest. The typed writer uses its
 own module snapshot. It never reads v9 body, code or source-summary entries.
 Mapped builds regenerate source origins. Locate requires the same writer
 as the original build and checks exact artifact, source and map bytes.

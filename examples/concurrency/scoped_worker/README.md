@@ -4,14 +4,15 @@
 prints `42`. The scope owns every admitted task and waits for them before returning.
 The task body is ordinary Panackelty code. No crawler or native test driver is needed.
 
-This is a development example for the public worker implementation. The published
-compiler seed does not yet compile this API. From the repository root, build a
-candidate compiler with the accepted seed:
+This is a development example for the public worker implementation. The checked-in
+compiler seed supports it; published alpha.20 does not. From the repository root:
 
 ```sh
 make native
-sh tests/run_probe.sh --compile src/compiler/main.panack build/public-workers-compiler.bc
-PANACKELTY_STDLIB_PATH=src/stdlib ./panack-vm run build/public-workers-compiler.bc run examples/concurrency/scoped_worker/main.panack
+./bin/panack run examples/concurrency/scoped_worker/main.panack
+./bin/panack compile examples/concurrency/scoped_worker/main.panack -o build/scoped-worker.bc
+./panack-vm check build/scoped-worker.bc
+./panack-vm run build/scoped-worker.bc
 ```
 
 The output is `42` followed by a newline. The focused worker route also compiles

@@ -1,10 +1,11 @@
 # Next release status
 
-GI#1013: public scope/spawn/join/cancel integration merged in #1033. The
-[seed and browser acceptance](roadmap/records/public-worker-seed-browser.md)
-refreshes the compiler seed, verifies v11 cache reuse and exercises public workers
-in the browser. This is development acceptance, not release publication or final
-acceptance of all PW1 gates.
+GI#1013: public scope/spawn/join/cancel and seed/cache integration merged in #1033
+and #1034; browser #23 supplies the matching unpublished candidate. The
+[reconciled PW1 acceptance ledger](roadmap/records/public-worker-pw1-acceptance.md)
+records passing focused native/browser evidence and the remaining public lifecycle,
+escape and small performance-baseline checks. PW1 is verification pending;
+PW2–PW6 and release publication remain separate.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;

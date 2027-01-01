@@ -1,5 +1,9 @@
 # PW1: native scope owner and typed outcomes
 
+Historical checkpoint. Source integration and seed/browser checks have since been
+delivered. The [current PW1 acceptance ledger](public-worker-pw1-acceptance.md)
+supersedes the remaining-integration list below.
+
 GI#1013, 1 January 2027. This continues the
 [execution identity foundation](public-worker-task-foundation.md) with an internal
 scope owner. It is not completion of [PW1](public-worker-implementation.md): source

@@ -1,5 +1,9 @@
 # PW1: reusable execution identity foundation
 
+Historical checkpoint. The public integration and refreshed seed are now merged;
+see the [current PW1 acceptance ledger](public-worker-pw1-acceptance.md) for what
+has passed and what remains. The prerequisite list below describes this earlier slice.
+
 GI#1013, 1 January 2027. This is an internal prerequisite within the
 [PW1 implementation batch](public-worker-implementation.md), not the runnable
 public scope API or completion of PW1. Compiler, standard library, bytecode v10

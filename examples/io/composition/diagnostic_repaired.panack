@@ -1,0 +1,8 @@
+pure pick(items: [Nat], index: Nat): Result[Nat,Str] {
+  if index >= items.len() { return Error("No item at ${index}.") }
+  Ok(items[index])
+}
+main(): Void {
+  print(pick([7],0))
+  print(pick([7],2))
+}

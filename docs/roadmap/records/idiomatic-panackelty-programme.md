@@ -1,6 +1,6 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1, first B2/B3 and A1–A6 delivery, 31 December 2026; later implementation remains.
+Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 acceptance remains. Updated 1 January 2027.
 
 The owner selected a comprehensive body of idiomatic examples together with
 substantial applications that do useful work. This is not a collection of syntax
@@ -13,12 +13,11 @@ records the starting assets, teaching gaps and proposed application portfolio.
 B1 delivers the [task catalogue](../../guides/EXAMPLES.md),
 [coverage assessment and representative checks](idiomatic-b1-assessment.md).
 B2 adds [24 language/data units](../../guides/LANGUAGE_DATA_EXAMPLES.md), with
-[focused evidence and new gaps](idiomatic-b2-language-data.md). Broader I/O,
-composition coverage and public website publication remain.
+[focused evidence and new gaps](idiomatic-b2-language-data.md). Later application and B3 deliveries below extend this initial assessment. Public website publication remains.
 These are bounded deliveries, not acceptance of the whole programme.
 A1 adds the [bounded site-audit application](idiomatic-a1-site-audit.md), including
 its command/report contract, public-package implementation and focused
-source/saved/installed acceptance. Broader B3 and cross-suite acceptance continue.
+source/saved/installed acceptance. Later B3 delivery is recorded below; cross-suite acceptance continues.
 The [first B3 batch](idiomatic-b3-practical-io.md) adds ten practical I/O/resource
 learning units and migrates the three historical HTML examples to public packages.
 [A3 configured developer tasks](idiomatic-a3-developer-tasks.md) extends the existing
@@ -31,8 +30,11 @@ application and four language/data composition units (B2-25–B2-28).
 change reports and four filesystem/digest composition units (B3-22–B3-25).
 [A2 catalogue collection](idiomatic-a2-catalogue.md) completes the six implemented
 application slots and adds four extraction/concurrency/export units (B3-26–B3-29).
-Broader B3 coverage, independent usability replay and B5 remain; implementation
-of the portfolio is not acceptance of the whole programme.
+The [B3 completion batch](idiomatic-b3-completion.md) adds timing, stream/body folds,
+gzip failures and testing/diagnosis lessons. The [current coverage ledger](idiomatic-coverage-current.md)
+reconciles 67 distinct units across all 24 strands. B5 independent usability replay,
+cross-suite acceptance and release-specific handover remain; implemented sources
+and teaching coverage do not establish whole-programme acceptance.
 No numbered alpha release is assigned.
 
 The B2 guarded-port rejection has a [focused compiler correction and regression

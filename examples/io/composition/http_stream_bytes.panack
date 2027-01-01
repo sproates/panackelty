@@ -1,0 +1,54 @@
+import stdlib/network/http_stream/async as stream
+import stdlib/time as time
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+pure bounded_nat(text: Str, maximum: Nat): Result[Nat,Str] {
+  if text.len() == 0 || text.len() > 5 { return Error("Expected a bounded positive integer.") }
+  encoded = text.encode_utf8()
+  for index in 0..encoded.len() {
+    if encoded.at(index) < 48 || encoded.at(index) > 57 { return Error("Expected digits.") }
+  }
+  value = text.parse_nat()
+  if value == 0 || value > maximum { return Error("Integer is outside the supported range.") }
+  Ok(value)
+}
+async consume(handle: HttpStream): Result[Nat,Str] {
+  mut count: Nat = 0
+  while true {
+    chunk <- await stream.read(handle) or problem { return Error(problem.render()) }
+    if chunk.len() == 0 { return Ok(count) }
+    // Count raw response bytes, including HTTP framing; never decode each chunk.
+    count += chunk.len()
+  }
+  Error("Stream did not end.")
+}
+async measure(port: Nat, limit: Nat): Result[Nat,Str] {
+  request = "GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n".encode_utf8()
+  handle <- await stream.open("127.0.0.1",port,false,request,limit,time.seconds(2))
+    or problem { return Error(problem.render()) }
+  result = await consume(handle)
+  await stream.close(handle) or cleanup {
+    return match result {
+      Ok(count) => Error(cleanup.render()),
+      Error(problem) => Error(problem+"; cleanup: "+cleanup.render())
+    }
+  }
+  result
+}
+async run(arguments: [Str]): Result[Unit,Str] {
+  if arguments.len() < 1 || arguments.len() > 2 { return Error("Usage: http_stream_bytes PORT [WIRE_BYTE_LIMIT]") }
+  port <- bounded_nat(arguments[0],65535)
+  limit <- bounded_nat(if arguments.len() == 2 { arguments[1] } else { "65536" },65536)
+  count <- await measure(port,limit)
+  await console.write_line("Wire bytes: ${count}") or problem { return Error(problem.render()) }
+  Ok(())
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  await run(arguments) or problem {
+    reported = await console.write_error_line(problem)
+    await host.exit(1)
+  }
+  ()
+}

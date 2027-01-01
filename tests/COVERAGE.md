@@ -1,13 +1,19 @@
 # Specification coverage
 
+GI#310 B3 composition uses `tests/composition_examples.sh` for exact source/saved
+transcripts, controlled HTTP stream/body and TLS cases, gzip failure/ownership,
+boundary-test mutation and source-diagnostic repair. The [current ledger](../docs/roadmap/records/idiomatic-coverage-current.md)
+separates 67 teaching units from application and independent B5 acceptance.
+The manual `application=composition` profile selects Linux/macOS only.
+
 GI#310 B2 has a [24-unit language/data assessment](../docs/roadmap/records/idiomatic-b2-language-data.md)
 and focused source/saved transcript checks in `tests/language_data_examples.sh`.
 Eight new programs cover JSON round trips/schema/errors, port default/recovery,
 exact formatting, grouped orders, pattern exits and record updates. Inventory
 mutations protect the new registrations. The manual profile's
 `language_data_examples` route checks Linux/macOS without full verification.
-The record preserves an unresolved guarded-port composition rejection (GAP-008);
-these sample passes do not establish that broader compiler case.
+GAP-008 subsequently received its focused compiler correction in PR #1017;
+GAP-006/007 remain separate API proposals.
 
 GI#136 native failure capture has focused `failure-capture` selections in the
 native module and allocation-fault binaries. They cover bounded instruction/call

@@ -1,0 +1,30 @@
+import http/stream as http
+import http/client/async as diagnostics
+import stdlib/host as host
+
+pure count(total: Nat, chunk: Bytes): Result[Nat,http.HttpError] { Ok(total+chunk.len()) }
+pure explain(problem: http.HttpError, url: Str): Str {
+  // This ordinary stream API supplies a category, not native TLS details.
+  diagnostics.HttpClientError(problem,None(),Some(url)).render()
+}
+record Summary { status: Nat, bytes: Nat }
+measure(url: Str): Result[Summary,Str] {
+  response <- http.open_response(url,2000,4096) or problem { return Error(explain(problem,url)) }
+  result = http.fold_body(response,0,@count,4096)
+  http.close_response(response) or cleanup {
+    return match result {
+      Ok(total) => Error(explain(cleanup,url)),
+      Error(problem) => Error(explain(problem,url)+"; cleanup: "+explain(cleanup,url))
+    }
+  }
+  total <- result or problem { return Error(explain(problem,url)) }
+  Ok(Summary(response.status,total))
+}
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 1 { host.stderr("Usage: http_body_fold URL"); host.exit(2); return () }
+  summary <- measure(arguments[0]) or problem { host.stderr(problem); host.exit(1); return () }
+  print("HTTP ${summary.status}; ${summary.bytes} body bytes.")
+  if summary.status >= 400 { host.exit(1) }
+  ()
+}

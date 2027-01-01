@@ -1,5 +1,12 @@
 # Tests
 
+For the selected B3 composition lessons, run `sh tests/composition_examples.sh`.
+It checks source/saved timing, gzip and HTTP stream/body examples, a controlled TLS
+failure, boundary-test mutation and diagnostic repair. The manual profile's
+`application=composition` route runs this focused gate on Linux and macOS.
+Application-wide evidence is reused as recorded in the
+[current teaching ledger](../docs/roadmap/records/idiomatic-coverage-current.md).
+
 VS Code support has an isolated [extension test suite](../editors/vscode/DEVELOPING.md#maintain-and-test).
 Run `npm test` in `editors/vscode` for TextMate scope checks and source-corpus
 tokenization, then package and run `npm run test:editor` for VSIX installation

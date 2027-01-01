@@ -142,9 +142,9 @@ This batch assesses ten learning units, not ten new source files:
 Run `sh tests/practical_io_examples.sh`. It checks source and saved execution,
 expected failures, retained example transcripts and the migrated HTML contracts.
 Unchanged compiler, parser, crawler and native resource conformance evidence is
-reused. Full verification is not part of this batch. Subprocess supervision,
-broader HTTP/concurrency teaching, compression, independent newcomer replay and
-the rest of the application portfolio remain separate work.
+reused. Full verification is not part of this batch. Subsequent application deliveries and
+the [composition lessons](COMPOSITION_EXAMPLES.md) now cover subprocesses, HTTP,
+supported concurrency and compression. Independent newcomer replay remains B5.
 
 Continue with [configured developer tasks and subprocess lessons](DEVELOPER_TASKS.md)
 for literal launch inputs, ordered work, child failures and bounded capture.

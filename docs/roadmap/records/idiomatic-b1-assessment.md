@@ -1,5 +1,9 @@
 # B1: example catalogue and coverage assessment
 
+Historical B1 baseline. For reconciled teaching coverage after B2, B3 and A1–A6,
+use the [current ledger](idiomatic-coverage-current.md). The missing-work rows below
+record what was known at B1, not today's backlog.
+
 31 December 2026. GI#310 delivery batch B1, following the
 [programme](idiomatic-panackelty-programme.md) and [starting inventory](idiomatic-panackelty-inventory.md).
 The [task catalogue](../../guides/EXAMPLES.md) is the user-facing result.

@@ -4,9 +4,9 @@
 #include "tasks.h"
 #include "snapshot.h"
 
-/* Native PW1 owner, not a source capability representation or public embedding
+/* Internal PW1 owner, not a public embedding
  * ABI. IDs/claims are trusted adapter records; never decode them from source
- * integers. The future verified capability layer supplies that authority.
+ * integers. The verified-value boundary below supplies source authority.
  * Single owning thread; no host services, channels, nesting or reentrant entry.
  * Allocation/VM faults are terminal integration failures, never user Error(E).
  * The verified Program must outlive the owner. Returned data may outlive both. */
@@ -23,7 +23,8 @@ typedef enum {
     SCOPED_OK, SCOPED_WAITING, SCOPED_FAILED, SCOPED_CANCELLED, SCOPED_CLOSED,
     SCOPED_FOREIGN, SCOPED_INVALID, SCOPED_ALREADY_JOINED, SCOPED_SELF_JOIN,
     SCOPED_ACTIVE_LIMIT, SCOPED_RECORD_LIMIT, SCOPED_INVALID_HANDLER,
-    SCOPED_TRANSFER, SCOPED_NO_MEMORY, SCOPED_FAULT
+    SCOPED_TRANSFER, SCOPED_NO_MEMORY, SCOPED_FAULT,
+    SCOPED_BYTE_LIMIT=20, SCOPED_NODE_LIMIT, SCOPED_WORK_LIMIT, SCOPED_DEPTH_LIMIT, SCOPED_CAPABILITY
 } VMScopedResult;
 typedef struct {
     size_t active_tasks, task_records, snapshot_bytes, value_nodes, value_work;
@@ -39,10 +40,18 @@ typedef struct {
     VMScopedTask first_failure;
     VMScopedFault fault;
     size_t exit_status;
+    VMScopedTask fault_task;
 } VMScopedStats;
 
 VMWorkerScope *vm_worker_scope_create(const VM *, VMScopedLimits, VMScopedPolicy,
                                       const char **error);
+/* Internal verified-value boundary. These do not run source code. */
+VMScopedResult vm_worker_scope_capability(VMWorkerScope *, VMSchemaHandle *, Value **);
+VMScopedResult vm_worker_scope_task_capability(VMWorkerScope *, VMScopedTask, VMSchemaHandle *, Value **);
+VMScopedResult vm_worker_scope_check_capability(VMWorkerScope *, const Value *);
+VMScopedResult vm_worker_scope_task_identity(VMWorkerScope *, const Value *, VMScopedTask *);
+bool vm_worker_scope_value_limits(VMWorkerScope *, size_t, size_t);
+bool vm_worker_scope_diagnostic(const VMWorkerScope *, size_t, VMScopedTask *, Value **, Value **);
 /* Named async entry with one data context and canonical Result[R,E]. Closed
  * generic arguments are retained by execution. No user code runs on admission.
  * Start admits the coordinator; spawn admits independent same-scope peers. */
@@ -50,6 +59,7 @@ VMScopedResult vm_worker_scope_start(VMWorkerScope *, Function *, Value *,
     VMSchemaHandle *const *, size_t, VMScopedTask *);
 VMScopedResult vm_worker_scope_spawn(VMWorkerScope *, Function *, Value *,
     VMSchemaHandle *const *, size_t, VMScopedTask *);
+VMScopedResult vm_worker_scope_admit_callable(VMWorkerScope *, Value *, Value *, bool, VMScopedTask *);
 bool vm_worker_scope_pump(VMWorkerScope *, uint64_t now, size_t steps);
 VMScopedResult vm_worker_scope_cancel_task(VMWorkerScope *, VMScopedTask);
 void vm_worker_scope_cancel(VMWorkerScope *);

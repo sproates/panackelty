@@ -20,7 +20,7 @@ static VMCrawlInvocation *create(const VM *vm, Function *handler, Value *callabl
 {
     if (!error) return NULL;
     *error = "invalid crawl invocation";
-    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+    if (!vm || !vm->program || !vm->program->verified_typed || !program_typed_version(vm->program->typed_version) ||
         !handler || !context) return NULL;
     Program *program = vm->program;
     size_t index = 0;

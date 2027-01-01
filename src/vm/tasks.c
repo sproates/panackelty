@@ -679,3 +679,19 @@ bool vm_tasks_worker_admission(VMTasks *tasks, uint64_t owner,
     tasks->worker_context = context;
     return true;
 }
+
+const VMScopedRequest *vm_tasks_scoped_request(const VMTasks *tasks, VMTaskId id)
+{
+    const Task *task=lookup(tasks,id);
+    return task && !tasks->pumping && task->status==TASK_WAITING ? vm_execution_scoped_request(task->execution):NULL;
+}
+bool vm_tasks_complete_scoped(VMTasks *tasks, VMTaskId id, Value *value, const char *error)
+{
+    Task *task=(Task *)lookup(tasks,id);
+    if(!task || tasks->pumping || task->status!=TASK_WAITING || !vm_execution_complete_scoped(task->execution,value,error)) return false;
+    set_status(task,TASK_READY);
+    return true;
+}
+
+bool vm_tasks_unsupported_service(const VMTasks *tasks,VMTaskId id)
+{ const Task *t=lookup(tasks,id); return t && vm_execution_unsupported_service(t->execution); }

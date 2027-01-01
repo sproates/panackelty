@@ -51,7 +51,7 @@ static bool instruction(FILE *out, const Instruction *in)
         "MAKE_VARIANT", "MATCH_VARIANT", "MATCH_FAIL", "CALL", "JUMP_FALSE", "JUMP", "RETURN",
         "CALL_VALUE", "AWAIT_CALL", "AWAIT_VALUE", "TYPED_RECORD", "TYPED_CALL", "TYPED_CONVERT",
         "TYPED_VARIANT", "TYPED_MATCH", "TYPED_AWAIT_CALL", "TYPED_NATIVE_AWAIT", "TYPED_FUNCTION",
-        "TYPED_CLOSURE", "TYPED_STATE_CREATE", "TYPED_TCP_AWAIT", "TYPED_HTTP_CALL", "TYPED_HOST_CALL"
+        "TYPED_CLOSURE", "TYPED_STATE_CREATE", "TYPED_TCP_AWAIT", "TYPED_HTTP_CALL", "TYPED_HOST_CALL", "SCOPED_CALL"
     };
     if (in->op >= sizeof(names) / sizeof(names[0])) return false;
     fputs(names[in->op], out);
@@ -97,7 +97,8 @@ static bool instruction(FILE *out, const Instruction *in)
         break;
     case OP_TYPED_NATIVE_AWAIT:
         fputc('|', out); name(out, in->name); fprintf(out, "|arity=%u|result=t%" PRIu32, in->arity, in->target); break;
-    case OP_TYPED_TCP_AWAIT: case OP_TYPED_HTTP_CALL: case OP_TYPED_HOST_CALL:
+    case OP_TYPED_TCP_AWAIT: case OP_TYPED_HTTP_CALL: case OP_SCOPED_CALL:
+    case OP_TYPED_HOST_CALL:
         fputc('|', out); name(out, in->name); fprintf(out, "|arity=%u|types=", in->arity);
         types(out, in->type_arguments, in->count); fprintf(out, "|result=t%" PRIu32, in->target); break;
     case OP_POP: case OP_MAKE_RANGE: case OP_INDEX_GET: case OP_MATCH_FAIL: case OP_RETURN: break;
@@ -180,7 +181,7 @@ static bool schemas(FILE *out, const VMSchemaOwner *owner)
 bool disassemble_program(FILE *out, const Program *program)
 {
     if (!out || !program || !program->verified_function_order ||
-        program->typed_version != 10 || !program->verified_typed) return false;
+        !program_typed_version(program->typed_version) || !program->verified_typed) return false;
     fputs("BYTECODE|10\n", out);
     if (program->schema_owner && !schemas(out, program->schema_owner)) return false;
     for (size_t i = 0; i < program->count; i++) {

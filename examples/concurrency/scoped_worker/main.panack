@@ -1,0 +1,27 @@
+import stdlib/workers as workers
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+async double(value: Nat): Result[Nat,Str] { Ok(value * 2) }
+async calculate(scope: workers.Scope): Result[Nat,Str] {
+  task <- workers.spawn(scope, @double, 21) or problem {
+    return Error(problem.render())
+  }
+  answer <- await workers.join(task) or problem {
+    return Error(problem.render())
+  }
+  Ok(answer)
+}
+async main(): Unit {
+  match await workers.scope(@calculate) {
+    Ok(answer) => {
+      match await console.write_line("${answer}") {
+        Ok(written) => (), Error(problem) => await host.exit(1)
+      }
+    },
+    Error(problem) => {
+      reported = await console.write_error_line(problem.render())
+      await host.exit(1)
+    }
+  }
+}

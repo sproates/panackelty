@@ -2320,3 +2320,13 @@ the reservation. A cancelled waiter never invokes its callback. Cancellation aft
 commit does not undo the update. There are no implicit callback retries, public
 locks, manual close operation or new State timeout. Existing scheduler deadlines
 apply. The cell is reclaimed when its last reachable reference is released.
+
+### Development public workers
+
+The candidate `stdlib/workers` API provides scoped cooperative tasks through async
+`scope`/`join` and ordinary `spawn`/`cancel`/`cancel_scope`. Scope and Task are opaque,
+owner-checked capabilities. Contexts and immutable captures may delegate same-scope
+capabilities; scope/task results and State cannot retain them. The scope drains all
+admitted work before returning. This first slice does not enable nested scopes,
+channels or host I/O in workers. See the [development example](../../examples/concurrency/scoped_worker/README.md)
+and [implementation plan](../roadmap/records/public-worker-implementation.md).

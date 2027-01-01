@@ -83,7 +83,7 @@ bool builtin_is_async(const Builtin *entry)
 
 bool builtin_is_local_state(const Builtin *entry)
 {
-    return entry && (entry->call == builtins_http_state_call ||
+    return entry && (entry->dispatch == BUILTIN_SCOPED || entry->call == builtins_http_state_call ||
                      entry->call == builtins_http_writer_call ||
                      entry->call == builtins_http_connection_call);
 }
@@ -93,6 +93,13 @@ static Value *state_execution_only(VM *vm, const char *name, Value **arguments)
     (void)name;
     (void)arguments;
     vm->error = "VM trap: State operation requires an execution";
+    return NULL;
+}
+
+static Value *scoped_execution_only(VM *vm, const char *name, Value **arguments)
+{
+    (void)name; (void)arguments;
+    vm->error = "VM trap: scoped operation requires an owner boundary";
     return NULL;
 }
 

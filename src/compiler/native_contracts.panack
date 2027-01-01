@@ -707,6 +707,21 @@ pure value_native_specialisations(): [NativeSpecialisation] {
   ]
 }
 
+pure scoped_native_specialisations(): [NativeSpecialisation] {
+  [
+    NativeSpecialisation("scoped_run_async", "scoped_run_async", 3, false, true, false, true,
+      [NativeOwner("workers.panack", "scope")], "async_service_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_spawn", "scoped_spawn", 4, false, false, false, true,
+      [NativeOwner("workers.panack", "spawn")], "scoped_execution_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_join_async", "scoped_join_async", 1, false, true, false, true,
+      [NativeOwner("workers.panack", "join")], "async_service_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_cancel", "scoped_cancel", 1, false, false, false, true,
+      [NativeOwner("workers.panack", "cancel")], "scoped_execution_only", "BUILTIN_SCOPED"),
+    NativeSpecialisation("scoped_stop", "scoped_stop", 1, false, false, false, true,
+      [NativeOwner("workers.panack", "cancel_scope")], "scoped_execution_only", "BUILTIN_SCOPED")
+  ]
+}
+
 pure worker_native_specialisations(): [NativeSpecialisation] {
   [
     NativeSpecialisation("worker_crawl_registry_status_async", "worker_crawl_registry_status_async", 1, false, true, false, true,
@@ -736,7 +751,7 @@ pure worker_native_specialisations(): [NativeSpecialisation] {
 pub pure native_specialisations_prefix(): [NativeSpecialisation] {
   state_native_specialisations().concat(closure_native_specialisations())
     .concat(http_native_specialisations()).concat(transport_native_specialisations())
-    .concat(worker_native_specialisations())
+    .concat(worker_native_specialisations()).concat(scoped_native_specialisations())
 }
 
 pub pure native_specialisations_suffix(): [NativeSpecialisation] {
@@ -768,6 +783,7 @@ pub pure native_specialisation(name: Str): Option[NativeSpecialisation] {
   // Namespace routing avoids constructing unrelated records on every query.
   // A prefix only selects candidates; exact declaration names grant access.
   candidates = if name.starts_with("state_") { state_native_specialisations() }
+    else if name.starts_with("scoped_") { scoped_native_specialisations() }
     else if name.starts_with("worker_") { worker_native_specialisations() }
     else if name.starts_with("$intrinsic_") { closure_native_specialisations() }
     else if name.starts_with("tcp_") || name.starts_with("async_") ||

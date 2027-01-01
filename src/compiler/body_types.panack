@@ -10,6 +10,17 @@ import project/src/compiler/module_signatures::{SignatureEffect.SignaturePure, S
 pub import project/src/compiler/module_bindings::{ModuleIdentity, DeclarationIdentity}
 pub import project/src/compiler/types::{SourceSpan}
 
+// Only the toolchain module owns these capability families. User records with
+// the same spelling keep their ordinary nominal identity.
+pub pure body_scoped_capability(type: SignatureType): Bool {
+  match type.identity {
+    SignatureNominal(identity) => identity.module == ModuleIdentity(ToolchainModulePackage(), "workers.panack") &&
+      (identity.name == "Scope" || identity.name == "Task"),
+    SignatureCore(name) => false, SignatureParameter(owner, index) => false,
+    SignatureCallable(effect) => false, SignatureHole(owner, path, index) => false
+  }
+}
+
 // Shared signature, compatibility and resource-type rules. No body binding or flow analysis.
 
 pub pure body_core_type(name: Str): Option[SignatureType] {
@@ -163,6 +174,7 @@ pure body_invariant_conversion(context: BodyContext, actual: SignatureType,
   }
   if actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() { return None() }
   if actual.identity == SignatureCore("WorkerEndpoint") { return Some("endpoint") }
+  if body_scoped_capability(actual) { return Some("scoped capability") }
   for index in 0..actual.arguments.len() {
     problem = body_invariant_conversion(context, actual.arguments[index], expected.arguments[index], visited)
     if problem != None() { return problem }
@@ -294,8 +306,8 @@ record ResourceVisit {
 }
 
 pure resource_type(context: BodyContext, type: SignatureType,
-  environment: Option[ResourceVisit], visited: [ResourceVisit], worker_only: Bool): Bool {
-  mut restricted = false
+  environment: Option[ResourceVisit], visited: [ResourceVisit], worker_only: Bool, allow_scoped: Bool): Bool {
+  mut restricted = !allow_scoped && body_scoped_capability(type)
   match type.identity {
     SignatureCore(name) => {
       restricted = name == "WorkerEndpoint" || (!worker_only &&
@@ -303,13 +315,13 @@ pure resource_type(context: BodyContext, type: SignatureType,
          name == "HttpConnectionState" || name == "DirectoryStage" || name == "HttpStream" ||
          name == "Sha256Context" || name == "GzipDecoder" || name == "Task" || name == "Void"))
       for argument in type.arguments {
-        restricted = restricted || resource_type(context, argument, environment, visited, worker_only)
+        restricted = restricted || resource_type(context, argument, environment, visited, worker_only, allow_scoped)
       }
     },
     SignatureNominal(identity) => {
       mut arguments: [Bool] = []
       for argument in type.arguments {
-        arguments = arguments.append(resource_type(context, argument, environment, visited, worker_only))
+        arguments = arguments.append(resource_type(context, argument, environment, visited, worker_only, allow_scoped))
       }
       current = ResourceVisit(identity, arguments)
       mut seen = false
@@ -320,7 +332,7 @@ pure resource_type(context: BodyContext, type: SignatureType,
           Some(signature) => {
             for slot in signature.slots {
               restricted = restricted || resource_type(context, slot.type, Some(current),
-                visited.append(current), worker_only)
+                visited.append(current), worker_only, allow_scoped)
             }
           }
         }
@@ -343,11 +355,15 @@ pure resource_type(context: BodyContext, type: SignatureType,
 }
 
 pub pure anonymous_resource_type(context: BodyContext, type: SignatureType): Bool {
-  resource_type(context, type, None(), [], false)
+  resource_type(context, type, None(), [], false, false)
 }
 
 pub pure body_worker_endpoint_type(context: BodyContext, type: SignatureType): Bool {
-  resource_type(context, type, None(), [], true)
+  resource_type(context, type, None(), [], true, false)
+}
+
+pub pure anonymous_capture_resource_type(context: BodyContext, type: SignatureType): Bool {
+  resource_type(context, type, None(), [], false, true)
 }
 
 pub pure body_scalar(value: SignatureType): Str {
@@ -499,7 +515,7 @@ pub pure body_core_owner(name: Str): DeclarationIdentity {
 
 pub pure body_state_restricted(context: BodyContext, type: SignatureType,
   visited: [DeclarationIdentity], resources: Bool): Bool {
-  mut restricted = resources && anonymous_resource_type(context, type)
+  mut restricted = body_scoped_capability(type) || (resources && anonymous_resource_type(context, type))
   match type.identity {
     SignatureCallable(effect) => { restricted = true },
     SignatureCore(name) => { restricted = restricted || name == "State" || name == "WorkerEndpoint" },

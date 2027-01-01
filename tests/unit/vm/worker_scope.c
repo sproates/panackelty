@@ -4,6 +4,8 @@
 #include "scoped_worker_fixture.h"
 #include "typed_native.h"
 #include "decode.h"
+#include "render.h"
+#include "scoped_preview.h"
 #include <stdlib.h>
 #include <assert.h>
 
@@ -167,10 +169,152 @@ static void transfer_limits_and_draining(ScopedWorkerFixture *f, Value *ok)
     assert(vm_worker_scope_status(s)==SCOPE_SUCCEEDED);
     vm_worker_scope_destroy(s);
 }
+/* Capabilities remain opaque after their native owner disappears. Their schema
+ * is independent of source record names; authority still requires owner lookup. */
+static void owner_capability_contracts(ScopedWorkerFixture *f, Value *ok)
+{
+    VMWorkerScope *s=owner(f,SCOPE_ISOLATE,limits(2,3)), *other=owner(f,SCOPE_ISOLATE,limits(2,3));
+    Value *scope=NULL,*task=NULL,*invalid=NULL;
+    VMScopedTask body=start(f,s,ok), target=child(f,s,ok), decoded;
+    assert(vm_worker_scope_capability(s,f->scope,&scope)==SCOPED_OK);
+    assert(vm_worker_scope_check_capability(s,scope)==SCOPED_OK);
+    assert(vm_worker_scope_check_capability(other,scope)==SCOPED_FOREIGN);
+    assert(vm_worker_scope_task_capability(s,target,f->task,&task)==SCOPED_OK);
+    assert(vm_worker_scope_task_capability(s,body,f->task,&invalid)==SCOPED_INVALID && !invalid);
+    assert(vm_worker_scope_task_capability(s,target,f->wrong_task,&invalid)==SCOPED_INVALID && !invalid);
+    assert(vm_worker_scope_task_identity(s,scope,&decoded)==SCOPED_INVALID);
+    assert(vm_worker_scope_check_capability(s,task)==SCOPED_INVALID);
+    assert(vm_worker_scope_task_identity(other,task,&decoded)==SCOPED_FOREIGN);
+    assert(vm_worker_scope_task_identity(s,task,&decoded)==SCOPED_OK && decoded.owner==target.owner &&
+        decoded.generation==target.generation && decoded.slot==target.slot);
+    assert(vm_worker_scope_cancel_task(s,decoded)==SCOPED_OK);
+    assert(vm_worker_scope_task_identity(s,task,&decoded)==SCOPED_OK);
+    VMScopedJoin claim; assert(vm_worker_scope_join_begin(s,body,decoded,&claim)==SCOPED_OK);
+    Value *payload=NULL; assert(vm_worker_scope_join_take(s,claim,&payload)==SCOPED_CANCELLED && !payload);
+    assert(vm_worker_scope_task_identity(s,task,&decoded)==SCOPED_ALREADY_JOINED);
+    VMScopedTask reused=child(f,s,ok); assert(reused.slot==target.slot && reused.generation!=target.generation);
+    assert(vm_worker_scope_task_identity(s,task,&decoded)==SCOPED_ALREADY_JOINED);
+    vm_worker_scope_cancel(s);
+    assert(vm_worker_scope_task_identity(s,task,&decoded)==SCOPED_CLOSED);
+    assert(vm_worker_scope_check_capability(s,scope)==SCOPED_CLOSED);
+    vm_worker_scope_destroy(s); vm_worker_scope_destroy(other);
+    assert(task->as.scoped.owner==target.owner); release(scope); release(task);
+}
+
+static void capability_contracts(void)
+{
+    VMSchemaType types[]={
+        {SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_CORE,SCHEMA_STR,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_SCOPED,SCHEMA_SCOPE,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_SCOPED,SCHEMA_TASK,VM_SCHEMA_CLOSED,0,2},
+        {SCHEMA_SCOPED,SCHEMA_TASK,VM_SCHEMA_CLOSED,2,2},
+        {SCHEMA_COLLECTION,SCHEMA_ARRAY,VM_SCHEMA_CLOSED,4,1},
+        {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,0}};
+    uint32_t args[]={0,1,1,0,3}, binders[]={0};
+    VMSchemaRecord record={SCHEMA_TOOLCHAIN,"","","workers.panack","Scope",0,0,0,true};
+    VMSchemaInput input={&record,1,types,7,args,5,NULL,0,binders,1};
+    VMSchemaBudget *budget=vm_schema_budget_create(SIZE_MAX); assert(budget);
+    VMSchemaStatus status;
+    VMSchemaOwner *owner=vm_schema_owner_create(budget,&input,&status); assert(owner && status==SCHEMA_OK);
+    VMSchemaHandle *scope=NULL,*task=NULL,*other=NULL,*array=NULL,*nominal=NULL;
+    assert(vm_schema_resolve(owner,2,VM_SCHEMA_CLOSED,NULL,0,&scope)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,3,VM_SCHEMA_CLOSED,NULL,0,&task)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,4,VM_SCHEMA_CLOSED,NULL,0,&other)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,5,VM_SCHEMA_CLOSED,NULL,0,&array)==SCHEMA_OK);
+    assert(vm_schema_resolve(owner,6,VM_SCHEMA_CLOSED,NULL,0,&nominal)==SCHEMA_OK);
+    Value *s=NULL,*t=NULL,*wrong=NULL,*copy=NULL;
+    assert(vm_schema_scoped_create(scope,7,0,1,&s)==SCHEMA_OK);
+    assert(vm_schema_scoped_create(task,7,2,1,&t)==SCHEMA_OK);
+    assert(vm_schema_scoped_create(scope,7,1,1,&wrong)==SCHEMA_INVALID && !wrong);
+    assert(vm_schema_scoped_create(task,7,0,1,&wrong)==SCHEMA_INVALID && !wrong);
+    assert(vm_schema_scoped_create(task,0,2,1,&wrong)==SCHEMA_INVALID && !wrong);
+    assert(vm_schema_scoped_create(task,7,2,0,&wrong)==SCHEMA_INVALID && !wrong);
+    assert(vm_schema_scoped_create(nominal,7,0,1,&wrong)==SCHEMA_INVALID && !wrong);
+    Buffer rendered={0};
+    assert(render(&rendered,s,false) && !strcmp(rendered.data,"<Scope>")); free(rendered.data);
+    rendered=(Buffer){0}; assert(render(&rendered,t,false) && !strcmp(rendered.data,"<Task>")); free(rendered.data);
+    bool matches=false;
+    assert(vm_schema_runtime_check(scope,s,&matches)==SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(task,t,&matches)==SCHEMA_OK && matches);
+    assert(vm_schema_runtime_check(other,t,&matches)==SCHEMA_OK && !matches);
+    assert(vm_schema_runtime_check(scope,t,&matches)==SCHEMA_OK && !matches);
+    assert(vm_schema_record_create(nominal,NULL,0,&wrong)==SCHEMA_OK);
+    assert(vm_schema_runtime_check(scope,wrong,&matches)==SCHEMA_OK && !matches);
+    release(wrong); wrong=NULL;
+    assert(s->key_forbidden && s->worker_endpoint_contained && t->key_forbidden && t->worker_endpoint_contained);
+    assert(value_state_payload_check(s)==CAPTURE_REJECTED);
+    assert(value_equal(t,t)==VALUE_EQUALITY_ERROR);
+    assert(!vm_schema_snapshot_eligible(scope) && !vm_schema_snapshot_eligible(task) && !vm_schema_snapshot_eligible(array));
+    assert(vm_schema_scoped_snapshot_eligible(scope) && vm_schema_scoped_snapshot_eligible(array));
+    VMSnapshotBudget *snapshots=vm_snapshot_budget_create(65536,16,256); assert(snapshots);
+    assert(vm_snapshot_create(snapshots,task,t,&copy)==SNAPSHOT_INVALID && !copy);
+    assert(vm_snapshot_create_scoped(snapshots,task,t,8,&copy)==SNAPSHOT_INVALID && !copy);
+    assert(vm_snapshot_create_scoped(snapshots,task,t,0,&copy)==SNAPSHOT_INVALID && !copy);
+    assert(!vm_snapshot_budget_used(snapshots));
+    assert(vm_snapshot_create_scoped(snapshots,task,t,7,&copy)==SNAPSHOT_OK && copy!=t);
+    assert(copy->as.scoped.owner==7 && copy->as.scoped.slot==2 && copy->as.scoped.generation==1);
+    assert(copy->key_forbidden && copy->worker_endpoint_contained);
+    release(copy); copy=NULL;
+    Value *items[]={t}; Value *values=value_sequence(V_ARRAY,items,1); assert(values);
+    assert(vm_snapshot_create_scoped(snapshots,array,values,7,&copy)==SNAPSHOT_OK);
+    assert(copy->as.sequence.items[0]!=t && copy->worker_endpoint_contained && copy->key_forbidden);
+    assert(value_state_payload_check(copy)==CAPTURE_REJECTED);
+    assert(vm_snapshot_create(snapshots,array,copy,&wrong)==SNAPSHOT_INVALID && !wrong);
+    release(copy); copy=NULL;
+    t->as.scoped.owner=8;
+    assert(vm_snapshot_create_scoped(snapshots,array,values,7,&copy)==SNAPSHOT_INVALID && !copy);
+    t->as.scoped.owner=7; t->as.scoped.slot=0;
+    assert(vm_schema_runtime_check(task,t,&matches)==SCHEMA_OK && !matches);
+    assert(vm_snapshot_create_scoped(snapshots,array,values,7,&copy)==SNAPSHOT_INVALID && !copy);
+    t->as.scoped.slot=2;
+    assert(!vm_snapshot_budget_used(snapshots));
+    release(values); release(t);
+    vm_schema_handle_release(scope); vm_schema_handle_release(task); vm_schema_handle_release(other);
+    vm_schema_handle_release(array); vm_schema_handle_release(nominal);
+    vm_schema_owner_release(owner);
+    vm_schema_budget_release(budget);
+    assert(s->as.scoped.owner==7); release(s);
+    vm_snapshot_budget_release(snapshots);
+    /* Invalid family/arity are rejected before any capability can be minted. */
+    for(size_t i=0;i<3;i++) {
+        budget=vm_schema_budget_create(SIZE_MAX); assert(budget);
+        types[2].target=i==0?2:SCHEMA_SCOPE;
+        types[2].argument_count=i==1?1:0;
+        types[3].argument_count=i==2?1:2;
+        owner=vm_schema_owner_create(budget,&input,&status);
+        assert(!owner && status==SCHEMA_INVALID); vm_schema_budget_release(budget);
+    }
+}
+
+static void preview_contracts(void)
+{
+    Value *values[]={value_size(0),value_size(1234567890123ULL),
+        value_data(V_STR,(const uint8_t *)"aé中z",7),value_data(V_BYTES,(const uint8_t *)"abc",3)};
+    char output[128]; bool cut;
+    for(size_t i=0;i<sizeof(values)/sizeof(values[0]);i++) {
+        Buffer expected={0}; assert(values[i] && render(&expected,values[i],false));
+        size_t length=vm_scoped_preview(values[i],output,sizeof(output)-1,&cut);
+        assert(!cut && length==expected.length && !strcmp(output,expected.data));
+        free(expected.data);
+    }
+    assert(vm_scoped_preview(values[2],output,2,&cut)==1 && cut && !strcmp(output,"a"));
+    assert(vm_scoped_preview(values[2],output,5,&cut)==3 && cut && !strcmp(output,"aé"));
+    assert(vm_scoped_preview(values[1],output,4,&cut)==4 && cut && !strcmp(output,"1234"));
+    assert(vm_scoped_preview(values[0],output,0,&cut)==0 && cut);
+    for(size_t i=0;i<sizeof(values)/sizeof(values[0]);i++) release(values[i]);
+}
+
 void worker_scope_contracts(void)
 {
+    preview_contracts();
+    capability_contracts();
     ScopedWorkerFixture f; assert(scoped_fixture_init(&f));
     Value *ok=scoped_fixture_value(&f,false), *error=scoped_fixture_value(&f,true); assert(ok && error);
+    const char *version_error=NULL;
+    f.program.typed_version=10; assert(!verify(&f.program,&version_error));
+    f.program.typed_version=11; assert(verify(&f.program,&version_error));
+    owner_capability_contracts(&f,ok);
     transfer_limits_and_draining(&f,ok);
     reuse_and_join(&f,ok); limits_and_identity(&f,ok); supervision(&f,ok,error); deadlines_faults_and_rejection(&f,ok);
     release(ok); release(error); scoped_fixture_destroy(&f);
@@ -219,4 +363,31 @@ void worker_scope_artifact(const char *path)
     vm_worker_scope_destroy(scope); release(context); free_program(&program);
     size_t n=0; assert(pn_big_fits_size(&joined->as.integer,&n) && n==42); release(joined);
     puts("scoped typed async artifact: 42");
+}
+
+void public_worker_artifact(const char *path)
+{
+    FILE *file=fopen(path,"rb"); assert(file && !fseek(file,0,SEEK_END));
+    long size=ftell(file); assert(size>0 && !fseek(file,0,SEEK_SET));
+    uint8_t *bytes=malloc((size_t)size); assert(bytes);
+    assert(fread(bytes,1,(size_t)size,file)==(size_t)size && !fclose(file));
+    Program program={0}; const char *error=NULL;
+    assert(decode(bytes,(size_t)size,&program,&error)); free(bytes);
+    assert(verify(&program,&error));
+    size_t checked=0;
+    for(size_t i=0;i<program.count;i++) for(size_t j=0;j<program.functions[i].ins_count;j++) {
+        Instruction *in=&program.functions[i].ins[j];
+        if(in->op!=OP_SCOPED_CALL) continue;
+        Instruction original=*in;
+        in->name="scoped_unknown"; assert(!verify(&program,&error)); *in=original;
+        in->arity++; assert(!verify(&program,&error)); *in=original;
+        in->target=UINT32_MAX; assert(!verify(&program,&error)); *in=original;
+        assert(in->count); uint32_t type=in->type_arguments[0];
+        in->type_arguments[0]=in->target; assert(!verify(&program,&error)); in->type_arguments[0]=type;
+        in->op=OP_CALL; in->count=0; in->type_arguments=NULL;
+        assert(!verify(&program,&error)); *in=original;
+        assert(verify(&program,&error)); checked++;
+    }
+    assert(checked>=3); free_program(&program);
+    puts("public scoped operation contracts: ok");
 }

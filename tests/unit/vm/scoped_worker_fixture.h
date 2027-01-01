@@ -12,11 +12,12 @@ typedef struct {
     Instruction body[SCOPED_BODY_STEPS + 2], echo[2], loop[2], trap[2], main[2];
     char *parameter[1];
     VMSchemaBudget *budget;
-    VMSchemaHandle *result, *nat, *str;
+    VMSchemaHandle *result, *nat, *str, *scope, *task, *wrong_task;
 } ScopedWorkerFixture;
 static void scoped_fixture_destroy(ScopedWorkerFixture *f)
 {
     vm_schema_handle_release(f->result); vm_schema_handle_release(f->nat); vm_schema_handle_release(f->str);
+    vm_schema_handle_release(f->scope); vm_schema_handle_release(f->task); vm_schema_handle_release(f->wrong_task);
     vm_schema_owner_release(f->program.schema_owner); vm_schema_budget_release(f->budget);
 }
 static bool scoped_fixture_init(ScopedWorkerFixture *f)
@@ -28,10 +29,13 @@ static bool scoped_fixture_init(ScopedWorkerFixture *f)
         {SCHEMA_PARAMETER,0,0,0,0}, {SCHEMA_PARAMETER,1,0,0,0},
         {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,0,2},
         {SCHEMA_PARAMETER,0,2,0,0}, {SCHEMA_PARAMETER,1,2,0,0},
-        {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,2,2}};
-    uint32_t arguments[]={0,0,5,6}, binders[]={2,0,2,0,0,0}, payloads[]={2,3}, parameters[]={4,7,4,4};
+        {SCHEMA_NOMINAL,0,VM_SCHEMA_CLOSED,2,2},
+        {SCHEMA_SCOPED,SCHEMA_SCOPE,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_SCOPED,SCHEMA_TASK,VM_SCHEMA_CLOSED,0,2},
+        {SCHEMA_SCOPED,SCHEMA_TASK,VM_SCHEMA_CLOSED,4,2}};
+    uint32_t arguments[]={0,0,5,6,1,0}, binders[]={2,0,2,0,0,0}, payloads[]={2,3}, parameters[]={4,7,4,4};
     VMSchemaRecord record={SCHEMA_TOOLCHAIN,"","","core.panack","Result",0,0,0,false};
-    VMSchemaInput input={&record,1,types,8,arguments,4,NULL,0,binders,6};
+    VMSchemaInput input={&record,1,types,11,arguments,6,NULL,0,binders,6};
     VMSchemaEnum group={0,0,2}; VMSchemaVariant variants[]={{"Ok",0,1},{"Error",1,1}};
     VMSchemaVariants choices={&group,1,variants,2,payloads,2};
     VMSchemaFunction contracts[]={{0,1,0,1,4,SCHEMA_ASYNC},{1,2,1,1,7,SCHEMA_ASYNC},
@@ -45,6 +49,9 @@ static bool scoped_fixture_init(ScopedWorkerFixture *f)
     if (vm_schema_resolve(f->program.schema_owner,4,VM_SCHEMA_CLOSED,NULL,0,&f->result)!=SCHEMA_OK ||
         vm_schema_resolve(f->program.schema_owner,0,VM_SCHEMA_CLOSED,NULL,0,&f->nat)!=SCHEMA_OK ||
         vm_schema_resolve(f->program.schema_owner,1,VM_SCHEMA_CLOSED,NULL,0,&f->str)!=SCHEMA_OK) return false;
+    if (vm_schema_resolve(f->program.schema_owner,8,VM_SCHEMA_CLOSED,NULL,0,&f->scope)!=SCHEMA_OK ||
+        vm_schema_resolve(f->program.schema_owner,9,VM_SCHEMA_CLOSED,NULL,0,&f->task)!=SCHEMA_OK ||
+        vm_schema_resolve(f->program.schema_owner,10,VM_SCHEMA_CLOSED,NULL,0,&f->wrong_task)!=SCHEMA_OK) return false;
     f->parameter[0]="value";
     f->echo[0]=(Instruction){.op=OP_LOAD,.name="value"}; f->echo[1]=(Instruction){.op=OP_RETURN};
     for (size_t i=0;i<SCOPED_BODY_STEPS;i++) f->body[i]=(Instruction){.op=OP_JUMP,.target=i+1};
@@ -59,7 +66,7 @@ static bool scoped_fixture_init(ScopedWorkerFixture *f)
     f->main[1]=(Instruction){.op=OP_RETURN};
     f->functions[4]=(Function){.name="main",.pure=true,.ins=f->main,.ins_count=2};
     f->program.functions=f->functions; f->program.count=5;
- f->program.typed_version=10;
+    f->program.typed_version=11;
     const char *error=NULL;
     bool valid=verify(&f->program,&error); if (!valid) fprintf(stderr,"scoped fixture verify: %s\n",error); return valid;
 }

@@ -1,4 +1,6 @@
 #include "platform.h"
+#include "scoped_control.h"
+#include "scoped_run.h"
 
 #include "buffer.h"
 #include "builtins.h"
@@ -85,6 +87,9 @@ struct VMExecution {
     size_t exit_status;
     bool running, embedded, crawl_enabled;
     VMCrawlRun *crawl;
+    VMScopedRequest scoped_request;
+    bool scoped_pending, unsupported_service;
+    struct VMScopedRun *scoped_run;
     VMHostCall host_call;
     VMServiceWait print_wait, read_wait;
     bool waiting_read, fake_fail, network_enabled, server_read_enabled;
@@ -415,7 +420,7 @@ static bool frame_push_typed_indexed(VMExecution *execution, Function *function,
                                     VMSchemaHandle *const *types, size_t type_count, size_t index)
 {
     Program *program = execution->vm->program;
-    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed) {
+    if (!program || !program_typed_version(program->typed_version) || !program->schema_owner || !program->verified_typed) {
         execution->vm->error = "VM trap: typed artifact execution is not implemented";
         return false;
     }
@@ -445,7 +450,7 @@ static bool frame_push_typed(VMExecution *execution, Function *function, Value *
     Program *program = execution->vm->program;
     if (!type_count && (!program || (!program->schema_owner && !program->typed_version && !program->verified_typed)))
         return frame_push_raw(execution, function, arguments, NULL);
-    if (!program || program->typed_version != 10 || !program->schema_owner || !program->verified_typed ||
+    if (!program || !program_typed_version(program->typed_version) || !program->schema_owner || !program->verified_typed ||
         !function || (function->param_count && !arguments)) {
         execution->vm->error = "VM trap: typed artifact execution is not implemented";
         return false;
@@ -533,6 +538,8 @@ static void failure_capture(VMExecution *execution)
 
 static void frames_clear(VMExecution *execution)
 {
+    vm_scoped_request_clear(&execution->scoped_request); execution->scoped_pending=false;
+    vm_scoped_run_destroy(execution->scoped_run); execution->scoped_run=NULL;
     failure_capture(execution);
     execution->failure_function = NULL;
     execution->failure_depth = 0;
@@ -604,7 +611,7 @@ bool vm_callable_valid(const VM *vm, VMCallable callable, size_t arity)
     if (!vm || !vm->program || !callable.function) return false;
     if (program_function(vm->program, callable.function->name) != callable.function ||
         builtin(callable.function->name)) return false;
-    if (vm->program->typed_version == 10) {
+    if (program_typed_version(vm->program->typed_version)) {
         Value *value = callable.closure;
         if (!vm->program->verified_typed || !value || value->kind != V_CLOSURE ||
             !value_schema(value) || !value->as.named.name ||
@@ -642,7 +649,7 @@ VMCallable vm_resolve_callable(const VM *vm, Value *value, size_t arity)
 {
     VMCallable result = {0};
     if (!vm || !vm->program || !value || (value->kind != V_STR && value->kind != V_CLOSURE)) return result;
-    if (vm->program->typed_version == 10 && value->kind != V_CLOSURE) return result;
+    if (program_typed_version(vm->program->typed_version) && value->kind != V_CLOSURE) return result;
     if (value->kind == V_CLOSURE) {
         if (!value->as.named.name) return result;
         result = (VMCallable){program_function(vm->program, value->as.named.name), value};
@@ -664,7 +671,7 @@ static Value *service_call(VMExecution *execution, Value **arguments)
 {
     VM *vm = execution->vm;
     if (execution->embedded && !execution->server_enabled) {
-        vm->error = "VM trap: TCP service is unavailable in this execution";
+        execution->unsupported_service=true; vm->error = "VM trap: TCP service is unavailable in this execution";
         return NULL;
     }
     Value *record = arguments[4];
@@ -742,7 +749,7 @@ static Value *server_call_mode(VMExecution *execution, Value **arguments, bool s
 {
     VM *vm = execution->vm;
     if (execution->embedded && !execution->server_enabled) {
-        vm->error = "VM trap: TCP server is unavailable in this execution";
+        execution->unsupported_service=true; vm->error = "VM trap: TCP server is unavailable in this execution";
         return NULL;
     }
     const char *fields[] = {"clients",        "concurrency",       "request_limit",
@@ -893,7 +900,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     int http_operation=execution->vm->program->verified_typed ? typed_http_native(entry->name) : -1;
     if(http_operation>=25 && http_operation<=33) {
         if(execution->embedded&&!execution->network_enabled) {
-            execution->vm->error="VM trap: HTTP transport is unavailable in this execution";return NULL;
+            execution->unsupported_service=true; execution->vm->error="VM trap: HTTP transport is unavailable in this execution";return NULL;
         }
         if(http_operation==25||http_operation==28||http_operation==31)
             return http_stream_open_checked(execution->vm,arguments,http_operation!=25,await_result);
@@ -944,7 +951,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         VMCallable worker = vm_resolve_callable(vm, arguments[1], 1);
         if (!worker.function || !worker.function->is_async || worker.function->pure) { vm->error = "VM trap: invalid HTTP worker"; return NULL; }
         if (execution->embedded && !execution->server_enabled) {
-            vm->error = "VM trap: listener capability is unavailable";
+            execution->unsupported_service=true; vm->error = "VM trap: listener capability is unavailable";
             return NULL;
         }
         Value *result = http_runtime_listen(vm, arguments[0], worker,
@@ -1000,7 +1007,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_PROCESS_RUN_ASYNC) {
         if (execution->embedded && !execution->process_enabled) {
-            vm->error = "VM trap: subprocess service is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: subprocess service is unavailable in this execution";
         } else {
             execution->process = process_async_start(vm, arguments,
                 !strcmp(entry->name, "process_run_isolated_async"));
@@ -1035,7 +1042,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_HOST_ARGUMENTS_ASYNC) {
         if (execution->embedded && !execution->console_enabled) {
-            vm->error = "VM trap: invocation service is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: invocation service is unavailable in this execution";
             return NULL;
         }
         return host_call(vm, "command_args", NULL);
@@ -1053,7 +1060,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_CONSOLE_INPUT_ASYNC) {
         if (execution->embedded && !execution->input_enabled) {
-            vm->error = "VM trap: console input is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: console input is unavailable in this execution";
         } else {
             execution->console_read = console_read_start(vm, arguments[0]);
             if (!execution->console_read && !vm->error) vm->error = "native VM out of memory";
@@ -1064,7 +1071,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     if (entry->dispatch == BUILTIN_HOST_STDOUT_ASYNC || entry->dispatch == BUILTIN_HOST_STDERR_ASYNC ||
         entry->dispatch == BUILTIN_CONSOLE_OUTPUT_ASYNC) {
         if (execution->embedded && !execution->console_enabled) {
-            vm->error = "VM trap: console service is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: console service is unavailable in this execution";
         } else {
             if (entry->dispatch == BUILTIN_CONSOLE_OUTPUT_ASYNC) {
                 if (arguments[1]->kind != V_BOOL || arguments[2]->kind != V_BOOL) {
@@ -1089,7 +1096,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     if (entry->dispatch == BUILTIN_FS_READ_BENEATH_ASYNC ||
         entry->dispatch == BUILTIN_FS_ROOT_IDENTITY_ASYNC || entry->dispatch == BUILTIN_FILESYSTEM_ASYNC) {
         if (execution->embedded && !execution->filesystem_enabled) {
-            vm->error = "VM trap: filesystem service is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: filesystem service is unavailable in this execution";
         } else {
             if (entry->dispatch == BUILTIN_FILESYSTEM_ASYNC) {
                 char operation[64];
@@ -1125,7 +1132,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (arguments[0]->kind != V_NAT || !value_index(arguments[0], &limit) || !limit ||
             limit > 16384 || !execution->embedded || !execution->read_wait ||
             !execution->server_read_enabled) {
-            vm->error = "VM trap: TCP server read is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: TCP server read is unavailable in this execution";
         } else if (execution->read_wait(execution->host_context, arguments[0], &vm->error)) {
             execution->waiting_read = true;
             execution->status = VM_WAITING;
@@ -1136,7 +1143,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_TCP_EXCHANGE) {
         if (execution->embedded && !execution->network_enabled) {
-            vm->error = "VM trap: TCP service is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: TCP service is unavailable in this execution";
         } else {
             execution->tcp = tcp_exchange_start(arguments);
             if (!execution->tcp) vm->error = "native VM out of memory";
@@ -1150,7 +1157,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     if (entry->dispatch == BUILTIN_HTTP_STREAM_OPEN || entry->dispatch == BUILTIN_HTTP_STREAM_READ ||
         entry->dispatch == BUILTIN_HTTP_STREAM_CLOSE) {
         if (execution->embedded && !execution->network_enabled) {
-            vm->error = "VM trap: HTTP transport is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: HTTP transport is unavailable in this execution";
             return NULL;
         }
         if (entry->dispatch == BUILTIN_HTTP_STREAM_OPEN) return http_stream_open_typed(vm, arguments);
@@ -1167,7 +1174,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     }
     if (entry->dispatch == BUILTIN_HTTP_TRANSPORT_EXCHANGE) {
         if (execution->embedded && !execution->network_enabled) {
-            vm->error = "VM trap: HTTP transport is unavailable in this execution";
+            execution->unsupported_service=true; vm->error = "VM trap: HTTP transport is unavailable in this execution";
         } else {
             execution->http = http_transport_start(arguments);
             if (!execution->http) vm->error = "native VM out of memory";
@@ -1181,13 +1188,13 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
     int registry_op=typed_crawl_registry_operation(entry->name);
     if (registry_op>=0 && registry_op!=3) {
         if (!await_result || (registry_op==0 && execution->embedded && !execution->crawl_enabled)) {
-            vm->error="VM trap: crawl service is unavailable"; return NULL;
+            execution->unsupported_service=true; vm->error="VM trap: crawl service is unavailable"; return NULL;
         }
         return vm_crawl_registry_call(vm,registry_op,arguments,await_result);
     }
     if (entry->dispatch == BUILTIN_CRAWL_RUN || entry->dispatch == BUILTIN_CRAWL_BATCH || entry->dispatch == BUILTIN_CRAWL_SCHEDULE || entry->dispatch == BUILTIN_CRAWL_ROUTES) {
         if (!await_result || (execution->embedded && !execution->crawl_enabled)) {
-            vm->error = "VM trap: crawl service is unavailable";
+            execution->unsupported_service=true; vm->error = "VM trap: crawl service is unavailable";
             return NULL;
         }
         const char *error = NULL;
@@ -1224,7 +1231,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
                    : value_schema(arguments[0]) || (send && arguments[1]->kind != V_BYTES))) {
             vm->error = "VM trap: invalid worker operation arguments";
         } else if (!execution->worker_wait) {
-            vm->error = "VM trap: worker service is unavailable";
+            execution->unsupported_service=true; vm->error = "VM trap: worker service is unavailable";
         } else if (typed && !vm_schema_handle_retain(result_type)) {
             vm->error = "VM trap: typed worker result reference limit";
         } else if (execution->worker_wait(execution->worker_context, operation, arguments[0],
@@ -1248,7 +1255,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
             execution->fake_fail = arguments[0]->as.boolean;
             execution->status = VM_WAITING;
         } else if (!vm->error) {
-            vm->error = "VM trap: async service is unavailable";
+            execution->unsupported_service=true; vm->error = "VM trap: async service is unavailable";
         }
         return NULL;
     }
@@ -1277,7 +1284,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         return entry->call(vm, entry->name, arguments);
     }
     if (entry->dispatch == BUILTIN_RUN_BYTECODE || entry->dispatch == BUILTIN_RUN_BYTECODE_ARGS) {
-        vm->error = "VM trap: nested execution is unavailable in resumable mode";
+        execution->unsupported_service=true; vm->error = "VM trap: nested execution is unavailable in resumable mode";
         return NULL;
     }
     if (execution->print_wait && entry->dispatch == BUILTIN_PRINT) {
@@ -1289,7 +1296,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         return NULL;
     }
     if (!execution->host_call) {
-        vm->error = "VM trap: host service is unavailable in resumable mode";
+        execution->unsupported_service=true; vm->error = "VM trap: host service is unavailable in resumable mode";
         return NULL;
     }
     return execution->host_call(execution->host_context, entry->name, arguments, entry->arity,
@@ -1802,6 +1809,27 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             else if (!stack_push(frame, v)) goto oom;
             break;
         }
+        case OP_SCOPED_CALL: {
+            VMScopedRequest request={.operation=(VMScopedOperation)typed_scoped_native(instruction->name),.count=instruction->count};
+            VMSchemaStatus status=SCHEMA_OK;
+            for(size_t i=request.count;i-->0;) request.arguments[i]=stack_pop(frame,vm);
+            if(vm->error || execution->scoped_pending) status=SCHEMA_INVALID;
+            for(size_t i=0;status==SCHEMA_OK && i<request.count;i++) {
+                status=vm_schema_call_resolve(frame->schema_call,instruction->type_arguments[i],&request.types[i]);
+                bool matches=false;
+                if(status==SCHEMA_OK) status=vm_schema_runtime_check(request.types[i],request.arguments[i],&matches);
+                if(status==SCHEMA_OK && !matches) status=SCHEMA_INVALID;
+            }
+            if(status==SCHEMA_OK) status=vm_schema_call_resolve(frame->schema_call,instruction->target,&request.result);
+            if(status==SCHEMA_OK && !typed_scoped_contract(request.operation,request.types,request.count,request.result)) status=SCHEMA_INVALID;
+            if(status!=SCHEMA_OK) {
+                vm_scoped_request_clear(&request);
+                vm->error=status==SCHEMA_NO_MEMORY?"native VM out of memory":"VM trap: invalid scoped operation contract";
+            } else {
+                execution->scoped_request=request; execution->scoped_pending=true; execution->status=VM_WAITING;
+            }
+            break;
+        }
         case OP_TYPED_STATE_CREATE:
         case OP_TYPED_HOST_CALL:
         case OP_TYPED_HTTP_CALL:
@@ -1814,7 +1842,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             if ((instruction->op == OP_TYPED_CALL || instruction->op == OP_TYPED_AWAIT_CALL ||
                  instruction->op == OP_TYPED_NATIVE_AWAIT || instruction->op == OP_TYPED_TCP_AWAIT || instruction->op == OP_TYPED_HOST_CALL || instruction->op == OP_TYPED_HTTP_CALL || instruction->op == OP_TYPED_STATE_CREATE) &&
                 (!frame->schema_call || !vm->program || !vm->program->verified_typed ||
-                 vm->program->typed_version != 10)) {
+                 !program_typed_version(vm->program->typed_version))) {
                 vm->error = "VM trap: invalid typed call environment";
                 break;
             }
@@ -1897,7 +1925,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
                 }
                 if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && typed_host_filesystem(typed_host_native(instruction->name)) && execution->embedded && !execution->filesystem_enabled) {
-                    vm->error = "VM trap: filesystem service is unavailable in this execution";
+                    execution->unsupported_service=true; vm->error = "VM trap: filesystem service is unavailable in this execution";
                 } else if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL &&
                            typed_host_native(instruction->name) == 30 && !execution->embedded) {
                     /* Legacy input accepts before returning. Typed input retains
@@ -2064,7 +2092,7 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                 release(callable);
                 break;
             }
-            if (vm->program->typed_version == 10) {
+            if (program_typed_version(vm->program->typed_version)) {
                 VMCallable resolved = vm_resolve_callable(vm, callable, instruction->arity);
                 if (!resolved.function) vm->error = "VM trap: invalid typed callable";
                 else {
@@ -2230,7 +2258,7 @@ VMExecution *vm_execution_create_typed_pending(VM *vm, Function *function, Value
     VMSchemaHandle *const *types, size_t type_count, VMServiceWait wait, void *context, const char **error)
 {
     *error = "invalid typed worker entry";
-    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+    if (!vm || !vm->program || !vm->program->verified_typed || !program_typed_version(vm->program->typed_version) ||
         !function || function->is_async || (type_count && !types)) return NULL;
     VMExecution *execution = execution_create_captured(vm, function, NULL, arguments,
         NULL, context, error, types, type_count);
@@ -2242,7 +2270,7 @@ VMExecution *vm_execution_create_typed_async(VM *vm, Function *function, Value *
     VMSchemaHandle *const *types, size_t type_count, VMServiceWait wait, void *context, const char **error)
 {
     *error = "invalid typed async worker entry";
-    if (!vm || !vm->program || !vm->program->verified_typed || vm->program->typed_version != 10 ||
+    if (!vm || !vm->program || !vm->program->verified_typed || !program_typed_version(vm->program->typed_version) ||
         !function || !function->is_async || function->pure || (type_count && !types)) return NULL;
     VMExecution *execution = execution_create_captured(vm, function, NULL, arguments,
         NULL, context, error, types, type_count);
@@ -2368,6 +2396,9 @@ Value *execute(VM *vm, Function *function, Value **arguments)
             VMExecutionStatus status = vm_execution_advance(&execution, active ? 1024 : SIZE_MAX);
             if (status == VM_YIELDED) continue;
             if ((status == VM_COMPLETED || status == VM_EXITED) && owns_runtime && http_runtime_active(&runtime)) continue;
+            if (status == VM_WAITING && execution.scoped_pending) {
+                vm_execution_poll_network(&execution,0); continue;
+            }
             if (status == VM_WAITING && execution.crawl) {
                 vm_execution_poll_network(&execution, 0);
                 if (!active && vm_crawl_run_idle(execution.crawl)) {
@@ -2569,6 +2600,22 @@ bool vm_execution_complete_read(VMExecution *execution, Value *result)
     return true;
 }
 
+const VMScopedRequest *vm_execution_scoped_request(const VMExecution *e)
+{ return e && !e->running && e->status==VM_WAITING && e->scoped_pending ? &e->scoped_request : NULL; }
+bool vm_execution_complete_scoped(VMExecution *e,Value *result,const char *error)
+{
+    if(!vm_execution_scoped_request(e)) return false;
+    bool matches=false;
+    if(!error && (!result || vm_schema_runtime_check(e->scoped_request.result,result,&matches)!=SCHEMA_OK || !matches))
+        error=result?"VM trap: invalid scoped completion":"native VM out of memory";
+    if(!error && !stack_push(&e->frames[e->frame_count-1],retain(result))) error="native VM out of memory";
+    vm_scoped_request_clear(&e->scoped_request); e->scoped_pending=false;
+    e->vm->error=error; e->status=error?VM_TRAPPED:VM_YIELDED;
+    if(error) { vm_coverage_terminal(e->vm->coverage,2); frames_clear(e); }
+    else coverage_complete_pending(e);
+    return true;
+}
+
 bool vm_execution_enable_worker(VMExecution *execution, VMWorkerWait wait, void *context)
 {
     if (!execution || execution->running || execution->status != VM_YIELDED ||
@@ -2751,6 +2798,20 @@ bool vm_execution_poll_filesystem(VMExecution *execution)
 
 bool vm_execution_poll_network(VMExecution *execution, unsigned max_wait_ms)
 {
+if(execution->scoped_pending) {
+    if(execution->running || execution->status!=VM_WAITING) return false;
+    /* Embedded tasks hand requests to their scope owner. No recursive pump. */
+    if(execution->embedded) return false;
+    const char *error=NULL;
+    if(!execution->scoped_run) execution->scoped_run=vm_scoped_run_create(execution->vm,&execution->scoped_request,&error);
+    if(error) { vm_execution_complete_scoped(execution,NULL,error); return true; }
+    if(!vm_scoped_run_poll(execution->scoped_run)) return true;
+    Value *result=vm_scoped_run_result(execution->scoped_run,&error);
+    struct VMScopedRun *run=execution->scoped_run; execution->scoped_run=NULL;
+    vm_execution_complete_scoped(execution,result,error); release(result); vm_scoped_run_destroy(run);
+    return true;
+}
+
     if (execution->crawl) {
         if (execution->running || execution->status != VM_WAITING) return false;
         if (!vm_crawl_run_poll(execution->crawl)) return true;
@@ -2895,3 +2956,5 @@ bool vm_execution_pump_server(VMExecution *execution, size_t budget, unsigned ma
     execution->running = false;
     return true;
 }
+
+bool vm_execution_unsupported_service(const VMExecution *e) { return e && e->unsupported_service; }

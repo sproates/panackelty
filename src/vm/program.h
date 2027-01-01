@@ -7,6 +7,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* v10 remains readable for the accepted compiler seed during v11 integration. */
+static inline bool program_typed_version(uint16_t version) { return version == 10 || version == 11; }
+
 /* Decoded bytecode owns its names, constants, and instruction arrays. */
 
 typedef struct {
@@ -113,6 +116,7 @@ typedef enum {
     OP_TYPED_TCP_AWAIT = 34,
     OP_TYPED_HTTP_CALL = 35,
     OP_TYPED_HOST_CALL = 36,
+    OP_SCOPED_CALL = 37,
 } Opcode;
 
 Function *program_function(Program *p, const char *name);

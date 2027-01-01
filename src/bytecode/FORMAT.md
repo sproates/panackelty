@@ -1157,3 +1157,28 @@ share the canonical Result[Path,PathError] contract, but accept only their docum
 EmptyPath and PathContainsNul error variants. Native byte paths need not be UTF-8;
 conversion to text still reports PathNotUtf8. Constructors use the existing native
 implementations and schema budget/rollback rules; they do not access the filesystem.
+
+## Candidate v11 scoped controls
+
+The public worker integration adds schema kind 9, `SCOPED`, with target 0 for
+`Scope` (no arguments) and target 1 for invariant `Task[R,E]` (two arguments).
+Only the canonical toolchain `workers.panack` identities receive these descriptors.
+A value carries an owner identity, slot, generation and closed schema; ordinary
+record construction cannot mint it. V10 rejects scoped descriptors.
+
+Opcode 37, `SCOPED_CALL`, uses the typed-host operand layout: intrinsic name,
+argument count, argument type-expression indices and result type-expression index.
+V11 verification checks exact contracts for `scoped_run_async`, `scoped_spawn`,
+`scoped_join_async`, `scoped_cancel` and `scoped_stop`, including effects and binder
+scope. Raw calls cannot invoke these controls. Runtime resolution checks the closed
+contracts again before handing a retained request to the owner.
+
+Completion returns a checked typed value to the suspended execution. Spawn and
+cancel hand off between dispatches; they do not recursively execute another task.
+Join can remain pending. A root scope is driven by the normal CLI execution loop;
+embedded executions require their owner to service requests. Nested scope requests
+are explicitly unsupported in this first slice.
+
+The candidate writer emits v11 only when scoped descriptors occur. Existing
+non-scoped artifacts remain v10 during integration. The published compiler seed
+and browser consumer are not promoted by this change.

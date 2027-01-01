@@ -1026,6 +1026,37 @@ static void scoped_owner_allocations(void)
     } else assert(fault_triggered() && admitted==SCOPED_NO_MEMORY);
     vm_worker_scope_destroy(scope);
 }
+static void scoped_capability_allocations(void)
+{
+    VM vm={.program=&scoped_fixture.program}; const char *error=NULL;
+    VMScopedLimits limits={2,3,1048576,64,256,UINT64_MAX};
+    VMWorkerScope *scope=vm_worker_scope_create(&vm,limits,SCOPE_ISOLATE,&error);
+    if (!scope) { assert(error && fault_triggered()); return; }
+    Value *scope_value=NULL,*task_value=NULL,*copied=NULL;
+    VMSnapshotBudget *snapshots=NULL;
+    VMScopedTask body, task;
+    VMScopedResult status=vm_worker_scope_capability(scope,scoped_fixture.scope,&scope_value);
+    if (status!=SCOPED_OK) { assert(fault_triggered()); goto done; }
+    status=vm_worker_scope_start(scope,&scoped_fixture.functions[0],scoped_context,NULL,0,&body);
+    if (status!=SCOPED_OK) { assert(fault_triggered()); goto done; }
+    VMSchemaHandle *types[]={scoped_fixture.nat,scoped_fixture.nat};
+    status=vm_worker_scope_spawn(scope,&scoped_fixture.functions[1],scoped_context,types,2,&task);
+    if (status!=SCOPED_OK) { assert(fault_triggered()); goto done; }
+    status=vm_worker_scope_task_capability(scope,task,scoped_fixture.task,&task_value);
+    if (status!=SCOPED_OK) { assert(fault_triggered()); goto done; }
+    snapshots=vm_snapshot_budget_create(65536,16,64);
+    if (!snapshots) { assert(fault_triggered()); goto done; }
+    VMSnapshotStatus copied_status=vm_snapshot_create_scoped(snapshots,scoped_fixture.task,task_value,body.owner,&copied);
+    if (!fault_triggered()) assert(copied_status==SNAPSHOT_OK && copied && copied!=task_value);
+    release(copied); copied=NULL;
+    assert(vm_snapshot_budget_used(snapshots)==0);
+done:
+    vm_snapshot_budget_release(snapshots);
+    vm_worker_scope_destroy(scope);
+    /* Tokens retain schemas, never a dangling owner pointer. */
+    release(scope_value); release(task_value);
+}
+
 static void scoped_owner_sweeps(void)
 {
     fault_reset(0); assert(scoped_fixture_init(&scoped_fixture));
@@ -1033,6 +1064,7 @@ static void scoped_owner_sweeps(void)
         scoped_error_case=mode!=0;
         scoped_context=scoped_fixture_value(&scoped_fixture,scoped_error_case); assert(scoped_context);
         sweep("scoped owner lifecycle",scoped_owner_allocations);
+        sweep("scoped capability transfer",scoped_capability_allocations);
         release(scoped_context);
     }
     scoped_fixture_destroy(&scoped_fixture);
@@ -2671,7 +2703,7 @@ static void worker_source_send_allocations(void)
 
 static uint8_t *typed_artifact;
 static size_t typed_artifact_length;
-static bool typed_native_artifact, typed_async_artifact, typed_tcp_artifact;
+static bool typed_native_artifact, typed_async_artifact, typed_tcp_artifact, typed_scoped_artifact;
 static void typed_execution_allocations(void)
 {
     Program program = {0}; const char *error = NULL;
@@ -2713,7 +2745,7 @@ static void typed_execution_allocations(void)
                                 typed_native_artifact ? args : NULL);
         for (size_t i = 0; i < 4; i++) release(args[i]);
         if (result) {
-            assert(result->kind == V_RECORD && value_schema(result));
+            assert(typed_scoped_artifact ? result->kind == V_UNIT : result->kind == V_RECORD && value_schema(result));
             free_program(&program); /* Escaped typed values retain schemas. */
             release(result);
         } else {
@@ -3992,7 +4024,8 @@ int main(int argc, char **argv)
     }
     if (argc == 3 && (!strcmp(argv[1], "typed-collection-artifact") ||
         !strcmp(argv[1], "typed-tcp-artifact") || !strcmp(argv[1], "typed-async-artifact") || !strcmp(argv[1], "typed-artifact") ||
-        !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact"))) {
+        !strcmp(argv[1], "typed-native-artifact") || !strcmp(argv[1], "typed-worker-artifact") || !strcmp(argv[1], "typed-scoped-artifact"))) {
+        typed_scoped_artifact = !strcmp(argv[1], "typed-scoped-artifact");
         typed_native_artifact = !strcmp(argv[1], "typed-native-artifact");
         typed_async_artifact = !strcmp(argv[1], "typed-async-artifact");
         typed_tcp_artifact = !strcmp(argv[1], "typed-tcp-artifact");

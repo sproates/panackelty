@@ -111,7 +111,7 @@ VMTaskId vm_worker_group_add_received_typed(VMWorkerGroup *group, VMWorkerQueue 
     if (!group || group->started || group->stopping || group->count == group->capacity ||
         !function || function->param_count != 1 || function->is_async || (type_count && !types)) return (VMTaskId){0};
     Program *program = group->program;
-    if (!program || !program->verified_typed || program->typed_version != 10 || !program->schema_owner)
+    if (!program || !program->verified_typed || !program_typed_version(program->typed_version) || !program->schema_owner)
         return (VMTaskId){0};
     size_t index = 0;
     while (index < program->count && &program->functions[index] != function) index++;

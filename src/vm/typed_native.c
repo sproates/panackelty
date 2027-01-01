@@ -1,4 +1,5 @@
 #include "typed_native.h"
+#include "scoped_control.h"
 #include "vm.h"
 #include "http_state.h"
 #include "value.h"
@@ -1103,4 +1104,82 @@ bool typed_crawl_registry_arguments(Value **a, VMSchemaHandle *result, int op)
         http_same(tcp_child(output,0),tcp_child(first,0)) && http_result(tcp_child(output,1)) &&
         tcp_kind(final)==SCHEMA_CALLABLE && tcp_target(final)==SCHEMA_ASYNC && tcp_arity(final)==1 && http_result(tcp_child(final,0)) &&
         crawl_schedule_record((TcpType){owner,limits,UINT32_MAX},false);
+}
+
+/* Scoped control uses the same open/closed schema view, but has its own v11
+ * operation and owner boundary. No source-owned record is adopted as a handle. */
+static bool scoped_result(TcpType t)
+{
+    static const char *const names[]={"Ok","Error"};
+    return tcp_kind(t)==SCHEMA_NOMINAL && tcp_arity(t)==2 &&
+        enum_contract(t.owner,tcp_target(t),"Result",2,names,2,false,true);
+}
+static bool scoped_option(TcpType t, VMSchemaCore core)
+{
+    static const char *const names[]={"None","Some"};
+    return tcp_kind(t)==SCHEMA_NOMINAL && tcp_arity(t)==1 &&
+        enum_contract(t.owner,tcp_target(t),"Option",1,names,2,true,false) && tcp_core(tcp_child(t,0),core);
+}
+static bool scoped_family(TcpType t, unsigned family)
+{ return tcp_kind(t)==SCHEMA_SCOPED && tcp_target(t)==family && tcp_arity(t)==(family?2u:0u); }
+static bool scoped_record(TcpType t, bool options)
+{
+    static const char *const option_fields[]={"active_tasks","scopes","task_records","channels","queued_messages","pending_operations","snapshot_bytes","value_bytes","value_nodes","value_work","value_depth","failure_preview_bytes","deadline"};
+    static const char *const failure_fields[]={"code","task","label","has_label","preview","truncated","total","task_ids","exit_status","fault"};
+    size_t count=options?13:10;
+    const VMSchemaRecord *r=vm_schema_record(t.owner,tcp_target(t)); uint32_t arity;
+    if(tcp_kind(t)!=SCHEMA_NOMINAL || tcp_arity(t) || !r || r->package!=SCHEMA_TOOLCHAIN ||
+       strcmp(r->package_name,"") || strcmp(r->package_version,"") || strcmp(r->module,"workers.panack") ||
+       strcmp(r->name,options?"ScopeOptions":"NativeFailure") || r->opaque ||
+       vm_schema_enum(t.owner,tcp_target(t)) || vm_schema_guard(t.owner,tcp_target(t)) ||
+       !vm_schema_binder(t.owner,r->binder,&arity) || arity || r->field_count!=count) return false;
+    for(size_t i=0;i<count;i++) {
+        const VMSchemaField *f=vm_schema_field(t.owner,r->field_start+i);
+        if(!f || strcmp(f->name,options?option_fields[i]:failure_fields[i])) return false;
+        TcpType member={t.owner,NULL,f->type};
+        if(options && i==12) { if(!scoped_option(member,SCHEMA_DURATION)) return false; }
+        else if(!options && i==7) {
+            if(tcp_kind(member)!=SCHEMA_COLLECTION || tcp_target(member)!=SCHEMA_ARRAY || tcp_arity(member)!=1 ||
+               !tcp_core(tcp_child(member,0),SCHEMA_NAT)) return false;
+        } else if(!tcp_core(member,!options && (i==2 || i==4)?SCHEMA_STR:
+                             !options && (i==3 || i==5)?SCHEMA_BOOL:SCHEMA_NAT)) return false;
+    }
+    return true;
+}
+static bool scoped_signature(int op, TcpType *a, size_t count, TcpType r)
+{
+    static const size_t arities[]={3,4,1,1,1};
+    if(op<0 || op>4 || count!=arities[op] || !scoped_result(r)) return false;
+    for(size_t i=0;i<count;i++) if(a[i].owner!=r.owner) return false;
+    size_t work=0; TcpType success=tcp_child(r,0), error=tcp_child(r,1);
+    if(op==0 || op==1) {
+        TcpType handler=a[op==0?0:1];
+        if(tcp_kind(handler)!=SCHEMA_CALLABLE || tcp_target(handler)!=SCHEMA_ASYNC || tcp_arity(handler)!=2 ||
+           !scoped_result(tcp_child(handler,1))) return false;
+        TcpType outcome=tcp_child(handler,1);
+        if(op==0) return scoped_family(tcp_child(handler,0),SCHEMA_SCOPE) && tcp_core(a[1],SCHEMA_NAT) &&
+            scoped_record(a[2],true) && scoped_record(error,false) && tcp_same(success,outcome,&work);
+        return scoped_family(a[0],SCHEMA_SCOPE) && tcp_same(tcp_child(handler,0),a[2],&work) &&
+            scoped_option(a[3],SCHEMA_STR) && scoped_family(success,SCHEMA_TASK) && tcp_core(error,SCHEMA_NAT) &&
+            tcp_same(tcp_child(success,0),tcp_child(outcome,0),&work) &&
+            tcp_same(tcp_child(success,1),tcp_child(outcome,1),&work);
+    }
+    if(!tcp_core(error,SCHEMA_NAT) || !scoped_family(a[0],op==4?SCHEMA_SCOPE:SCHEMA_TASK)) return false;
+    return op==2 ? scoped_result(success) && tcp_same(tcp_child(a[0],0),tcp_child(success,0),&work) &&
+        tcp_same(tcp_child(a[0],1),tcp_child(success,1),&work) : tcp_core(success,SCHEMA_UNIT);
+}
+bool typed_scoped_schema(const VMSchemaOwner *owner,int op,const uint32_t *args,size_t n,uint32_t result)
+{
+    if(n>4 || (n && !args)) return false;
+    TcpType types[4]; for(size_t i=0;i<n;i++) types[i]=(TcpType){owner,NULL,args[i]};
+    return scoped_signature(op,types,n,(TcpType){owner,NULL,result});
+}
+bool typed_scoped_contract(int op,VMSchemaHandle *const *args,size_t n,VMSchemaHandle *result)
+{
+    if(!result || n>4 || (n && !args)) return false;
+    TcpType types[4]; for(size_t i=0;i<n;i++) {
+        if(!args[i]) return false;
+        types[i]=(TcpType){vm_schema_handle_owner(args[i]),args[i],UINT32_MAX};
+    }
+    return scoped_signature(op,types,n,(TcpType){vm_schema_handle_owner(result),result,UINT32_MAX});
 }

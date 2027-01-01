@@ -38,7 +38,8 @@ typedef enum {
     V_GZIP_DECODER,
     V_CLOSURE,
     V_STATE,
-    V_WORKER_ENDPOINT
+    V_WORKER_ENDPOINT,
+    V_SCOPED
 } ValueKind;
 
 typedef struct Value Value;
@@ -92,8 +93,8 @@ struct Value {
     };
     ValueKind kind;
     /* Keep the flags beside the tag to share its alignment padding. */
-    bool worker_endpoint_contained;
-    bool key_forbidden; /* Logical contents include State, a callable or an endpoint. */
+    bool worker_endpoint_contained; /* Legacy endpoints or scoped capabilities, recursively. */
+    bool key_forbidden; /* Logical contents include State, a callable or a capability. */
     bool named_packed; /* Named payload shares the Value allocation. */
     bool extended; /* First member of an ExtendedValue when set. */
 
@@ -127,6 +128,7 @@ struct Value {
             uint64_t service, generation;
             size_t queue;
         } worker_endpoint;
+        struct { uint64_t owner, generation; size_t slot; uint32_t family; } scoped;
         struct { VMStageOwner *owner; size_t slot; } directory_stage;
         struct { VMHttpStreams *owner; size_t slot; } http_stream;
         struct { VMDigests *owner; size_t slot; } sha256;

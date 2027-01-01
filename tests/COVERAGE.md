@@ -4927,3 +4927,11 @@ pagination/redirect resolution, exact prices, source/saved serial/concurrent par
 actual request overlap, partial findings, scope/robots policy, bounds, output
 failure and installed relocation. Shared A1 preparation retains packing/link
 checks. The isolated hosted `application=catalogue` profile runs Linux/macOS.
+
+Public workers: `tests/public_worker_source.cjs` exercises the ordinary candidate
+source runner and source-free saved bytecode, supervision, cancellation, captures,
+dynamic admission and transfer/diagnostic limits. The focused worker route also
+mutates saved scoped-operation contracts and injects allocation failures through
+public scope execution. Native lifecycle and existing v10 worker adapter checks
+remain included. This is focused development evidence, not full PW1 acceptance
+or whole-project verification.

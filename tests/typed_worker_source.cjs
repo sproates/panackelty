@@ -144,6 +144,62 @@ pure main():Bool {true}
     // The harness checks Ok, closed queues, denied grants and cancellation.
     assert.match(run(path.resolve(process.argv[3]), [artifact, mode]), /typed saved worker source/);
   }
+  // Candidate compiler assigns only canonical toolchain declarations the v11
+  // capability kind. This fixture supplies declarations, not public operations.
+  const scopedStdlib = path.join(dir, 'scoped-stdlib');
+  fs.cpSync(path.resolve('src/stdlib'), scopedStdlib, {recursive: true});
+  fs.writeFileSync(path.join(scopedStdlib, 'workers.panack'),
+    'pub opaque record Scope {} pub opaque record Task[R,E] {}\n');
+  const scopedPrefix = 'import stdlib/workers as workers\n';
+  fs.writeFileSync(source, scopedPrefix + `
+record Box[T] { value:T }
+pure keep(scope:workers.Scope):workers.Scope {scope}
+pure task(value:workers.Task[Nat,Str]):workers.Task[Nat,Str] {value}
+pure nested(value:Box[workers.Task[Nat,Str]]):Box[workers.Task[Nat,Str]] {value}
+main():Void {print(42)}
+`);
+  const scopedWire = Buffer.from(run('./panack-vm', ['run', path.resolve(process.argv[2]), '--project', source], 0, scopedStdlib).trim(), 'hex');
+  assert.equal(scopedWire.readUInt16BE(9), 11);
+  fs.writeFileSync(artifact, scopedWire); fs.unlinkSync(source);
+  run('./panack-vm', ['check', artifact]);
+  assert.equal(run('./panack-vm', ['run', artifact]).trim(), '42');
+let scopedCursor=17;
+const scopedRecords=scopedWire.readUInt32BE(scopedCursor);
+const scopedTypes=scopedWire.readUInt32BE(scopedCursor+4);
+scopedCursor+=20;
+for(let i=0;i<scopedRecords;i++) {
+  scopedCursor++;
+  for(let n=0;n<4;n++) scopedCursor+=2+scopedWire.readUInt16BE(scopedCursor);
+  scopedCursor+=12;
+}
+const scopedOffsets=[];
+for(let i=0;i<scopedTypes;i++,scopedCursor+=17) if(scopedWire[scopedCursor]===9) scopedOffsets.push(scopedCursor);
+assert.ok(scopedOffsets.length>=2);
+for(const offset of scopedOffsets) for(const field of [1,13]) {
+  const malformed=Buffer.from(scopedWire);
+  malformed.writeUInt32BE(field===1?2:1,offset+field);
+  fs.writeFileSync(artifact,malformed);
+  const rejected=spawnSync('./panack-vm',['check',artifact],{encoding:'utf8'});
+  assert.equal(rejected.status,1); assert.match(rejected.stderr,/invalid typed schemas/);
+}
+  const downgrade = Buffer.from(scopedWire); downgrade.writeUInt16BE(10,9);
+  fs.writeFileSync(artifact,downgrade);
+  const downgraded=spawnSync('./panack-vm',['check',artifact],{encoding:'utf8'});
+  assert.equal(downgraded.status,1); assert.match(downgraded.stderr,/scoped capabilities require bytecode v11/);
+  for (const [invalid,expected] of [
+    ['pure widen(value:workers.Task[Nat,Str]):workers.Task[Int,Str] {value}', /return of widen/],
+    ['record Box[T] {value:T} pure widen(value:Box[workers.Task[Nat,Str]]):Box[workers.Task[Int,Str]] {value}', /return of widen/],
+    ['import stdlib/state as state\n main():Unit {values: [workers.Scope] = []; cell = state.create(values); ()}', /State|state|immutable/],
+    ['pure forge():workers.Scope {workers.Scope()}', /opaque/]
+  ]) {
+    fs.writeFileSync(source,scopedPrefix+invalid+(invalid.includes('main()')?'':'\npure main():Bool {true}')+'\n');
+    assert.match(run('./panack-vm',['run',path.resolve(process.argv[2]),'--project',source],4,scopedStdlib), expected);
+  }
+  fs.rmSync(scopedStdlib,{recursive:true});
+  fs.writeFileSync(source,'record Scope {} record Task[R,E] {} pure identity(value:Task[Nat,Str]):Task[Nat,Str] {value} pure main():Nat {42}');
+  const lookalike=Buffer.from(run('./panack-vm',['run',path.resolve(process.argv[2]),source]).trim(),'hex');
+  assert.equal(lookalike.readUInt16BE(9),10);
+
   // Independent legacy wire must not gain an untyped route to composite operations.
   const u16 = n => {const b = Buffer.alloc(2); b.writeUInt16BE(n); return b;};
   const u32 = n => {const b = Buffer.alloc(4); b.writeUInt32BE(n); return b;};

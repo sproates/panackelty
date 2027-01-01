@@ -1,0 +1,20 @@
+pub import stdlib/workers/types::{OptionProblem, FailureSummary, FailureReport, WorkerFault}
+import stdlib/workers/message::{clipped}
+pub enum ScopeError[E] {
+  InvalidOptions(OptionProblem), DeadlineBeforeStart, Deadline, Cancelled, Body(E),
+  TaskFailed(FailureSummary), UnobservedFailure(FailureReport), Fault(WorkerFault)
+}
+impl[E] ScopeError[E] {
+  pub pure render(): Str {
+    match self {
+      InvalidOptions(problem) => clipped("Invalid worker option " + problem.option + ": " + problem.reason),
+      DeadlineBeforeStart() => "The worker scope deadline elapsed before its body started.",
+      Deadline() => "The worker scope deadline elapsed.",
+      Cancelled() => "The worker scope was cancelled.",
+      Body(problem) => "The scope body failed. Its typed error is available in Body.",
+      TaskFailed(failure) => clipped("Worker task ${failure.task_id} failed: " + failure.preview + if failure.truncated { " [truncated]" } else { "" }),
+      UnobservedFailure(report) => clipped("The scope has ${report.total} unobserved worker failures. First: " + report.first.preview + if report.first.truncated { " [truncated]" } else { "" }),
+      Fault(fault) => "Worker task ${fault.task_id} encountered a runtime fault. Inspect Fault for its category."
+    }
+  }
+}

@@ -31,8 +31,8 @@ static Value *allocate_value(ValueKind kind, bool extended)
         v->extended = extended;
         v->refs = 1;
         v->kind = kind;
-        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT;
-        v->worker_endpoint_contained = kind == V_WORKER_ENDPOINT;
+        v->key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT || kind == V_SCOPED;
+        v->worker_endpoint_contained = kind == V_WORKER_ENDPOINT || kind == V_SCOPED;
     }
     return v;
 }
@@ -704,8 +704,8 @@ static Value *allocate_named(ValueKind kind, const char *name, char **names, Val
     Value *v = malloc(header + bytes);
     if (!v) return NULL;
     *v = (Value){.refs = 1, .kind = kind, .named_packed = true, .extended = extended,
-                 .key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT,
-                 .worker_endpoint_contained = kind == V_WORKER_ENDPOINT, .as.named = {0}};
+                 .key_forbidden = kind == V_STATE || kind == V_CLOSURE || kind == V_WORKER_ENDPOINT || kind == V_SCOPED,
+                 .worker_endpoint_contained = kind == V_WORKER_ENDPOINT || kind == V_SCOPED, .as.named = {0}};
     if (extended) {
         ExtendedValue *full = value_extended(v);
         full->schema_type = NULL;
@@ -813,6 +813,9 @@ static CaptureCheck value_graph_check(Value *const *values, size_t count, bool s
             children = value->as.sequence.items;
             child_count = value->as.sequence.storage ? value->as.sequence.storage->count
                                                     : value->as.sequence.count;
+            break;
+        case V_SCOPED:
+            if(state_payload) { status=CAPTURE_REJECTED; goto done; }
             break;
         case V_STATE:
             if (state_payload) { status = CAPTURE_REJECTED; goto done; }

@@ -652,7 +652,10 @@ static void schema_artifact_boundary(void) {
   assert(!decode(artifact, sizeof(artifact), &program, &error));
   assert(!strcmp(error, "trailing data"));
   free_program(&program);
-  for (unsigned version = 9; version <= 11; version += 2) {
+  artifact[10] = 11;
+  assert(decode(artifact, 65, &program, &error) && program.schema_owner);
+  free_program(&program);
+  for (unsigned version = 9; version <= 12; version += 3) {
     artifact[10] = (uint8_t)version;
     assert(!decode(artifact, sizeof(artifact), &program, &error));
     assert(!strcmp(error, "unsupported bytecode version") && !program.schema_owner);

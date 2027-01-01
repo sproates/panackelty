@@ -49,6 +49,11 @@
     {"worker_crawl_run_async", 5, false, BUILTIN_CRAWL_RUN, async_service_only},
     {"worker_send_value_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},
     {"worker_receive_value_async", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},
+    {"scoped_run_async", 3, false, BUILTIN_SCOPED, async_service_only},
+    {"scoped_spawn", 4, false, BUILTIN_SCOPED, scoped_execution_only},
+    {"scoped_join_async", 1, false, BUILTIN_SCOPED, async_service_only},
+    {"scoped_cancel", 1, false, BUILTIN_SCOPED, scoped_execution_only},
+    {"scoped_stop", 1, false, BUILTIN_SCOPED, scoped_execution_only},
 /* Fixed-signature operations. */
     {"numeric_is_integral", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"worker_send_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},

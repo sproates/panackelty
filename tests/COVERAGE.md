@@ -1,5 +1,17 @@
 # Specification coverage
 
+GI#1013 PW2: `tests/unit/vm/worker_channels.c` checks the native registry and
+shared root/channel snapshot limits, ordinary typed payload rejection, foreign
+and stale identities, close/drain/Busy release, 256 retirement cycles, aggregate
+operation pressure, cancellation on both sides of commitment, retained aliases
+after channel/scope destruction, lazy scope attachment and normal/cancelled
+scope completion. Fault injection covers all 20 registry/send allocation points
+and six owner-attachment points with live-count/byte restoration. A 32-channel
+workspace observation distinguishes shared traversal storage from per-channel
+headers. `tests/worker_foundation.sh` runs these alongside retained PW1 cases.
+This is a [native foundation](../docs/roadmap/records/public-worker-channels-foundation.md),
+not public channel or streaming-pool acceptance.
+
 GI#1013 PW1: the [final acceptance ledger](../docs/roadmap/records/public-worker-pw1-acceptance.md)
 maps the six gates to 46 public source/saved cases, retained native contracts and
 controlled one-step deadline/lifecycle replays. Public scope/spawn calls now reject

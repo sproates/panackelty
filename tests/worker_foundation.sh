@@ -3,6 +3,9 @@ set -eu
 # Candidate compiler contracts, scoped values and existing owner lifecycles.
 # Reproduce the checked-in seed and retain focused worker acceptance.
 make -j2 native build/vm/test_modules build/vm/test_typed_execution build/fault/test_faults build/fault/pw1_acceptance build/vm/pw1_measure
+make -j2 build/vm/test_worker_channels build/fault/test_worker_channels
+build/vm/test_worker_channels
+build/fault/test_worker_channels
 build/vm/test_modules worker-scope
 build/vm/test_modules schemas
 build/vm/test_modules task-core

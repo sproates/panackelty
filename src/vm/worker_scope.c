@@ -22,6 +22,8 @@ struct VMWorkerScope {
     Program *program;
     Record *records;
     VMSnapshotBudget *snapshots;
+    VMWorkerChannels *channels;
+    size_t channel_limit,channel_capacity,channel_operations;
     VMScopedLimits limits;
     VMScopedStats stats;
     VMScopedPolicy policy;
@@ -77,6 +79,7 @@ VMWorkerScope *vm_worker_scope_create(const VM *vm, VMScopedLimits limits,
     VMWorkerScope *s = calloc(1, sizeof(*s));
     if (!s) { *error = "native VM out of memory"; return NULL; }
     s->limits = limits; s->policy = policy; s->program = vm->program;
+    s->channel_limit=32; s->channel_capacity=256; s->channel_operations=limits.active_tasks;
     s->records = calloc(limits.task_records, sizeof(Record));
     s->snapshots = vm_snapshot_budget_create(limits.snapshot_bytes, limits.value_nodes, limits.value_work);
     s->tasks = vm_tasks_create_reusable(vm, limits.active_tasks, limits.active_tasks, error);
@@ -93,6 +96,30 @@ VMWorkerScope *vm_worker_scope_create(const VM *vm, VMScopedLimits limits,
 }
 
 static void stop(VMWorkerScope *, VMScopedStatus);
+static VMScopedResult allocation_failure(VMWorkerScope *);
+
+bool vm_worker_scope_channel_limits(VMWorkerScope *s,size_t count,size_t capacity,size_t operations)
+{
+    if(!s || s->status!=SCOPE_NEW || s->channels || !count || count>4096 || !capacity ||
+       capacity>65536 || !operations || operations>4096) return false;
+    s->channel_limit=count; s->channel_capacity=capacity; s->channel_operations=operations; return true;
+}
+VMWorkerChannels *vm_worker_scope_channels(VMWorkerScope *s) { return s?s->channels:NULL; }
+VMChannelStatus vm_worker_scope_channel_open(VMWorkerScope *s,VMSchemaHandle *type,size_t capacity,
+    VMChannelOptions options,VMChannelId *out)
+{
+    if(out) *out=(VMChannelId){0};
+    if(!s || !out || s->busy || s->status==SCOPE_NEW) return CHANNEL_INVALID;
+    if(closed(s)) return CHANNEL_SCOPE_CLOSED;
+    if(!s->channels) {
+        s->channels=vm_worker_channels_create(s->identity,s->snapshots,s->channel_limit,
+            s->channel_capacity,s->channel_operations);
+        if(!s->channels) { allocation_failure(s); return CHANNEL_NO_MEMORY; }
+    }
+    VMChannelStatus result=vm_worker_channels_open(s->channels,type,capacity,options,out);
+    if(result==CHANNEL_NO_MEMORY) allocation_failure(s);
+    return result;
+}
 static void collect(VMWorkerScope *);
 static void finish(VMWorkerScope *);
 static VMScopedResult allocation_failure(VMWorkerScope *s)
@@ -259,6 +286,7 @@ VMScopedResult vm_worker_scope_admit_callable(VMWorkerScope *s, Value *handler, 
 static void stop(VMWorkerScope *s, VMScopedStatus reason)
 {
     if (!s->stopping) s->stopping = reason;
+    vm_worker_channels_abort(s->channels);
     for (size_t i = 0; i < s->limits.task_records; i++)
         if (s->records[i].state == RECORD_ACTIVE) vm_tasks_cancel(s->tasks, s->records[i].execution);
 }
@@ -325,6 +353,7 @@ static void finish(VMWorkerScope *s)
     for (size_t i = 0; i < s->limits.task_records; i++)
         if (s->records[i].state == RECORD_ERROR && !same(identity(s, i), s->body)) s->stats.unobserved++;
     s->status = s->stopping ? s->stopping : s->stats.unobserved ? SCOPE_UNOBSERVED_FAILURE : SCOPE_SUCCEEDED;
+    vm_worker_channels_abort(s->channels);
     vm_snapshot_budget_close(s->snapshots);
 }
 static Value *control_result(VMSchemaHandle *type, VMScopedResult status, Value *payload, bool joining)
@@ -478,6 +507,7 @@ void vm_worker_scope_destroy(VMWorkerScope *s)
     vm_tasks_destroy(s->tasks);
     if (s->records) for (size_t i = 0; i < s->limits.task_records; i++) discard(&s->records[i]);
     release(s->body_payload);
+    vm_worker_channels_destroy(s->channels);
     vm_snapshot_budget_close(s->snapshots); vm_snapshot_budget_release(s->snapshots);
     free(s->records); free(s);
 }

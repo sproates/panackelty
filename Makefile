@@ -408,6 +408,12 @@ $(BUILD_DIR)/fault/test_faults: tests/unit/vm/native_faults.c tests/unit/vm/scop
 	$(PROFILE) "native-build/$@" $(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< tests/unit/vm/root_read_faults.c tests/unit/vm/console_read_faults.c tests/unit/vm/console_write_faults.c tests/unit/vm/process_async.c $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
 
 .PHONY: native-fault-build native-fault
+$(BUILD_DIR)/vm/test_worker_channels: tests/unit/vm/worker_channels.c tests/unit/vm/scoped_worker_fixture.h $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+
+$(BUILD_DIR)/fault/test_worker_channels: tests/unit/vm/worker_channels.c tests/unit/vm/scoped_worker_fixture.h $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
 $(BUILD_DIR)/fault/pw1_acceptance: tests/unit/vm/pw1_acceptance.c tests/unit/vm/scoped_worker_fixture.h $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
 

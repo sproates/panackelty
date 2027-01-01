@@ -4,11 +4,17 @@ GI#1013, 1 January 2027. The runnable scoped-task implementation and compiler se
 are integrated through core #1033 and #1034. Browser #23 supplies the matching
 unpublished consumer. This ledger reconciles the six gates in the
 [implementation plan](public-worker-implementation.md#first-runnable-slice-pw1)
-against the tests that actually ran. The final acceptance batch closes the remaining gates below on integration,
-subject to its focused Linux/macOS and matched-browser checks. PW2–PW6 remain
+against the tests that actually ran. Core #1036 merged as `433bb800` and browser
+#24 as `7ee99c1e`, completing the remaining gates below. PW2–PW6 remain
 separate; this is not completion or release of the whole public-worker API.
 
 ## Evidence reused
+
+- Final core head `14ae8db65800eb702c2707184f96b1d848f12a39` passed focused
+  Linux/macOS [run 53182842121](https://github.com/sproates/panackelty/actions/runs/53182842121).
+  Browser head `640a6b064142fc20812aa94979ad11dd4bf40bfb` passed its required
+  [run 53182911983](https://github.com/sproates/panackelty-browser/actions/runs/53182911983).
+  Both merged using that exact-head evidence; publication remained disabled.
 
 - Core #1034 merged into `next` as `d76701ed`. Its exact head,
   `db935bfb518b3144befd9526c5317a979ded3810`, passed focused Linux/macOS
@@ -65,7 +71,8 @@ concrete escape diagnostics, rather than relying on the previous seed's result.
 
 ## Bounded measurements
 
-Local observation: Apple M5 Pro, macOS 26.5, normal native VM built with `-O2`.
+Historical baseline at core head `14ae8db6`: Apple M5 Pro, macOS 26.5, normal
+native VM built with `-O2`. Later native-layout changes may change byte counts.
 Two fixed saved workloads return 42: an empty scope and one echo task plus join.
 Three fresh measurement processes each read/decode/verify once, execute once cold,
 then execute six times with the verified Program retained. The public scope owner
@@ -104,9 +111,8 @@ are not assumed portable.
 
 ## Delivery boundary
 
-The implementer has completed the listed lifecycle/escape cases and baseline.
-Final hosted evidence is attached to the delivery PR; completion takes effect on
-integration of that validated revision. GI#1013 stays open for PW2–PW6. Channels,
+The listed lifecycle/escape cases and baseline are complete and integrated,
+with final hosted evidence recorded above. GI#1013 stays open for PW2–PW6. Channels,
 nested scopes, owner-aware worker host I/O, the developer-tool pool and map
 convenience remain later batches. Execution is cooperative within one VM.
 

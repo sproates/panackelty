@@ -225,6 +225,20 @@ VMWorkerQueue *vm_worker_queue_create_typed(size_t messages, size_t buffer, size
     return queue;
 }
 
+VMWorkerQueue *vm_worker_queue_create_shared(size_t messages,size_t buffer,size_t receivers,
+    VMSnapshotBudget *root,size_t bytes,VMSchemaHandle *type,size_t nodes,size_t work,
+    size_t value_bytes,size_t depth)
+{
+    if(!type || !vm_schema_snapshot_eligible(type)) return NULL;
+    VMWorkerQueue *queue=vm_worker_queue_create(messages,buffer,receivers,bytes);
+    if(!queue) return NULL;
+    queue->snapshots=vm_snapshot_budget_child(root,bytes,nodes,work,value_bytes,depth);
+    if(!queue->snapshots || !vm_schema_handle_retain(type)) {
+        vm_worker_queue_destroy(queue); return NULL;
+    }
+    queue->type=type; return queue;
+}
+
 VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *value, VMQueueTicket *out)
 {
     if (out) *out = (VMQueueTicket){0};
@@ -482,11 +496,13 @@ VMQueueUsage vm_worker_queue_usage(const VMWorkerQueue *queue)
     for (size_t i = 0; i < queue->message_limit; i++) {
         if (queue->messages[i].id) {
             usage.messages++;
+            if(!queue->messages[i].sender_done) usage.operations++;
         }
     }
     for (size_t i = 0; i < queue->receiver_limit; i++) {
         if (queue->receivers[i].id) {
             usage.receivers++;
+            usage.operations++;
         }
     }
     return usage;

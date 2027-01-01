@@ -1,3 +1,10 @@
+GI#1013 PW2 browser candidate: browser #25 pins core `b200b7fb` and adds
+WASI/native artifact equality for the exact streaming module pair, source-free
+normal/failure execution, and Chromium/Firefox/WebKit streaming, empty drain,
+error, typed cancellation and Stop/restart checks. [Acceptance ledger](../docs/roadmap/records/public-worker-pw2-acceptance.md).
+Native pressure/reclamation evidence is reused; no browser queue-timing or
+performance claim is made. Browser integration remains pending.
+
 GI#1013 PW2 streaming acceptance: `sh tests/worker_pool.sh` runs 22 source/saved
 or controlled-clock fixtures, native channel tests, queue-pressure observations
 and separate normal-build timing. It covers empty input, 1/2/4/16 transforms,

@@ -4,7 +4,8 @@ GI#1013. Public typed channel operations merged in #1038 as `e9c0ef7f`, using
 focused Linux/macOS run 53188812723 on head
 `04bd6bd9183326e943cdd6a3fb2c20d4213bf9fe`. This follow-up supplies the runnable
 [streaming example](../../../examples/concurrency/streaming_pool/README.md) and
-bounded native acceptance. Matching browser execution remains before PW2 is complete.
+bounded native acceptance. The [PW2 acceptance ledger](public-worker-pw2-acceptance.md) now records matching
+browser #25; its integration remains the delivery gate.
 PW3–PW6 remain separate work. Nothing is published or installed as stable.
 
 ## Behaviour checked
@@ -88,7 +89,8 @@ normal binary has no sampling counters or new hot-path work.
 
 The reviewed design's richer collector can publish progress inside a worker once
 PW4 provides owner-aware host I/O. This runnable PW2 collector returns a summary
-and the outer entry point prints it. The next bounded gate is matching browser
-source/saved streaming and failure acceptance, followed by reconciliation of PW2.
+and the outer entry point prints it. Matching browser
+source/saved streaming and failure acceptance is recorded in the PW2 ledger;
+its integration remains pending.
 No full verification, release or website publication is included. Website examples
 should follow the eventual public-worker release, not this unpublished acceptance.

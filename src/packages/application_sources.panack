@@ -11,7 +11,7 @@ import project/src/packages/tar_header::{normalize_package_path}
 import project/src/packages/case_fold::{CaseFolder, case_folder, fold_path}
 import project/src/packages/git_refs::{git_executable, resolve_git_ref}
 import project/src/packages/git_snapshot::{stage_git_commit}
-import project/src/packages/local_lock::{read_local_lock, verify_local_lock}
+import project/src/packages/local_lock::{read_local_lock, verify_local_lock, current_local_lock, locks_match, lock_mismatch}
 import project/src/packages/acquisition::{AcquisitionOptions, verify_cache_state}
 import project/src/packages/project_graph::{read_manifest_project}
 import stdlib/filesystem as files
@@ -267,6 +267,14 @@ verify_pack(root: Str, excluded: Str): Result[Unit, PackageProblem] {
   }
   project <- read_manifest_project(root + "/panack.json", AcquisitionOptions(root, false, existing, true, false, [], Some(root)))
   verify_local_lock(project) or return
+  // Dependency-free applications may omit a lock, but an included lock must
+  // agree with the root manifest too. Installation enforces the same identity.
+  if project.dependencies.len() == 0 {
+    Some(lock) <- existing {
+      current <- current_local_lock(project)
+      if !locks_match(lock, current) { return Error(lock_mismatch(lock, current, project)) }
+    }
+  }
   // Each non-cache local dependency must be delivered as a complete selected
   // directory. The normal confined graph checks reject paths outside the root.
   for dependency in project.dependencies {

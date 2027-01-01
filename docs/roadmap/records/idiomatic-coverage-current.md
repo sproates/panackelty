@@ -13,7 +13,7 @@ and fixture programs are not additional lessons.
 The selected B3 curriculum is delivered on integration after its focused checks.
 This is not acceptance of every public operation, independent teaching quality,
 or the first non-alpha release. The [B5 agent replay](idiomatic-b5-replay.md) adds
-three independent adaptations; human/installed-use acceptance remains.
+three independent adaptations; the [installed-user replay](idiomatic-b5-installed.md) also passes. Human acceptance remains.
 
 ## All 24 strands
 
@@ -76,8 +76,10 @@ these new examples do not establish a wider performance or security claim.
 
 The [B5 independent agent batch](idiomatic-b5-replay.md) completed discovery,
 adaptation, project creation/local dependency addition, packaging and failure
-recovery across three tasks. Human replay and independent installed-use acceptance
-remain. Existing implementer installation checks are reused, not relabelled.
+recovery across three tasks. The [installed-user batch](idiomatic-b5-installed.md)
+adds archive installation, relocated named use, recovery, update and rollback for
+two representative applications. Human replay remains. Existing wider installer
+checks are reused, not relabelled as independent evidence.
 Follow-up documentation review is separate from the initial unaided discovery.
 
 GAP-001 public workers, GAP-006 checked numeric conversion and GAP-007 collection
@@ -87,5 +89,6 @@ baseline observations during B5 rather than converting all of them into required
 language changes. The owner still selects the first non-alpha release scenarios.
 
 Website curriculum and application walkthroughs need release-specific handover
-and publication approval. This batch changes repository documentation only; the
-live site's alpha.20 claims are not changed. No new release allocation is made.
+and publication approval. B5 also corrects publisher lock validation on `next`;
+the live site and published alpha.20 toolchain are unchanged. No new release
+allocation is made.

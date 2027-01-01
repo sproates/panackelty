@@ -42,6 +42,12 @@ available. Omit `--offline` to permit acquisition when needed. Once installed,
 `panack hello-tool` works from any directory. Moving or deleting the downloaded
 archive does not remove the installed tool.
 
+Authors changing the version in `panack.json` must also validate any existing
+lock before packing the new archive. Follow the
+[publisher lock instructions](APPLICATIONS.md#publish-your-application), including
+the alpha.20 caveat. Recipients install the supplied lock; they should not need
+to repair it themselves.
+
 When the author supplies a new archive:
 
 ```sh

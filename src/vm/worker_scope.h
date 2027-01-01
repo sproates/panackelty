@@ -3,11 +3,13 @@
 
 #include "tasks.h"
 #include "snapshot.h"
+#include "worker_channels.h"
 
 /* Internal PW1 owner, not a public embedding
  * ABI. IDs/claims are trusted adapter records; never decode them from source
  * integers. The verified-value boundary below supplies source authority.
- * Single owning thread; no host services, channels, nesting or reentrant entry.
+ * Single owning thread; no host services, nesting or reentrant entry.
+ * Native channel ownership is available; source channel operations are separate.
  * Allocation/VM faults are terminal integration failures, never user Error(E).
  * The verified Program must outlive the owner. Returned data may outlive both. */
 typedef struct VMWorkerScope VMWorkerScope;
@@ -51,6 +53,10 @@ VMScopedResult vm_worker_scope_task_capability(VMWorkerScope *, VMScopedTask, VM
 VMScopedResult vm_worker_scope_check_capability(VMWorkerScope *, const Value *);
 VMScopedResult vm_worker_scope_task_identity(VMWorkerScope *, const Value *, VMScopedTask *);
 bool vm_worker_scope_value_limits(VMWorkerScope *, size_t, size_t);
+bool vm_worker_scope_channel_limits(VMWorkerScope *,size_t channels,size_t capacity,size_t operations);
+VMChannelStatus vm_worker_scope_channel_open(VMWorkerScope *,VMSchemaHandle *,size_t,VMChannelOptions,VMChannelId *);
+/* Borrowed, possibly NULL until first channel admission. Native owner adapters only. */
+VMWorkerChannels *vm_worker_scope_channels(VMWorkerScope *);
 bool vm_worker_scope_diagnostic(const VMWorkerScope *, size_t, VMScopedTask *, Value **, Value **);
 /* Named async entry with one data context and canonical Result[R,E]. Closed
  * generic arguments are retained by execution. No user code runs on admission.

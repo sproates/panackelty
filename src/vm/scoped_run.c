@@ -59,6 +59,7 @@ VMScopedRun *vm_scoped_run_create(VM *vm,const VMScopedRequest *r,const char **e
     run->owner=vm_worker_scope_create(&template,limits,policy?SCOPE_ISOLATE:SCOPE_CANCEL_ON_ERROR,error);
     if(!run->owner) goto failed;
     if(!vm_worker_scope_value_limits(run->owner,n[7],n[10])) { *error="VM trap: invalid worker transfer limits"; goto failed; }
+    if(!vm_worker_scope_channel_limits(run->owner,n[3],n[4],n[5])) { *error="VM trap: invalid worker channel limits"; goto failed; }
     Value *scope=NULL; VMScopedTask body;
     VMScopedResult admitted=vm_worker_scope_capability(run->owner,vm_schema_handle_argument(r->types[0],0),&scope);
     if(admitted==SCOPED_OK) admitted=vm_worker_scope_admit_callable(run->owner,r->arguments[0],scope,true,&body);

@@ -12,12 +12,14 @@ operation is a convenience built afterwards, not a substitute for that foundatio
 Execution is cooperative within one VM; subprocess and I/O overlap can use the
 host's parallelism. This programme does not promise multicore Panackelty execution.
 
-PW1's public scope/spawn/join/cancel implementation is integrated through #1033
-and #1034, with the matched browser candidate in browser #23. The
+PW1's public scope/spawn/join/cancel implementation and acceptance are integrated
+through #1036, with the matched unpublished browser candidate in browser #24. The
 [final acceptance ledger](public-worker-pw1-acceptance.md) maps the six gates below
-to existing evidence and the remaining lifecycle, escape and measurement cases.
-The final acceptance batch closes PW1 on validated integration; PW2–PW6 are not
-implemented by these changes.
+to completed lifecycle, escape, bootstrap and measurement evidence.
+PW2's [native channel foundation](public-worker-channels-foundation.md) adds
+scope ownership, dynamic retirement and shared snapshot quotas. Public typed
+capabilities, send/receive continuations and the streaming example remain PW2
+work; PW2–PW6 are not complete.
 The [execution foundation](public-worker-task-foundation.md),
 [native owner](public-worker-scope-owner.md),
 [capability/integration checkpoint](public-worker-capabilities.md) and

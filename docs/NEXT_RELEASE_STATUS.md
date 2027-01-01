@@ -1,11 +1,12 @@
 # Next release status
 
-GI#1013: public scope/spawn/join/cancel and seed/cache integration merged in #1033
-and #1034; browser #23 supplies the matching unpublished candidate. The
+GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
+focused validation. The browser candidate remains unpublished. The
 [reconciled PW1 acceptance ledger](roadmap/records/public-worker-pw1-acceptance.md)
 records the completed public lifecycle/escape cases, corrected compiler rejection
-and bounded performance baseline. Final focused hosted checks gate integration;
-PW2–PW6 and release publication remain separate.
+and bounded performance baseline. The [PW2 native channel foundation](roadmap/records/public-worker-channels-foundation.md)
+implements dynamic channel records and shared scope/channel quotas. Public channel
+capabilities and operations remain to be wired; PW2–PW6 and publication are not complete.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;

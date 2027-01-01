@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "schema.h"
+#include "snapshot.h"
 
 /* Single-owner native byte or typed-snapshot transport, not a language channel. Payloads
  * are copied before acceptance: no caller pointer or language authority escapes.
@@ -31,7 +32,7 @@ typedef enum {
 } VMQueueStatus;
 
 typedef struct {
-    size_t bytes, messages, receivers, buffered;
+    size_t bytes, messages, receivers, buffered, operations;
 } VMQueueUsage;
 
 /* Retained messages includes waiting sends, buffered data, received leases and
@@ -45,6 +46,9 @@ VMWorkerQueue *vm_worker_queue_create(size_t messages, size_t buffered, size_t r
  * adapters still need their own invocation and endpoint authority checks. */
 VMWorkerQueue *vm_worker_queue_create_typed(size_t messages, size_t buffered, size_t receivers,
     size_t bytes, VMSchemaHandle *type, size_t max_nodes, size_t max_work);
+VMWorkerQueue *vm_worker_queue_create_shared(size_t messages,size_t buffered,size_t receivers,
+    VMSnapshotBudget *root,size_t bytes,VMSchemaHandle *type,size_t nodes,size_t work,
+    size_t value_bytes,size_t depth);
 /* Synchronous admission borrows input only until return. No original reference
  * survives success, rejection or allocation failure. A free message slot and
  * its outcome record are checked before copying; publication is allocation-free. */

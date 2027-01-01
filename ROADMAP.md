@@ -1,9 +1,9 @@
-PW1: public source integration and seed/cache acceptance are merged through #1033
-and #1034, with browser #23 supplying the matching unpublished candidate. The
+PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)
-maps all six gates to focused evidence. The final acceptance batch supplies the remaining lifecycle/escape cases and
-bounded empty-scope/one-task measurements; completion takes effect on its validated integration.
-PW2–PW6 remain separate. No full verification, release or website publication.
+maps all six gates to focused evidence. PW2's [native channel foundation](docs/roadmap/records/public-worker-channels-foundation.md)
+adds scope-owned records, retirement and shared quotas; public channel capabilities,
+operations and streaming acceptance remain. PW2–PW6 are not complete.
+No full verification, release or website publication.
 
 1 January: **GI#1013 public worker implementation assessment.** The [six-batch plan](docs/roadmap/records/public-worker-implementation.md) reuses the reviewed scope/task/channel design. PW1 delivers the first ordinary source spawn/join program with lifecycle and typed-result checks; later batches cover channels, nesting, owner-aware host services, developer-tool integration and general-purpose acceptance. The compiler and native reader implement the v11 scoped boundary; the seed refresh is now integrated in #1034. Separate from GI#310; no full verification or publication.
 

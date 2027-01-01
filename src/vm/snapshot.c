@@ -12,6 +12,7 @@ typedef struct {
     bool complete;
 } Entry;
 struct VMSnapshotBudget {
+    VMSnapshotBudget *parent;
     size_t refs, limit, used, nodes, work, workspace, value_bytes, value_depth;
     bool closed, busy;
     VMSnapshotReason reason;
@@ -41,9 +42,39 @@ VMSnapshotBudget *vm_snapshot_budget_create(size_t bytes, size_t nodes, size_t w
     budget->workspace = sizeof(*budget) + nodes * (sizeof(Entry) + sizeof(size_t)) + work * sizeof(Value *);
     return budget;
 }
+bool vm_snapshot_budget_retain(VMSnapshotBudget *budget)
+{
+    if(!budget || budget->refs==SIZE_MAX) return false;
+    budget->refs++; return true;
+}
+VMSnapshotStatus vm_snapshot_budget_child_check(const VMSnapshotBudget *root,size_t bytes,
+    size_t nodes,size_t work,size_t value_bytes,size_t depth)
+{
+    if(!root || root->parent || root->busy || !bytes || bytes>root->limit ||
+       !nodes || nodes>root->nodes || !work || work>root->work || !value_bytes ||
+       value_bytes>bytes || (root->value_bytes && value_bytes>root->value_bytes) ||
+       !depth || depth>32 || (root->value_depth && depth>root->value_depth)) return SNAPSHOT_INVALID;
+    if(root->closed) return SNAPSHOT_CLOSED;
+    return root->refs==SIZE_MAX?SNAPSHOT_LIMIT:SNAPSHOT_OK;
+}
+VMSnapshotBudget *vm_snapshot_budget_child(VMSnapshotBudget *root,size_t bytes,
+    size_t nodes,size_t work,size_t value_bytes,size_t depth)
+{
+    if(vm_snapshot_budget_child_check(root,bytes,nodes,work,value_bytes,depth)!=SNAPSHOT_OK) return NULL;
+    VMSnapshotBudget *child=calloc(1,sizeof(*child));
+    if(!child || !vm_snapshot_budget_retain(root)) { free(child); return NULL; }
+    *child=(VMSnapshotBudget){.parent=root,.refs=1,.limit=bytes,.nodes=nodes,.work=work,
+        .workspace=sizeof(*child),.value_bytes=value_bytes,.value_depth=depth,
+        .entries=root->entries,.order=root->order,.children=root->children};
+    return child;
+}
 bool vm_snapshot_budget_value_limits(VMSnapshotBudget *b,size_t bytes,size_t depth)
 {
     if(!b || b->busy || b->used || b->closed || !bytes || bytes>b->limit || !depth || depth>32) return false;
+    if(!b->parent && b->refs>1) return false; /* Child ceilings rely on an immutable root configuration. */
+    if(b->parent && (b->parent->busy || b->parent->closed ||
+        (b->parent->value_bytes && bytes>b->parent->value_bytes) ||
+        (b->parent->value_depth && depth>b->parent->value_depth))) return false;
     b->value_bytes=bytes; b->value_depth=depth; return true;
 }
 VMSnapshotReason vm_snapshot_reason(const VMSnapshotBudget *b) { return b?b->reason:SNAPSHOT_REASON_SCHEMA; }
@@ -51,7 +82,9 @@ void vm_snapshot_budget_close(VMSnapshotBudget *budget) { if (budget) budget->cl
 void vm_snapshot_budget_release(VMSnapshotBudget *budget)
 {
     if (!budget || --budget->refs) return;
-    free(budget->entries); free(budget->order); free(budget->children); free(budget);
+    VMSnapshotBudget *parent=budget->parent;
+    if(!parent) { free(budget->entries); free(budget->order); free(budget->children); }
+    free(budget); vm_snapshot_budget_release(parent);
 }
 size_t vm_snapshot_budget_used(const VMSnapshotBudget *budget) { return budget ? budget->used : 0; }
 size_t vm_snapshot_budget_workspace(const VMSnapshotBudget *budget) { return budget ? budget->workspace : 0; }
@@ -60,6 +93,7 @@ void vm_snapshot_value_release(VMSnapshotReservation *reservation)
     if (!reservation || --reservation->refs) return;
     VMSnapshotBudget *budget = reservation->budget;
     budget->used -= reservation->charge;
+    if(budget->parent) budget->parent->used -= reservation->charge;
     free(reservation);
     vm_snapshot_budget_release(budget);
 }
@@ -230,13 +264,16 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
 {
     if (!out) return SNAPSHOT_INVALID;
     *out = NULL;
-    if (!budget || !type || !source || budget->busy) return SNAPSHOT_INVALID;
+    if (!budget || !type || !source || budget->busy || (budget->parent && budget->parent->busy)) return SNAPSHOT_INVALID;
     budget->reason=SNAPSHOT_REASON_SCHEMA;
-    if (budget->closed) return SNAPSHOT_CLOSED;
+    if (budget->closed || (budget->parent && budget->parent->closed)) return SNAPSHOT_CLOSED;
     if (!(owner ? vm_schema_scoped_snapshot_eligible(type) : vm_schema_snapshot_eligible(type))) return SNAPSHOT_INVALID;
     budget->busy = true; budget->reason=SNAPSHOT_REASON_BYTES;
+    if(budget->parent) budget->parent->busy=true;
     size_t count = 1, ordered = 0, current = 0, work = 0, copy_work = 0;
     size_t total = sizeof(VMSnapshotReservation), limit = budget->limit - budget->used;
+    if(budget->parent && limit>budget->parent->limit-budget->parent->used)
+        limit=budget->parent->limit-budget->parent->used;
     if(budget->value_bytes && limit>budget->value_bytes) limit=budget->value_bytes;
     Entry *entries = budget->entries;
     entries[0] = (Entry){.source = source, .parent = SIZE_MAX, .height = 1};
@@ -303,6 +340,7 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
         else if (!(reservation = calloc(1, sizeof(*reservation)))) status = SNAPSHOT_NO_MEMORY;
         else {
             budget->refs++; budget->used += total;
+            if(budget->parent) budget->parent->used += total;
             *reservation = (VMSnapshotReservation){budget, 1, total};
         }
     }
@@ -327,6 +365,7 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
     vm_snapshot_value_release(reservation);
     if(status==SNAPSHOT_INVALID && budget->reason!=SNAPSHOT_REASON_CAPABILITY) budget->reason=SNAPSHOT_REASON_SCHEMA;
     budget->busy = false;
+    if(budget->parent) budget->parent->busy=false;
     return status;
 }
 

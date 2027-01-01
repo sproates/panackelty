@@ -1,6 +1,6 @@
 # Next release status
 
-GI#1013 PW3 is in progress: [public nested scopes](roadmap/records/public-worker-nested-public.md) connect child continuations, typed capacity errors and ancestor endpoint borrowing to #1042's native owner tree. Native source/saved acceptance is implemented; matching browser acceptance and the PW3 completion review remain. Focused checks only; no publication.
+GI#1013 PW3 native composition is merged through #1043. The [completion review](roadmap/records/public-worker-pw3-acceptance.md) maps all implementation gates to evidence; matching browser #26 and this record remain to integrate. Performance is measured, not accepted. PW4 host-service ownership is next after integration. No publication.
 
 GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
 focused validation. The browser candidate remains unpublished. The

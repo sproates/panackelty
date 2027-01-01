@@ -32,8 +32,10 @@ PW3 starts with [ancestor snapshot quotas](public-worker-nested-budgets.md). Thi
 accounting prerequisite is merged in #1041. [Nested native owners](public-worker-nested-owners.md)
 are merged in #1042. [Public nested integration](public-worker-nested-public.md)
 connects continuations, typed capacity errors and borrowed endpoint authority.
-Native source/saved acceptance is implemented; browser acceptance and the PW3
-completion review remain.
+Native source/saved acceptance is merged through #1043. The
+[PW3 completion review](public-worker-pw3-acceptance.md) maps the gates to native
+and matching browser #26 evidence. Browser integration and this completion record
+remain; PW4 host-service ownership is next. Performance is not declared accepted.
 
 ## What exists, and what needs implementation
 

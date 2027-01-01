@@ -249,7 +249,7 @@ belong to `execute.c`. No implementation is included through a header.
 | Execution | `vm.h`, `execute.c` | Invocation context, frames, stack, locals, opcode dispatch |
 | Native TCP | `tcp.h`, `tcp.c` | Owned nonblocking request/response, bounded buffers, monotonic timeout |
 | Task experiment | `tasks.h`, `tasks.c` | Scoped task ownership, fake waits, virtual deadlines, bounded host pumping |
-| Public scoped owners | `worker_scope.*`, `scoped_run.*` | Typed tasks and channels, nested native owner tree, ancestor admission and root scheduling; public nested continuations remain separate |
+| Public scoped owners | `worker_scope.*`, `scoped_run.*` | Typed tasks/channels, nested continuations, ancestor admission, root scheduling and borrowed endpoints |
 | Owned service workers | `worker_group.h`, `worker_group.c` | Fixed independent roots, explicit expected completion, supervised failure and bounded outcome records |
 | Native message transport | `worker_queue.h`, `worker_queue.c` | Copied byte messages, cancellable waiter tickets, retained-byte bounds and reconciled abort dispositions |
 | Native queue wake bridge | `worker_wait.h`, `worker_wait.c` | Bounded Void and typed byte-result waits, retained completions and owner-visible transfer outcomes |

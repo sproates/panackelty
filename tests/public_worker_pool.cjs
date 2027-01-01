@@ -104,7 +104,7 @@ try {
   const bc=compile(name,`async body(scope:w.Scope):Result[pool.Summary,Str] {await pool.run(scope,pool.Config(32,2,1))}
    async entry():Nat {match await w.scope(@body) {Ok(report)=>0,Error(problem)=>match problem {
     ${accept}, ${name==='failure'?'w.ScopeError.Fault(fault)=>0,':'w.ScopeError.TaskFailed(summary)=>0,'}
-    w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,w.ScopeError.Deadline()=>0,
+    w.ScopeError.AtCapacity(limit)=>0,w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,w.ScopeError.Deadline()=>0,
     w.ScopeError.Cancelled()=>0,w.ScopeError.Body(p)=>0,w.ScopeError.UnobservedFailure(p)=>0
    }}}`,module);
   observed(name,bc,'failure',1);
@@ -113,7 +113,7 @@ try {
  async entry():Nat {match await w.scope(@body,options:{..w.scope_defaults(),active_tasks:4,task_records:4}) {
   Ok(report)=>0,Error(problem)=>match problem {
    w.ScopeError.Body(message)=>42,w.ScopeError.TaskFailed(p)=>0,w.ScopeError.Fault(p)=>0,
-   w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,w.ScopeError.Deadline()=>0,
+   w.ScopeError.AtCapacity(limit)=>0,w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,w.ScopeError.Deadline()=>0,
    w.ScopeError.Cancelled()=>0,w.ScopeError.UnobservedFailure(p)=>0
   }
  }}`);
@@ -126,7 +126,7 @@ try {
   assert.notEqual(module,original);
   compile(name,`async body(scope:w.Scope):Result[pool.Summary,Str] {await pool.run(scope,pool.Config(6,2,1))}
    async entry():Nat {match await w.scope(@body) {Ok(report)=>0,Error(problem)=>match problem {
-    w.ScopeError.TaskFailed(summary)=>42,w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,
+    w.ScopeError.TaskFailed(summary)=>42,w.ScopeError.AtCapacity(limit)=>0,w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,
     w.ScopeError.Deadline()=>0,w.ScopeError.Cancelled()=>0,w.ScopeError.Body(p)=>0,w.ScopeError.UnobservedFailure(p)=>0,w.ScopeError.Fault(p)=>0
    }}}`,module);
  }
@@ -137,7 +137,7 @@ try {
    async entry():Nat {match await w.scope(@body,failure:${mode==='cancel'?'w.FailurePolicy.Isolate()':'w.FailurePolicy.CancelOnError()'},options:{..w.scope_defaults(),deadline:Some(time.milliseconds(1))}) {
     Ok(report)=>0,Error(problem)=>match problem {
      w.ScopeError.Deadline()=>${mode==='deadline'?42:0},w.ScopeError.Cancelled()=>${mode==='cancel'?42:0},
-     w.ScopeError.TaskFailed(p)=>0,w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,
+     w.ScopeError.TaskFailed(p)=>0,w.ScopeError.AtCapacity(limit)=>0,w.ScopeError.InvalidOptions(p)=>0,w.ScopeError.DeadlineBeforeStart()=>0,
      w.ScopeError.Body(p)=>0,w.ScopeError.UnobservedFailure(p)=>0,w.ScopeError.Fault(p)=>0
     }
    }}`,blocked,false);

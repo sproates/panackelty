@@ -1,4 +1,4 @@
-GI#1013 PW3 is in progress: [nested native owners](docs/roadmap/records/public-worker-nested-owners.md) add shared ancestor admission, bounded root scheduling, inherited deadlines and task-owned cancellation. Public nested continuations, typed capacity errors and ancestor endpoint borrowing remain. Focused checks only; no publication.
+GI#1013 PW3 is in progress: [public nested scopes](docs/roadmap/records/public-worker-nested-public.md) connect child continuations, typed capacity errors and ancestor endpoint borrowing to #1042's native owner tree. Native source/saved acceptance is implemented; matching browser acceptance and the PW3 completion review remain. Focused checks only; no publication.
 
 PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)

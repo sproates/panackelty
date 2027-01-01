@@ -55,6 +55,9 @@ VMWorkerQueue *vm_worker_queue_create_shared(size_t messages,size_t buffered,siz
 /* Trusted registry configuration, before the first send/receive. Enables
  * same-scope endpoint transfer only; never expose owner selection to source. */
 bool vm_worker_queue_scope(VMWorkerQueue *,uint64_t owner);
+/* The context must outlive this queue. It validates against the queue owner's
+ * ancestry, not the sender's, so child endpoints cannot escape upwards. */
+bool vm_worker_queue_authority(VMWorkerQueue *,VMSnapshotAuthority,void *);
 VMSnapshotReason vm_worker_queue_transfer_reason(const VMWorkerQueue *);
 VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *value, VMQueueTicket *ticket);
 /* Borrowed received/discarded snapshot. Retain a value/member before releasing

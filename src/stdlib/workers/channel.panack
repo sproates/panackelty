@@ -14,7 +14,7 @@ impl ChannelError {
       Closed() => "This channel is closed for sending.",
       Busy() => "Close and drain the channel before releasing it.",
       AtCapacity(limit) => match limit {
-        LimitKind.Channels() => "The channel-record limit has been reached.",
+        LimitKind.Scopes() => "The scope limit has been reached.", LimitKind.Channels() => "The channel-record limit has been reached.",
         LimitKind.QueuedMessages() => "The aggregate channel capacity has been reached.",
         LimitKind.PendingOperations() => "The pending-operation limit has been reached.",
         LimitKind.ActiveTasks() => "The active-task limit has been reached.",

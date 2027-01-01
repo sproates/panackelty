@@ -28,7 +28,7 @@ pure join_kind(p:w.JoinError[Str]):Str {
 }
 pure scope_kind(p:w.ScopeError[Str]):Str {
  match p {
-  w.ScopeError.InvalidOptions(problem)=>"options",w.ScopeError.DeadlineBeforeStart()=>"before",
+  w.ScopeError.AtCapacity(limit)=>"capacity",w.ScopeError.InvalidOptions(problem)=>"options",w.ScopeError.DeadlineBeforeStart()=>"before",
   w.ScopeError.Deadline()=>"deadline",w.ScopeError.Cancelled()=>"cancelled",w.ScopeError.Body(problem)=>"body",
   w.ScopeError.TaskFailed(summary)=>"failed",w.ScopeError.UnobservedFailure(report)=>"unobserved",w.ScopeError.Fault(problem)=>"fault"
  }
@@ -37,7 +37,7 @@ pure expected_fault(problem:w.ScopeError[Str],exiting:Bool):Bool {
  match problem {
   w.ScopeError.Fault(f)=>if exiting {f.kind==w.WorkerFaultKind.Exit() && f.exit_status==Some(7)}
     else {f.kind==w.WorkerFaultKind.Trap() && f.exit_status==None()},
-  w.ScopeError.InvalidOptions(p)=>false,w.ScopeError.DeadlineBeforeStart()=>false,
+  w.ScopeError.AtCapacity(limit)=>false,w.ScopeError.InvalidOptions(p)=>false,w.ScopeError.DeadlineBeforeStart()=>false,
   w.ScopeError.Deadline()=>false,w.ScopeError.Cancelled()=>false,w.ScopeError.Body(p)=>false,
   w.ScopeError.TaskFailed(p)=>false,w.ScopeError.UnobservedFailure(p)=>false
  }
@@ -202,7 +202,7 @@ try {
  pure valid_summary(problem:w.ScopeError[Str]):Bool {
   match problem {
    w.ScopeError.UnobservedFailure(report)=>report.total==1 && report.first.preview=="exp" && report.first.truncated && report.first.label==Some("label"),
-   w.ScopeError.InvalidOptions(p)=>false,w.ScopeError.DeadlineBeforeStart()=>false,w.ScopeError.Deadline()=>false,
+   w.ScopeError.AtCapacity(limit)=>false,w.ScopeError.InvalidOptions(p)=>false,w.ScopeError.DeadlineBeforeStart()=>false,w.ScopeError.Deadline()=>false,
    w.ScopeError.Cancelled()=>false,w.ScopeError.Body(p)=>false,w.ScopeError.TaskFailed(p)=>false,w.ScopeError.Fault(p)=>false
   }
  }`+checkedMain(options(32,64,1048576,4096,65536,32,3),'valid_summary(p)'),'true\n');

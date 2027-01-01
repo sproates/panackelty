@@ -30,8 +30,10 @@ The [execution foundation](public-worker-task-foundation.md),
 
 PW3 starts with [ancestor snapshot quotas](public-worker-nested-budgets.md). This
 accounting prerequisite is merged in #1041. [Nested native owners](public-worker-nested-owners.md)
-now add aggregate admission, root scheduling and cancellation ownership. Public
-nested continuations, typed capacity mapping and borrowed endpoint authority remain.
+are merged in #1042. [Public nested integration](public-worker-nested-public.md)
+connects continuations, typed capacity errors and borrowed endpoint authority.
+Native source/saved acceptance is implemented; browser acceptance and the PW3
+completion review remain.
 
 ## What exists, and what needs implementation
 

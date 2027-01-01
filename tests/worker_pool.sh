@@ -22,4 +22,5 @@ trap 'rm -rf "$work"' 0
 sh tests/run_probe.sh --compile tests/runner/typed_execution.panack "$work/writer.bc"
 node tests/public_worker_source.cjs "$work/writer.bc" bootstrap/compiler-v10.bc build/fault/test_faults build/vm/test_modules
 node tests/public_worker_pool.cjs
+node tests/public_worker_nested.cjs build/fault/test_faults build/vm/pw2_measure build/fault/pw2_measure
 sh tests/native_headers.sh

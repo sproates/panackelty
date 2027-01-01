@@ -499,3 +499,13 @@ Independent usability review found no blocking issues in the complete examples
 or refined signatures. Its optional rendering-limit refinement is incorporated
 above, and the examples' introduction is simplified. Executable acceptance still
 requires implementation of the public worker API.
+
+### Implemented nested-capacity mapping
+
+The native public integration returns `ScopeError.AtCapacity(LimitKind)` for
+nested admission exhaustion. `ActiveTasks`, `TaskRecords`, `Scopes` and
+`PendingOperations` identify the exhausted enclosing allowance. The caller still
+occupies a task slot while waiting; increasing nesting does not bypass the limit.
+This extends exhaustive matches on ScopeError and LimitKind. The
+[implementation evidence](public-worker-nested-public.md) records source/saved
+acceptance and the remaining browser gate.

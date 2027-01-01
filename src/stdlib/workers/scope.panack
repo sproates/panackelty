@@ -1,8 +1,8 @@
-pub import stdlib/workers/types::{OptionProblem, FailureSummary, FailureReport, WorkerFault}
+pub import stdlib/workers/types::{OptionProblem, FailureSummary, FailureReport, WorkerFault, LimitKind}
 import stdlib/workers/message::{clipped}
 pub enum ScopeError[E] {
   InvalidOptions(OptionProblem), DeadlineBeforeStart, Deadline, Cancelled, Body(E),
-  TaskFailed(FailureSummary), UnobservedFailure(FailureReport), Fault(WorkerFault)
+  TaskFailed(FailureSummary), UnobservedFailure(FailureReport), Fault(WorkerFault), AtCapacity(LimitKind)
 }
 impl[E] ScopeError[E] {
   pub pure render(): Str {
@@ -14,7 +14,15 @@ impl[E] ScopeError[E] {
       Body(problem) => "The scope body failed. Its typed error is available in Body.",
       TaskFailed(failure) => clipped("Worker task ${failure.task_id} failed: " + failure.preview + if failure.truncated { " [truncated]" } else { "" }),
       UnobservedFailure(report) => clipped("The scope has ${report.total} unobserved worker failures. First: " + report.first.preview + if report.first.truncated { " [truncated]" } else { "" }),
-      Fault(fault) => "Worker task ${fault.task_id} encountered a runtime fault. Inspect Fault for its category."
+      Fault(fault) => "Worker task ${fault.task_id} encountered a runtime fault. Inspect Fault for its category.",
+      AtCapacity(limit) => match limit {
+        LimitKind.ActiveTasks() => "An enclosing scope has reached its active-task limit. The waiting caller still occupies a slot.",
+        LimitKind.TaskRecords() => "An enclosing scope has reached its task-record limit. Join completed tasks to reclaim records.",
+        LimitKind.Scopes() => "An enclosing scope has reached its nested-scope limit.",
+        LimitKind.PendingOperations() => "An enclosing scope has reached its pending-operation limit.",
+        LimitKind.Channels() => "An enclosing scope has reached its channel limit.",
+        LimitKind.QueuedMessages() => "An enclosing scope has reached its queued-message limit."
+      }
     }
   }
 }

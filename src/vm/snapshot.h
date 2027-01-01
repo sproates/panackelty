@@ -38,6 +38,11 @@ VMSnapshotStatus vm_snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *ty
  * source integers never select it. Ordinary snapshots still reject capabilities. */
 VMSnapshotStatus vm_snapshot_create_scoped(VMSnapshotBudget *, VMSchemaHandle *,
                                          const Value *, uint64_t owner, Value **out);
+/* Trusted synchronous authority predicate, supplied by the owning adapter.
+ * It may permit ancestor endpoints, never arbitrary source-selected owners. */
+typedef bool (*VMSnapshotAuthority)(const Value *,void *);
+VMSnapshotStatus vm_snapshot_create_authorized(VMSnapshotBudget *,VMSchemaHandle *,
+    const Value *,uint64_t,VMSnapshotAuthority,void *,Value **);
 /* Called only by Value destruction. Each copied node retains its reservation,
  * including independently owned copies of normally immortal Bool/Unit values. */
 void vm_snapshot_value_release(VMSnapshotReservation *reservation);

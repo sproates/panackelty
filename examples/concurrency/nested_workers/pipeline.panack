@@ -1,0 +1,62 @@
+pub import stdlib/workers as workers
+
+pub record Summary { count: Nat, total: Nat }
+record Producer { output: workers.Sender[Nat], count: Nat }
+record Transform { input: workers.Receiver[Nat], output: workers.Sender[Nat] }
+
+async produce(context: Producer): Result[Unit,Str] {
+  for value in 1..(context.count + 1) {
+    await workers.send(context.output, value) or problem { return Error(problem.render()) }
+  }
+  workers.close(context.output) or problem { return Error(problem.render()) }
+  Ok(())
+}
+async transform(context: Transform): Result[Unit,Str] {
+  while true {
+    next <- await workers.receive(context.input) or problem { return Error(problem.render()) }
+    match next {
+      None() => { return Ok(()) },
+      Some(value) => {
+        await workers.send(context.output, value * value) or problem { return Error(problem.render()) }
+      }
+    }
+  }
+  Ok(())
+}
+async collect(input: workers.Receiver[Nat]): Result[Summary,Str] {
+  mut count: Nat = 0
+  mut total: Nat = 0
+  while true {
+    next <- await workers.receive(input) or problem { return Error(problem.render()) }
+    match next {
+      None() => { return Ok(Summary(count, total)) },
+      Some(value) => { count += 1; total += value }
+    }
+  }
+  Ok(Summary(count, total))
+}
+
+// The outer scope owns the channels, producer and collector. Only the transform
+// stage belongs to the child scope; it borrows the outer endpoints.
+pub async run(scope: workers.Scope, count: Nat): Result[Summary,Str] {
+  if count > 1024 { return Error("Use at most 1024 inputs.") }
+  inputs <- workers.channel[Nat](scope, 1) or problem { return Error(problem.render()) }
+  outputs <- workers.channel[Nat](scope, 1) or problem { return Error(problem.render()) }
+  producer <- workers.spawn(scope, @produce, Producer(inputs.sender, count)) or problem { return Error(problem.render()) }
+  collector <- workers.spawn(scope, @collect, outputs.receiver) or problem { return Error(problem.render()) }
+  context = Transform(inputs.receiver, outputs.sender)
+  stage = async (child: workers.Scope): Result[Unit,Str] => {
+    first <- workers.spawn(child, @transform, context) or problem { return Error(problem.render()) }
+    second <- workers.spawn(child, @transform, context) or problem { return Error(problem.render()) }
+    await workers.join(first) or problem { return Error(problem.render()) }
+    await workers.join(second) or problem { return Error(problem.render()) }
+    Ok(())
+  }
+  await workers.scope(stage) or problem { return Error(problem.render()) }
+  await workers.join(producer) or problem { return Error(problem.render()) }
+  workers.close(outputs.sender) or problem { return Error(problem.render()) }
+  summary <- await workers.join(collector) or problem { return Error(problem.render()) }
+  workers.release_channel(inputs) or problem { return Error(problem.render()) }
+  workers.release_channel(outputs) or problem { return Error(problem.render()) }
+  Ok(summary)
+}

@@ -26,7 +26,7 @@ static Value *wrapped(VMSchemaHandle *type,size_t variant,Value *payload)
 {
     Value *out=NULL; if(payload) vm_schema_variant_create(type,variant,&payload,1,&out); return out;
 }
-VMScopedRun *vm_scoped_run_create(VM *vm,const VMScopedRequest *r,const char **error)
+static VMScopedRun *create(VM *vm,VMWorkerScope *parent,VMScopedTask caller,const VMScopedRequest *r,const char **error)
 {
     *error=NULL;
     if(r->operation!=SCOPED_RUN) { *error="VM trap: scoped control requires an active scope"; return NULL; }
@@ -57,9 +57,18 @@ VMScopedRun *vm_scoped_run_create(VM *vm,const VMScopedRequest *r,const char **e
     run->records=n[2]; run->preview_bytes=n[11];
     /* Reserve diagnostic storage before any handler can run. */
     if(n[2]>SIZE_MAX/(n[11]+1) || !(run->preview=calloc(n[2],n[11]+1))) { *error="native VM out of memory"; goto failed; }
-    VM template=*vm; template.execution=NULL; template.failure=NULL; template.coverage=NULL; template.coverage_run=NULL;
     VMScopedLimits limits={n[0],n[2],n[6],n[8],n[9],deadline};
-    run->owner=vm_worker_scope_create(&template,limits,policy?SCOPE_ISOLATE:SCOPE_CANCEL_ON_ERROR,error);
+    VMScopedPolicy failure=policy?SCOPE_ISOLATE:SCOPE_CANCEL_ON_ERROR;
+    if(parent) {
+        VMScopedResult admission=vm_worker_scope_child(parent,caller,limits,failure,&run->owner,error);
+        if(admission==SCOPED_ACTIVE_LIMIT || admission==SCOPED_RECORD_LIMIT ||
+           admission==SCOPED_SCOPE_LIMIT || admission==SCOPED_OPERATION_LIMIT) {
+            run->special=102; run->admission_fault=admission; return run;
+        }
+    } else {
+        VM template=*vm; template.execution=NULL; template.failure=NULL; template.coverage=NULL; template.coverage_run=NULL;
+        run->owner=vm_worker_scope_create(&template,limits,failure,error);
+    }
     if(!run->owner) goto failed;
     if(!vm_worker_scope_scope_limit(run->owner,n[1])) { *error="VM trap: invalid worker scope limit"; goto failed; }
     if(!vm_worker_scope_value_limits(run->owner,n[7],n[10])) { *error="VM trap: invalid worker transfer limits"; goto failed; }
@@ -79,6 +88,12 @@ VMScopedRun *vm_scoped_run_create(VM *vm,const VMScopedRequest *r,const char **e
 failed:
     vm_scoped_run_destroy(run); return NULL;
 }
+VMScopedRun *vm_scoped_run_create(VM *vm,const VMScopedRequest *r,const char **error)
+{ return create(vm,NULL,(VMScopedTask){0},r,error); }
+VMScopedRun *vm_scoped_run_child(VMWorkerScope *parent,VMScopedTask caller,const VMScopedRequest *r,const char **error)
+{ return create(NULL,parent,caller,r,error); }
+bool vm_scoped_run_ready(const VMScopedRun *run)
+{ return run && (run->special || run->error || vm_worker_scope_status(run->owner)>=SCOPE_SUCCEEDED); }
 bool vm_scoped_run_poll(VMScopedRun *run)
 {
     if(run->special || run->error) return true;

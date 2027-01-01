@@ -1,0 +1,14 @@
+import "pipeline.panack" as pipeline
+import stdlib/workers as workers
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+async body(scope: workers.Scope): Result[pipeline.Summary,Str] {
+  await pipeline.run(scope, 6)
+}
+async main(): Unit {
+  match await workers.scope(@body) {
+    Ok(summary) => { written = await console.write_line("${summary.count} results; total ${summary.total}"); () },
+    Error(problem) => { reported = await console.write_error_line(problem.render()); await host.exit(1) }
+  }
+}

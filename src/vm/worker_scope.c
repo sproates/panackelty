@@ -1,6 +1,7 @@
 #include "worker_scope.h"
 #include "typed_native.h"
 #include "scoped_control.h"
+#include "scoped_run.h"
 #include <stdlib.h>
 
 /* Execution slots and outcome slots deliberately have separate generations.
@@ -19,6 +20,8 @@ typedef struct {
     VMWorkerQueue *waiting_queue;
     VMQueueTicket waiting_ticket;
     bool receiving;
+    VMScopedRun *nested;
+    VMWorkerScope *waiting_owner, *waiting_caller;
 } Record;
 struct VMWorkerScope {
     VMTasks *tasks;
@@ -26,6 +29,7 @@ struct VMWorkerScope {
     VMWorkerScope *parent, *root, *next, *cursor;
     VMScopedTask parent_task;
     size_t scope_limit, value_bytes, value_depth, pending_joins;
+    size_t borrowed_operations, lent_operations;
     bool pumping;
     Program *program;
     Record *records;
@@ -82,10 +86,15 @@ static void channel_wait_clear(Record *r)
         vm_worker_queue_finish_send(q,r->waiting_ticket);
     }
     r->waiting_queue=NULL; r->waiting_ticket=(VMQueueTicket){0}; r->receiving=false;
+    if(r->waiting_owner) {
+        r->waiting_owner->lent_operations--; r->waiting_caller->borrowed_operations--;
+        r->waiting_owner=NULL; r->waiting_caller=NULL;
+    }
 }
 static void discard(Record *r)
 {
     channel_wait_clear(r);
+    vm_scoped_run_destroy(r->nested);
     release(r->payload); release(r->label);
     vm_schema_handle_release(r->result);
     *r = (Record){.generation = r->generation};
@@ -142,8 +151,8 @@ VMScopedTreeStats vm_worker_scope_tree_stats(const VMWorkerScope *s)
         stats.scopes++; stats.active+=n->stats.active; stats.records+=n->stats.records;
         stats.channels+=vm_worker_channels_count(n->channels);
         stats.capacity+=vm_worker_channels_capacity(n->channels);
-        stats.operations+=vm_worker_channels_operations(n->channels);
-        if(n->parent && !closed(n)) stats.operations++;
+        stats.operations+=vm_worker_channels_operations(n->channels)-n->lent_operations+n->borrowed_operations;
+        if(n!=s && n->parent && !closed(n)) stats.operations++;
         stats.operations+=n->pending_joins;
     }
     return stats;
@@ -207,6 +216,15 @@ bool vm_worker_scope_channel_limits(VMWorkerScope *s,size_t count,size_t capacit
     s->channel_limit=count; s->channel_capacity=capacity; s->channel_operations=operations; return true;
 }
 VMWorkerChannels *vm_worker_scope_channels(VMWorkerScope *s) { return s?s->channels:NULL; }
+static bool transfer_authority(const Value *value,void *context)
+{
+    VMWorkerScope *s=context;
+    if(value->as.scoped.owner==s->identity) return true;
+    if(value->as.scoped.family!=SCHEMA_SENDER && value->as.scoped.family!=SCHEMA_RECEIVER) return false;
+    for(VMWorkerScope *n=s->parent;n;n=n->parent)
+        if(value->as.scoped.owner==n->identity) return !closed(n);
+    return false;
+}
 VMChannelStatus vm_worker_scope_channel_open(VMWorkerScope *s,VMSchemaHandle *type,size_t capacity,
     VMChannelOptions options,VMChannelId *out)
 {
@@ -223,6 +241,11 @@ VMChannelStatus vm_worker_scope_channel_open(VMWorkerScope *s,VMSchemaHandle *ty
         if(!s->channels) { allocation_failure(s); return CHANNEL_NO_MEMORY; }
     }
     VMChannelStatus result=vm_worker_channels_open(s->channels,type,capacity,options,out);
+    if(result==CHANNEL_OK) {
+        VMWorkerQueue *queue=NULL;
+        if(vm_worker_channels_resolve(s->channels,*out,&queue)!=CHANNEL_OK ||
+           !vm_worker_queue_authority(queue,transfer_authority,s)) return CHANNEL_INVALID;
+    }
     if(result==CHANNEL_NO_MEMORY) allocation_failure(s);
     return result;
 }
@@ -337,7 +360,7 @@ static VMScopedResult admit(VMWorkerScope *s, Function *fn, Value *context,
     Value *copy = NULL, *entry = NULL;
     if (!typed_result_contract(result) || !vm_schema_snapshot_eligible(result) ||
         !(callable ? vm_schema_scoped_snapshot_eligible(input) : vm_schema_snapshot_eligible(input))) goto done;
-    VMSnapshotStatus transfer = callable ? vm_snapshot_create_scoped(s->snapshots,input,context,s->identity,&copy) : vm_snapshot_create(s->snapshots, input, context, &copy);
+    VMSnapshotStatus transfer = callable ? vm_snapshot_create_authorized(s->snapshots,input,context,s->identity,transfer_authority,s,&copy) : vm_snapshot_create(s->snapshots, input, context, &copy);
     if (transfer != SNAPSHOT_OK) {
         status = transfer == SNAPSHOT_NO_MEMORY ? SCOPED_NO_MEMORY : callable?transfer_reason(s):SCOPED_TRANSFER;
         goto done;
@@ -347,7 +370,7 @@ if(callable) {
     size_t captures_count=callable->as.named.count;
     VMSchemaStatus captured=SCHEMA_OK;
     for(size_t i=0;i<captures_count;i++) {
-        VMSnapshotStatus transferred=vm_snapshot_create_scoped(s->snapshots,vm_schema_call_parameter(call,i),callable->as.named.values[i],s->identity,&captures[i]);
+        VMSnapshotStatus transferred=vm_snapshot_create_authorized(s->snapshots,vm_schema_call_parameter(call,i),callable->as.named.values[i],s->identity,transfer_authority,s,&captures[i]);
         if(transferred!=SNAPSHOT_OK) { captured=transferred==SNAPSHOT_NO_MEMORY?SCHEMA_NO_MEMORY:SCHEMA_INVALID; break; }
     }
     if(captured==SCHEMA_OK) captured=vm_schema_closure_create(value_schema(callable),call,fn->name,captures,captures_count,&entry);
@@ -419,6 +442,7 @@ static void collect(VMWorkerScope *s)
         VMTaskStatus status = vm_tasks_status(s->tasks, r->execution);
         if (status < TASK_COMPLETED) continue;
         if(stop_owned(s,identity(s,i))) continue; /* Join cannot observe completion before child quiescence. */
+        vm_scoped_run_destroy(r->nested); r->nested=NULL;
         channel_wait_clear(r);
         VMScopedTask finished=identity(s,i);
         for(size_t j=0;j<s->limits.task_records;j++) {
@@ -513,14 +537,17 @@ static VMScopedResult channel_status(VMChannelStatus status)
     return SCOPED_INVALID;
 }
 static VMScopedResult channel_identity(VMWorkerScope *s,const Value *value,unsigned family,
-    VMChannelId *id,VMWorkerQueue **queue)
+    VMChannelId *id,VMWorkerQueue **queue,VMWorkerScope **owner)
 {
     *queue=NULL;
     if(!checked_capability(value,family) || vm_schema_handle_owner(value_schema(value))!=s->program->schema_owner)
         return SCOPED_CAPABILITY;
-    if(value->as.scoped.owner!=s->identity) return SCOPED_FOREIGN;
+    *owner=s;
+    if(family==SCHEMA_SENDER || family==SCHEMA_RECEIVER)
+        while(*owner && (*owner)->identity!=value->as.scoped.owner) *owner=(*owner)->parent;
+    if(!*owner || value->as.scoped.owner!=(*owner)->identity) return SCOPED_FOREIGN;
     *id=(VMChannelId){value->as.scoped.owner,value->as.scoped.generation,value->as.scoped.slot};
-    VMScopedResult status=channel_status(vm_worker_channels_resolve(s->channels,*id,queue));
+    VMScopedResult status=channel_status(vm_worker_channels_resolve((*owner)->channels,*id,queue));
     if(status!=SCOPED_OK) return status;
     bool same=false;
     VMSchemaStatus checked=vm_schema_handle_equal(vm_schema_handle_argument(value_schema(value),0),vm_worker_queue_type(*queue),&same);
@@ -560,12 +587,12 @@ static VMScopedResult channel_control(VMWorkerScope *s,Record *r,const VMScopedR
     if(request->operation==SCOPED_CHANNEL) return channel_create(s,request,out);
     const Value *handle=request->arguments[0];
     if(request->operation==SCOPED_RELEASE) handle=handle->as.named.values[0];
-    VMChannelId id; VMWorkerQueue *q=NULL;
+    VMChannelId id; VMWorkerQueue *q=NULL; VMWorkerScope *owner=NULL;
     VMScopedResult status=channel_identity(s,handle,request->operation==SCOPED_RELEASE?SCHEMA_CHANNEL_CONTROL:
-        request->operation==SCOPED_RECEIVE?SCHEMA_RECEIVER:SCHEMA_SENDER,&id,&q);
+        request->operation==SCOPED_RECEIVE?SCHEMA_RECEIVER:SCHEMA_SENDER,&id,&q,&owner);
     if(status!=SCOPED_OK) return status;
     if(request->operation==SCOPED_CLOSE || request->operation==SCOPED_RELEASE) {
-        status=channel_status(request->operation==SCOPED_CLOSE?vm_worker_channels_close(s->channels,id):vm_worker_channels_release(s->channels,id));
+        status=channel_status(request->operation==SCOPED_CLOSE?vm_worker_channels_close(owner->channels,id):vm_worker_channels_release(owner->channels,id));
         if(status==SCOPED_OK) *out=retain(value_unit());
         return status;
     }
@@ -574,10 +601,14 @@ static VMScopedResult channel_control(VMWorkerScope *s,Record *r,const VMScopedR
     if(!r->waiting_queue) {
         if(!operation_capacity(s)) return SCOPED_OPERATION_LIMIT;
         VMQueueTicket ticket={0};
-        VMChannelStatus admitted=receiving?vm_worker_channels_receive(s->channels,id,&queued,&ticket):
-            vm_worker_channels_send(s->channels,id,request->arguments[1],&queued,&ticket);
+        VMChannelStatus admitted=receiving?vm_worker_channels_receive(owner->channels,id,&queued,&ticket):
+            vm_worker_channels_send(owner->channels,id,request->arguments[1],&queued,&ticket);
         if(admitted!=CHANNEL_OK) return channel_status(admitted);
         if(ticket.id) { r->waiting_queue=q; r->waiting_ticket=ticket; r->receiving=receiving; }
+        if(ticket.id && owner!=s) {
+            r->waiting_owner=owner; r->waiting_caller=s;
+            owner->lent_operations++; s->borrowed_operations++;
+        }
     } else queued=receiving?vm_worker_queue_receive_status(q,r->waiting_ticket,&message):vm_worker_queue_send_status(q,r->waiting_ticket);
     if(queued==QUEUE_PENDING) return SCOPED_WAITING;
     if(queued==QUEUE_NO_MEMORY) return SCOPED_NO_MEMORY;
@@ -608,7 +639,18 @@ static bool control(VMWorkerScope *s,size_t slot)
     if(!request) return false;
     VMScopedTask caller=identity(s,slot), target={0};
     VMScopedResult status=SCOPED_INVALID; Value *payload=NULL,*reply=NULL;
-    if(request->operation==SCOPED_RUN) return false; /* PW3 owns nested scopes. */
+    if(request->operation==SCOPED_RUN) {
+        const char *error=NULL;
+        if(!r->nested) r->nested=vm_scoped_run_child(s,caller,request,&error);
+        if(!r->nested) { allocation_failure(s); return true; }
+        if(!vm_scoped_run_ready(r->nested)) return true;
+        reply=vm_scoped_run_result(r->nested,&error);
+        vm_scoped_run_destroy(r->nested); r->nested=NULL;
+        if(!reply) { allocation_failure(s); return true; }
+        bool delivered=vm_tasks_complete_scoped(s->tasks,r->execution,reply,NULL); release(reply);
+        if(!delivered) { s->stats.fault=SCOPED_FAULT_INTERNAL; stop(s,SCOPE_FAULT); }
+        return true;
+    }
     if(request->operation>=SCOPED_CHANNEL) {
         status=channel_control(s,r,request,&payload);
         if(status==SCOPED_WAITING) return true;
@@ -674,7 +716,7 @@ static bool pump_single(VMWorkerScope *s, uint64_t now, size_t steps)
             }
         collect(s);
         finish(s);
-        if (closed(s) || !steps) break;
+        if (closed(s) || !steps || s->next) break;
     } while (--steps);
     s->busy = false;
     return true;
@@ -703,6 +745,10 @@ bool vm_worker_scope_pump(VMWorkerScope *s,uint64_t now,size_t steps)
         bool advanced=vm_tasks_pump(n->tasks,now,steps?1:0); n->busy=false;
         if(!advanced) { s->pumping=false; return false; }
         collect_tree(s);
+        /* Collection may retire the owner of a cancelled nested invocation. */
+        bool retained=false;
+        for(VMWorkerScope *live=s;live;live=live->next) if(live==n) retained=true;
+        if(!retained) { if(!steps) break; continue; }
         for(size_t i=0;!closed(n) && i<n->limits.task_records;i++)
             if(n->records[i].state==RECORD_ACTIVE && vm_tasks_status(n->tasks,n->records[i].execution)==TASK_WAITING) {
                 if(!control(n,i)) {
@@ -780,6 +826,9 @@ Value *vm_worker_scope_result(const VMWorkerScope *s) { return closed(s) && s ? 
 void vm_worker_scope_destroy(VMWorkerScope *s)
 {
     if (!s) return;
+    if(s->records) for(size_t i=0;i<s->limits.task_records;i++) {
+        vm_scoped_run_destroy(s->records[i].nested); s->records[i].nested=NULL;
+    }
     /* Dispose descendants before their ancestor channel/snapshot owners. */
     while(s->root && s->root->next) {
         VMWorkerScope *child=NULL;
@@ -803,6 +852,10 @@ void vm_worker_scope_destroy(VMWorkerScope *s)
 
 bool vm_worker_scope_value_limits(VMWorkerScope *s,size_t bytes,size_t depth)
 {
+    if(s && s->parent) {
+        if(bytes>s->value_bytes) bytes=s->value_bytes;
+        if(depth>s->value_depth) depth=s->value_depth;
+    }
     if(!s || s->status!=SCOPE_NEW || !vm_snapshot_budget_value_limits(s->snapshots,bytes,depth)) return false;
     s->value_bytes=bytes; s->value_depth=depth; return true;
 }

@@ -1,3 +1,5 @@
+GI#1013 PW3 is in progress: [ancestor snapshot quotas](docs/roadmap/records/public-worker-nested-budgets.md) now enforce every enclosing byte ceiling, preserve sibling isolation and retain budget lifetimes through escaped immutable data. Nested scheduling, aggregate count reservations and endpoint borrowing remain. Focused checks only; no publication.
+
 PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)
 maps all six gates to focused evidence. PW2's [native channel foundation](docs/roadmap/records/public-worker-channels-foundation.md)

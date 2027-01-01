@@ -1,3 +1,10 @@
+GI#1013 PW3 ancestor budgets: normal/instrumented channel tests cover nested
+quota exhaustion, sibling isolation, ancestor closure, immutable ceiling checks,
+65-record depth refusal and retained-value destruction after owner retirement.
+Fault injection covers the new allocation/lifetime paths. The focused worker-pool
+route retains snapshot/scope regressions and all 22 PW2 fixtures.
+[Evidence and remaining work](../docs/roadmap/records/public-worker-nested-budgets.md).
+
 GI#1013 PW2 browser candidate: browser #25 pins core `b200b7fb` and adds
 WASI/native artifact equality for the exact streaming module pair, source-free
 normal/failure execution, and Chromium/Firefox/WebKit streaming, empty drain,

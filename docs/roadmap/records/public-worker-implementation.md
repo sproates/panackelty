@@ -28,6 +28,10 @@ The [execution foundation](public-worker-task-foundation.md),
 [capability/integration checkpoint](public-worker-capabilities.md) and
 [seed/browser acceptance](public-worker-seed-browser.md) retain the delivery history.
 
+PW3 starts with [ancestor snapshot quotas](public-worker-nested-budgets.md). This
+accounting prerequisite is implemented; nested owners, aggregate count admission,
+scheduling and borrowed endpoint authority remain.
+
 ## What exists, and what needs implementation
 
 | Boundary | Current evidence | Required change |

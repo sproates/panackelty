@@ -420,6 +420,12 @@ $(BUILD_DIR)/fault/pw1_acceptance: tests/unit/vm/pw1_acceptance.c tests/unit/vm/
 $(BUILD_DIR)/vm/pw1_measure: tests/unit/vm/pw1_acceptance.c $(BUILD_DIR)/fault/injection.o $(filter-out $(BUILD_DIR)/vm/main.o,$(VM_OBJECTS))
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -Itests/unit/vm $(LDFLAGS) $< $(filter-out $(BUILD_DIR)/vm/main.o,$(VM_OBJECTS)) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
 
+$(BUILD_DIR)/vm/pw2_measure: tests/unit/vm/pw2_measure.c $(BUILD_DIR)/fault/injection.o $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -Itests/unit/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
+$(BUILD_DIR)/fault/pw2_measure: tests/unit/vm/pw2_measure.c $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
 native-fault-build: $(BUILD_DIR)/fault/test_faults
 native-fault: native-fault-build
 	UBSAN_OPTIONS=halt_on_error=1 "$(abspath $(BUILD_DIR)/fault/test_faults)"

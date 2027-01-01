@@ -31,6 +31,22 @@ struct VMWorkerQueue {
 
 static uint64_t last_queue;
 
+#ifdef PANACK_TEST_INJECT
+VMQueueTestStats vm_worker_queue_test_stats(const VMWorkerQueue *q)
+{
+    VMQueueTestStats stats={0};
+    if(!q) return stats;
+    for(size_t i=0;i<q->message_limit;i++) if(q->messages[i].id) {
+        stats.buffered+=q->messages[i].state==QUEUE_COMMITTED;
+        stats.sends+=q->messages[i].state==QUEUE_PENDING;
+        stats.leases+=q->messages[i].state==QUEUE_RECEIVED && !q->messages[i].released;
+    }
+    for(size_t i=0;i<q->receiver_limit;i++) if(q->receivers[i].id)
+        stats.receives+=q->receivers[i].state==QUEUE_PENDING;
+    return stats;
+}
+#endif
+
 static VMQueueTicket ticket(const VMWorkerQueue *queue, uint64_t id)
 {
     return (VMQueueTicket){queue->identity, id};

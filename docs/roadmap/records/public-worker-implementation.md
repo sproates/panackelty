@@ -20,8 +20,9 @@ PW2's [native channel foundation](public-worker-channels-foundation.md) adds
 scope ownership, dynamic retirement and shared snapshot quotas. The
 [public channel integration](public-worker-channel-operations.md) adds typed
 endpoints, asynchronous send/receive, delegation and a runnable producer/consumer.
-Broader streaming-pool acceptance, bounded throughput measurements and the matched
-browser consumer remain PW2 work; PW2–PW6 are not complete.
+The [streaming-pool acceptance record](public-worker-pool-acceptance.md) covers the
+multi-worker pipeline, bounded throughput and reclamation measurements. The matched
+browser consumer remains PW2 work; PW2–PW6 are not complete.
 The [execution foundation](public-worker-task-foundation.md),
 [native owner](public-worker-scope-owner.md),
 [capability/integration checkpoint](public-worker-capabilities.md) and

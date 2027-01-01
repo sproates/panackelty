@@ -1,0 +1,74 @@
+pub import stdlib/workers as workers
+
+pub record Config { count: Nat, jobs: Nat, capacity: Nat }
+pub record Summary { count: Nat, total: Nat }
+record Producer { output: workers.Sender[Nat], count: Nat }
+record Item { id: Nat, value: Nat }
+record Transform { input: workers.Receiver[Nat], output: workers.Sender[Item] }
+record Collector { input: workers.Receiver[Item], expected: Nat }
+
+async produce(context: Producer): Result[Unit,Str] {
+  for value in 1..(context.count + 1) {
+    await workers.send(context.output, value) or problem { return Error(problem.render()) }
+  }
+  Ok(())
+}
+async transform(context: Transform): Result[Unit,Str] {
+  while true {
+    next <- await workers.receive(context.input) or problem { return Error(problem.render()) }
+    match next {
+      None() => { return Ok(()) },
+      Some(value) => {
+        result = value * value
+        await workers.send(context.output, Item(value, result)) or problem { return Error(problem.render()) }
+      }
+    }
+  }
+  Ok(())
+}
+async collect(context: Collector): Result[Summary,Str] {
+  mut seen: Set[Nat] = set()
+  mut total: Nat = 0
+  while true {
+    next <- await workers.receive(context.input) or problem { return Error(problem.render()) }
+    match next {
+      None() => {
+        if seen.len() != context.expected { return Error("Missing results.") }
+        return Ok(Summary(seen.len(), total))
+      },
+      Some(item) => {
+        if item.id == 0 || item.id > context.expected || seen.has(item.id) || item.value != item.id * item.id {
+          return Error("Duplicate or invalid result.")
+        }
+        seen = seen.add(item.id)
+        total += item.value
+      }
+    }
+  }
+  Ok(Summary(seen.len(), total))
+}
+
+pub async run(scope: workers.Scope, config: Config): Result[Summary,Str] {
+  if config.jobs == 0 || config.jobs > 16 || config.capacity == 0 || config.capacity > 16 || config.count > 1024 {
+    return Error("Use 1–16 workers, capacity 1–16, and at most 1024 inputs.")
+  }
+  inputs <- workers.channel[Nat](scope, config.capacity) or problem { return Error(problem.render()) }
+  results <- workers.channel[Item](scope, config.capacity) or problem { return Error(problem.render()) }
+  collector <- workers.spawn(scope, @collect, Collector(results.receiver, config.count)) or problem { return Error(problem.render()) }
+  mut transforms: [workers.Task[Unit,Str]] = []
+  for index in 0..config.jobs {
+    task <- workers.spawn(scope, @transform, Transform(inputs.receiver, results.sender)) or problem { return Error(problem.render()) }
+    transforms = transforms.append(task)
+  }
+  producer <- workers.spawn(scope, @produce, Producer(inputs.sender, config.count)) or problem { return Error(problem.render()) }
+  await workers.join(producer) or problem { return Error(problem.render()) }
+  workers.close(inputs.sender) or problem { return Error(problem.render()) }
+  for task in transforms {
+    await workers.join(task) or problem { return Error(problem.render()) }
+  }
+  workers.close(results.sender) or problem { return Error(problem.render()) }
+  summary <- await workers.join(collector) or problem { return Error(problem.render()) }
+  workers.release_channel(inputs) or problem { return Error(problem.render()) }
+  workers.release_channel(results) or problem { return Error(problem.render()) }
+  Ok(summary)
+}

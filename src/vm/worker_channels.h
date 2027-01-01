@@ -26,4 +26,8 @@ size_t vm_worker_channels_count(const VMWorkerChannels *);
 size_t vm_worker_channels_capacity(const VMWorkerChannels *);
 void vm_worker_channels_abort(VMWorkerChannels *);
 void vm_worker_channels_destroy(VMWorkerChannels *);
+#ifdef PANACK_TEST_INJECT
+typedef struct { VMQueueTestStats queues; size_t channels, full, capacity; } VMChannelTestStats;
+VMChannelTestStats vm_worker_channels_test_stats(const VMWorkerChannels *);
+#endif
 #endif

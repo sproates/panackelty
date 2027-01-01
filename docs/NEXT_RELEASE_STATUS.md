@@ -1,6 +1,6 @@
 # Next release status
 
-GI#1013 PW3 is in progress: [ancestor snapshot quotas](roadmap/records/public-worker-nested-budgets.md) now enforce every enclosing byte ceiling, preserve sibling isolation and retain budget lifetimes through escaped immutable data. Nested scheduling, aggregate count reservations and endpoint borrowing remain. Focused checks only; no publication.
+GI#1013 PW3 is in progress: [nested native owners](roadmap/records/public-worker-nested-owners.md) add shared ancestor admission, bounded root scheduling, inherited deadlines and task-owned cancellation. Public nested continuations, typed capacity errors and ancestor endpoint borrowing remain. Focused checks only; no publication.
 
 GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
 focused validation. The browser candidate remains unpublished. The

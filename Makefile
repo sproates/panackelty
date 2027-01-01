@@ -192,7 +192,7 @@ unit-runtime: native native-module-build native-fault-build $(STAGE2_COMPILER) p
 	@sh tests/run_suites.sh $(MAKE) unit-runtime-native unit-runtime-probes
 
 .PHONY: unit-runtime-native unit-runtime-probes
-unit-runtime-native: disassembly-check $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build typed-execution-check snapshot-check $(BUILD_DIR)/experiments/process-launch
+unit-runtime-native: disassembly-check $(BUILD_DIR)/experiments/runtime-provenance-vm compiler-watchdog-build typed-execution-check snapshot-check worker-nested-check $(BUILD_DIR)/experiments/process-launch
 	@sh tests/experiments/process_launch/check.sh "$(abspath $(BUILD_DIR)/experiments/process-launch)"
 	@$(BUILD_DIR)/experiments/runtime-provenance-vm --self-test
 	@$(PROFILE) compiler-watchdog sh tests/compiler_watchdog/check.sh
@@ -425,6 +425,17 @@ $(BUILD_DIR)/vm/pw2_measure: tests/unit/vm/pw2_measure.c $(BUILD_DIR)/fault/inje
 
 $(BUILD_DIR)/fault/pw2_measure: tests/unit/vm/pw2_measure.c $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
+$(BUILD_DIR)/vm/test_worker_nested: tests/unit/vm/worker_nested.c tests/unit/vm/scoped_worker_fixture.h $(VM_LIBRARY_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm $(LDFLAGS) $< $(VM_LIBRARY_OBJECTS) -o $@ $(LDLIBS)
+
+$(BUILD_DIR)/fault/test_worker_nested: tests/unit/vm/worker_nested.c tests/unit/vm/scoped_worker_fixture.h $(BUILD_DIR)/fault/injection.o $(FAULT_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VM_WARNINGS) -Isrc/vm -DPANACK_TEST_INJECT -include tests/unit/vm/fault_injection.h $(LDFLAGS) $< $(FAULT_OBJECTS) $(BUILD_DIR)/fault/injection.o -o $@ $(LDLIBS)
+
+.PHONY: worker-nested-check
+worker-nested-check: $(BUILD_DIR)/vm/test_worker_nested $(BUILD_DIR)/fault/test_worker_nested
+	$(BUILD_DIR)/vm/test_worker_nested
+	$(BUILD_DIR)/fault/test_worker_nested
 
 native-fault-build: $(BUILD_DIR)/fault/test_faults
 native-fault: native-fault-build

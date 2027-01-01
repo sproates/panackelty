@@ -8,10 +8,13 @@
 /* Internal scoped-task/channel owner, not a public embedding
  * ABI. IDs/claims are trusted adapter records; never decode them from source
  * integers. The verified-value boundary below supplies source authority.
- * Single owning thread; no host services, nesting or reentrant entry.
+ * Single owning thread; nested native owners share ancestor quotas and root
+ * scheduling. No host services or reentrant entry. Public nested continuations
+ * and ancestor endpoint borrowing are not connected yet.
  * Public channel operations complete between dispatches through owned tickets.
  * Allocation/VM faults are terminal integration failures, never user Error(E).
- * The verified Program must outlive the owner. Returned data may outlive both. */
+ * The verified Program and template invocation snapshots must outlive the tree.
+ * Returned immutable data may outlive both. */
 typedef struct VMWorkerScope VMWorkerScope;
 typedef struct { uint64_t owner, generation; size_t slot; } VMScopedTask;
 typedef struct { VMScopedTask target, caller; } VMScopedJoin;
@@ -25,7 +28,7 @@ typedef enum {
     SCOPED_OK, SCOPED_WAITING, SCOPED_FAILED, SCOPED_CANCELLED, SCOPED_CLOSED,
     SCOPED_FOREIGN, SCOPED_INVALID, SCOPED_ALREADY_JOINED, SCOPED_SELF_JOIN,
     SCOPED_ACTIVE_LIMIT, SCOPED_RECORD_LIMIT, SCOPED_INVALID_HANDLER,
-    SCOPED_TRANSFER, SCOPED_NO_MEMORY, SCOPED_FAULT,
+    SCOPED_TRANSFER, SCOPED_NO_MEMORY, SCOPED_FAULT, SCOPED_SCOPE_LIMIT,
     SCOPED_BYTE_LIMIT=20, SCOPED_NODE_LIMIT, SCOPED_WORK_LIMIT, SCOPED_DEPTH_LIMIT, SCOPED_CAPABILITY,
     SCOPED_CHANNEL_RELEASED=30, SCOPED_CHANNEL_CLOSED, SCOPED_CHANNEL_BUSY,
     SCOPED_CHANNEL_LIMIT, SCOPED_QUEUE_LIMIT, SCOPED_OPERATION_LIMIT, SCOPED_CHANNEL_OPTIONS
@@ -49,6 +52,15 @@ typedef struct {
 
 VMWorkerScope *vm_worker_scope_create(const VM *, VMScopedLimits, VMScopedPolicy,
                                       const char **error);
+/* Child owners belong to an active task, reserve an owner record, and inherit
+ * tighter snapshot ceilings/deadlines. Admission of their body is separate and
+ * may fail promptly. Only the root may pump. Destroying an ancestor invalidates
+ * all borrowed child pointers; a child may be destroyed independently first. */
+typedef struct { size_t scopes,active,records,channels,capacity,operations; } VMScopedTreeStats;
+VMScopedTreeStats vm_worker_scope_tree_stats(const VMWorkerScope *);
+bool vm_worker_scope_scope_limit(VMWorkerScope *,size_t);
+VMScopedResult vm_worker_scope_child(VMWorkerScope *,VMScopedTask,VMScopedLimits,
+    VMScopedPolicy,VMWorkerScope **,const char **);
 /* Internal verified-value boundary. These do not run source code. */
 VMScopedResult vm_worker_scope_capability(VMWorkerScope *, VMSchemaHandle *, Value **);
 VMScopedResult vm_worker_scope_task_capability(VMWorkerScope *, VMScopedTask, VMSchemaHandle *, Value **);

@@ -21,6 +21,8 @@ typedef struct {
 struct VMWorkerQueue {
     uint64_t identity, sequence, scope_owner;
     VMSnapshotReason transfer_reason;
+    VMSnapshotAuthority authority;
+    void *authority_context;
     Message *messages;
     Receiver *receivers;
     size_t message_limit, buffer_limit, receiver_limit, byte_limit, bytes;
@@ -258,6 +260,11 @@ VMWorkerQueue *vm_worker_queue_create_shared(size_t messages,size_t buffer,size_
 
 bool vm_worker_queue_scope(VMWorkerQueue *q,uint64_t owner)
 { if(!q || !q->snapshots || !owner || q->sequence) return false; q->scope_owner=owner; return true; }
+bool vm_worker_queue_authority(VMWorkerQueue *q,VMSnapshotAuthority authority,void *context)
+{
+    if(!q || !q->scope_owner || q->sequence || !authority) return false;
+    q->authority=authority; q->authority_context=context; return true;
+}
 VMSnapshotReason vm_worker_queue_transfer_reason(const VMWorkerQueue *q)
 { return q?q->transfer_reason:SNAPSHOT_REASON_SCHEMA; }
 VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *value, VMQueueTicket *out)
@@ -273,7 +280,7 @@ VMQueueStatus vm_worker_queue_send_value(VMWorkerQueue *queue, const Value *valu
     }
     if (!message) return QUEUE_LIMIT;
     Value *copy = NULL;
-    VMSnapshotStatus status = queue->scope_owner ? vm_snapshot_create_scoped(queue->snapshots, queue->type, value, queue->scope_owner, &copy) : vm_snapshot_create(queue->snapshots, queue->type, value, &copy);
+    VMSnapshotStatus status = queue->authority ? vm_snapshot_create_authorized(queue->snapshots,queue->type,value,queue->scope_owner,queue->authority,queue->authority_context,&copy) : queue->scope_owner ? vm_snapshot_create_scoped(queue->snapshots, queue->type, value, queue->scope_owner, &copy) : vm_snapshot_create(queue->snapshots, queue->type, value, &copy);
     queue->transfer_reason=vm_snapshot_reason(queue->snapshots);
     switch (status) {
     case SNAPSHOT_INVALID: return QUEUE_INVALID;

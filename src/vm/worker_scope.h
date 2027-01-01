@@ -9,8 +9,8 @@
  * ABI. IDs/claims are trusted adapter records; never decode them from source
  * integers. The verified-value boundary below supplies source authority.
  * Single owning thread; nested native owners share ancestor quotas and root
- * scheduling. No host services or reentrant entry. Public nested continuations
- * and ancestor endpoint borrowing are not connected yet.
+ * scheduling. Public continuations borrow ancestor endpoints, with caller-owned
+ * waits and channel-owner payload charges. No host services or reentrant entry.
  * Public channel operations complete between dispatches through owned tickets.
  * Allocation/VM faults are terminal integration failures, never user Error(E).
  * The verified Program and template invocation snapshots must outlive the tree.

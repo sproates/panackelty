@@ -5000,3 +5000,16 @@ mutates saved scoped-operation contracts and injects allocation failures through
 public scope execution. Native lifecycle and existing v10 worker adapter checks
 remain included. This is focused development evidence, not full PW1 acceptance
 or whole-project verification.
+
+## Public nested worker integration
+
+`tests/public_worker_nested.cjs` adds 21 public source/saved-bytecode cases for
+nested continuations, aggregate capacity errors, ancestor endpoint borrowing,
+channel-message direction, cancellation isolation, stale aliases, inherited
+transfer limits and child retirement. It exercises the complete nested pipeline
+with zero, six and 256 inputs. Allocation sweeps cover nested completion and a
+borrowed send cancelled while blocked. `tests/worker_pool.sh` retains the 68 prior
+public cases, 22 streaming cases and native owner/channel/snapshot checks, and
+adds the new fixtures plus bounded nested timing/lifetime observations. The
+worker-foundation route includes the new public fixtures too. No full validation
+or browser acceptance is claimed by these native results.

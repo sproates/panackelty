@@ -39,6 +39,11 @@ pub async scope[T,E](body: AsyncFn[Scope,Result[T,E]], failure: FailurePolicy = 
   outcome <- await scoped_run_async(body, if failure == Isolate() {1} else {0}, options) or problem {
     if problem.code == 100 { return Error(ScopeError.InvalidOptions(OptionProblem(problem.label, problem.preview))) }
     if problem.code == 101 { return Error(ScopeError.DeadlineBeforeStart()) }
+    if problem.code == 102 {
+      limit = if problem.fault == 9 {LimitKind.ActiveTasks()} else if problem.fault == 10 {LimitKind.TaskRecords()}
+        else if problem.fault == 15 {LimitKind.Scopes()} else {LimitKind.PendingOperations()}
+      return Error(ScopeError.AtCapacity(limit))
+    }
     if problem.code == 5 { return Error(ScopeError.TaskFailed(summary(problem))) }
     if problem.code == 6 { return Error(ScopeError.UnobservedFailure(FailureReport(problem.task_ids, problem.total, summary(problem)))) }
     if problem.code == 7 { return Error(ScopeError.Cancelled()) }

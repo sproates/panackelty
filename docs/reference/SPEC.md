@@ -2325,8 +2325,18 @@ apply. The cell is reclaimed when its last reachable reference is released.
 
 The candidate `stdlib/workers` API provides scoped cooperative tasks through async
 `scope`/`join` and ordinary `spawn`/`cancel`/`cancel_scope`. Scope and Task are opaque,
-owner-checked capabilities. Contexts and immutable captures may delegate same-scope
-capabilities; scope/task results and State cannot retain them. The scope drains all
-admitted work before returning. This first slice does not enable nested scopes,
-channels or host I/O in workers. See the [development example](../../examples/concurrency/scoped_worker/README.md)
+owner-checked capabilities. Contexts and immutable captures may delegate local
+capabilities and borrow ancestor Sender/Receiver endpoints. Scope/task results
+and State cannot retain them. Typed bounded channels support send, receive,
+close/drain and explicit retirement. A channel message may contain endpoints
+owned by its destination scope or an ancestor, never a descendant.
+
+Nested scopes share ancestor resource limits and the earliest deadline. Their
+waiting callers still occupy task slots. Admission exhaustion returns
+`ScopeError.AtCapacity(LimitKind)`, including `LimitKind.Scopes`. A scope drains all
+admitted work before returning; cancelling a task cancels and joins that task's
+owned nested scopes without cancelling unrelated peers. Borrower cancellation
+removes its own waits without closing ancestor channels or discarding committed
+messages. Workers still have no host I/O grants. See the [nested example](../../examples/concurrency/nested_workers/README.md),
+[first example](../../examples/concurrency/scoped_worker/README.md)
 and [implementation plan](../roadmap/records/public-worker-implementation.md).

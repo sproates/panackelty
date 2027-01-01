@@ -3364,3 +3364,24 @@ reserved before dispatch. The separate scoped snapshot path permits same-owner
 capabilities in contexts and captures, while result snapshots still forbid them.
 See the [integration record](../roadmap/records/public-worker-capabilities.md#public-operation-integration)
 for tested behaviour and the remaining consumer/acceptance work.
+
+## Public nested worker continuations
+
+`scoped_run.c` shares option validation and typed outcome construction between
+root and child calls. `worker_scope.c` attaches each child continuation to its
+caller's generation-checked task record. Only the root pumps execution. Child
+completion resumes the caller after quiescence and retires the child owner;
+caller cancellation tears down that owned subtree before exposing its outcome.
+
+Admission charges every ancestor, including the waiting parent task. Scope wait
+operations belong to the caller's scope, not the child's own allowance. Borrowed
+channel operations similarly count against the caller's branch. Registry operation
+counts subtract loans and add borrowed waits, avoiding double charging at common
+ancestors. Queued payloads remain charged to the destination channel owner.
+
+Scoped snapshots use a trusted synchronous authority predicate to admit local
+capabilities and ancestor Sender/Receiver endpoints. Ordinary snapshots retain
+their previous restrictions. Channel payload checks use the destination owner's
+ancestry, so a descendant-owned endpoint cannot escape through an ancestor queue.
+No source integer can select an owner, no host grants are added and v11 remains
+the bytecode format. See [nested public workers](../roadmap/records/public-worker-nested-public.md).

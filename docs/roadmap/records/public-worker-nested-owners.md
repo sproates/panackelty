@@ -1,5 +1,9 @@
 # PW3: nested native owners
 
+Historical native foundation, merged in #1042. The follow-on
+[public integration](public-worker-nested-public.md) implements the source
+continuations, capacity mapping and borrowing described below as next work.
+
 GI#1013. #1041's ancestor snapshot quotas are merged as `87a4d6e7`.
 This slice adds the native owner tree, aggregate admission, root scheduling and
 cancellation ownership. It does not connect public nested `workers.scope` calls

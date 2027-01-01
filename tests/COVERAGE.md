@@ -1,5 +1,29 @@
 # Specification coverage
 
+GI#310 B5 installed-user replay exposed GAP-010: a stale present lock on a
+dependency-free application passed packing but failed recipient restoration.
+`tests/application_pack_lock.sh` covers absent/current/stale/refreshed locks,
+unchanged lock and absent outputs on refusal, and corrected-archive restoration.
+The publishing suite includes it; `application=pack-lock` selects only this
+regression and documentation/workflow checks on Linux/macOS. The
+[replay record](../docs/roadmap/records/idiomatic-b5-installed.md) distinguishes
+independent installed-agent evidence from the focused correction checks.
+
+GI#310 B3 composition uses `tests/composition_examples.sh` for exact source/saved
+transcripts, controlled HTTP stream/body and TLS cases, gzip failure/ownership,
+boundary-test mutation and source-diagnostic repair. The [current ledger](../docs/roadmap/records/idiomatic-coverage-current.md)
+separates 67 teaching units from application and independent B5 acceptance.
+The manual `application=composition` profile selects Linux/macOS only.
+
+GI#310 B2 has a [24-unit language/data assessment](../docs/roadmap/records/idiomatic-b2-language-data.md)
+and focused source/saved transcript checks in `tests/language_data_examples.sh`.
+Eight new programs cover JSON round trips/schema/errors, port default/recovery,
+exact formatting, grouped orders, pattern exits and record updates. Inventory
+mutations protect the new registrations. The manual profile's
+`language_data_examples` route checks Linux/macOS without full verification.
+GAP-008 subsequently received its focused compiler correction in PR #1017;
+GAP-006/007 remain separate API proposals.
+
 GI#136 native failure capture has focused `failure-capture` selections in the
 native module and allocation-fault binaries. They cover bounded instruction/call
 coordinates, pre-entry and call-setup failure, sticky/reset behaviour, async
@@ -1595,7 +1619,7 @@ Status meanings:
 
 | Behavior | Evidence | Status and remaining work |
 | --- | --- | --- |
-| Concatenation and scalar interpolation | `runner/vm_unit.panack`; strings functional example | **Partial** — add `Bool` and guarded-scalar interpolation and malformed interpolation tests. |
+| Concatenation and scalar interpolation | `runner/vm_unit.panack`; strings functional example | **Covered for guarded Nat/Int/Dec/Str and ordinary Bool** by `guarded_interpolation.sh`, including source/saved output, repeated and expression interpolation, and retained non-scalar/unresolved rejection. Malformed interpolation is checked by the existing compiler checker suite. |
 | Unicode code-point indexing, length, and reversal | `test_str_unicode_indexing_and_length`, `test_string_methods_reverse_unicode_code_points`, bounds-trap test, strings and two-pointer palindrome functional examples | **Covered** for multibyte code points, receiver-first reversal, algorithmic indexing, and out-of-bounds access. |
 | Conditional expressions, else-if chains and optional `else` | Bootstrap and self-hosted parser/checker/emitter tests; `optional_else` success case; `if_without_else_value` public failure | **Covered** for exhaustive/chained value branches, repeated partial chains, ordered/skipped conditions and bodies, mixed discarded arm values, source spans, async arms, namespace checking, balanced bytecode paths and rejection as a non-`Void` result. |
 | Half-open natural ranges and `for` | accumulator unit test; iterative Euler, FizzBuzz, and numeric-palindrome functional examples; `functional/failures/for_iterable_type` | **Partial** — invalid iterable rejection reaches the public CLI; add empty ranges and invalid bound-type rejection. |
@@ -4836,3 +4860,70 @@ A disposable signing-adapter fixture checks success and import/identity/notary/
 build failures, original keychain restoration and credential cleanup. Apple
 commands are stubbed; real signing and clean-Mac acceptance remain separate.
 Workflow and publication fixtures retain exact-source and annotated-tag gates.
+
+## Site-audit application (GI#310 A1)
+
+`site_audit.sh` exercises the public application against a local Panackelty HTTP
+fixture. Source and saved runs compare exact reports with a Panackelty JSON
+oracle; serial/concurrent bytes agree and a server rendezvous proves overlap.
+The matrix covers missing/blank metadata, recovered HTML, bad UTF-8, HTTP failure,
+redirects, robots denial, duplicates, exclusions, invalid links, capacity and
+link caps, command validation, setup failure and installed named dispatch.
+Linux additionally checks failed output using `/dev/full`. This is application
+acceptance, not a repetition of parser/crawler conformance or full validation.
+
+## Practical I/O examples
+
+`sh tests/practical_io_examples.sh` checks B3 source/saved input reports,
+confinement, environment/argument failures, create-only publication and cleanup,
+retained resource examples and migrated public HTML contracts.
+`tests/html_example_contracts.sh` is shared by this focused gate and the existing
+HTML suites; internal parser/corpus assertions remain in those suites.
+The dedicated `practical_io_examples` profile selects Linux/macOS only.
+
+## Configured developer tasks
+
+`sh tests/developer_tasks.sh` checks strict JSON configuration, source/saved named
+task execution, a 20-file build sequence, launch inputs, failure stop, timeout
+cleanup, packed relocation and installed use. `sh tests/developer_tools.sh`
+retains the existing discovery/build/process boundary cases. The opt-in
+`developer_tasks` profile runs these focused gates on Linux/macOS and reuses
+compilation artifacts/cache; it does not invoke full verification.
+
+## Stateful work queue
+
+`sh tests/work_queue.sh` checks the A4 model and strict JSON contract, source/saved
+HTTP service/client operation, concurrent unique IDs and capacity, idempotent
+completion, malformed requests and peers, listener shutdown/restart, and installed
+named dispatch after distribution relocation. A worst-case escaped-title list
+exceeds 64 KiB and exercises bounded client decoding and chunked console output.
+The exclusive `work_queue` manual profile runs this focused gate on Linux/macOS.
+No compiler, HTTP runtime or general worker implementation changes are involved.
+
+## Exact ledger reconciler
+
+`sh tests/ledger.sh` checks A5's strict schema/domain rules, exact arithmetic and
+checkpoint semantics, independent source/saved text and JSON reports, input and
+transaction bounds, output failure and packed installed use after relocation.
+A 1024-entry fixture exercises both report formats and console chunking. The
+exclusive manual `ledger` profile runs on Linux/macOS; Linux additionally checks
+`/dev/full`. No full compiler/runtime verification is required for this isolated
+application; unchanged JSON, filesystem and installer evidence is reused.
+
+## File inventory and change reporting
+
+`sh tests/inventory.sh` covers strict snapshot/version/policy validation, sorted
+merge reports, same-size changes, binary/Unicode paths, exclusion and link policy,
+bounded traversal, stale-size failures and digest release, create-only staging,
+multi-chunk input/output, source/saved execution and installed relocation. Its
+manual `inventory` profile isolates Linux/macOS acceptance. This is focused
+application evidence, not whole-project or non-alpha acceptance.
+
+## Catalogue collection
+
+The focused `tests/catalogue_collector.sh` gate checks strict domain/command rules,
+independent product/CSV expectations, category-specific processing identity,
+pagination/redirect resolution, exact prices, source/saved serial/concurrent parity,
+actual request overlap, partial findings, scope/robots policy, bounds, output
+failure and installed relocation. Shared A1 preparation retains packing/link
+checks. The isolated hosted `application=catalogue` profile runs Linux/macOS.

@@ -19,40 +19,15 @@ When the error types differ, handle the conversion at the call. Here validation
 produces a structured error; `parse_port` promises `Str`, so it renders the error
 explicitly. Missing input gets a default, while invalid input remains an error.
 
-<!-- example:ergonomic-results -->
-```panack
-import stdlib/validation as validation
+The complete [configured-port program](../../examples/configured_port.panack)
+is the canonical runnable source for this example:
 
-type Port = Nat where value => value > 0 && value <= 65535
-
-pure parse_port(text: Str): Result[Port,Str] {
-  if text.len() == 0 || text.len() > 5 { return Error("Use 1 to 5 digits.") }
-  encoded = text.encode_utf8()
-  for index in 0..encoded.len() {
-    if encoded.at(index) < 48 || encoded.at(index) > 57 {
-      return Error("Use decimal digits.")
-    }
-  }
-  port <- validate[Port](text.parse_nat()) or problem {
-    return Error(problem.render())
-  }
-  Ok(port)
-}
-
-pure configured_port(arguments: [Str]): Result[Port,Str] {
-  port <- parse_port(arguments.first() ?? "8082")
-  Ok(port)
-}
-
-main(): Void {
-  print(configured_port([]))
-  print(configured_port(["9000"]))
-  print(configured_port(["wrong"]))
-  recovered <- parse_port("wrong") or problem { Port(8082) }
-  print(recovered)
-}
+```sh
+./bin/panack run examples/configured_port.panack
 ```
-<!-- end-example -->
+
+It checks the text before `parse_nat`, validates the port range, chooses a default
+only for missing input, and demonstrates explicit recovery from invalid input.
 
 Output:
 

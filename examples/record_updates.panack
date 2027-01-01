@@ -1,0 +1,20 @@
+record Delivery { recipient: Str, attempts: Nat, urgent: Bool }
+
+pure delivery(recipient: Str, attempts: Nat = 3, urgent: Bool = false): Delivery {
+  { recipient, attempts, urgent }
+}
+
+pure describe(value: Delivery): Str {
+  { recipient, attempts, urgent } = value
+  "${recipient}: ${attempts} attempts, urgent=${urgent}"
+}
+
+main(): Void {
+  original = delivery("Ada")
+  retry = { ..original, attempts: 1, urgent: true }
+  print(describe(original))
+  print(describe(retry))
+  print(describe(delivery(urgent: true, recipient: "Ian")))
+  print(describe({ recipient: "Sam", attempts: 0, urgent: false }))
+  print(original.attempts)
+}

@@ -289,14 +289,14 @@ pure typed_native_result_name(name: Str): Bool {
     name == "path_from_text" || name == "path_from_native"
 }
 pure typed_native_names(): [Str] {
-  ["map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+  ["map_keys", "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
     "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
     "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
     "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
     "quotient", "nat", "dec", "format_decimal_numeric", "duration_ticks",
     "instant_add", "instant_difference", "instant_before",
     "sha256_hash", "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix",
-    "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+    "numeric_is_integral", "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
     "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current"]
 }
 pure typed_worker_name(name: Str): Bool {
@@ -317,7 +317,7 @@ pure typed_host_stems(): [Str] {
     "stage_create", "stage_path", "stage_directory", "stage_write", "stage_symlink", "stage_publish", "stage_discard"]
 }
 pure typed_invocation_async(name: Str): Bool {
-  name == "crawl_pace_async" || name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
+  name == "crawl_pace_async" || name == "crawl_pace_until_async" || name == "host_sleep_async" || name == "instant_now_async" || name == "environment_lookup_async" ||
     name == "host_arguments_async" || name == "host_stdout_async" || name == "host_stderr_async" ||
     name == "host_exit_async"
 }
@@ -394,13 +394,13 @@ pure typed_native_name(name: Str): Bool {
 pure typed_scalar_helper(name: Str): Bool {
   name == "path_join" || name == "path_suffix" || name == "path_parent" ||
     name == "path_is_absolute" || name == "path_with_suffix" ||
-    name == "format_decimal_numeric" || name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
+    name == "numeric_is_integral" || name == "format_decimal_numeric" || name == "sha256_hash" || name == "http_bytes_slice" || name == "duration_nanoseconds" ||
     name == "path_native_bytes" || name == "path_display" ||
     name == "path_absolute" || name == "path_directory" ||
     name == "bytes" || name == "$unit" || name == "path_current"
 }
 pure collection_native_name(name: Str): Bool {
-  name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
+  name == "map_keys" || name == "map" || name == "set" || name == "map_put" || name == "map_get" ||
     name == "map_has" || name == "set_add" || name == "set_has"
 }
 pure declaration_index(context: Context, identity: DeclarationIdentity): Result[Nat, Str] {
@@ -1133,11 +1133,11 @@ pure lower_body(context: Context, function: BoundFunctionBody, table: TypeTable,
               .push(choice.index).join(encode_u16(choice.count)), true, false))
           }
           empty_collection = name == "map" || name == "set"
-          is_map = name == "map_put" || name == "map_get" || name == "map_has"
+          is_map = name == "map_keys" || name == "map_put" || name == "map_get" || name == "map_has"
           if !collection_native_name(name) {
             return Error("unsupported typed native call: " + name)
           }
-          arity = if empty_collection { 0 } else if name == "map_put" { 3 } else { 2 }
+          arity = if empty_collection { 0 } else if name == "map_keys" { 1 } else if name == "map_put" { 3 } else { 2 }
           if body.children.len() != arity { return Error("typed collection call arity") }
           mut output = empty
           if !empty_collection {

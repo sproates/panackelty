@@ -1,0 +1,117 @@
+import stdlib/json as json
+import stdlib/numeric as numeric
+import stdlib/console/async as console
+import stdlib/encoding/utf8 as utf8
+import stdlib/host/async as host
+
+pure object(value: json.Value, allowed: [Str]): Result[[json.Member], Str] {
+  json.Value.Object(members) <- value {
+    for member in members {
+      mut known = false
+      for name in allowed { if member.name == name { known = true } }
+      if !known { return Error("Unknown field: ${member.name}") }
+    }
+    return Ok(members)
+  } or { return Error("Expected an object") }
+}
+pure required(members: [json.Member], name: Str): Result[json.Value, Str] {
+  for item in members { if item.name == name { return Ok(item.value) } }
+  Error("Missing field: ${name}")
+}
+pure label(value: json.Value): Result[Str, Str] {
+  json.Value.String(text) <- value {
+    data = text.encode_utf8()
+    if data.len() == 0 || data.len() > 64 { return Error("Labels require 1–64 ASCII characters") }
+    for index in 0..data.len() {
+      byte = data.at(index)
+      if !((byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || (byte >= 48 && byte <= 57) || byte == 45 || byte == 95) {
+        return Error("Labels use ASCII letters, digits, hyphen or underscore")
+      }
+    }
+    return Ok(text)
+  } or { return Error("Expected text label") }
+}
+pure quantity(value: json.Value): Result[Nat, Str] {
+  json.Value.Number(number) <- value {
+    count <- numeric.to_nat(number) or problem { return Error(problem.render()) }
+    if count > 9999 { return Error("Quantity must be at most 9999") }
+    return Ok(count)
+  } or { return Error("Quantity must be a JSON number") }
+}
+pure price(value: json.Value): Result[Rat, Str] {
+  json.Value.Number(number) <- value {
+    if number < 0 || number > 10000 { return Error("Unit price must be between 0 and 10000") }
+    return Ok(number)
+  } or { return Error("Unit price must be a JSON number") }
+}
+pure decimal(number: Rat): Result[Str, Str] {
+  text <- json.encode(json.Value.Number(number), json.EncodeOptions(256, 1, 1, 128)) or problem {
+    return Error(problem.render())
+  }
+  Ok(text)
+}
+pure report(source: Str): Result[Str, Str] {
+  value <- json.parse(source, { ..json.defaults(), input_bytes: 16384, depth: 4, values: 1024, string_bytes: 64, number_digits: 24, exponent: 12 }) or problem { return Error(problem.render()) }
+  fields <- object(value, ["hotel", "currency", "items"])
+  raw_hotel <- required(fields, "hotel")
+  hotel <- label(raw_hotel)
+  raw_currency <- required(fields, "currency")
+  currency <- label(raw_currency)
+  raw_items <- required(fields, "items")
+  json.Value.Array(items) <- raw_items {
+    if items.len() > 100 { return Error("At most 100 minibar items") }
+    mut seen: Set[Str] = set()
+    mut total = 0 / 1
+    mut output = "Minibar stock: ${hotel} (${currency})\n"
+    for index in 0..items.len() {
+      entry <- object(items[index], ["name", "quantity", "unit_price"])
+      raw_name <- required(entry, "name")
+      name <- label(raw_name)
+      if seen.has(name) { return Error("Duplicate item: ${name}") }
+      seen = seen.add(name)
+      raw_quantity <- required(entry, "quantity")
+      count <- quantity(raw_quantity)
+      raw_price <- required(entry, "unit_price")
+      unit_price <- price(raw_price)
+      line_value = unit_price * count
+      shown_price <- decimal(unit_price)
+      shown_value <- decimal(line_value)
+      output += "${name}: ${count} x ${shown_price} = ${shown_value}\n"
+      total += line_value
+    }
+    shown_total <- decimal(total)
+    return Ok(output + "Total value: ${shown_total} ${currency}")
+  } or { return Error("Items must be an array") }
+}
+async read_input(): Result[Bytes, Str] {
+  mut data = bytes()
+  mut finished = false
+  while !finished {
+    chunk <- await console.read(512) or problem { return Error(problem.render()) }
+    match chunk {
+      None() => { finished = true },
+      Some(part) => {
+        if data.len() + part.len() > 16384 { return Error("Input exceeds 16384 bytes") }
+        data = data.join(part)
+      }
+    }
+  }
+  Ok(data)
+}
+async main(): Unit {
+  data <- await read_input() or problem {
+    reported = await console.write_error_line(problem)
+    return await host.exit(2)
+  }
+  source <- utf8.decode(data) or problem {
+    reported = await console.write_error_line("Input must be UTF-8")
+    return await host.exit(2)
+  }
+  text <- report(source) or problem {
+    reported = await console.write_error_line(problem)
+    return await host.exit(2)
+  }
+  match await console.write_line(text) {
+    Error(problem) => await host.exit(3), Ok(written) => ()
+  }
+}

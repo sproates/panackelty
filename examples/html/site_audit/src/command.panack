@@ -1,0 +1,37 @@
+import http/url as urls
+pub record Config { address: Str, max_pages: Nat, concurrency: Nat, json: Bool }
+pub pure usage(): Str { "Usage: site-audit URL [--max-pages 1..128] [--concurrency 1..16] [--json]" }
+
+pure number(text: Str, limit: Nat): Result[Nat,Str] {
+  if text.len() == 0 || text.len() > 3 { return Error("expected a positive whole number") }
+  data = text.encode_utf8()
+  for index in 0..data.len() {
+    if data.at(index) < 48 || data.at(index) > 57 { return Error("expected decimal digits") }
+  }
+  value = text.parse_nat()
+  if value == 0 || value > limit { return Error("value must be 1..${limit}") }
+  Ok(value)
+}
+
+pub pure parse(arguments: [Str]): Result[Config,Str] {
+  if arguments.len() == 0 { return Error(usage()) }
+  address <- urls.parse(arguments[0])
+  mut pages = 64
+  mut concurrency = 4
+  mut json = false
+  mut seen: Set[Str] = set()
+  mut index = 1
+  while index < arguments.len() {
+    flag = arguments[index]
+    if seen.has(flag) { return Error("duplicate option: ${flag}") }
+    seen = seen.add(flag)
+    if flag == "--json" { json = true; index += 1; continue }
+    if flag != "--max-pages" && flag != "--concurrency" { return Error("unknown option: ${flag}") }
+    if index + 1 >= arguments.len() { return Error("missing value for ${flag}") }
+    value <- number(arguments[index + 1], if flag == "--max-pages" { 128 } else { 16 })
+      or problem { return Error("${flag}: ${problem}") }
+    if flag == "--max-pages" { pages = value } else { concurrency = value }
+    index += 2
+  }
+  Ok(Config(urls.fetch_address(address), pages, concurrency, json))
+}

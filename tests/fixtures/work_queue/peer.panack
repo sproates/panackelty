@@ -1,0 +1,18 @@
+import http/server as http
+import stdlib/host/async as host
+
+async main(): Unit {
+  args = await host.arguments()
+  app = http.create_bound_server("127.0.0.1", args[0].parse_nat())
+  body = args[1]
+  status = args[2].parse_nat()
+  media = args[3]
+  app.fallback(async (request, response): Result[Unit, Str] => {
+    response.status(status)
+    response.header("Content-Type", media)
+    response.send(body)
+    Ok(())
+  })
+  await app.listen() or problem { await host.exit(1) }
+  ()
+}

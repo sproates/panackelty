@@ -1,0 +1,28 @@
+import "model.panack" as model
+import "report.panack" as report
+
+expect(value: Bool, name: Str): Unit {
+  if !value { print("FAILED: " + name) }
+  checked = [0][if value { 0 } else { 1 }]
+  ()
+}
+main(): Unit {
+  for invalid in ["", " ", "-1", "+1", ".1", "1.", "1e2", "NaN", "£1", "1,000", "1.2.3", "1234567890", "1.0000001", "１"] {
+    expect(match model.price(invalid) { Error(problem) => true, Ok(value) => false }, "invalid price")
+  }
+  for valid in ["0.1", "000.100000", " \t0.100\n"] {
+    value <- model.price(valid) or problem { expect(false, problem); return () }
+    expect(value == 1 / 10, "exact tenth")
+  }
+  maximum <- model.price("999999999.999999") or problem { expect(false, problem); return () }
+  expect(maximum == 999999999999999 / 1000000, "maximum price")
+  expect(model.trim("  \t\r\n") == "" && model.trim(" a b \n") == "a b", "trim")
+  expect(match model.name(" \n\t") { Error(problem) => true, Ok(value) => false }, "blank name")
+  mut long = ""
+  for index in 0..257 { long += "λ" }
+  expect(match model.name(long) { Error(problem) => true, Ok(value) => false }, "UTF-8 name bound")
+  expect(report.csv_field("A\"B\nC") == "\"A\"\"B\nC\"", "CSV quoting")
+  expect(model.label("books-1", 32) && !model.label("bad category", 32), "category labels")
+  print("Catalogue domain contracts passed")
+  ()
+}

@@ -68,8 +68,12 @@ half = (1/2).dec() // Dec, exactly 0.5
 value is integral and non-negative; otherwise it traps without truncating.
 `value.dec()` accepts `Rat` and returns its exact finite
 `Dec` representation, or traps when the reduced denominator contains factors
-other than two and five. Rounded decimal conversion and checked `Result`
-conversion APIs remain deferred. These operations are pure despite being partial.
+other than two and five. These operations are pure despite being partial.
+For recoverable Rat-to-Nat conversion, use
+[`stdlib/numeric.to_nat`](numeric.md), which returns `Result[Nat,NatConversionError]`.
+It reports `Negative` or `Fractional` without rounding, with negative values
+taking precedence. This checked API is available on `next` after alpha.20;
+rounded decimal and other checked numeric conversions remain deferred.
 
 `a.divide(b)` accepts two `Nat` values and returns their truncated natural
 quotient; it traps for a zero divisor. This explicit operation replaces former
@@ -1153,7 +1157,9 @@ modified. `Map[K,V]` provides `map.put(key, value)`, `map.has(key)`, and
 `map.get(key)`. `Set[T]` provides `set.add(value)` and `set.has(value)`. Updates
 return new collections rather than mutating their receivers. Map keys and set
 elements are currently restricted to scalar types, including `Rat` and `Unit`. `get` traps when a key is
-missing, so callers should use `has` until generic optional lookup is added.
+missing. On `next` after alpha.20, `map.lookup(key): Option[V]` handles absence and
+`map.keys(): [K]` exposes a snapshot in existing last-put order. See the
+[Map reference](maps.md) for replacement order, lifetime and cost.
 
 Receiver operations use owned dot calls.
 The former global primitive aliases and receiver-to-global sugar remain rejected;

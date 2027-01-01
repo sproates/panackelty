@@ -226,7 +226,7 @@ main(): Void {
         ["effect boundary: allowed", "callee: print", "ordinary function permits", "callee: main.panack:silent", "pure call is permitted"], ["effect boundary: rejected"], ""))
       results = results.append(explain_run("no calls has no invented evidence", ["explain", source, "--function", "silent"], 0,
         ["effects: unavailable", "no call or await boundary"], ["effect boundary:"], ""))
-      explain_write(source, "type Positive = Nat where value => value > 0\nprobe(name: Positive): Str { print(name); \"hello " + interpolation + "\" }\nmain(): Void {}\n")
+      explain_write(source, "type Positive = Nat where value => value > 0\nprobe(name: Nat): Positive { print(name); Positive(name) }\nmain(): Void {}\n")
       results = results.append(explain_run("deferred function retains its checked effect boundaries", ["explain", source, "--function", "probe"], 1,
         ["effect boundary: allowed", "callee: print", "function status: type checking is deferred; these are the effect boundaries the checker retained"], ["effects: unavailable", "no call or await boundary"], "function is not completely checked for identity emission: probe"))
       explain_write(source, "pure answer(): Nat { 42 } pure probe(): Nat { f: Fn[Nat] = @answer; f.call() } main(): Void {}")

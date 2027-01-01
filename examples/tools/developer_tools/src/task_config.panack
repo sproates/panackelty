@@ -1,0 +1,119 @@
+import stdlib/json as json
+import stdlib/path as paths
+
+pub record Step {
+  name: Str, executable: Path, arguments: [Str], directory: Path,
+  input: Str, environment: [Str]
+}
+pub record Task { name: Str, steps: [Step] }
+
+pure object(value: json.Value, fields: [Str]): Result[[json.Member],Str] {
+  json.Value.Object(members) <- value {
+    for item in members {
+      mut known = false
+      for field in fields { if item.name == field { known = true } }
+      if !known { return Error("Unknown field: ${item.name}") }
+    }
+    return Ok(members)
+  } or { return Error("Expected an object") }
+}
+pure member(members: [json.Member], name: Str): Option[json.Value] {
+  for item in members { if item.name == name { return Some(item.value) } }
+  None()
+}
+pure required(members: [json.Member], name: Str): Result[json.Value,Str] {
+  Some(value) <- member(members,name) { return Ok(value) }
+  Error("Missing field: ${name}")
+}
+pure text(raw: json.Value, limit: Nat, empty: Bool): Result[Str,Str] {
+  json.Value.String(value) <- raw {
+    data = value.encode_utf8()
+    if data.len() > limit || (!empty && data.len() == 0) { return Error("Text length is outside its allowed bounds") }
+    for index in 0..data.len() { if data.at(index) == 0 { return Error("Text contains NUL") } }
+    return Ok(value)
+  } or { return Error("Expected text") }
+}
+pure letter(byte: Nat): Bool { (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || byte == 95 }
+pure digit(byte: Nat): Bool { byte >= 48 && byte <= 57 }
+pure name(value: json.Value): Result[Str,Str] {
+  result <- text(value,64,false)
+  data = result.encode_utf8()
+  for index in 0..data.len() {
+    byte = data.at(index)
+    if !letter(byte) && !digit(byte) && byte != 45 { return Error("Names use ASCII letters, digits, underscore or hyphen") }
+  }
+  Ok(result)
+}
+pure strings(raw: json.Value, limit: Nat): Result[[Str],Str] {
+  json.Value.Array(items) <- raw {
+    if items.len() > 64 { return Error("At most 64 entries are allowed") }
+    mut values: [Str] = []
+    for item in items { value <- text(item,limit,true); values = values.append(value) }
+    return Ok(values)
+  } or { return Error("Expected an array") }
+}
+pure environment(value: json.Value): Result[[Str],Str] {
+  entries <- strings(value,4096)
+  mut seen: Set[Str] = set()
+  for entry in entries {
+    data = entry.encode_utf8()
+    mut length = 0
+    while length < data.len() && data.at(length) != 61 {
+      byte = data.at(length)
+      if !letter(byte) && !(length > 0 && digit(byte)) { return Error("Invalid environment name") }
+      length += 1
+    }
+    if length == 0 || length == data.len() { return Error("Environment entries must be NAME=value") }
+    key = entry.slice(0,length)
+    if seen.has(key) { return Error("Duplicate environment name: ${key}") }
+    seen = seen.add(key)
+  }
+  Ok(entries)
+}
+pure path(raw: json.Value): Result[Path,Str] {
+  value <- text(raw,1024,false)
+  result <- paths.from_text(value) or problem { return Error("Invalid path") }
+  Ok(result)
+}
+pure step(value: json.Value): Result[Step,Str] {
+  fields <- object(value,["name","executable","arguments","directory","stdin","environment"])
+  name_value <- required(fields,"name"); label <- name(name_value)
+  executable_value <- required(fields,"executable"); executable <- path(executable_value)
+  arguments <- strings(member(fields,"arguments") ?? json.Value.Array([]),1024)
+  directory <- path(member(fields,"directory") ?? json.Value.String("."))
+  input <- text(member(fields,"stdin") ?? json.Value.String(""),4096,true)
+  entries <- environment(member(fields,"environment") ?? json.Value.Array([json.Value.String("LC_ALL=C")]))
+  Ok(Step(label,executable,arguments,directory,input,entries))
+}
+pure task(raw: json.Value): Result[Task,Str] {
+  fields <- object(raw,["name","steps"])
+  name_value <- required(fields,"name"); label <- name(name_value)
+  steps_value <- required(fields,"steps")
+  json.Value.Array(items) <- steps_value {
+    if items.len() == 0 || items.len() > 16 { return Error("Tasks require 1..16 steps") }
+    mut steps: [Step] = []; mut seen: Set[Str] = set()
+    for index in 0..items.len() {
+      value <- step(items[index]) or problem { return Error("${label} step ${index+1}: ${problem}") }
+      if seen.has(value.name) { return Error("Duplicate step name: ${value.name}") }
+      seen = seen.add(value.name); steps = steps.append(value)
+    }
+    return Ok(Task(label,steps))
+  } or { return Error("Steps must be an array") }
+}
+pub pure decode(source: Str): Result[[Task],Str] {
+  decoded <- json.parse(source,{ ..json.defaults(), input_bytes: 65536, depth: 8, values: 4096, string_bytes: 65536, number_digits: 16, exponent: 4 }) or problem { return Error(problem.render()) }
+  fields <- object(decoded,["schema","tasks"])
+  schema <- required(fields,"schema")
+  if schema != json.Value.Number(1/1) { return Error("Expected schema 1") }
+  tasks_value <- required(fields,"tasks")
+  json.Value.Array(items) <- tasks_value {
+    if items.len() == 0 || items.len() > 32 { return Error("Configuration requires 1..32 tasks") }
+    mut tasks: [Task] = []; mut seen: Set[Str] = set()
+    for index in 0..items.len() {
+      value <- task(items[index]) or problem { return Error("Task ${index+1}: ${problem}") }
+      if seen.has(value.name) { return Error("Duplicate task name: ${value.name}") }
+      seen = seen.add(value.name); tasks = tasks.append(value)
+    }
+    return Ok(tasks)
+  } or { return Error("Tasks must be an array") }
+}

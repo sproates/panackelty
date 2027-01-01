@@ -1,0 +1,30 @@
+import stdlib/format as format
+
+record Order { customer: Str, amount: Rat }
+
+pure before(left: Str, right: Str): Bool { left < right }
+
+pure group(orders: [Order]): Map[Str, Rat] {
+  mut amounts: Map[Str, Rat] = map()
+  for order in orders {
+    previous = amounts.lookup(order.customer) ?? 0 / 1
+    amounts = amounts.put(order.customer, previous + order.amount)
+  }
+  amounts
+}
+
+main(): Void {
+  orders: [Order] = [
+    { customer: "Ian", amount: 3 / 2 },
+    { customer: "Ada", amount: 1 / 10 },
+    { customer: "Ada", amount: 2 / 10 },
+    { customer: "Ian", amount: -1 / 2 }
+  ]
+  totals = group(orders)
+  for name in totals.keys().sort_by(@before) {
+    print("${name}: ${format.decimal(totals.get(name), places: 2)}")
+  }
+  empty = group([])
+  print("empty customers: ${empty.len()}")
+  print("original orders: ${orders.len()}")
+}

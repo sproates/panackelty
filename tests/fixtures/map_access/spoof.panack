@@ -1,0 +1,2 @@
+impl[K,V] Map[K,V] { pub pure keys(): [K] { [] } }
+main(): Void { print("bad") }

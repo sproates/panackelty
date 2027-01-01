@@ -11,6 +11,8 @@
 - [Applications](APPLICATIONS.md): install a publisher's archive and run named tools.
 - [Create a tool and share it](SHARE_A_TOOL.md): the complete author-and-recipient journey.
 - [Incremental compilation](INCREMENTAL_COMPILATION.md): reuse checked work between commands.
+- [Examples by task](EXAMPLES.md): runnable patterns, prerequisites and coverage gaps.
+- [Language and data examples](LANGUAGE_DATA_EXAMPLES.md): 24 worked units, boundaries and adaptation exercises.
 - [API recipes](API_RECIPES.md): text, collections, test reports and host errors.
 
 ## Language features

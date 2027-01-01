@@ -23,7 +23,11 @@ extract() {
 }
 guide=docs/guides/LANGUAGE_ERGONOMICS.md
 for name in ergonomic-results ergonomic-patterns ergonomic-records ergonomic-text; do
-    extract "example:$name" "$guide" "$work/$name.panack"
+    if [ "$name" = ergonomic-results ]; then
+        cp examples/configured_port.panack "$work/$name.panack"
+    else
+        extract "example:$name" "$guide" "$work/$name.panack"
+    fi
     extract "output:$name" "$guide" "$work/$name.expected"
     ./bin/panack run "$work/$name.panack" > "$work/$name.source" 2> "$work/$name.err"
     cmp "$work/$name.expected" "$work/$name.source"

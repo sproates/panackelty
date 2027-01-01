@@ -1,0 +1,160 @@
+import crawl/run as crawl
+import crawl/report as reports
+import crawl/frontier as frontier
+import html/document as html
+import stdlib/encoding/utf8 as utf8
+import stdlib/state/async as state
+pub import "command.panack"::{Config}
+pub import "report.panack" as output
+
+record Context { depth: Nat }
+enum Event { Page(output.Page), Link(Str,Str,Nat) }
+record Progress {
+  frontier: frontier.Frontier, pages: [output.Page], duplicates: Nat,
+  excluded: Nat, invalid: Nat, depth_limited: Nat, refused: Nat
+}
+
+pure lower(text: Str): Str {
+  data = text.encode_utf8(); mut result = bytes()
+  for index in 0..data.len() {
+    byte = data.at(index)
+    result = result.push(if byte >= 65 && byte <= 90 { byte + 32 } else { byte })
+  }
+  result.decode_utf8()
+}
+pure html_response(response: crawl.FetchResponse): Bool {
+  for header in response.headers {
+    if lower(header.name) == "content-type" {
+      value = lower(header.value)
+      return value == "text/html" || value.starts_with("text/html;")
+    }
+  }
+  // A missing media type is inspected as HTML, not guessed from the URL suffix.
+  true
+}
+async inspect(page: crawl.Request[Context], sink: WorkerEndpoint[Event]): Result[Unit,Str] {
+  address = crawl.urls.fetch_address(page.url)
+  outcome <- await crawl.fetch_outcome(page) or problem {
+    await crawl.emit(sink,Page(output.Page(address,None(),None(),"fetch_error",0,None(),["fetch_error"],output.bounded(problem)))) or return
+    return Ok(())
+  }
+  response = match outcome {
+    crawl.FetchOutcome.Fetched(value) => value,
+    crawl.FetchOutcome.Skipped(url) => {
+      await crawl.emit(sink,Page(output.Page(address,Some(crawl.urls.fetch_address(url)),None(),"robots_denied",0,None(),[],""))) or return
+      return Ok(())
+    },
+    crawl.FetchOutcome.OutOfScope(url) => {
+      await crawl.emit(sink,Page(output.Page(address,Some(crawl.urls.fetch_address(url)),None(),"out_of_scope",0,None(),[],""))) or return
+      return Ok(())
+    }
+  }
+  final_address = crawl.urls.fetch_address(response.final_url)
+  mut row = output.Page(address,Some(final_address),Some(response.status),"html",response.redirects.len(),None(),[],"")
+  if response.redirects.len() > 0 { row = { ..row, issues: ["redirect"] } }
+  if response.status < 200 || response.status >= 300 {
+    await crawl.emit(sink,Page({ ..row, outcome: "http_error", issues: row.issues.append("http_error") })) or return
+    return Ok(())
+  }
+  if !html_response(response) {
+    await crawl.emit(sink,Page({ ..row, outcome: "non_html" })) or return
+    return Ok(())
+  }
+  source <- utf8.decode(response.body) or problem {
+    await crawl.emit(sink,Page({ ..row, outcome: "decode_error", issues: row.issues.append("invalid_utf8") })) or return
+    return Ok(())
+  }
+  document <- html.parse(source) or problem {
+    await crawl.emit(sink,Page({ ..row, outcome: "parse_error", issues: row.issues.append("parse_error"), detail: output.bounded(problem.detail) })) or return
+    return Ok(())
+  }
+  if document.diagnostics().count > 0 { row = { ..row, issues: row.issues.append("html_recovery") } }
+  title <- document.select_first("title") or problem { return Error(problem.render()) }
+  Some(element) <- title {
+    text <- element.text() or problem { return Error(problem.render()) }
+    row = { ..row, title: Some(output.bounded(text)) }
+    if !text.is_non_blank() { row = { ..row, issues: row.issues.append("missing_title") } }
+    if text.len() > 512 { row = { ..row, issues: row.issues.append("title_truncated") } }
+  } or { row = { ..row, issues: row.issues.append("missing_title") } }
+  description <- document.select_first("meta[name=\"description\"]") or problem { return Error(problem.render()) }
+  has_description = match description { None() => false, Some(element) => element.attribute("content").value_or("").is_non_blank() }
+  if !has_description { row = { ..row, issues: row.issues.append("missing_description") } }
+  links <- document.select("a[href]") or problem { return Error(problem.render()) }
+  if links.len() > 256 { row = { ..row, issues: row.issues.append("links_truncated") } }
+  await crawl.emit(sink,Page(row)) or return
+  for index in 0..(if links.len() > 256 { 256 } else { links.len() }) {
+    Some(reference) <- links[index].attribute("href") {
+      await crawl.emit(sink,Link(final_address,reference,page.context.depth+1)) or return
+    }
+  }
+  Ok(())
+}
+// Unexpected query/delivery failures retain the page address in scheduler reports.
+async handle(page: crawl.Request[Context], sink: WorkerEndpoint[Event]): Result[Unit,Str] {
+  await inspect(page,sink) or problem { return Error(crawl.urls.fetch_address(page.url)+": "+problem) }
+  Ok(())
+}
+pure discover(progress: Progress, base: crawl.urls.Url, reference: Str, depth: Nat): Progress {
+  admitted = frontier.admit(progress.frontier,base,reference,depth)
+  result = { ..progress, frontier: admitted.frontier }
+  match admitted.outcome {
+    frontier.Outcome.Admitted(request) => result,
+    frontier.Outcome.Duplicate(url) => ({ ..result, duplicates: result.duplicates+1 }),
+    frontier.Outcome.OutOfScope(url) => ({ ..result, excluded: result.excluded+1 }),
+    frontier.Outcome.DepthLimit(url) => ({ ..result, depth_limited: result.depth_limited+1 }),
+    frontier.Outcome.Invalid(problem) => ({ ..result, invalid: result.invalid+1 }),
+    frontier.Outcome.CapacityLimit() => ({ ..result, refused: result.refused+1 }),
+    frontier.Outcome.Closed() => ({ ..result, refused: result.refused+1 })
+  }
+}
+async finish(): Result[Unit,Str] { Ok(()) }
+
+pub async run(config: Config): Result[output.Audit,Str] {
+  seed <- crawl.urls.parse(config.address)
+  site <- await crawl.sites.load(seed,crawl.sites.Policy("Panackelty",100,10000))
+  scope = crawl.scopes.single(site)
+  policy = crawl.FetchPolicy(5000,8192,65536,crawl.RedirectPolicy.InScope(5),Some(scope),crawl.RetryPolicy.Never())
+  initial <- frontier.create(config.address,frontier.Limits(config.max_pages,1048576,16))
+  progress = await state.create(Progress(initial,[],0,0,0,0,0))
+  sink = async (event: Event): Result[Unit,Str] => {
+    match event {
+      Page(row) => { changed = await state.update(progress,pure (current: Progress): Progress => ({ ..current, pages: current.pages.append(row) })); Ok(()) },
+      Link(address,reference,depth) => {
+        base <- crawl.urls.parse(address)
+        changed = await state.update(progress,pure (current: Progress): Progress => discover(current,base,reference,depth))
+        Ok(())
+      }
+    }
+  }
+  next = async (): Result[Option[crawl.Request[Context]],Str] => {
+    current = await state.read(progress)
+    Some(dispatch) <- frontier.take(current.frontier) {
+      changed = await state.update(progress,pure (prior: Progress): Progress => ({ ..prior, frontier: dispatch.frontier }))
+      return Ok(Some(crawl.Request(dispatch.request.url,dispatch.request.original,Context(dispatch.request.depth),policy)))
+    }
+    Ok(None())
+  }
+  schedule <- await crawl.schedule(@handle,next,sink,@finish,
+    crawl.ScheduleLimits(crawl.Limits(262144,65536,4096,262144,10000),config.concurrency,config.max_pages,60000))
+  result = await state.read(progress)
+  mut problems: [Str] = []
+  if frontier.closed(result.frontier) { problems = problems.append("page or frontier-text capacity reached") }
+  if result.depth_limited > 0 { problems = problems.append("link depth limit reached") }
+  for row in result.pages { for issue in row.issues {
+    if issue == "links_truncated" { problems = problems.append("link extraction limit reached: ${row.url}") }
+  } }
+  if !reports.schedule_complete(schedule) { problems = problems.append("scheduler did not complete all dispatched work") }
+  for page in reports.pages(schedule) {
+    match reports.handler(page) {
+      reports.HandlerOutcome.Completed() => {},
+      reports.HandlerOutcome.Failed(problem) => { problems = problems.append("page failed: " + output.bounded(problem)) },
+      reports.HandlerOutcome.Trapped(problem) => { problems = problems.append("page trapped: " + output.bounded(problem)) },
+      reports.HandlerOutcome.Cancelled() => { problems = problems.append("page cancelled") }
+    }
+  }
+  Some(problem) <- reports.problem(schedule) { problems = problems.append(output.bounded(problem)) }
+  ordered = result.pages.sort_by(pure (a: output.Page,b: output.Page): Bool => output.before(a.url,b.url))
+  Ok(output.Audit(config.address,problems.len() == 0 && frontier.pending(result.frontier) == 0,
+    frontier.admitted(result.frontier),frontier.pending(result.frontier),result.duplicates,
+    result.excluded,result.invalid,result.depth_limited,result.refused,ordered,problems))
+}

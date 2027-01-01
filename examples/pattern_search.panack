@@ -1,0 +1,36 @@
+record Ticket { title: Str, open: Bool }
+
+pure first_open(tickets: [Ticket]): Option[Ticket] {
+  for ticket in tickets {
+    if !ticket.open { continue }
+    return Some(ticket)
+  }
+  None()
+}
+
+main(): Void {
+  tickets: [Ticket] = [
+    { title: "Already fixed", open: false },
+    { title: "Broken link", open: true },
+    { title: "Missing title", open: true }
+  ]
+  Some(ticket) <- first_open(tickets) {
+    print("Next: ${ticket.title}")
+  } or {
+    print("No open ticket")
+  }
+  Some(ticket) <- first_open([]) {
+    print(ticket.title)
+  } or {
+    print("Empty queue")
+  }
+
+  mut shown: Nat = 0
+  for ticket in tickets {
+    if !ticket.open { continue }
+    if shown == 1 { break }
+    print("Preview: ${ticket.title}")
+    shown++
+  }
+  print("shown: ${shown}")
+}

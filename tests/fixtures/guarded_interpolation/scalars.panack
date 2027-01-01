@@ -1,0 +1,21 @@
+import stdlib/validation as validation
+
+type Positive = Nat where value => value > 0
+type Signed = Int where value => value < 0
+type Price = Dec where value => value > 0.0
+type Label = Str where value => value != ""
+
+pure render(n: Positive, i: Signed, d: Price, s: Label, b: Bool): Str {
+  "${n}|${i}|${d}|${s}|${b}|${n}"
+}
+
+main(): Unit {
+  n <- validate[Positive](7) or problem { return () }
+  i <- validate[Signed](-3) or problem { return () }
+  d <- validate[Price](1.25) or problem { return () }
+  s <- validate[Label]("λ") or problem { return () }
+  b = true
+  print("${n}|${i}|${d}|${s}|${b}|${n}")
+  print("expression: ${if true { n } else { n }}")
+  ()
+}

@@ -1,0 +1,23 @@
+import "scan.panack" as scan
+import stdlib/host/async as host
+import stdlib/console/async as console
+
+async main(): Unit {
+  arguments = await host.arguments()
+  file <- scan.path(arguments[0]) or problem { await host.exit(1); return () }
+  // Repeated stale-size failures must release every acquired digest context.
+  for attempt in 0..128 {
+    match await scan.hash_file(file, 4) {
+      Error(problem) => {},
+      Ok(value) => { await host.exit(1); return () }
+    }
+  }
+  match await scan.hash_file(file, 2) {
+    Error(problem) => {},
+    Ok(value) => { await host.exit(1); return () }
+  }
+  digest <- await scan.hash_file(file, 3) or problem { await host.exit(1); return () }
+  if digest != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" { await host.exit(1); return () }
+  await console.write_line("Inventory cleanup passed") or problem { await host.exit(1) }
+  ()
+}

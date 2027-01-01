@@ -1,8 +1,8 @@
 # Extract a nested handbook
 
 Export a saved HTML handbook as JSON Lines, using the public `html/document`
-package and `stdlib/json`. This is a development-checkout example, not a released
-command or a general browser outline algorithm.
+package and `stdlib/json`. Use the matching native alpha.20 toolchain. This is
+source you can run, not an installed named command or a general browser outline algorithm.
 
 ```sh
 ./bin/panack run --project examples/html/extract_sections/panack.json tests/fixtures/html_sections/handbook.html

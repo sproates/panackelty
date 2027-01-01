@@ -1,0 +1,13 @@
+Ada: budget=25/2, enabled=false
+Ada: budget=1/80, enabled=true
+Missing name
+Name must be text
+Name must not be blank
+Missing budget
+Budget must be a number
+Budget must be positive
+Budget must be positive
+Enabled must be a boolean
+Unknown field: extra
+Configuration must be an object
+Invalid JSON

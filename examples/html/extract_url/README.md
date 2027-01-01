@@ -2,7 +2,7 @@
 
 Fetch one HTTP or HTTPS URL, parse its HTML and print the text of elements that
 match a CSS selector. This example uses the public `http/client/async` and
-`html/document` packages with a matching development toolchain.
+`html/document` packages with the matching native alpha.20 toolchain.
 
 ```sh
 ./bin/panack run --project examples/html/extract_url/panack.json 'https://example.com/' 'h1, p'

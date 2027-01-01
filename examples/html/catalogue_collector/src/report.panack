@@ -1,0 +1,40 @@
+import stdlib/json as json
+pub import "model.panack" as model
+pure product(value: model.Product): json.Value {
+  json.Value.Object([
+    json.Member("category", json.Value.String(value.category)), json.Member("url", json.Value.String(value.url)),
+    json.Member("final_url", json.Value.String(value.final_url)), json.Member("name", json.Value.String(value.name)),
+    json.Member("price", json.Value.Number(value.price))])
+}
+pure issue(value: model.Issue): json.Value {
+  json.Value.Object([
+    json.Member("category", json.Value.String(value.category)), json.Member("url", json.Value.String(value.url)),
+    json.Member("code", json.Value.String(value.code)), json.Member("detail", json.Value.String(value.detail)),
+    json.Member("incomplete", json.Value.Boolean(value.incomplete))])
+}
+pure string(value: Str): json.Value { json.Value.String(value) }
+pub pure render_json(value: model.Report, include_products: Bool): Result[Str, Str] {
+  mut members = [json.Member("version", json.Value.Number(1 / 1)), json.Member("unit", json.Value.String(value.unit)),
+    json.Member("complete", json.Value.Boolean(value.complete)), json.Member("product_count", json.Value.Number(value.products.len() / 1)),
+    json.Member("admitted", json.Value.Number(value.admitted / 1)), json.Member("pending", json.Value.Number(value.pending / 1)),
+    json.Member("duplicates", json.Value.Number(value.duplicates / 1)),
+    json.Member("issues", json.Value.Array(value.issues.map(@issue))),
+    json.Member("scheduler_errors", json.Value.Array(value.scheduler_errors.map(@string)))]
+  if include_products { members = members.append(json.Member("products", json.Value.Array(value.products.map(@product)))) }
+  encoded <- json.encode(json.Value.Object(members), json.EncodeOptions(2097152, 12, 20000, 32)) or problem { return Error(problem.render()) }
+  Ok(encoded)
+}
+pub pure csv_field(value: Str): Str {
+  mut escaped = "\""
+  for index in 0..value.len() { escaped += if value[index] == "\"" { "\"\"" } else { value[index] } }
+  escaped + "\""
+}
+pub pure csv(value: model.Report): Result[Str, Str] {
+  mut text = "category,url,final_url,name,unit,price"
+  for row in value.products {
+    price <- json.encode(json.Value.Number(row.price)) or problem { return Error(problem.render()) }
+    text += "\n" + csv_field(row.category) + "," + csv_field(row.url) + "," + csv_field(row.final_url) + "," + csv_field(row.name) + "," + csv_field(value.unit) + "," + csv_field(price)
+  }
+  if text.encode_utf8().len() > 2097152 { return Error("CSV report exceeds 2 MiB.") }
+  Ok(text)
+}

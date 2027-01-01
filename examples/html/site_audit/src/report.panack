@@ -1,0 +1,85 @@
+import stdlib/json as json
+
+pub record Page {
+  url: Str, final_url: Option[Str], status: Option[Nat], outcome: Str,
+  redirects: Nat, title: Option[Str], issues: [Str], detail: Str
+}
+pub record Audit {
+  seed: Str, complete: Bool, admitted: Nat, pending: Nat, duplicates: Nat,
+  excluded: Nat, invalid_links: Nat, depth_limited: Nat, refused: Nat,
+  pages: [Page], problems: [Str]
+}
+
+pub pure before(left: Str, right: Str): Bool {
+  a = left.encode_utf8(); b = right.encode_utf8()
+  for index in 0..(if a.len() < b.len() { a.len() } else { b.len() }) {
+    if a.at(index) != b.at(index) { return a.at(index) < b.at(index) }
+  }
+  a.len() < b.len()
+}
+pub pure bounded(text: Str): Str {
+  if text.len() > 512 { text.slice(0,512) + "…" } else { text }
+}
+pub pure findings(report: Audit): Nat {
+  mut total = report.invalid_links
+  for page in report.pages { total += page.issues.len() }
+  total
+}
+pub pure exit_status(report: Audit): Nat {
+  if !report.complete { 3 } else if findings(report) > 0 { 1 } else { 0 }
+}
+pure strings(values: [Str]): json.Value {
+  json.Value.Array(values.map(pure (value: Str): json.Value => json.Value.String(value)))
+}
+pure optional_text(value: Option[Str]): json.Value {
+  match value { Some(text) => json.Value.String(text), None() => json.Value.Null() }
+}
+pure page_value(page: Page): json.Value {
+  json.Value.Object([
+    json.Member("url",json.Value.String(page.url)),
+    json.Member("final_url",optional_text(page.final_url)),
+    json.Member("status",match page.status { Some(value) => json.Value.Number(value / 1), None() => json.Value.Null() }),
+    json.Member("outcome",json.Value.String(page.outcome)),
+    json.Member("redirects",json.Value.Number(page.redirects / 1)),
+    json.Member("title",optional_text(page.title)),
+    json.Member("issues",strings(page.issues)),
+    json.Member("detail",json.Value.String(page.detail))
+  ])
+}
+pub pure render_json(report: Audit): Result[Str,Str] {
+  value = json.Value.Object([
+    json.Member("schema",json.Value.Number(1 / 1)),
+    json.Member("seed",json.Value.String(report.seed)),
+    json.Member("complete",json.Value.Boolean(report.complete)),
+    json.Member("admitted",json.Value.Number(report.admitted / 1)),
+    json.Member("pending",json.Value.Number(report.pending / 1)),
+    json.Member("duplicates",json.Value.Number(report.duplicates / 1)),
+    json.Member("excluded",json.Value.Number(report.excluded / 1)),
+    json.Member("invalid_links",json.Value.Number(report.invalid_links / 1)),
+    json.Member("depth_limited",json.Value.Number(report.depth_limited / 1)),
+    json.Member("refused",json.Value.Number(report.refused / 1)),
+    json.Member("findings",json.Value.Number(findings(report) / 1)),
+    json.Member("pages",json.Value.Array(report.pages.map(@page_value))),
+    json.Member("problems",strings(report.problems))
+  ])
+  encoded <- json.encode(value,json.EncodeOptions(4194304,16,32768,64)) or problem { return Error(problem.render()) }
+  Ok(encoded)
+}
+pure quoted(value: Str): Result[Str,Str] {
+  encoded <- json.encode(json.Value.String(value)) or problem { return Error(problem.render()) }
+  Ok(encoded)
+}
+pub pure render_text(report: Audit): Result[Str,Str] {
+  mut text = "Site audit: ${report.seed}\n"
+  for page in report.pages {
+    status = match page.status { Some(value) => "${value}", None() => "--" }
+    title <- quoted(page.title.value_or(""))
+    text += "${status} ${page.url} [${page.outcome}] title=${title}\n"
+    if page.redirects > 0 { text += "  redirects=${page.redirects} final=${page.final_url.value_or("")}\n" }
+    for issue in page.issues { text += "  ${issue}\n" }
+    if page.detail != "" { detail <- quoted(page.detail); text += "  detail=${detail}\n" }
+  }
+  for problem in report.problems { message <- quoted(problem); text += "Incomplete: ${message}\n" }
+  text += "complete=${report.complete} pages=${report.pages.len()} findings=${findings(report)} admitted=${report.admitted} pending=${report.pending} duplicates=${report.duplicates} excluded=${report.excluded} invalid_links=${report.invalid_links} depth_limited=${report.depth_limited} refused=${report.refused}"
+  Ok(text)
+}

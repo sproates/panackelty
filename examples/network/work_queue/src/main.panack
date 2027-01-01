@@ -1,0 +1,66 @@
+import stdlib/host/async as host
+import stdlib/console/async as console
+import "model.panack" as model
+import "service.panack" as service
+import "client.panack" as client
+
+pure port_number(text: Str): Result[Nat, Str] {
+  bytes = text.encode_utf8()
+  if bytes.len() == 0 || bytes.len() > 5 { return Error("Port must be 1 to 65535.") }
+  for index in 0..bytes.len() {
+    if bytes.at(index) < 48 || bytes.at(index) > 57 { return Error("Port must be decimal.") }
+  }
+  port = text.parse_nat()
+  if port == 0 || port > 65535 { Error("Port must be 1 to 65535.") } else { Ok(port) }
+}
+
+async fail(code: Nat, message: Str): Unit {
+  reported = await host.stderr(message)
+  await host.exit(code)
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  action = arguments.first() ?? ""
+  if action == "serve" && arguments.len() == 2 {
+    port <- port_number(arguments[1]) or problem {
+      await fail(2, problem)
+      return ()
+    }
+    await service.serve(port) or problem { await fail(1, problem) }
+    return ()
+  }
+  if !((action == "list" && arguments.len() == 2) ||
+      ((action == "add" || action == "complete") && arguments.len() == 3)) {
+    await fail(2, "Usage: work-queue serve PORT | list ORIGIN | add ORIGIN TITLE | complete ORIGIN ID")
+    return ()
+  }
+  base <- client.origin(arguments[1]) or problem {
+    await fail(2, problem)
+    return ()
+  }
+  mut argument = ""
+  if action != "list" {
+    validation = if action == "add" { model.title(arguments[2]) } else { model.identifier(arguments[2]) }
+    checked <- validation or problem {
+      await fail(2, problem)
+      return ()
+    }
+    argument = checked
+  }
+  body <- await client.run(action, base, argument) or problem {
+    await fail(1, problem)
+    return ()
+  }
+  text = body.decode_utf8() + "\n"
+  mut cursor = 0
+  while cursor < text.len() {
+    end = if cursor + 2048 < text.len() { cursor + 2048 } else { text.len() }
+    await console.write(text.slice(cursor, end)) or problem {
+      await fail(1, problem.render())
+      return ()
+    }
+    cursor = end
+  }
+  ()
+}

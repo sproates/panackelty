@@ -244,6 +244,22 @@ they don't create or update the lock. Local dependencies must fit inside the
 published archive. Never include `.panack_modules`. Applications declaring
 commands cannot themselves be imported as library dependencies.
 
+An existing lock also records the application's own manifest, even when it has
+no dependencies. After editing `panack.json`, including a version bump, validate
+it before packing:
+
+```sh
+panack deps lock --project panack.json
+```
+
+If this reports `PKG_LOCK_STALE`, follow its `deps update` guidance and review the
+resulting lock before publishing; an explicit update may change dependency pins.
+Do not delete a dependency lock to bypass the check. A dependency-free application
+may omit its lock, but a lock included in the archive must match the manifest.
+This separate validation is especially important with alpha.20: its pack command
+can accept a stale dependency-free lock that a recipient's install/update rejects.
+The development pack command now rejects that case before writing an archive.
+
 From the application directory, inspect the selected files and build an archive:
 
 ```sh

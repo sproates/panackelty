@@ -258,13 +258,13 @@ static bool typed_conversion_possible(const VMSchemaOwner *owner, uint32_t sourc
 static bool typed_native_builtin(const char *name)
 {
     static const char *const allowed[] = {
-        "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
+        "map_keys", "map", "set", "map_put", "map_get", "map_has", "set_add", "set_has",
         "append", "concat", "len", "slice", "reverse", "starts_with", "starts_with_at",
         "is_digit", "is_letter", "is_whitespace", "nat_from_str", "utf8_encode",
         "byte_append", "byte_get", "byte_len", "bytes_concat", "utf8_decode",
         "quotient", "nat", "dec", "format_decimal_numeric", "duration_ticks", "sha256_hash",
         "instant_add", "instant_difference", "instant_before",
-        "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
+        "numeric_is_integral", "http_bytes_slice", "duration_nanoseconds", "path_native_bytes",
         "path_display", "path_absolute", "path_directory", "bytes", "$unit", "path_current",
         "path_join", "path_suffix", "path_parent", "path_is_absolute", "path_with_suffix"
     };

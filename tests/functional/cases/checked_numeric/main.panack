@@ -1,0 +1,30 @@
+import stdlib/numeric as numeric
+import stdlib/host as host
+
+pure converted(value: Rat): Result[Nat,numeric.NatConversionError] { numeric.to_nat(value) }
+main(): Void {
+  print(numeric.to_nat(0/1))
+  print(numeric.to_nat(3/1))
+  print(numeric.to_nat(6/2))
+  print(numeric.to_nat(-0/3))
+  print(numeric.to_nat(-3/1))
+  print(numeric.to_nat(3/2))
+  print(numeric.to_nat(-3/2))
+  print(numeric.to_nat(184467440737095516160000000000000000000000000001/1))
+  print(numeric.to_nat(184467440737095516160000000000000000000000000001/2))
+  print(numeric.NatConversionError.Negative().render())
+  print(numeric.NatConversionError.Fractional().render())
+  print(converted(4/1))
+  print([0/1, 2/1, 1/2].map(@numeric.to_nat))
+  mut checked = 0
+  for numerator in 0..20 {
+    for denominator in 1..10 {
+      actual = numeric.to_nat(numerator/denominator)
+      wanted = if numerator % denominator == 0 { Ok(numerator.divide(denominator)) }
+        else { Error(numeric.NatConversionError.Fractional()) }
+      if actual != wanted { host.stderr("Conversion disagrees with integer oracle"); host.exit(1) }
+      checked += 1
+    }
+  }
+  print(checked)
+}

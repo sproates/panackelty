@@ -3530,23 +3530,24 @@ pure bind_body_string(
             deferred = deferred.append(span)
           },
           Some(type) => {
-            if body_guarded(context, type) {
-              deferred = deferred.append(span)
-            } else {
-              scalar: Str = body_scalar(type)
-              valid: Bool = scalar_numeric(scalar) ||
-                scalar == "Str" ||
-                scalar == "Bool" ||
-                scalar == "Unit"
-              accepted = Some(valid)
-              if !valid {
-                diagnostics = diagnostics.append(
-                  Diagnostic(
+            // Guarded scalars keep their nominal type; interpolation renders the
+            // already-validated value using its declared scalar base.
+            scalar_type = if body_guarded(context, type) {
+              domain_base_type(context, type).value_or(type)
+            } else { type }
+            scalar: Str = body_scalar(scalar_type)
+            valid: Bool = scalar_numeric(scalar) ||
+              scalar == "Str" ||
+              scalar == "Bool" ||
+              scalar == "Unit"
+            accepted = Some(valid)
+            if !valid {
+              diagnostics = diagnostics.append(
+                Diagnostic(
                   "interpolation requires a scalar local, got " + body_type_text(type),
                   span.start
                 )
-                )
-              }
+              )
             }
           }
         }

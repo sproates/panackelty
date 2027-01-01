@@ -1,0 +1,30 @@
+import stdlib/validation as validation
+
+type Port = Nat where value => value > 0 && value <= 65535
+
+pure parse_port(text: Str): Result[Port, Str] {
+  if text.len() == 0 || text.len() > 5 { return Error("Use 1 to 5 digits.") }
+  encoded = text.encode_utf8()
+  for index in 0..encoded.len() {
+    if encoded.at(index) < 48 || encoded.at(index) > 57 {
+      return Error("Use decimal digits.")
+    }
+  }
+  port <- validate[Port](text.parse_nat()) or problem {
+    return Error(problem.render())
+  }
+  Ok(port)
+}
+
+pure configured_port(arguments: [Str]): Result[Port, Str] {
+  port <- parse_port(arguments.first() ?? "8082")
+  Ok(port)
+}
+
+main(): Void {
+  print(configured_port([]))
+  print(configured_port(["9000"]))
+  print(configured_port(["wrong"]))
+  recovered <- parse_port("wrong") or problem { Port(8082) }
+  print(recovered)
+}

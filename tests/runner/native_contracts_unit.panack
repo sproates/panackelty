@@ -25,6 +25,7 @@ main(): Void {
   cases = [
     Expected("worker_send_async", ["WorkerEndpoint", "Bytes"], "Result[Unit,Str]", [NativeOwner("internal/worker/async.panack", "send")], true, false),
     Expected("worker_receive_async", ["WorkerEndpoint"], "Result[Bytes,Str]", [NativeOwner("internal/worker/async.panack", "receive")], true, false),
+    Expected("numeric_is_integral", ["Rat"], "Bool", [NativeOwner("numeric.panack", "to_nat")], false, true),
     Expected("http_stream_open", ["Str", "Nat", "Bool", "Bytes", "Nat", "Nat"], "Result[Nat,Str]", [NativeOwner("http_stream.panack", "open")], false, false),
     Expected("http_stream_read", ["Nat"], "Result[Bytes,Str]", [NativeOwner("http_stream.panack", "read")], false, false),
     Expected("http_stream_close", ["Nat"], "Result[Unit,Str]", [NativeOwner("http_stream.panack", "close")], false, false),
@@ -116,6 +117,7 @@ main(): Void {
     Expected("process_run_isolated_async", ["Path", "[Str]", "Bytes", "Path", "[Str]", "Duration", "Nat"], "Result[ProcessOutput,HostError]", [NativeOwner("process/async.panack", "run")], true, false),
     Expected("host_sleep", ["Duration"], "Result[Unit,HostError]", [NativeOwner("time.panack", "sleep"), NativeOwner("host.panack", "sleep")], false, false),
     Expected("instant_now", [], "Result[Instant,ClockError]", [NativeOwner("time.panack", "now")], false, false),
+    Expected("crawl_pace_until_async", ["Str", "Nat", "Instant"], "Result[Nat,Str]", [NativeOwner("internal/crawl/async.panack", "pace_until")], true, false),
     Expected("crawl_pace_async", ["Str", "Nat"], "Result[Nat,Str]", [NativeOwner("internal/crawl/async.panack", "pace")], true, false),
     Expected("host_sleep_async", ["Duration"], "Result[Unit,HostError]", [NativeOwner("time/async.panack", "sleep")], true, false),
     Expected("instant_now_async", [], "Result[Instant,ClockError]", [NativeOwner("time/async.panack", "now")], true, false),
@@ -202,9 +204,9 @@ main(): Void {
   }
   contracts = native_contracts()
   first = native_contract("http_stream_open_typed").value_or(contracts[0])
-  results = results.append(testing.expect("closed inventory", contracts.len() == 130 &&
+  results = results.append(testing.expect("closed inventory", contracts.len() == 132 &&
     !native_known("http_stream_unknown") && !native_async("http_stream_unknown") &&
-    !native_known("worker_unknown") && !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_unknown"), "unknown operation accepted"))
+    !native_known("crawl_pace_unknown") && !native_known("worker_unknown") && !native_known("stage_unknown") && !native_known("fs_stage_unknown") && !native_known("sha256_unknown") && !native_known("gzip_unknown") && !native_known("fs_unknown"), "unknown operation accepted"))
   results = results.append(testing.expect("valid declarations", validate_contracts(contracts) == "", "valid input rejected"))
   results = results.append(testing.expect("duplicate rejected", validate_contracts([first, first]) == "duplicate native name", "duplicate accepted"))
   bad_type = replacement(first, first.name, ["Unknown"], first.owners[0].module_path, false, first.dispatch)
@@ -401,6 +403,7 @@ pure specialised_tests(): [testing.TestResult] {
     ExpectedMetadata("map", 0, true, true, false, false, false),
     ExpectedMetadata("map_put", 3, true, false, false, false, false),
     ExpectedMetadata("map_has", 2, true, false, false, false, false),
+    ExpectedMetadata("map_keys", 1, true, false, false, false, false),
     ExpectedMetadata("map_get", 2, true, false, false, false, false),
     ExpectedMetadata("$method_put", 3, false, false, false, false, false),
     ExpectedMetadata("$method_has", 3, false, false, false, false, false),
@@ -511,6 +514,7 @@ pure specialised_tests(): [testing.TestResult] {
     ExpectedMetadata("process_run_isolated_async", 7, true, false, true, true, false),
     ExpectedMetadata("host_sleep", 1, true, false, false, true, false),
     ExpectedMetadata("instant_now", 0, true, false, false, true, false),
+    ExpectedMetadata("crawl_pace_until_async", 3, true, false, true, true, false),
     ExpectedMetadata("crawl_pace_async", 2, true, false, true, true, false),
     ExpectedMetadata("host_sleep_async", 1, true, false, true, true, false),
     ExpectedMetadata("instant_now_async", 0, true, false, true, true, false),
@@ -581,7 +585,7 @@ pure specialised_tests(): [testing.TestResult] {
   }
   fixed = native_contracts()
   specialised = native_specialisations()
-  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 93))
+  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 94))
   results = results.append(testing.equal_str("specialised contracts valid", validate_specialisations(fixed, specialised), ""))
   for contract in specialised {
     results = results.append(testing.expect("specialised lookup/" + contract.name,
@@ -669,6 +673,7 @@ pure specialised_tests(): [testing.TestResult] {
     "    {\"map\", 0, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"map_put\", 3, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"map_has\", 2, true, BUILTIN_ORDINARY, builtins_collections_call},",
+    "    {\"map_keys\", 1, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"map_get\", 2, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"$method_put\", 3, true, BUILTIN_ORDINARY, builtins_collections_call},",
     "    {\"$method_has\", 2, true, BUILTIN_ORDINARY, builtins_collections_call},",

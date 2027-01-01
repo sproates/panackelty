@@ -1,0 +1,2 @@
+import stdlib/numeric as numeric
+main(): Void { print(numeric.to_nat("3")) }

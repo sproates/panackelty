@@ -192,3 +192,10 @@ impl Duration {
     }
   }
 }
+
+impl[K,V] Map[K,V] {
+  // The immutable receiver cannot change between membership and retrieval.
+  pub pure lookup(key: K): Option[V] {
+    if self.has(key) { Some(self.get(key)) } else { None() }
+  }
+}

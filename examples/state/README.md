@@ -1,7 +1,6 @@
 # A counter without HTTP
 
-Requires the alpha.16 development toolchain. From the checkout or extracted
-development package:
+Use the matching native alpha.20 toolchain. From the repository or extracted archive:
 
 ```sh
 ./bin/panack run examples/state/counter.panack

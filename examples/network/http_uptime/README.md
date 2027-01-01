@@ -1,7 +1,6 @@
 # HTTP healthcheck with uptime
 
-This example needs the alpha.16 development toolchain containing the async
-stdlib modules. It does not run on the released alpha.15 toolchain.
+Use the matching native alpha.20 toolchain, async library and HTTP package.
 
 From the repository root:
 

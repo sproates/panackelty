@@ -1,0 +1,81 @@
+import http/server as http
+import stdlib/state/async as state
+import stdlib/time/async as time
+import stdlib/host/async as host
+
+record Counts { requests: Nat, denied: Nat, active: Nat, peak: Nat, parallel: Bool }
+pure page(title: Str, content: Str): Str {
+  "<!doctype html><html><head><title>${title}</title><meta name=description content=Description></head><body>${content}</body></html>"
+}
+async serve(request: http.Request, response: http.ResponseWriter, counts: State[Counts]): Result[Unit,Str] {
+  path = request.path
+  if path == "/ready" { response.send("ready"); return Ok(()) }
+  if path == "/reset" || path == "/reset-parallel" {
+    value = await state.update(counts,pure (old: Counts): Counts => Counts(0,0,0,0,path == "/reset-parallel"))
+    response.send("reset"); return Ok(())
+  }
+  if path == "/stats" {
+    value = await state.read(counts)
+    response.send("requests=${value.requests} denied=${value.denied} overlap=${value.peak >= 2}"); return Ok(())
+  }
+  response.header("Content-Type",if path == "/non-html" { "application/json" } else { "text/html; charset=utf-8" })
+  if path == "/robots.txt" { response.send("User-agent: *\nDisallow: /denied\n"); return Ok(()) }
+  value = await state.update(counts,pure (old: Counts): Counts => ({ ..old, requests: old.requests+1 }))
+  if path == "/denied" {
+    changed = await state.update(counts,pure (old: Counts): Counts => ({ ..old, denied: old.denied+1 }))
+    response.send(page("Forbidden","")); return Ok(())
+  }
+  if path == "/redirect" { response.status(302); response.header("Location","/destination"); response.send("redirect"); return Ok(()) }
+  if path == "/outside-redirect" { response.status(302); response.header("Location","http://127.0.0.1:1/never"); response.send("outside"); return Ok(()) }
+  if path == "/loop" { response.status(302); response.header("Location","/loop"); response.send("loop"); return Ok(()) }
+  if path == "/parse-limit" {
+    mut content = ""; for index in 0..300 { content += "<div>" }
+    response.send(page("Deep",content)); return Ok(())
+  }
+  if path == "/long-title" {
+    mut title = "A"; for index in 0..10 { title += title }
+    response.send(page(title,"")); return Ok(())
+  }
+  if path == "/failure" { response.status(500); response.send("failure"); return Ok(()) }
+  if path == "/invalid-utf8" { response.send_bytes(bytes().push(255)); return Ok(()) }
+  if path == "/non-html" { response.send("{}"); return Ok(()) }
+  if path == "/a" || path == "/b" {
+    active = await state.update(counts,pure (old: Counts): Counts => Counts(old.requests,old.denied,old.active+1,if old.active+1 > old.peak { old.active+1 } else { old.peak },old.parallel))
+    if active.parallel {
+      mut together = false
+      for attempt in 0..400 {
+        if (await state.read(counts)).peak >= 2 { together = true; break }
+        await time.sleep(time.milliseconds(10)) or problem { return Error("fixture clock") }
+      }
+      if !together { response.status(503); response.send("no overlap"); return Ok(()) }
+    }
+    changed = await state.update(counts,pure (old: Counts): Counts => { active_count = old.active; Counts(old.requests,old.denied,if active_count > 0 { active_count-1 } else { 0 },old.peak,old.parallel) })
+  }
+  if path == "/" {
+    mut links = ""
+    for target in ["a","b","missing-title","missing-description","malformed","redirect","denied","failure","invalid-utf8","empty-title","non-html"] {
+      links += "<a href=/${target}>${target}</a>"
+    }
+    links += "<a href=/a#again>A</a><a href=/a>Again</a><a href=/>Home</a><a href=https://outside.invalid/>Outside</a><a href='http://['>Invalid</a>"
+    response.send(page("Home",links)); return Ok(())
+  }
+  if path == "/missing-title" { response.send("<!doctype html><html><head><meta name=description content=Description></head><body></body></html>"); return Ok(()) }
+  if path == "/missing-description" { response.send("<!doctype html><html><head><title>No description</title></head><body></body></html>"); return Ok(()) }
+  if path == "/empty-title" { response.send(page("  \n ","")); return Ok(()) }
+  if path == "/malformed" { response.send(page("Recovered","<b><p>Broken</b></p>")); return Ok(()) }
+  if path == "/a" { response.send(page("A &amp; &quot;quoted&quot;\nline","")); return Ok(()) }
+  if path == "/b" || path == "/clean" || path == "/destination" { response.send(page("Clean","")); return Ok(()) }
+  if path == "/link-limit" {
+    mut links = ""; for index in 0..257 { links += "<a href=/clean>Link</a>" }
+    response.send(page("Links",links)); return Ok(())
+  }
+  response.status(404); response.send("not found"); Ok(())
+}
+async main(): Unit {
+  arguments = await host.arguments()
+  counts = await state.create(Counts(0,0,0,0,false))
+  server = http.create_bound_server("127.0.0.1",arguments[0].parse_nat())
+  server.fallback(async (request: http.Request,response: http.ResponseWriter): Result[Unit,Str] => { await serve(request,response,counts) })
+  await server.listen() or problem { reported = await host.stderr(problem.message); await host.exit(1) }
+  ()
+}

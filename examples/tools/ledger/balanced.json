@@ -1,0 +1,1 @@
+{"version":1,"unit":"EUR","opening":100,"expected_closing":89.95,"transactions":[{"id":"purchase","amount":-12.55,"expected_balance":87.45},{"id":"refund","amount":2.5,"expected_balance":89.95}]}

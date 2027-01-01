@@ -1,0 +1,14 @@
+[]
+None()
+["b", "a"]
+["a", "b"]
+2
+Some(3)
+99
+["a", "b"]
+Some(None())
+Some(Some(0))
+None()
+[1/2]
+Some("new")
+128 entries retained

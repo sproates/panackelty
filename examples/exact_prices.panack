@@ -1,0 +1,25 @@
+import stdlib/format as format
+
+pure display(value: Rat, requested_places: Nat): Result[Str, Str] {
+  places <- validate[format.DecimalPlaces](requested_places) or problem {
+    return Error("Precision must be between 0 and 1000")
+  }
+  Ok(format.decimal(value, places: places))
+}
+
+main(): Void {
+  third = 1 / 3
+  print(third * 3)
+  print(format.decimal(third, places: 2))
+  print(third == 1 / 3)
+
+  tie = 249 / 200
+  print(format.decimal(tie, places: 2))
+  print(format.decimal(tie, places: 2, rounding: format.HalfAwayFromZero()))
+  print(format.decimal(-1 / 250, places: 2, rounding: format.Floor()))
+
+  // Exact conversion is safe here because one eighth has a finite decimal.
+  print((1 / 8).dec())
+  print(display(1 / 8, 3))
+  print(display(1 / 8, 1001))
+}

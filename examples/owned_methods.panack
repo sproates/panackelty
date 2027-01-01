@@ -1,4 +1,3 @@
-// Requires the unreleased alpha.14 toolchain on next.
 // An inventory owns its API even though its implementation uses a Map.
 record Inventory {
   quantities: Map[Str, Nat]

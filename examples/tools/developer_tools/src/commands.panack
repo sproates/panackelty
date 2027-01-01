@@ -1,20 +1,20 @@
 import "discovery.panack" as discovery
 pub import "patterns.panack" as patterns
 import stdlib/filesystem/async as files
-import stdlib/process/async as process
+pub import stdlib/process/async as process
 import stdlib/time/async as time
 import stdlib/path as paths
 import stdlib/console/async as console
 import stdlib/encoding/utf8 as utf8
 
-async execute(executable: Path, arguments: [Str], input: Bytes, directory: Path): Result[process.ProcessOutput, Str] {
+pub async execute(executable: Path, arguments: [Str], input: Bytes, directory: Path, environment: [Str] = ["LC_ALL=C"]): Result[process.ProcessOutput, Str] {
   command = process.Command(executable, arguments, input, directory,
-    process.ExactEnvironment(["LC_ALL=C"]), time.seconds(5), 65536)
+    process.ExactEnvironment(environment), time.seconds(5), 65536)
   output <- await process.run(command) or problem { return Error(problem.render()) }
   Ok(output)
 }
 
-pure text(data: Bytes): Result[Str, Str] {
+pub pure text(data: Bytes): Result[Str, Str] {
   value <- utf8.decode(data) or problem { return Error("Process output is not UTF-8") }
   Ok(value)
 }

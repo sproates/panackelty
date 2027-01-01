@@ -105,6 +105,11 @@ Value *builtins_numeric_call(VM *vm, const char *name, Value **a)
 {
     if (!strcmp(name, "format_decimal_numeric")) return format_decimal_numeric(vm, a);
 
+    if (!strcmp(name, "numeric_is_integral")) {
+        REQUIRE(a[0]->kind == V_RAT, "VM trap: numeric_is_integral requires Rat");
+        return value_bool(pn_big_is_one(&a[0]->as.rational.denominator));
+    }
+
     if (!strcmp(name, "$unit")) {
         return value_unit();
     }

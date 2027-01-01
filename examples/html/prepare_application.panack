@@ -1,0 +1,111 @@
+// Prepare a self-contained distribution from canonical repository sources.
+import stdlib/filesystem as files
+import stdlib/filesystem/staging as staging
+import stdlib/path as paths
+import stdlib/json as json
+import stdlib/encoding/utf8 as utf8
+import stdlib/host as host
+
+pure path(text: Str): Result[Path,Str] {
+  result <- paths.from_text(text) or problem { return Error("invalid path") }
+  Ok(result)
+}
+pure join(base: Path, text: Str): Result[Path,Str] {
+  relative <- path(text)
+  result <- base.join(relative) or problem { return Error("invalid path join") }
+  Ok(result)
+}
+copy(stage: DirectoryStage, source: Path, destination: Path, count: Nat, depth: Nat): Result[Nat,Str] {
+  if count >= 1024 || depth > 16 { return Error("distribution copy limit") }
+  metadata <- files.metadata(source) or problem { return Error(problem.render()) }
+  if metadata.kind == files.FileKind.RegularFile() {
+    data <- files.read(source,1048576) or problem { return Error(problem.render()) }
+    mut offset = 0
+    while true {
+      end = if offset+65536 < data.len() { offset+65536 } else { data.len() }
+      staging.write_chunk(stage,destination,data.slice(offset,end),offset) or problem { return Error(problem.render()) }
+      if end == data.len() { break }
+      offset = end
+    }
+    return Ok(count+1)
+  }
+  if metadata.kind != files.FileKind.Directory() { return Error("distribution source is not a regular file or directory") }
+  staging.create_directory(stage,destination) or problem { return Error(problem.render()) }
+  children <- files.list_directory(source) or problem { return Error(problem.render()) }
+  if children.len() > 1024 { return Error("distribution directory limit") }
+  mut copied = count+1
+  for child in children {
+    name <- child.to_text() or problem { return Error("distribution filename is not UTF-8") }
+    if name.starts_with(".") { continue }
+    input <- join(source,name); output <- join(destination,name)
+    next_count <- copy(stage,input,output,copied,depth+1)
+    copied = next_count
+  }
+  Ok(copied)
+}
+prepare(stage: DirectoryStage, repository: Path, application_name: Str): Result[Unit,Str] {
+  application <- join(repository,"examples/html/" + application_name)
+  source <- join(application,"src"); target <- path("src")
+  count <- copy(stage,source,target,0,0)
+  readme <- join(application,"README.md"); readme_target <- path("README.md")
+  copied <- copy(stage,readme,readme_target,count,0)
+  vendor <- path("vendor")
+  staging.create_directory(stage,vendor) or problem { return Error(problem.render()) }
+  mut total = copied
+  for name in ["http","html","crawl"] {
+    directory <- path("vendor/"+name)
+    staging.create_directory(stage,directory) or problem { return Error(problem.render()) }
+    for entry in ["src","panack.json"] {
+      input <- join(repository,"packages/"+name+"/"+entry)
+      output <- path("vendor/"+name+"/"+entry)
+      next_count <- copy(stage,input,output,total,0)
+      total = next_count
+    }
+  }
+  manifest_path <- join(application,"panack.json")
+  data <- files.read(manifest_path,65536) or problem { return Error(problem.render()) }
+  text <- utf8.decode(data) or problem { return Error("manifest is not UTF-8") }
+  document <- json.parse(text) or problem { return Error(problem.render()) }
+  json.Value.Object(members) <- document {
+    mut updated: [json.Member] = []
+    for member in members {
+      if member.name == "dependencies" {
+        dependencies = ["http","html","crawl"].map(pure (name: Str): json.Member => json.Member(name,json.Value.Object([json.Member("path",json.Value.String("vendor/"+name))])))
+        updated = updated.append(json.Member("dependencies",json.Value.Object(dependencies)))
+      } else if member.name != "files" { updated = updated.append(member) }
+    }
+    updated = updated.append(json.Member("files",json.Value.Array([json.Value.String("vendor"),json.Value.String("README.md")])))
+    encoded <- json.encode(json.Value.Object(updated)) or problem { return Error(problem.render()) }
+    manifest <- path("panack.json")
+    staging.write_chunk(stage,manifest,(encoded+"\n").encode_utf8(),0) or problem { return Error(problem.render()) }
+    return Ok(())
+  }
+  Error("manifest must be an object")
+}
+run(repository: Path, parent: Path, name: Path, application_name: Str): Result[Unit,Str] {
+  stage <- staging.create(parent) or problem { return Error(problem.render()) }
+  prepared = prepare(stage,repository,application_name)
+  result = match prepared {
+    Error(problem) => Error(problem),
+    Ok(done) => match staging.publish(stage,name,staging.PublishMode.CreateOnly()) {
+      Ok(published) => Ok(()), Error(problem) => Error(problem.render())
+    }
+  }
+  Error(problem) <- result {
+    staging.discard(stage) or cleanup { return Error(problem+"; cleanup: "+cleanup.render()) }
+    return Error(problem)
+  }
+  Ok(())
+}
+main(): Unit {
+  arguments = host.arguments()
+  if arguments.len() != 4 { host.stderr("Usage: prepare REPOSITORY OUTPUT_PARENT NAME site_audit|catalogue_collector"); host.exit(2); return () }
+  application_name = arguments[3]
+  if application_name != "site_audit" && application_name != "catalogue_collector" { host.stderr("Unknown application."); host.exit(2); return () }
+  repository <- path(arguments[0]) or problem { host.stderr(problem); host.exit(2); return () }
+  parent <- path(arguments[1]) or problem { host.stderr(problem); host.exit(2); return () }
+  name <- path(arguments[2]) or problem { host.stderr(problem); host.exit(2); return () }
+  run(repository,parent,name,application_name) or problem { host.stderr(problem); host.exit(1); return () }
+  print("Prepared distribution; run panack deps lock on its manifest before installing or packing.")
+  ()
+}

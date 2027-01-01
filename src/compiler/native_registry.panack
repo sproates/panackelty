@@ -80,7 +80,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
     filesystem = contract.name.starts_with("fs_") && !staging && !bounded && !confined
     console = contract.name.starts_with("console_")
     process = contract.name.starts_with("process_run")
-    clock = contract.name == "crawl_pace_async" || contract.name.starts_with("instant_now") || contract.name.starts_with("host_sleep")
+    clock = contract.name.starts_with("crawl_pace_") || contract.name.starts_with("instant_now") || contract.name.starts_with("host_sleep")
     environment = contract.name.starts_with("environment_")
     host = contract.name.starts_with("host_arguments_") ||
       contract.name.starts_with("host_stdout_") || contract.name.starts_with("host_stderr_") ||
@@ -91,8 +91,8 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
       contract.name == "command_args" ||
       contract.name == "process_exit" || contract.name == "read_file" ||
       contract.name == "read_bytes" || contract.name == "write_bytes" ||
-      contract.name == "file_exists"
-    pure_value = contract.name == "sha256_hash" || contract.name == "host_decode_utf8" ||
+      contract.name == "file_exists" || contract.name == "numeric_is_integral"
+    pure_value = contract.name == "numeric_is_integral" || contract.name == "sha256_hash" || contract.name == "host_decode_utf8" ||
       contract.name == "http_bytes_slice" || contract.name.starts_with("duration_") ||
       (contract.name.starts_with("path_") && contract.name != "path_resolve")
     cpu_resource = (contract.name.starts_with("sha256_") && !fixed_value) ||
@@ -144,7 +144,8 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
       compiler_path = contract.name == "path_join" || contract.name == "path_parent" ||
         contract.name == "path_suffix" || contract.name == "path_with_suffix" ||
         contract.name == "path_is_absolute" || contract.name == "path_resolve"
-      callback = if contract.name == "sha256_hash" { "digest_hash_call" }
+      callback = if contract.name == "numeric_is_integral" { "builtins_numeric_call" }
+        else if contract.name == "sha256_hash" { "digest_hash_call" }
         else if contract.name == "host_decode_utf8" { "host_capability_call" }
         else if contract.name == "http_bytes_slice" { "builtins_http_connection_call" }
         else if (contract.name.starts_with("path_") && !compiler_path) ||
@@ -170,7 +171,7 @@ pub pure validate_contracts(contracts: [NativeContract]): Str {
             else { "BUILTIN_CONSOLE_OUTPUT_ASYNC" }
           } else if process { "BUILTIN_PROCESS_RUN_ASYNC" }
           else if clock {
-            if contract.name == "crawl_pace_async" { "BUILTIN_CRAWL_PACING_ASYNC" }
+            if contract.name.starts_with("crawl_pace_") { "BUILTIN_CRAWL_PACING_ASYNC" }
             else if contract.name.starts_with("instant_now") { "BUILTIN_INSTANT_NOW_ASYNC" }
             else { "BUILTIN_HOST_SLEEP_ASYNC" }
           } else if environment { "BUILTIN_ENVIRONMENT_LOOKUP_ASYNC" }

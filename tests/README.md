@@ -1,5 +1,39 @@
 # Tests
 
+`sh tests/map_access.sh` checks Map snapshots, optional lookup, native ownership,
+generic inference/rejection, intrinsic cache tags and the grouped-order replay.
+The manual `application=map-access` profile runs the focused gate on Linux/macOS.
+The normal functional runner includes `map_access`; native modules include the
+selected `map-access` contract.
+
+`sh tests/checked_numeric.sh` checks exact Rat-to-Nat conversion, native type
+defence and privacy, the compiler seed, retained rational behaviour and the stock
+report with numeric quantities. The manual `application=numeric` profile runs it
+on Linux and macOS. The normal functional runner includes `checked_numeric`; the
+native module suite includes `checked_numeric_contracts`.
+
+`sh tests/application_pack_lock.sh` checks publisher/recipient agreement for
+dependency-free applications with absent, current, stale and refreshed locks.
+It verifies that refusal writes neither archive nor checksum and leaves the
+lock unchanged, then runs the recipient restoration policy on the corrected
+archive. Build with `make native package-tool` first. The publishing suite includes
+this regression; the manual `application=pack-lock` profile runs it alone on
+Linux and macOS, without installation, network acquisition or full verification.
+
+For documentation repairs backed by accepted executable evidence, the manual
+profile's `application=documents` route runs document/link and workflow-contract
+checks only. Select it after reviewing the diff and identifying the evidence
+being reused; it does not execute examples or replace checks for changed code.
+The [B5 replay record](../docs/roadmap/records/idiomatic-b5-replay.md) demonstrates
+that distinction. Every product profile job is excluded from this selection.
+
+For the selected B3 composition lessons, run `sh tests/composition_examples.sh`.
+It checks source/saved timing, gzip and HTTP stream/body examples, a controlled TLS
+failure, boundary-test mutation and diagnostic repair. The manual profile's
+`application=composition` route runs this focused gate on Linux and macOS.
+Application-wide evidence is reused as recorded in the
+[current teaching ledger](../docs/roadmap/records/idiomatic-coverage-current.md).
+
 VS Code support has an isolated [extension test suite](../editors/vscode/DEVELOPING.md#maintain-and-test).
 Run `npm test` in `editors/vscode` for TextMate scope checks and source-corpus
 tokenization, then package and run `npm run test:editor` for VSIX installation
@@ -1295,3 +1329,93 @@ on quit and Ctrl-C. Set `PANACK_BIN` to an installed executable to repeat the
 checks against the distribution. The source-map CLI suite covers reverse lookup
 and artifact validation. The instruction-source suite checks origins for every
 instruction in its real-source fixtures and unchanged executable bytes.
+
+## Language/data curriculum checks
+
+Run `sh tests/language_data_examples.sh` for the 24 B2 units, using the existing
+named-example source/saved transcript assertions. Run `sh tests/language_guides.sh`
+for the linked canonical port program and the other complete guide examples.
+`sh tests/fixture_inventory.sh` and its mutation suite guard registration; compile
+the runner-smoke fixture without executing the whole functional suite when only
+names/counts change. The manual Validation profile input `language_data_examples`
+runs these focused checks on Linux and macOS and excludes unrelated profiling.
+See the [delivery record](../docs/roadmap/records/idiomatic-b2-language-data.md).
+
+### Guarded scalar interpolation
+
+Run `sh tests/guarded_interpolation.sh` for GAP-008 acceptance: installed-candidate
+source/saved execution, rejection without artifacts, and the affected checker,
+module-binding and CLI explanation suites. The manual Validation profile input
+`guarded_interpolation` selects the same focused Linux/macOS route. It does not
+refresh the bootstrap seed or invoke full verification.
+
+### Site-audit application
+
+`sh tests/site_audit.sh` builds only the native/package prerequisites and the
+application fixtures. It checks the controlled twelve-address site, exact sorted
+serial/concurrent reports, real overlap, robots exclusion, invalid arguments,
+capacity/link limits, failure reporting, distribution preparation and installed
+named dispatch. The fixture and JSON assertions are Panackelty programs; shell
+only launches processes and compares results. The opt-in `site_audit` Validation
+profile runs the same scope on Linux/macOS without full verification.
+
+## Practical I/O examples
+
+`sh tests/practical_io_examples.sh` checks B3 source/saved input reports,
+confinement, environment/argument failures, create-only publication and cleanup,
+retained resource examples and migrated public HTML contracts.
+`tests/html_example_contracts.sh` is shared by this focused gate and the existing
+HTML suites; internal parser/corpus assertions remain in those suites.
+The dedicated `practical_io_examples` profile selects Linux/macOS only.
+
+## Configured developer tasks
+
+`sh tests/developer_tasks.sh` checks strict JSON configuration, source/saved named
+task execution, a 20-file build sequence, launch inputs, failure stop, timeout
+cleanup, packed relocation and installed use. `sh tests/developer_tools.sh`
+retains the existing discovery/build/process boundary cases. The opt-in
+`developer_tasks` profile runs these focused gates on Linux/macOS and reuses
+compilation artifacts/cache; it does not invoke full verification.
+
+## Stateful work queue
+
+`sh tests/work_queue.sh` checks the A4 model and strict JSON contract, source/saved
+HTTP service/client operation, concurrent unique IDs and capacity, idempotent
+completion, malformed requests and peers, listener shutdown/restart, and installed
+named dispatch after distribution relocation. A worst-case escaped-title list
+exceeds 64 KiB and exercises bounded client decoding and chunked console output.
+The exclusive `work_queue` manual profile runs this focused gate on Linux/macOS.
+No compiler, HTTP runtime or general worker implementation changes are involved.
+
+## Exact ledger reconciler
+
+`sh tests/ledger.sh` checks A5's strict schema/domain rules, exact arithmetic and
+checkpoint semantics, independent source/saved text and JSON reports, input and
+transaction bounds, output failure and packed installed use after relocation.
+A 1024-entry fixture exercises both report formats and console chunking. The
+exclusive manual `ledger` profile runs on Linux/macOS; Linux additionally checks
+`/dev/full`. No full compiler/runtime verification is required for this isolated
+application; unchanged JSON, filesystem and installer evidence is reused.
+
+## File inventory and change reporting
+
+`sh tests/inventory.sh` checks A6's strict snapshot schema, deterministic content
+comparison, same-size changes, binary/Unicode paths, literal exclusions, traversal
+and size bounds, stale-size detection, digest cleanup, create-only publication,
+source/saved parity and installed relocation. Multi-chunk reads use an independent
+digest oracle; a 256-file snapshot exercises multi-chunk publication. The exclusive
+manual `inventory` profile runs on Linux/macOS; Linux also checks failed stdout.
+
+Select either application through `profile.yml` with `application=inventory` or
+`application=ledger`; the default `none` retains the existing profile behaviour.
+They share one choice input to stay within GitHub's 25-input dispatch limit.
+
+## Catalogue collection
+
+`sh tests/catalogue_collector.sh` checks A2 against a local Panackelty HTTP server:
+category identity, duplicate/paginated discovery, exact prices, CSV escaping,
+source/saved serial/concurrent report parity, real overlap, partial failures,
+policy skips, capacity bounds and packed installation after source relocation.
+It also checks retained site-audit distribution preparation after extracting the
+shared helper. The manual profile uses `application=catalogue` on Linux/macOS;
+no live shop or full verification is involved.

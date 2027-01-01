@@ -13,7 +13,10 @@ they do not imply parallel Panackelty execution across CPU cores.
 
 ## Create the project
 
-Use the matching toolchain described in the [HTML guide](HTML_EXTRACTION.md#setup).
+The commands below follow the development `next` packages and need a matching
+development toolchain. For the installed alpha.20 baseline used by the
+[HTML guide](HTML_EXTRACTION.md#setup), use `v0.1.0-alpha.20` instead of `next` in
+both dependency commands. Do not mix development packages with an older runtime.
 Create a project and add explicit Git sources; initial acquisition needs Git and
 network access. The lock records exact commits, which normal runs preserve.
 

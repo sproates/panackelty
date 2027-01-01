@@ -1,0 +1,21 @@
+# Exact ledger reconciler
+
+Reconcile signed transactions against an expected closing balance, optionally
+checking running balances along the way. Calculations and reports are exact.
+
+From this directory with native alpha.20 or a matching development toolchain:
+
+```sh
+panack run reconcile balanced.json
+panack run reconcile discrepancy.json --json
+```
+
+The second example deliberately exits 1: its closing balance matches, but an
+earlier checkpoint does not. Exit 1 is a discrepancy report, not a failed parse.
+
+Install the project with `panack install --path . --offline`, then use
+`panack ledger reconcile FILE [--json]` from any directory. `FILE` may be `-` for
+stdin. The packed project includes both sample inputs and has no package dependencies.
+
+The [complete guide](https://github.com/sproates/panackelty/blob/next/docs/guides/LEDGER_RECONCILIATION.md)
+defines the schema, bounds, exact-value policy, report and exit statuses.

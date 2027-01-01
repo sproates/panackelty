@@ -1023,7 +1023,9 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         return result;
     }
     if (entry->dispatch == BUILTIN_CRAWL_PACING_ASYNC) {
-        return vm_crawl_pacing_call(vm, arguments, await_result);
+        return !strcmp(entry->name, "crawl_pace_until_async")
+            ? vm_crawl_pacing_until(vm, arguments, await_result)
+            : vm_crawl_pacing_call(vm, arguments, await_result);
     }
     if (entry->dispatch == BUILTIN_INSTANT_NOW_ASYNC) {
         return host_type_call(vm, "instant_now", NULL);
@@ -2283,6 +2285,7 @@ bool vm_execution_destroy(VMExecution *execution)
     if (execution->running) {
         return false;
     }
+    vm_crawl_pacing_forget(execution->vm);
     vm_crawl_run_destroy(execution->crawl);
     tcp_exchange_destroy(execution->tcp);
     http_stream_read_cancel(execution->http_read);
@@ -2411,6 +2414,7 @@ Value *execute(VM *vm, Function *function, Value **arguments)
         http_runtime_destroy(&runtime);
         vm->http_runtime = NULL;
     }
+    vm_crawl_pacing_forget(vm);
     vm_crawl_run_destroy(execution.crawl);
     tcp_exchange_destroy(execution.tcp);
     http_stream_read_cancel(execution.http_read);

@@ -547,7 +547,7 @@ enum { HOST_EXIT_ASYNC = 87, HOST_DECODE_UTF8,
     HOST_FS_STAGE_WRITE,
     HOST_FS_STAGE_SYMLINK,
     HOST_FS_STAGE_PUBLISH,
-    HOST_FS_STAGE_CLOSE, HOST_CRAWL_PACE };
+    HOST_FS_STAGE_CLOSE, HOST_CRAWL_PACE, HOST_CRAWL_PACE_UNTIL };
 
 /* Fixed host bridges validate fresh backend records/enums. Opaque resource
  * creators publish checked results through their backing owner contracts. */
@@ -593,7 +593,7 @@ int typed_host_native(const char *name)
         [HOST_FS_STAGE_WRITE] = "fs_stage_write",
         [HOST_FS_STAGE_SYMLINK] = "fs_stage_symlink",
         [HOST_FS_STAGE_PUBLISH] = "fs_stage_publish",
-        [HOST_FS_STAGE_CLOSE] = "fs_stage_close", [HOST_CRAWL_PACE] = "crawl_pace_async"};
+        [HOST_FS_STAGE_CLOSE] = "fs_stage_close", [HOST_CRAWL_PACE] = "crawl_pace_async", [HOST_CRAWL_PACE_UNTIL] = "crawl_pace_until_async"};
     if (name) for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
         if (!strcmp(name, names[i])) return (int)i;
     return -1;
@@ -661,8 +661,10 @@ static bool host_signature(int operation, TcpType *arguments, size_t count, TcpT
 {
     static const unsigned arities[] = {3,2,2,1,3,2,1,2,2,1,1,1,1,1,1,1,3,7,7,0,2,1,1,1,3,1,1,1,2,4,3,3,1};
     static const char *const variants[] = {"Ok", "Error"};
-    if (operation == HOST_CRAWL_PACE)
-        return count == 2 && arguments[0].owner == result.owner && arguments[1].owner == result.owner &&
+    if (operation == HOST_CRAWL_PACE || operation == HOST_CRAWL_PACE_UNTIL)
+        return count == (operation == HOST_CRAWL_PACE ? 2u : 3u) &&
+            (operation == HOST_CRAWL_PACE || (arguments[2].owner == result.owner && tcp_core(arguments[2], SCHEMA_INSTANT))) &&
+            arguments[0].owner == result.owner && arguments[1].owner == result.owner &&
             tcp_core(arguments[0], SCHEMA_STR) && tcp_core(arguments[1], SCHEMA_NAT) &&
             tcp_kind(result) == SCHEMA_NOMINAL && tcp_arity(result) == 2 &&
             enum_contract(result.owner, tcp_target(result), "Result", 2, variants, 2, false, true) &&

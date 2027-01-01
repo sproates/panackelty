@@ -1,0 +1,1 @@
+{"schema":1,"package":"tests.catalogue_collector","version":"0.1.0","language":"modules-v1","toolchain":"0.1.0-alpha.20","source":"src","entry":"server.panack","exports":{},"dependencies":{"http":{"path":"../../../packages/http"}}}

@@ -40,8 +40,8 @@ main(): Void {
       results = results.append(explain_run("unresolved interpolation local is explicitly unavailable", ["explain", source, "--function", "probe"], 1,
         ["checked interpolation type: unavailable", "context: string interpolation", "local type: unavailable", "local type needed for interpolation"], [], "unknown local value missing"))
       explain_write(source, "pub type Positive = Nat where value => value > 0\npub pure probe(name: Positive): Str { \"hello " + interpolation + "\" }\nmain(): Void {}\n")
-      results = results.append(explain_run("guarded interpolation type is explicitly deferred", ["explain", source, "--function", "probe"], 1,
-        ["checked interpolation type: unavailable", "context: string interpolation", "local type: main.panack:Positive", "deferred interpolation of a guarded local type"], [], "function is not completely checked for identity emission: probe"))
+      results = results.append(explain_run("guarded scalar interpolation is accepted", ["explain", source, "--function", "probe"], 0,
+        ["checked interpolation type: accepted", "context: string interpolation", "local type: main.panack:Positive", "accepted this scalar local for interpolation"], ["checked interpolation type: unavailable"], ""))
       explain_write(source, "pure identity[T](value: T): T { value }\nprobe(): Void {\n  answer = identity(\"typed\");\n}\nmain(): Void {}\n")
       results = results.append(explain_run("type-at selects the smallest checked expression", ["explain", source, "--function", "probe", "--type-at", "3", "23"], 0,
         ["checked expression type: Str", "source: project/main.panack:3:21-3:28\nexpression: \"typed\"", "type retained from the checked expression"], [], ""))

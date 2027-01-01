@@ -41,6 +41,81 @@ ruby <<'RUBY'
 require 'yaml'
 profile = YAML.load_file('.github/workflows/profile.yml')
 inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('inputs')
+abort 'workflow dispatch exceeds GitHub input limit' if inputs.size > 25
+application = inputs.fetch('application')
+abort 'application route must be opt-in' unless application['default'] == 'none'
+abort 'application route choices changed' unless application['options'] == ['none', 'ledger', 'inventory', 'catalogue', 'composition', 'documents', 'pack-lock', 'numeric', 'map-access']
+applications = {'inventory' => 'inventory', 'ledger' => 'ledger', 'catalogue_collector' => 'catalogue', 'composition_examples' => 'composition', 'application_pack_lock' => 'pack-lock', 'map_access' => 'map-access', 'checked_numeric' => 'numeric'}
+profile.fetch('jobs').each do |name, job|
+  expected = name == 'documentation_replay' ? 'documents' : applications.fetch(name, 'none')
+  abort "application route selects #{name} incorrectly" unless job.fetch('if').include?("inputs.application == '#{expected}'")
+end
+documents = profile.fetch('jobs').fetch('documentation_replay')
+abort 'documentation route must stay bounded' unless documents['timeout-minutes'] == 5
+document_runs = documents.fetch('steps').map { |step| step.fetch('run', '') }.reject(&:empty?)
+abort 'documentation route changes executable scope' unless document_runs == ["make docs\nsh tests/workflow_yaml.sh\ngit diff --check\n"]
+applications.each do |name, choice|
+  job = profile.fetch('jobs').fetch(name)
+  abort "#{name} platforms changed" unless job.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+  abort "#{name} acceptance missing" unless job.fetch('steps').any? { |step| step.fetch('run', '').include?("sh tests/#{name}.sh") }
+end
+abort 'work-queue route must be opt-in' unless inputs.fetch('work_queue')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'work_queue'
+  abort "work-queue route starts #{name}" unless job.fetch('if').include?('!inputs.work_queue')
+end
+queue = profile.fetch('jobs').fetch('work_queue')
+abort 'work-queue platforms changed' unless queue.fetch('strategy').fetch('matrix').fetch('runner') == ['ubuntu-22.04', 'macos-15']
+abort 'work-queue acceptance missing' unless queue.fetch('steps').any? { |step| step.fetch('run', '').include?('sh tests/work_queue.sh') }
+abort 'developer-task route must be opt-in' unless inputs.fetch('developer_tasks')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'developer_tasks'
+  abort "developer-task route starts #{name}" unless job.fetch('if').include?('!inputs.developer_tasks')
+end
+tasks = profile.fetch('jobs').fetch('developer_tasks')
+abort 'developer-task platforms changed' unless tasks.fetch('strategy').fetch('matrix')['runner'] == %w[ubuntu-22.04 macos-15]
+%w[tests/developer_tasks.sh tests/developer_tools.sh].each do |path|
+  abort "missing #{path}" unless tasks.fetch('steps').any? { |step| step['run'] == "sh #{path}" }
+end
+abort 'developer-task route invokes full verification' if tasks.fetch('steps').any? { |step| (step['run'] || '').match?(/make\s+check(?:\s|$|-)/) }
+abort 'practical-I/O route must be opt-in' unless inputs.fetch('practical_io_examples')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'practical_io_examples'
+  abort "practical-I/O route starts #{name}" unless job.fetch('if').include?('!inputs.practical_io_examples')
+end
+io = profile.fetch('jobs').fetch('practical_io_examples')
+abort 'practical-I/O platforms changed' unless io.fetch('strategy').fetch('matrix')['runner'] == %w[ubuntu-22.04 macos-15]
+abort 'missing practical-I/O acceptance' unless io.fetch('steps').any? { |step| step['run'] == 'sh tests/practical_io_examples.sh' }
+abort 'practical-I/O route invokes full verification' if io.fetch('steps').any? { |step| (step['run'] || '').match?(/make\s+check(?:\s|$|-)/) }
+abort 'site-audit route must be opt-in' unless inputs.fetch('site_audit')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'site_audit'
+  abort "site-audit route starts #{name}" unless job.fetch('if').include?('!inputs.site_audit')
+end
+audit = profile.fetch('jobs').fetch('site_audit')
+abort 'site-audit platforms changed' unless audit.fetch('strategy').fetch('matrix')['runner'] == %w[ubuntu-22.04 macos-15]
+abort 'missing site-audit acceptance' unless audit.fetch('steps').any? { |step| step['run'] == 'sh tests/site_audit.sh' }
+abort 'site-audit route invokes full verification' if audit.fetch('steps').any? { |step| (step['run'] || '').match?(/make\s+check(?:\s|$|-)/) }
+abort 'guarded interpolation route must be opt-in' unless inputs.fetch('guarded_interpolation')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'guarded_interpolation'
+  abort "guarded interpolation route starts #{name}" unless job.fetch('if').include?('!inputs.guarded_interpolation')
+end
+guarded = profile.fetch('jobs').fetch('guarded_interpolation')
+abort 'guarded interpolation platforms changed' unless guarded.fetch('strategy').fetch('matrix')['runner'] == %w[ubuntu-22.04 macos-15]
+abort 'missing guarded interpolation acceptance' unless guarded.fetch('steps').any? { |step| step['run'] == 'sh tests/guarded_interpolation.sh' }
+abort 'language/data route must be opt-in' unless inputs.fetch('language_data_examples')['default'] == false
+profile.fetch('jobs').each do |name, job|
+  next if name == 'language_data_examples'
+  abort "example route starts #{name}" unless job.fetch('if').include?('!inputs.language_data_examples')
+end
+examples = profile.fetch('jobs').fetch('language_data_examples')
+abort 'example platforms changed' unless examples.fetch('strategy').fetch('matrix')['runner'] == %w[ubuntu-22.04 macos-15]
+run_steps = examples.fetch('steps').map { |step| step['run'] }.compact
+%w[tests/fixture_inventory.sh tests/fixture_inventory_test.sh tests/language_data_examples.sh tests/language_guides.sh].each do |path|
+  abort "missing example check #{path}" unless run_steps.any? { |run| run.include?("sh #{path}") }
+end
+abort 'example route invokes full verification' if run_steps.any? { |run| run.match?(/make\s+check(?:\s|$|-)/) }
 abort 'diagnostic colours route must be opt-in' unless inputs.fetch('diagnostic_colours')['default'] == false
 profile.fetch('jobs').each do |name, job|
   next if name == 'diagnostic_colours'
@@ -189,7 +264,7 @@ abort 'editor checks invoke product validation' if editor.fetch('steps').any? { 
 
 job = jobs.fetch('runtime_groups')
 abort 'runtime group selection is not forwarded' unless job.fetch('env').fetch('RUNTIME_VALIDATION_GROUP') == '${{ inputs.runtime_group }}'
-abort 'runtime profile not selected explicitly' unless job.fetch('if') == '${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial }}'
+abort 'runtime profile not selected explicitly' unless job.fetch('if') == %q(${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.application == 'none' }})
 abort 'runtime backstop excludes the measured serial workload' unless job.fetch('timeout-minutes') == "${{ inputs.runtime_workers == '1' && 150 || 90 }}"
 (jobs.keys - ['runtime_groups']).each do |name|
   abort "runtime selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.runtime_groups_trial')
@@ -208,7 +283,7 @@ contracts = batch.fetch('steps').find { |step| step.fetch('run', '').include?('s
 abort 'crawler source/saved pacing contracts missing' unless contracts && !contracts.key?('if')
 prerequisites = batch.fetch('steps').find { |step| step.fetch('name', '') == 'Build crawler fixture prerequisites' }
 abort 'crawler clock fault-test prerequisite missing' unless prerequisites.fetch('run').include?('native-fault-build')
-abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == '${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial }}'
+abort 'crawler reproduction overlaps runtime groups' unless batch.fetch('if') == %q(${{ !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.language_data_examples && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.application == 'none' }})
 (jobs.keys - ['crawl_batch']).each do |name|
   abort "crawler selection also starts #{name}" unless jobs.fetch(name).fetch('if').include?('!inputs.crawl_batch_trial')
 end

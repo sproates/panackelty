@@ -1,0 +1,2 @@
+record Box { value: Nat }
+main(): Void { box = Box(1); print("${box}") }

@@ -1,8 +1,8 @@
 # Standard-library API recipes
 
-This checkout includes alpha.16 recipes as well as retained
-alpha.15 compatibility examples. Use the matching alpha.16 toolchain for
-checked UTF-8 and checked test-reporting examples.
+Use the matching native alpha.20 toolchain for this catalogue baseline. These
+recipes include preferred domain APIs and explicitly marked retained compatibility
+examples. Start with the [task-oriented catalogue](EXAMPLES.md) to choose a recipe.
 Run commands from the checkout root after `make`, or from an extracted release
 containing these examples. The host examples use POSIX tools including `/bin/sh` and `/bin/cat`;
 they are not browser examples. Each program is checked from source and saved
@@ -243,7 +243,7 @@ uses that normal policy through its retained compatibility reporter.
 
 `host_failures.panack`, `read_temporary_note.panack` and `pipe_input.panack`
 retain the alpha.15 compatibility APIs deliberately. For the preferred
-alpha.16 interfaces, use [the migration guide](STDLIB_MIGRATION.md),
+domain interfaces, use [the migration guide](STDLIB_MIGRATION.md),
 [async_temporary_note](../../examples/async_temporary_note.panack) and
 [async_pipe_input](../../examples/async_pipe_input.panack). Native-code examples
 below explain the compatibility contract; domain APIs expose typed categories.

@@ -1,0 +1,70 @@
+import stdlib/compression/gzip/async as gzip
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+pure greeting(): Bytes {
+  mut data = bytes()
+  for value in [31,139,8,0,0,0,0,0,0,19,203,72,205,201,201,7,0,134,166,16,54,5,0,0,0] { data = data.push(value) }
+  data
+}
+pure describe(problem: gzip.GzipError): Str {
+  if problem.kind == gzip.GzipErrorKind.OutputLimitExceeded() { "output limit" }
+  else if problem.kind == gzip.GzipErrorKind.IncompleteInput() { "incomplete input" }
+  else if problem.kind == gzip.GzipErrorKind.DecodeFailed() { "invalid gzip" }
+  else { problem.render() }
+}
+
+async consume(decoder: GzipDecoder, data: Bytes): Result[Bytes,Str] {
+  mut offset: Nat = 0
+  mut output = bytes()
+  while true {
+    end = if offset+3 < data.len() { offset+3 } else { data.len() }
+    chunk <- await gzip.decode_chunk(decoder,data.slice(offset,end),end == data.len())
+      or problem { return Error(describe(problem)) }
+    offset += chunk.consumed
+    output = output.join(chunk.data)
+    if chunk.finished { return Ok(output) }
+  }
+  Error("Decoder did not finish.")
+}
+async decode(data: Bytes, limit: Nat): Result[Bytes,Str] {
+  decoder <- await gzip.create_decoder(limit) or problem { return Error(problem.render()) }
+  result = await consume(decoder,data)
+  // Completing or failing decoding still leaves a decoder that must be closed.
+  await gzip.close(decoder) or cleanup {
+    return match result {
+      Ok(value) => Error(cleanup.render()),
+      Error(problem) => Error(problem+"; cleanup: "+cleanup.render())
+    }
+  }
+  result
+}
+record Case { data: Bytes, limit: Nat, expected: Str }
+async demonstrate(): Result[Unit,Str] {
+  message <- await decode(greeting(),5)
+  if message != "hello".encode_utf8() { return Error("Chunked output differs.") }
+  await console.write_line("Three-byte input chunks: hello") or problem { return Error(problem.render()) }
+  for item in [Case(greeting(),4,"output limit"),Case(greeting().slice(0,8),5,"incomplete input"),Case("not gzip".encode_utf8(),5,"invalid gzip")] {
+    match await decode(item.data,item.limit) {
+      Ok(value) => { return Error("Expected ${item.expected}.") },
+      Error(problem) => { if problem != item.expected { return Error(problem) } }
+    }
+    await console.write_line("Rejected: ${item.expected}") or problem { return Error(problem.render()) }
+  }
+  decoder <- await gzip.create_decoder(5) or problem { return Error(problem.render()) }
+  alias = decoder
+  await gzip.close(decoder) or problem { return Error(problem.render()) }
+  match await gzip.decode_chunk(alias,bytes(),true) {
+    Ok(value) => { return Error("Closed alias accepted.") },
+    Error(problem) => { if problem.kind != gzip.GzipErrorKind.InvalidDecoder() { return Error(problem.render()) } }
+  }
+  await console.write_line("Closed decoder alias rejected") or problem { return Error(problem.render()) }
+  Ok(())
+}
+async main(): Unit {
+  await demonstrate() or problem {
+    reported = await console.write_error_line(problem)
+    await host.exit(1)
+  }
+  ()
+}

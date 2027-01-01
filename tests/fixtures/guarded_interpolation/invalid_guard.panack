@@ -1,0 +1,2 @@
+type Port = Nat where value => value > 0 && value <= 65535
+main(): Void { port = Port(0); print("${port}") }

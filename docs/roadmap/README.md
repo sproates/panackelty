@@ -169,3 +169,20 @@ Dated plans describe the decision at that time; they do not override published r
 - [Generic elements and additional text modes](records/html-generic-elements-text-modes.md)
 - [Head, document and special-tag recovery](records/html-head-special-tag-recovery.md)
 - [Wrapper attributes and self-closing recovery](records/html-wrapper-attribute-recovery.md)
+
+- [A4 stateful work queue](records/idiomatic-a4-work-queue.md): command/API contract and focused application acceptance under GI#310.
+
+- [A5 exact ledger reconciler](records/idiomatic-a5-ledger.md): transaction/reconciliation contract and focused application acceptance under GI#310.
+- [A6 file inventory](records/idiomatic-a6-inventory.md): snapshot, comparison and publication contract with focused acceptance under GI#310.
+- [A2 catalogue collector](records/idiomatic-a2-catalogue.md): category/product/report contracts and focused installed application acceptance under GI#310.
+
+- [B3 composition completion](records/idiomatic-b3-completion.md): timing, streaming, resources and diagnosis.
+- [Current examples coverage](records/idiomatic-coverage-current.md): reconciled 24-strand teaching and remaining B5 acceptance.
+
+- [B5 independent agent replay](records/idiomatic-b5-replay.md): discovery, adaptation, observed friction and remaining human/installed-use acceptance.
+
+- [B5 installed-user replay](records/idiomatic-b5-installed.md): archive installation, relocated named use, failure recovery, update/rollback and the publisher-lock correction.
+
+- [Checked numeric conversion](records/checked-numeric-conversion.md): GAP-006 API, exact failure semantics and numeric-quantity stock replay.
+
+- [Map traversal and optional lookup: GAP-007](records/map-iteration-lookup.md)

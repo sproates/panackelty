@@ -1,6 +1,6 @@
 # Own the HTTP listener lifecycle
 
-Alpha.14 development example. Run from the matching `next` source checkout:
+Run from the repository or extracted archive with the matching native alpha.20 toolchain:
 
 ```sh
 ./bin/panack run --project examples/network/http_server_lifecycle/panack.json 8082

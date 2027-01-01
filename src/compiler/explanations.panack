@@ -975,7 +975,7 @@ pure render_type_check_evidence(
         if evidence.actual == None() {
           "\nreason: the checker could not determine the local type needed for interpolation"
         } else {
-          "\nreason: the checker deferred interpolation of a guarded local type"
+          "\nreason: the checker could not resolve the local type needed for interpolation"
         }
       } else {
         if collection_receiver {

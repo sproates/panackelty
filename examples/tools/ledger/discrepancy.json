@@ -1,0 +1,1 @@
+{"version":1,"unit":"EUR","opening":0,"expected_closing":0,"transactions":[{"id":"receipt","amount":10,"expected_balance":8},{"id":"reversal","amount":-10,"expected_balance":0}]}

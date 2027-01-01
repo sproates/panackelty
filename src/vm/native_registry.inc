@@ -50,6 +50,7 @@
     {"worker_send_value_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},
     {"worker_receive_value_async", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},
 /* Fixed-signature operations. */
+    {"numeric_is_integral", 1, true, BUILTIN_ORDINARY, builtins_numeric_call},
     {"worker_send_async", 2, false, BUILTIN_WORKER_SEND, async_service_only},
     {"worker_receive_async", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},
     {"http_stream_open_typed", 6, false, BUILTIN_ORDINARY, http_stream_typed_call},
@@ -144,6 +145,7 @@
     {"host_sleep", 1, false, BUILTIN_ORDINARY, host_capability_call},
     {"instant_now", 0, false, BUILTIN_ORDINARY, host_type_call},
     {"host_sleep_async", 1, false, BUILTIN_HOST_SLEEP_ASYNC, async_service_only},
+    {"crawl_pace_until_async", 3, false, BUILTIN_CRAWL_PACING_ASYNC, async_service_only},
     {"crawl_pace_async", 2, false, BUILTIN_CRAWL_PACING_ASYNC, async_service_only},
     {"instant_now_async", 0, false, BUILTIN_INSTANT_NOW_ASYNC, async_service_only},
     {"environment_get", 1, false, BUILTIN_ORDINARY, host_call},
@@ -206,6 +208,7 @@
     {"map", 0, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"map_put", 3, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"map_has", 2, true, BUILTIN_ORDINARY, builtins_collections_call},
+    {"map_keys", 1, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"map_get", 2, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"$method_put", 3, true, BUILTIN_ORDINARY, builtins_collections_call},
     {"$method_has", 2, true, BUILTIN_ORDINARY, builtins_collections_call},

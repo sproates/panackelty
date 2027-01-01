@@ -1,0 +1,38 @@
+pub record Transaction { id: Str, amount: Rat, expected_balance: Option[Rat] }
+pub record Ledger { unit: Str, opening: Rat, expected_closing: Rat, transactions: [Transaction] }
+pub record Entry {
+  id: Str, amount: Rat, balance: Rat, expected_balance: Option[Rat], difference: Option[Rat]
+}
+pub record Report {
+  unit: Str, opening: Rat, expected_closing: Rat, calculated_closing: Rat,
+  net_movement: Rat, difference: Rat, checkpoints: Nat, mismatches: Nat,
+  reconciled: Bool, entries: [Entry]
+}
+
+pub pure reconcile(ledger: Ledger): Report {
+  mut balance = ledger.opening
+  mut checkpoints = 0
+  mut mismatches = 0
+  mut entries: [Entry] = []
+  for transaction in ledger.transactions {
+    balance += transaction.amount
+    mut difference: Option[Rat] = None()
+    Some(expected) <- transaction.expected_balance {
+      delta = balance - expected
+      difference = Some(delta)
+      checkpoints += 1
+      if delta != 0 { mismatches += 1 }
+    }
+    entries = entries.append({
+      id: transaction.id, amount: transaction.amount, balance,
+      expected_balance: transaction.expected_balance, difference
+    })
+  }
+  closing_difference = balance - ledger.expected_closing
+  return {
+    unit: ledger.unit, opening: ledger.opening, expected_closing: ledger.expected_closing,
+    calculated_closing: balance, net_movement: balance - ledger.opening,
+    difference: closing_difference, checkpoints, mismatches,
+    reconciled: closing_difference == 0 && mismatches == 0, entries
+  }
+}

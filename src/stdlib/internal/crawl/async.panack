@@ -53,3 +53,8 @@ pub async registry_status[I](registry: Registry[I]): Result[RegistryStatus,Str] 
 pub async pace(origin: Str, interval_ms: Nat): Result[Nat,Str] {
   await crawl_pace_async(origin,interval_ms)
 }
+
+// FIFO admission; the deadline is fixed for this permit attempt.
+pub async pace_until(origin: Str, interval_ms: Nat, deadline: Instant): Result[Nat,Str] {
+  await crawl_pace_until_async(origin,interval_ms,deadline)
+}

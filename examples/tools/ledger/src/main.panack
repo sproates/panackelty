@@ -1,0 +1,63 @@
+import stdlib/host/async as host
+import stdlib/console/async as console
+import "input.panack" as input
+import "contract.panack" as contract
+import "model.panack" as model
+import "report.panack" as reports
+
+pure usage(): Str { "Usage: ledger reconcile FILE|- [--json] | ledger --help" }
+
+async fail(code: Nat, message: Str): Unit {
+  await console.write_error_line(message) or problem { await host.exit(4) }
+  await host.exit(code)
+}
+
+async output(text: Str): Result[Unit, Str] {
+  // Keep each write below the console's 16 KiB bound, including UTF-8 expansion.
+  mut cursor = 0
+  while cursor < text.len() {
+    end = if cursor + 2048 < text.len() { cursor + 2048 } else { text.len() }
+    await console.write(text.slice(cursor, end)) or problem { return Error(problem.render()) }
+    cursor = end
+  }
+  await console.write("\n") or problem { return Error(problem.render()) }
+  Ok(())
+}
+
+async main(): Unit {
+  arguments = await host.arguments()
+  if arguments == ["--help"] {
+    await output(usage()) or problem { await fail(4, problem) }
+    return ()
+  }
+  if (arguments.len() != 2 && arguments.len() != 3) || arguments[0] != "reconcile" {
+    await fail(2, usage())
+    return ()
+  }
+  json = arguments.len() == 3
+  if json && arguments[2] != "--json" {
+    await fail(2, usage())
+    return ()
+  }
+  data <- await input.load(arguments[1]) or problem {
+    await fail(3, problem)
+    return ()
+  }
+  ledger <- contract.decode(data) or problem {
+    await fail(2, problem)
+    return ()
+  }
+  report = model.reconcile(ledger)
+  text <- if json { reports.json_report(report) } else { reports.text_report(report) }
+    or problem {
+    await fail(4, problem)
+    return ()
+  }
+  // Validate and prepare the whole report before the first output byte.
+  await output(text) or problem {
+    await fail(4, problem)
+    return ()
+  }
+  if !report.reconciled { await host.exit(1) }
+  ()
+}

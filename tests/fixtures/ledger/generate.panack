@@ -1,0 +1,29 @@
+import stdlib/host as host
+import stdlib/json as json
+import stdlib/filesystem as files
+import stdlib/path as paths
+
+main(): Unit {
+  arguments = host.arguments()
+  count = arguments[1].parse_nat()
+  mut transactions: [json.Value] = []
+  for index in 0..count {
+    id = if arguments.len() == 3 && index + 1 == count { "entry-0" } else { "entry-${index}" }
+    transactions = transactions.append(json.Value.Object([
+      json.Member("id", json.Value.String(id)),
+      json.Member("amount", json.Value.Number(1 / 100)),
+      json.Member("expected_balance", json.Value.Number((index + 1) / 100))
+    ]))
+  }
+  value = json.Value.Object([
+    json.Member("version", json.Value.Number(1 / 1)),
+    json.Member("unit", json.Value.String("EUR")),
+    json.Member("opening", json.Value.Number(0 / 1)),
+    json.Member("expected_closing", json.Value.Number(count / 100)),
+    json.Member("transactions", json.Value.Array(transactions))
+  ])
+  text <- json.encode(value) or problem { host.exit(1); return () }
+  path <- paths.from_text(arguments[0]) or problem { host.exit(1); return () }
+  files.write(path, text.encode_utf8()) or problem { host.exit(1); return () }
+  ()
+}

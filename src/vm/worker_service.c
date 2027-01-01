@@ -145,7 +145,7 @@ fail:
 
 static bool same_task(VMTaskId left, VMTaskId right)
 {
-    return left.session == right.session && left.slot == right.slot;
+    return vm_task_id_equal(left, right);
 }
 
 static Invocation *task_invocation(VMWorkerService *service, VMTaskId task)

@@ -13,7 +13,13 @@ typedef struct VMTasks VMTasks;
 typedef struct {
     uint64_t session;
     size_t slot;
+    uint64_t incarnation;
 } VMTaskId;
+
+static inline bool vm_task_id_equal(VMTaskId a, VMTaskId b)
+{
+    return a.session == b.session && a.slot == b.slot && a.incarnation == b.incarnation;
+}
 
 typedef struct {
     VMTaskId task;
@@ -39,9 +45,17 @@ typedef struct {
  * Zero/overflowing limits and an active template VM are rejected. */
 VMTasks *vm_tasks_create(const VM *template_vm, size_t task_limit, size_t event_limit,
                          const char **error);
-/* {0,0} creates a root. A child requires a READY or WAITING parent. Earlier
+/* Reusable root-only execution arena for structured public owners. Admissions and
+ * retirement occur only between pumps. Public scope/outcome ownership belongs to
+ * the adapter, not scheduler parent links. Existing create() stays fixed-capacity. */
+VMTasks *vm_tasks_create_reusable(const VM *, size_t, size_t, const char **);
+/* Retire a terminal root after the adapter has reconciled real backend producers.
+ * Borrowed results/errors cease to be valid; retain/copy an outcome first. Queued
+ * completions still carry the old incarnation and can only be discarded. */
+bool vm_tasks_retire(VMTasks *, VMTaskId);
+/* {0,0,0} creates a root. A child requires a READY or WAITING parent. Earlier
  * ancestor deadlines are inherited. UINT64_MAX means no deadline; units are
- * arbitrary virtual monotonic ticks. Returns {0,0} on failure with no admission.
+ * arbitrary virtual monotonic ticks. Returns {0,0,0} on failure with no admission.
  */
 VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
                         uint64_t deadline, const char **error);
@@ -69,10 +83,10 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget);
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId task);
 /* READY roots only; descendants do not contribute to this count. */
 size_t vm_tasks_ready_roots(const VMTasks *tasks);
-/* Monotonic: each admitted slot becomes terminal at most once, bounded by capacity. */
+/* Retained terminal records; monotonic in fixed mode, decremented on retirement. */
 size_t vm_tasks_terminal_count(const VMTasks *tasks);
 VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId task);
-/* Borrowed task result/error, valid until session destruction. Results exist
+/* Borrowed task result/error, valid until retirement or session destruction. Results exist
  * only for TASK_COMPLETED. Errors are static strings. Exit status is meaningful
  * only for TASK_EXITED. Records remain inspectable in task-creation order. */
 Value *vm_tasks_result(const VMTasks *tasks, VMTaskId task);

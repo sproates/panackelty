@@ -23,7 +23,7 @@ static Worker *find_worker(const VMWorkerGroup *group, VMTaskId task)
     }
     for (size_t i = 0; i < group->count; i++) {
         Worker *worker = &group->workers[i];
-        if (worker->task.session == task.session && worker->task.slot == task.slot) {
+        if (vm_task_id_equal(worker->task, task)) {
             return worker;
         }
     }

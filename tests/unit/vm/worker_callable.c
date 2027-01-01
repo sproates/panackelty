@@ -344,7 +344,8 @@ static void crawl_emitter_contracts(VM *vm, const char *base)
             assert(arguments[1]);
             tasks[i] = vm_worker_group_add(group, handler, arguments, UINT64_MAX, &error);
             assert(tasks[i].slot && !error);
-            assert(!vm_crawl_emitter_bind(owner, endpoints[i], (VMTaskId){tasks[i].session + 1, tasks[i].slot}));
+            assert(!vm_crawl_emitter_bind(owner, endpoints[i], (VMTaskId){tasks[i].session + 1, tasks[i].slot, tasks[i].incarnation}));
+            assert(!vm_crawl_emitter_bind(owner, endpoints[i], (VMTaskId){tasks[i].session, tasks[i].slot, tasks[i].incarnation + 1}));
             assert(vm_crawl_emitter_bind(owner, endpoints[i], tasks[i]));
             assert(!vm_crawl_emitter_bind(owner, endpoints[i], tasks[i]));
             assert(!vm_crawl_emitter_bind(owner, endpoints[1 - i], tasks[i]));
@@ -831,7 +832,8 @@ void worker_http_artifact(const char *path, const char *url, const char *receive
             tasks[i] = vm_worker_group_add_callable(group, jobs->as.sequence.items[i], NULL, 0,
                 mode == DEADLINE ? 1 : UINT64_MAX, &error);
             assert(tasks[i].slot && !error && vm_worker_group_expect_completion(group, tasks[i]));
-            assert(!vm_worker_group_enable_network(group, (VMTaskId){tasks[i].session + 1, tasks[i].slot}));
+            assert(!vm_worker_group_enable_network(group, (VMTaskId){tasks[i].session + 1, tasks[i].slot, tasks[i].incarnation}));
+            assert(!vm_worker_group_enable_network(group, (VMTaskId){tasks[i].session, tasks[i].slot, tasks[i].incarnation + 1}));
             if (mode != DENIED) assert(vm_worker_group_enable_network(group, tasks[i]));
         }
         release(jobs); /* The admitted workers now own both typed route captures. */

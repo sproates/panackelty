@@ -19,7 +19,7 @@ struct VMWorkerWaits {
 
 static bool same_operation(VMOperationId left, VMOperationId right)
 {
-    return left.task.session == right.task.session && left.task.slot == right.task.slot &&
+    return vm_task_id_equal(left.task, right.task) &&
            left.generation == right.generation;
 }
 
@@ -295,8 +295,7 @@ bool vm_worker_waits_complete_task(VMWorkerWaits *waits, VMTaskId task)
     }
     for (size_t i = 0; i < waits->capacity; i++) {
         Wait *record = &waits->records[i];
-        if (record->outcome.operation.task.session == task.session &&
-            record->outcome.operation.task.slot == task.slot && deliver(waits, record)) {
+        if (vm_task_id_equal(record->outcome.operation.task, task) && deliver(waits, record)) {
             return true;
         }
     }
@@ -360,7 +359,7 @@ bool vm_worker_waits_has_task(const VMWorkerWaits *waits, VMTaskId task)
     for (size_t i = 0; i < waits->capacity; i++) {
         const Wait *record = &waits->records[i];
         VMTaskId owner = record->outcome.operation.task;
-        if (record->used && owner.session == task.session && owner.slot == task.slot) {
+        if (record->used && vm_task_id_equal(owner, task)) {
             return true;
         }
     }
@@ -377,7 +376,7 @@ void vm_worker_waits_revoke(VMWorkerWaits *waits, VMTaskId task, VMWorkerQueue *
         Wait *record = &waits->records[i];
         VMTaskId owner = record->outcome.operation.task;
         if (!record->used || record->done || record->outcome.queue != queue ||
-            owner.session != task.session || owner.slot != task.slot) {
+            !vm_task_id_equal(owner, task)) {
             continue;
         }
         if (record->outcome.receive && receives) {

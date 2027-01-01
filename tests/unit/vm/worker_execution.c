@@ -699,7 +699,8 @@ static void network_grants_freeze_before_dispatch(void)
     assert(task.slot && !error);
     assert(!vm_tasks_enable_network(NULL, task));
     assert(!vm_tasks_enable_network(session, (VMTaskId){0}));
-    assert(!vm_tasks_enable_network(session, (VMTaskId){task.session + 1, task.slot}));
+    assert(!vm_tasks_enable_network(session, (VMTaskId){task.session + 1, task.slot, task.incarnation}));
+    assert(!vm_tasks_enable_network(session, (VMTaskId){task.session, task.slot, task.incarnation + 1}));
     assert(vm_tasks_enable_network(session, task));
     assert(vm_tasks_pump(session, 0, 0));
     assert(vm_tasks_status(session, task) == TASK_READY);

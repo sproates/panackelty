@@ -1,5 +1,10 @@
 # Tests
 
+`sh tests/worker_foundation.sh` checks reusable native task identities, stale
+completion rejection, allocation failures and existing saved worker paths. The
+manual `application=worker-foundation` profile runs it on Linux/macOS. This is
+an internal PW1 prerequisite, not public source worker acceptance.
+
 `sh tests/map_access.sh` checks Map snapshots, optional lookup, native ownership,
 generic inference/rejection, intrinsic cache tags and the grouped-order replay.
 The manual `application=map-access` profile runs the focused gate on Linux/macOS.

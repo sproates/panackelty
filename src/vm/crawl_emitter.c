@@ -22,7 +22,7 @@ struct VMCrawlEmitter {
     bool attached, stopped;
     Value *results[RESULT_COUNT];
 };
-static bool same_task(VMTaskId a, VMTaskId b) { return a.session == b.session && a.slot == b.slot; }
+static bool same_task(VMTaskId a, VMTaskId b) { return vm_task_id_equal(a, b); }
 static bool terminal(VMTaskStatus s) { return s == TASK_INVALID || s == TASK_COMPLETED || s == TASK_TRAPPED ||
     s == TASK_EXITED || s == TASK_CANCELLED; }
 static Emission *endpoint_slot(VMCrawlEmitter *owner, const Value *endpoint)

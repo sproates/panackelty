@@ -53,7 +53,7 @@ This is not a deadline for the entire sequence.
 The initial message-task review exposed the need for a substantial workflow and
 configurable timeouts. The follow-up is recorded in the
 [project-workflow acceptance record](../roadmap/records/idiomatic-developer-workflow.md).
-Human acceptance of this revised journey remains pending. The preparation-only
+The owner accepted this revised journey on 2 January 2027, as recorded below. The preparation-only
 statement above describes the original pack; this implementation follow-up has
 its own focused execution evidence.
 
@@ -70,7 +70,7 @@ JSON reports. It sets a configurable 60-second per-child timeout. A discrepant
 account counts as a failed file and preserves its old report; rerun the ledger
 directly to inspect the discrepancy, and do not mistake old output for current
 success. This follows the owner's second review request for a real worker workload
-and configurable build deadlines. Revised human acceptance remains pending.
+and configurable build deadlines. The owner's acceptance includes this worker workload.
 This is a separate operation from ordered configured tasks. Its producer,
 workers and collector use the ordinary public API. File failures are collected
 while other files continue; a pipeline failure cancels outstanding work.
@@ -154,13 +154,32 @@ source/saved, backend and relocated candidate-installation evidence. Its
 also records the accepted performance scope. That acceptance closes GI#1013;
 it does not stand in for this human review or a published installer test.
 
-## Record the decision
+## Developer-tool acceptance, 2 January 2027
 
-Human acceptance is **pending**. Record each journey separately:
+The owner explicitly accepted the developer-tool example after the assisted
+walkthrough of the real ledger packaging task and concurrent account-report
+workload. This accepts the revised example, including configurable timeouts and
+its explained failure/partial-publication behaviour. The reviewed integration
+baseline is `5061f330`, containing #1059 and #1060.
+
+This was a guided review in conversation, not an unaided catalogue-discovery
+exercise, owner-run installation or new human execution trial. Retained execution
+evidence comes from the [project workflow](../roadmap/records/idiomatic-developer-workflow.md)
+and [worker workload](../roadmap/records/idiomatic-worker-workload.md), including
+focused Linux/macOS runs [53310803848](https://github.com/sproates/panackelty/actions/runs/53310803848)
+and [53316097450](https://github.com/sproates/panackelty/actions/runs/53316097450).
+Recording acceptance uses documentation checks only; no application checks are
+repeated. The separate site-audit and exact-ledger review journeys remain pending.
+Using the ledger within the accepted developer example does not automatically
+accept its separate domain/API walkthrough. Release handover remains separate.
+
+## Record the remaining decisions
+
+Developer-tool acceptance is complete. Record the other journeys separately:
 
 | Journey | Found it through the catalogue? | Understood success and failure? | Adaptation attempted or reading only? | Friction and decision |
 | --- | --- | --- | --- | --- |
-| Developer tasks and concurrent build | Pending | Pending | Pending | Pending |
+| Developer tasks and concurrent build | Guided walkthrough; unaided discovery not claimed | Owner accepted the explained contract | Assisted review; no owner execution claimed | Accepted 2 January 2027 after real workflows and configurable timeouts |
 | Site audit | Pending | Pending | Pending | Pending |
 | Exact ledger | Pending | Pending | Pending | Pending |
 

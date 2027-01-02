@@ -2,8 +2,10 @@
 
 GI#310 human review follow-up, 2 January 2027. The owner requested a real project
 workload for the worker build and configurable timeouts. This extends the
-[configured project workflow](idiomatic-developer-workflow.md); revised human
-acceptance remains pending and curriculum counts do not change.
+[configured project workflow](idiomatic-developer-workflow.md). The owner accepted
+the developer example, including this worker workload, on 2 January 2027; see the
+[assisted-review record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027).
+Curriculum counts do not change.
 
 ## Delivered behaviour
 

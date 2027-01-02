@@ -2,7 +2,8 @@
 
 GI#170: [named/default callback consistency](roadmap/records/named-callback-inference.md)
 is integrated through #1074. [Map insertion context and diagnostics](roadmap/records/map-context-inference.md)
-is the second correction, with a refreshed seed and focused acceptance, taking
+is integrated through #1075. The [nested-guard diagnostic follow-up](roadmap/records/map-guard-diagnostics.md)
+improves the remaining Map insertion message without changing acceptance, taking
 effect on validated integration. The wider programme remains open; no release is allocated.
 
 Assessment history: the [bounded assessment](roadmap/records/inference-diagnostics-assessment.md)

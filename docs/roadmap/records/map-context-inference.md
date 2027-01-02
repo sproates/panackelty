@@ -49,6 +49,10 @@ check diagnostic. A direct invalid `Positive` value gives its ordinary type
 diagnostic. This batch preserves both rejections and does not claim to improve
 all deferred-type diagnostics.
 
+Subsequent follow-up: the [nested-guard diagnostic correction](map-guard-diagnostics.md)
+replaces that internal message with a source-positioned Map argument error while
+preserving rejection. The preceding paragraph records this batch's original boundary.
+
 ## Focused acceptance
 
 `tests/map_context.sh` covers six complete source/saved execution fixtures, including

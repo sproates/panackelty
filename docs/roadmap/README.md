@@ -6,6 +6,7 @@ Dated plans describe the decision at that time; they do not override published r
 
 - [Named/default callback inference](records/named-callback-inference.md)
 - [Map insertion context and diagnostics](records/map-context-inference.md)
+- [Nested guarded Map insertion diagnostics](records/map-guard-diagnostics.md)
 - [Bounded inference and diagnostics assessment](records/inference-diagnostics-assessment.md)
 - [Alpha.17 planning reconciliation](records/alpha17-planning-reconciliation.md)
 - [HTML and crawler documentation delivery](records/html-crawl-documentation.md)

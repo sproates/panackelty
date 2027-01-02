@@ -6,6 +6,11 @@ Map insertion propagates hole constraints between receiver slots and arguments.
 After solving, it reports unresolved inputs and checks key restrictions revealed
 by context. See the [implementation and safety evidence](../../docs/roadmap/records/map-context-inference.md).
 
+When identity emission has already refused a function, nested guarded Map
+arguments receive a source-level mismatch diagnostic. This failure-only reporting
+does not turn deferred guard proofs into early checking errors. See the
+[diagnostic correction](../../docs/roadmap/records/map-guard-diagnostics.md).
+
 Named/default call binding preserves actual callback types until final generic
 inference. It checks complete contextual types at the original argument evaluation
 point to retain guard-fact validity. See the [correction and focused evidence](../../docs/roadmap/records/named-callback-inference.md).

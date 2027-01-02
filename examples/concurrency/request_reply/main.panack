@@ -1,0 +1,57 @@
+import stdlib/workers as workers
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+record Request { value: Nat, reply: workers.Sender[Nat] }
+record Server { owner: workers.Scope, requests: workers.Receiver[Request] }
+async double(value: Nat): Result[Nat,Str] { Ok(value * 2) }
+
+// One long-lived server dynamically starts and joins a task for each request.
+async serve(context: Server): Result[Unit,Str] {
+  while true {
+    next <- await workers.receive(context.requests) or p { return Error(p.render()) }
+    match next {
+      None() => { break },
+      Some(request) => {
+        task <- workers.spawn(context.owner,@double,request.value) or p { return Error(p.render()) }
+        answer <- await workers.join(task) or p { return Error(p.render()) }
+        await workers.send(request.reply,answer) or p { return Error(p.render()) }
+        workers.close(request.reply) or p { return Error(p.render()) }
+      }
+    }
+  }
+  Ok(())
+}
+async body(owner: workers.Scope): Result[Nat,Str] {
+  requests <- workers.channel[Request](owner,1) or p { return Error(p.render()) }
+  server <- workers.spawn(owner,@serve,Server(owner,requests.receiver)) or p { return Error(p.render()) }
+  mut total: Nat = 0
+  for value in 0..40 {
+    replies <- workers.channel[Nat](owner,1) or p { return Error(p.render()) }
+    // The two-channel budget is intentional; recover from temporary exhaustion.
+    match workers.channel[Nat](owner,1) {
+      Ok(extra) => { return Error("Expected channel capacity rejection") },
+      Error(problem) => {
+        if problem!=workers.ChannelError.AtCapacity(workers.LimitKind.Channels()) {return Error(problem.render())}
+      }
+    }
+    await workers.send(requests.sender,Request(value,replies.sender)) or p { return Error(p.render()) }
+    answer <- await workers.receive(replies.receiver) or p { return Error(p.render()) }
+    if answer!=Some(value*2) { return Error("Unexpected reply") }
+    total += answer ?? 0
+    end <- await workers.receive(replies.receiver) or p { return Error(p.render()) }
+    if end!=None() { return Error("Reply channel did not close") }
+    workers.release_channel(replies) or p { return Error(p.render()) }
+  }
+  workers.close(requests.sender) or p { return Error(p.render()) }
+  await workers.join(server) or p { return Error(p.render()) }
+  workers.release_channel(requests) or p { return Error(p.render()) }
+  Ok(total)
+}
+async main(): Unit {
+  total <- await workers.scope(@body,options:{..workers.scope_defaults(),active_tasks:3,task_records:3,channels:2,queued_messages:2}) or p {
+    ignored=await console.write_error_line(p.render());await host.exit(1)
+  }
+  ignored=await console.write_line("40 replies; total ${total}")
+  ()
+}

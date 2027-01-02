@@ -1,4 +1,4 @@
-GI#1013 PW1–PW5 are integrated through #1049. [PW6 map assessment](docs/roadmap/records/public-worker-map-assessment.md) found a handler-forwarding prerequisite, now implemented as a native candidate. Public map, final guides/browser/installed acceptance and owner performance acceptance remain open. No publication.
+GI#1013 PW1–PW5 and public map are integrated through #1051. [PW6 completion acceptance](docs/roadmap/records/public-worker-pw6-acceptance.md) adds the remaining generality demonstrations, guide/reference, relocated installed replay and matching browser #28. Local checks pass; hosted candidate integration and owner performance acceptance remain open. No publication.
 
 PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)
@@ -2228,3 +2228,9 @@ CS4 started on `feature/rm162-state-examples`: equivalent closure and named cont
 CS4 is accepted (20/20): core [PR #708](https://github.com/sproates/panackelty/pull/708) and [integration run 46088757576](https://github.com/sproates/panackelty/actions/runs/46088757576) passed. Focused source/bytecode and relocated-installation checks cover both HTTP handler styles, the standalone counter, concurrent counts and clock failures. Website [PR #80](https://github.com/sproates/panackelty-website/pull/80) was approved after preview review and published at `d51cfcc`. [Publication run 46091796386](https://github.com/sproates/panackelty-website/actions/runs/46091796386) reused successful PR validation, including browser/mobile tests, and passed exact deployed-byte/provenance checks. Live concept pages for anonymous functions, closures and State, the cookbook and State API reference were verified. All four concept teaching programs and 55 local website tests passed.
 
 CS1 20/20, CS2 30/30, CS3 30/30 and CS4 20/20: this bounded programme is complete at 100/100. RM#162 remains open as the ongoing real-program-fixes allocation; no separate CS4 issue exists. Alpha.16 is not released, and alpha.15/playground pins are unchanged.
+
+Public worker website follow-up (GI#1013): when a release containing PW1–PW6 is
+approved, publish the scoped-worker guide/reference and map documentation, including
+cooperative execution, capability/host boundaries and the complete pipeline and
+request/reply examples. Prerequisites are the matching core/browser release and
+owner acceptance. This record does not authorise website publication.

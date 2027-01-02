@@ -11,6 +11,7 @@ Use these pages to check exact behaviour. For worked examples, start with the
 - [Standard library](STANDARD_LIBRARY.md): ordinary and async alpha.16 APIs.
 - [Decimal formatting](decimal-formatting.md): exact numeric presentation on `next`.
 - [Checked numeric conversion](numeric.md): exact Rat-to-Nat conversion with structured failures, after alpha.20.
+- [Scoped workers](workers.md): public tasks, channels, options and errors on `next`.
 - [Concurrent array processing](worker-map.md): ordered typed worker results, cancellation and report budgets on `next`.
 - [JSON parsing](json.md): exact numbers, Unicode, diagnostics and bounds on `next`.
 - [HTTP server](http-server.md).

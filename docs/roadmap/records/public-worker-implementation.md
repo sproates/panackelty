@@ -42,8 +42,8 @@ its core #1047 and browser #27 are merged with passing focused checks.
 The [PW5 developer-tool pool](public-worker-developer-pool.md) is integrated. PW5 lifecycle and bounded measurements are integrated through #1049.
 [PW6 map assessment](public-worker-map-assessment.md) records the merged #1050
 handler-forwarding prerequisite and the public map implementation candidate, with
-ordered typed results, stop/collect policies and bounded report retention. Final
-generality, browser and installed acceptance remain open. Performance is not declared accepted.
+ordered typed results, stop/collect policies and bounded report retention. The [PW6 completion candidate](public-worker-pw6-acceptance.md) covers generality,
+browser and installed acceptance; hosted integration remains pending. Performance is not declared accepted.
 
 ## What exists, and what needs implementation
 
@@ -356,3 +356,12 @@ for unchanged components; refresh the seed when the compiler batch settles, not
 for each helper edit. The assessment itself uses documentation, links, whitespace
 and the existing hosted documentation route only. No full verification, stable
 installation update, website publication or release allocation is authorised here.
+
+## PW6 completion candidate
+
+The [completion ledger](public-worker-pw6-acceptance.md) now maps every generality
+scenario to concrete source/saved evidence. It adds the missing two-stage and
+long-lived request/reply demonstrations, public guide/reference, relocated
+installed-user replay and matching browser #28. Core #1051 is merged. Candidate
+hosted checks and integration are tracked separately from owner performance
+acceptance and publication.

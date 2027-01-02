@@ -2,6 +2,10 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
+Call diagnostics retain primary callback-effect and generic-argument failures while
+omitting dependent duplicates. Required checks, guard obligations and type evidence
+are retained. See the [reporting boundary and focused evidence](../../docs/roadmap/records/primary-cause-diagnostics.md).
+
 Map insertion propagates hole constraints between receiver slots and arguments.
 After solving, it reports unresolved inputs and checks key restrictions revealed
 by context. See the [implementation and safety evidence](../../docs/roadmap/records/map-context-inference.md).

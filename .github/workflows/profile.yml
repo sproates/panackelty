@@ -391,7 +391,9 @@ jobs:
           PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run bootstrap/compiler-v10.bc compile src/compiler/main.panack -o build/callback-compiler.bc
           cmp bootstrap/compiler-v10.bc build/callback-compiler.bc
           ./panack-vm check build/callback-compiler.bc
+          sh tests/primary_cause_diagnostics.sh
           sh tests/named_callback_inference.sh
+          sh tests/map_context.sh
           sh tests/named_arguments.sh
           sh tests/ergonomic_values.sh
           node tests/public_worker_nested.cjs

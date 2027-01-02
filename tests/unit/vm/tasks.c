@@ -631,7 +631,9 @@ static void reusable_roots_discard_old_completions(void)
     VMTaskId old = spawn(tasks, root, 1, value, UINT64_MAX);
     assert(vm_tasks_pump(tasks, 0, 8));
     VMOperationId stale = pending(tasks, old, value);
+    assert(vm_tasks_idle(tasks));
     assert(vm_tasks_complete(tasks, stale, NULL));
+    assert(!vm_tasks_idle(tasks));
     assert(vm_tasks_cancel(tasks, old) && vm_tasks_retire(tasks, old));
     VMTaskId next = spawn(tasks, root, 1, value, UINT64_MAX);
     assert(!vm_task_id_equal(old, next));

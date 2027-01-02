@@ -5023,3 +5023,15 @@ public cases, 22 streaming cases and native owner/channel/snapshot checks, and
 adds the new fixtures plus bounded nested timing/lifetime observations. The
 worker-foundation route includes the new public fixtures too. No full validation
 or browser acceptance is claimed by these native results.
+
+## PW4 process/timer worker integration
+
+`tests/public_worker_host.cjs` checks source and source-deleted saved bytecode for
+handshaken process overlap, nested cancellation with an unrelated live peer,
+failed-command recovery, process/timer deadlines, launch errors and inherited
+environments. It also replays the complete `process_workers` example and embedded
+callback refusal before body execution. Native process allocation sweeps now
+include task admission, lazy producer-ledger creation, cancellation and owner
+destruction. The focused worker-host route retains task/scope/nested lifecycle
+and public nested source cases. Filesystem/console worker grants and matching
+browser capability acceptance are not claimed by these checks.

@@ -1,92 +1,90 @@
-# PW4: host ownership assessment and process ledger
+# PW4: host ownership and process/timer workers
 
-GI#1013. PW3's implementation gates are integrated through core #1044
-(`167607c5`) and browser #26 (`7fcc012a`). Performance acceptance remains separate.
-PW4 connects useful host services to scoped tasks while preserving cancellation
-ownership. This first implementation adds native subprocess completion accounting;
-it does not enable public-worker host I/O yet.
+GI#1013. PW3 is integrated through core #1044 and browser #26. The process-owner
+ledger is merged in #1045 (`140dac7c`). The next batch connects that ledger to
+public native workers and adds asynchronous subprocess/timer acceptance.
+Performance acceptance remains separate; no release or publication is included.
 
-## What the current adapters actually do
+## Implemented process/timer integration
 
-| Boundary | Existing behaviour | Required integration |
-| --- | --- | --- |
-| Task admission | `tasks.c` creates embedded executions with the worker bridge; its template clears mutable resource tables. Network enablement is a separate native grant | Carry an explicit invocation-derived service set into scoped tasks; never invent ambient permissions for a server/crawler callback |
-| Process lifetime | `process_async_destroy` requests cancellation and may return before the detached producer finishes. `process_async_drain` waits globally | Track each task's retained producers and gate its retirement/join on its own acknowledgement, while other tasks continue |
-| Filesystem operations | `root_read_destroy` can abandon a producer; temporary results have an acceptance/cleanup handshake | Retain per-task completion accounting through result handoff and temporary-resource cleanup |
-| Staged files | Embedded execution destruction queues deferred cleanup; `filesystem_stage_drain_cleanup` is global | Acknowledge the originating task's deferred cleanup without draining unrelated tables |
-| Console | Read/write operations can outlive execution destruction; input admission is globally serialised | Account for the caller's operations, preserve input arbitration and do not acknowledge cleanup merely because an operation was abandoned |
-| Time and polling | The existing task pump polls real services nonblockingly through `vm_execution_poll_network`; that dispatcher also handles process, filesystem, console and timers. Sleep/instant dispatch is not gated identically to filesystem/process | Preserve existing timer behaviour, make the service contract explicit and test backend refusals; a second scheduler is unnecessary |
+Native root invocation grants now flow into its worker scope. Nested scopes
+inherit that grant; they cannot manufacture permissions. A callback without a
+worker bridge refuses scope entry before the scope body runs, even if the callback
+itself has a process grant. WASI does not receive the native process grant.
 
-The useful boundary is the **task invocation**, not just the enclosing scope.
-If two tasks in one scope own subprocesses, joining the cancelled task must not
-wait for its unrelated peer. The scope aggregates task completion through the
-existing ownership tree. A terminal VM frame is therefore necessary but not
-sufficient for a joinable task result when real producers remain.
+Each task lazily creates a private `VMProcessOwner` on its first async process
+call. Computation-only tasks allocate no process ledger. The execution borrows
+its task's ledger slot; the task and admitted producers retain separate ledger
+references. Producer input/environment copies, result and process-group cleanup
+must be relinquished before that task becomes terminal and its slot can retire.
+A cancelled frame can therefore remain `TASK_JOINING` while cleanup is pending.
 
-## Implemented prerequisite
+Global process admission is returned before publishing owner quiescence. A join
+followed by another launch can reuse the released slot. The existing four-process
+bound, input/output bounds, exact/inherited environment behavior and process error
+contract remain intact. The legacy unowned path still uses the same adapter.
+Cancellation cannot undo a subprocess's external effects.
 
-`process_async.h` now provides a private `VMProcessOwner` ledger, owned admission
-and nonblocking active-count observation. Each globally admitted process retains
-the ledger until its result, copied invocation data and process-group cleanup
-have been released. Completed but still retained process handles remain charged.
-Rejected admissions do not acquire a producer reference. Releasing the caller's
-reference early is safe because admitted producers retain their own references.
+The scope pump recognises real process and timer waits and polls them
+nonblockingly. Cancellation and inherited deadlines remain control operations;
+they do not depend on a free channel slot. The CLI pauses for one millisecond
+when the whole scope tree has no ready tasks, avoiding a busy loop while host
+work is pending. This is an idle-polling policy, not a throughput guarantee.
 
-Cancellation still goes through the existing process handle. The ledger does not
-cancel a group of unrelated processes or wait globally. The legacy entry point
-uses the same implementation with no ledger; existing global shutdown remains
-available for its current callers. No new ledger allocation occurs on that path.
-The native global four-process admission bound remains unchanged.
+A terminal outcome now retains its unsupported-service classification after
+frame destruction. Filesystem/console operations remain refused in public workers.
+Ordinary blocking process APIs are not enabled by the async process grant.
 
-This API is an internal prerequisite, not a public embedding contract or source
-capability. The next integration must attach it to task retirement before granting
-process access. Observing its count alone does not enable a host service.
+The [complete process example](../../../examples/concurrency/process_workers/README.md)
+shows explicit Command settings, concurrent admission, joins, error conversion and
+reporting outside the scope. It runs through source and verified saved bytecode.
+No new source syntax, public host handle, scheduler or bytecode format is needed.
 
-## Remaining implementation batches
+## Acceptance evidence
 
-1. **Invocation grants and runnable process/timer workers.** Derive supported
-   services from the actual caller and backend. Attach the producer ledger to
-   each task; retain it after frame cancellation and delay task/scope completion
-   until the producer acknowledges release. Use the existing nonblocking pump,
-   never a global drain. Add a complete source/saved program with overlapping
-   subprocess tasks, nested cancellation that reaps only its own child, a live
-   unrelated peer and timer/deadline cases. Existing callback owners without a
-   verified bridge must refuse scope entry before body effects. Filesystem and
-   console grants remain off until their corresponding cleanup accounting exists.
-2. **Filesystem/console ownership and PW4 acceptance.** Carry acknowledgement
-   through root-read handoff, temporary results, staged-file deferred cleanup and
-   console operations. Add the remaining service grants together, preserving
-   backend restrictions and child grant narrowing. Test cancellation, stale
-   completions, failed cleanup and full data queues while unrelated owners make
-   progress. Reuse the process evidence and finish the native/browser capability
-   matrix in one batch. Browser support must remain limited to its actual adapter
-   capabilities; enabling a native service must not silently enable it there.
+`tests/public_worker_host.cjs` exercises source and source-deleted saved artifacts:
 
-Both batches reuse existing stdlib APIs. No new source `finally`, implicit
-exception, public host handle or bytecode format is proposed. A cleanup timeout
-must not turn live producer state into a recoverable scope result. If a backend
-cannot honour its completion contract, retain ownership and report the terminal
-failure instead of reclaiming memory still in use.
+- Two processes rendezvous through separate marker files; neither can succeed if
+  the scheduler serialises them to completion.
+- Cancelling a task awaiting a child scope reaps its child. A probe inside the
+  still-running outer scope confirms the child is gone and an unrelated peer is
+  alive, before that peer is cancelled and joined.
+- Repeated failed commands can be joined and followed by successful commands.
+- A nested process deadline returns only after its child has been reaped; a
+  subsequent command checks that fact before the outer scope returns.
+- Launch failures remain typed process errors; inherited environment snapshots
+  arrive intact. Async sleep and nested timer deadlines also complete correctly.
+- Native embedded invocation tests refuse scope entry without a worker bridge,
+  with and without an explicit process grant.
 
-## Validation and boundaries
+Native process tests retain independent owner quiescence, completed-result
+ownership, admission limits, early reference release and allocator/syscall fault
+coverage. A task-admission/process-launch allocation sweep covers lazy ledger
+creation, cancellation while joining, destruction and exact allocation/byte
+baselines. Retained task, scope and nested-owner contracts cover cancellation
+ordering and shared-channel behavior. The focused `worker-host` route runs these
+checks and the retained nested public cases on Linux/macOS without rebuilding the
+compiler. Sanitizer and portable WASI compilation are additional local checks;
+portable compilation alone does not establish browser runtime acceptance.
 
-`tests/unit/vm/process_async.c` adds two real, separately owned child processes.
-It observes each PID, cancels the first, polls only its ledger, verifies it has
-been reaped and confirms the second remains alive. It then cleans up the second.
-Other cases retain a completed result before retirement, reject an admission at
-the existing global limit and release the caller's ledger reference before the
-producer finishes. Allocation sweeps cover both retained and early-release
-owners with exact allocation/byte baselines. Injected thread creation, pipe,
-fork, poll and read failures retain the owned cleanup checks.
+## Remaining PW4 batch
 
-The focused `worker-host` route runs native process contracts, allocator and host
-process/group/clock failures, ordinary/async source and saved-bytecode process
-examples, header checks and documentation/workflow contracts on Linux and macOS.
-It reuses the compiler seed and does not repeat the public worker-pool suite or
-full verification. The portable process source also compiles with WASI SDK 34.0;
-that is a compile check, not new browser runtime acceptance.
+Filesystem and console adapters need task-specific acknowledgement before their
+public grants can be enabled:
 
-PW5's developer-tool overlap and PW6's convenience/general acceptance remain
-separate. No performance threshold is declared passed by this ledger change.
-There is no public-worker API change, release, stable installation or publication.
-The existing release-dependent website follow-up remains sufficient.
+| Adapter | Remaining ownership boundary |
+| --- | --- |
+| Root reads and filesystem calls | Retain producer accounting through result handoff and temporary-resource acceptance/cleanup |
+| Staged files | Attribute deferred cleanup to its originating task instead of using a global drain to infer task completion |
+| Console read/write | Preserve input arbitration and account for abandoned operations until producers release their data |
+
+Complete these hooks and grants together, retaining the process/timer evidence.
+Test cancellation, stale completions, failed cleanup and full data queues while
+unrelated owners continue. Finish native/browser capability acceptance against
+the capabilities each adapter actually supplies. Cleanup timeout must never make
+live producer state reclaimable; fatal shutdown retains producer ownership until
+it has relinquished that state.
+
+PW5's developer-tool overlap and PW6's convenience operation, guides and broader
+acceptance remain separate. This batch does not settle worker performance or
+complete GI#1013. The existing release-dependent website follow-up is unchanged.

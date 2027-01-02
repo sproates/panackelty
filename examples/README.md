@@ -202,3 +202,7 @@ The [text-report project](io/text_report/README.md) combines bounded input,
 confined reads, environment values and create-only report publication. The
 [worked guide](../docs/guides/PRACTICAL_IO_EXAMPLES.md) also covers explicit
 resource cleanup and the migrated public HTML examples.
+
+For native concurrent commands, see [process workers](concurrency/process_workers/README.md):
+explicit process settings, independent joins and cancellation ownership. This
+example requires the development PW4 implementation, not the current release.

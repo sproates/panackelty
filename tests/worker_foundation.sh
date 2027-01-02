@@ -27,3 +27,4 @@ PANACK_PW1_ACCEPTANCE="$PWD/build/fault/pw1_acceptance" PANACK_PW1_MEASURE="$PWD
 sh tests/native_headers.sh
 node tests/public_worker_nested.cjs build/fault/test_faults
 printf '%s\n' 'Reusable task identity and retained worker acceptance passed.'
+node tests/public_worker_host.cjs

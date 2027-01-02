@@ -3,6 +3,7 @@
 #include "scoped_control.h"
 #include "scoped_run.h"
 #include <stdlib.h>
+#include <string.h>
 
 /* Execution slots and outcome slots deliberately have separate generations.
  * A terminal outcome retains only its copied payload, never a VM frame. */
@@ -30,7 +31,7 @@ struct VMWorkerScope {
     VMScopedTask parent_task;
     size_t scope_limit, value_bytes, value_depth, pending_joins;
     size_t borrowed_operations, lent_operations;
-    bool pumping;
+    bool pumping, process_enabled;
     Program *program;
     Record *records;
     VMSnapshotBudget *snapshots;
@@ -132,12 +133,27 @@ static VMWorkerScope *create(const VM *vm, VMScopedLimits limits, VMWorkerScope 
         *error = failure;
         return NULL;
     }
+    if(parent && parent->process_enabled) {
+        vm_tasks_enable_process(s->tasks); s->process_enabled=true;
+    }
     *error = NULL;
     return s;
 }
 
 VMWorkerScope *vm_worker_scope_create(const VM *vm,VMScopedLimits limits,VMScopedPolicy policy,const char **error)
 { return create(vm,limits,NULL,policy,error); }
+bool vm_worker_scope_enable_process(VMWorkerScope *s)
+{
+    if(!s || s->parent || s->status!=SCOPE_NEW || !vm_tasks_enable_process(s->tasks)) return false;
+    s->process_enabled=true; return true;
+}
+bool vm_worker_scope_idle(const VMWorkerScope *s)
+{
+    if(!s) return false;
+    for(const VMWorkerScope *n=s->root;n;n=n->next)
+        if(!vm_tasks_idle(n->tasks)) return false;
+    return true;
+}
 static bool within(const VMWorkerScope *node,const VMWorkerScope *ancestor)
 {
     for(;node;node=node->parent) if(node==ancestor) return true;
@@ -451,6 +467,8 @@ static void collect(VMWorkerScope *s)
         }
         r->state = status == TASK_CANCELLED ? RECORD_CANCELLED : RECORD_FAULT;
         VMScopedFault fault = status == TASK_EXITED ? SCOPED_FAULT_EXIT : vm_tasks_unsupported_service(s->tasks,r->execution) ? SCOPED_FAULT_UNSUPPORTED : SCOPED_FAULT_EXECUTION;
+        const char *task_error=vm_tasks_error(s->tasks,r->execution);
+        if(status==TASK_TRAPPED && task_error && !strcmp(task_error,"native VM out of memory")) fault=SCOPED_FAULT_ALLOCATION;
         if (status == TASK_EXITED) s->stats.exit_status = vm_tasks_exit_status(s->tasks, r->execution);
 
         if (status == TASK_COMPLETED) {
@@ -467,7 +485,7 @@ static void collect(VMWorkerScope *s)
             }
         }
         vm_schema_handle_release(r->result); r->result = NULL;
-        /* This owner never grants real backends; terminal execution is quiescent. */
+        /* Task terminal status includes acknowledgement from its process producers. */
         if (!vm_tasks_retire(s->tasks, r->execution)) { r->state = RECORD_FAULT; fault = SCOPED_FAULT_INTERNAL; }
         r->execution = (VMTaskId){0};
         s->stats.active--;
@@ -710,13 +728,13 @@ static bool pump_single(VMWorkerScope *s, uint64_t now, size_t steps)
                 s->busy=false;
                 bool handled=control(s,i);
                 s->busy=true;
-                if(handled) continue;
+                if(handled || vm_tasks_host_wait(s->tasks,s->records[i].execution)) continue;
                 if (!s->stats.fault) { s->stats.fault = SCOPED_FAULT_UNSUPPORTED; s->stats.fault_task=identity(s,i); }
                 stop(s, SCOPE_FAULT);
             }
         collect(s);
         finish(s);
-        if (closed(s) || !steps || s->next) break;
+        if (closed(s) || !steps || s->next || vm_worker_scope_idle(s)) break;
     } while (--steps);
     s->busy = false;
     return true;
@@ -751,13 +769,13 @@ bool vm_worker_scope_pump(VMWorkerScope *s,uint64_t now,size_t steps)
         if(!retained) { if(!steps) break; continue; }
         for(size_t i=0;!closed(n) && i<n->limits.task_records;i++)
             if(n->records[i].state==RECORD_ACTIVE && vm_tasks_status(n->tasks,n->records[i].execution)==TASK_WAITING) {
-                if(!control(n,i)) {
+                if(!control(n,i) && !vm_tasks_host_wait(n->tasks,n->records[i].execution)) {
                     if(!n->stats.fault) { n->stats.fault=SCOPED_FAULT_UNSUPPORTED; n->stats.fault_task=identity(n,i); }
                     stop(n,SCOPE_FAULT);
                 }
             }
         collect_tree(s);
-        if(closed(s) || !steps) break;
+        if(closed(s) || !steps || vm_worker_scope_idle(s)) break;
     } while(--steps);
     s->pumping=false; return true;
 }

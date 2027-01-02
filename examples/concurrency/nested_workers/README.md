@@ -30,5 +30,6 @@ local to their owner. A child-owned endpoint cannot be sent into an outer queue.
 The named `stage` closure lets the compiler infer its result types. For an inline
 async callback, use explicit type arguments, for example
 `workers.scope[Unit,Str](async (child: workers.Scope): Result[Unit,Str] => { ... })`.
-Workers are cooperative and still have no host I/O grants. Browser acceptance
-and broader worker performance acceptance are separate programme gates.
+Workers are cooperative. Native process/timer integration is illustrated by the
+[process workers example](../process_workers/README.md); filesystem/console grants
+remain pending. Browser and broader performance acceptance are separate gates.

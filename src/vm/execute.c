@@ -109,6 +109,7 @@ struct VMExecution {
     VMConsoleRead *console_read;
     bool input_enabled;
     VMProcess *process;
+    VMProcessOwner **process_owner;
     bool process_enabled;
     uint64_t sleep_deadline;
     bool sleeping;
@@ -1009,8 +1010,12 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (execution->embedded && !execution->process_enabled) {
             execution->unsupported_service=true; vm->error = "VM trap: subprocess service is unavailable in this execution";
         } else {
-            execution->process = process_async_start(vm, arguments,
-                !strcmp(entry->name, "process_run_isolated_async"));
+            if(execution->process_owner && !*execution->process_owner) {
+                *execution->process_owner=process_owner_create();
+                if(!*execution->process_owner) { vm->error="native VM out of memory"; return NULL; }
+            }
+            execution->process = process_async_start_owned(vm, arguments,
+                !strcmp(entry->name, "process_run_isolated_async"), execution->process_owner?*execution->process_owner:NULL);
             if (execution->process) execution->status = VM_WAITING;
             else if (!vm->error) vm->error = "native VM out of memory";
         }
@@ -1810,6 +1815,11 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
             break;
         }
         case OP_SCOPED_CALL: {
+            if(execution->embedded && !execution->worker_wait) {
+                execution->unsupported_service=true;
+                vm->error="VM trap: scoped workers require an invocation owner";
+                break;
+            }
             VMScopedRequest request={.operation=(VMScopedOperation)typed_scoped_native(instruction->name),.count=instruction->count};
             VMSchemaStatus status=SCHEMA_OK;
             for(size_t i=request.count;i-->0;) request.arguments[i]=stack_pop(frame,vm);
@@ -2397,7 +2407,11 @@ Value *execute(VM *vm, Function *function, Value **arguments)
             if (status == VM_YIELDED) continue;
             if ((status == VM_COMPLETED || status == VM_EXITED) && owns_runtime && http_runtime_active(&runtime)) continue;
             if (status == VM_WAITING && execution.scoped_pending) {
-                vm_execution_poll_network(&execution,0); continue;
+                vm_execution_poll_network(&execution,0);
+                if(!active && vm_scoped_run_idle(execution.scoped_run)) {
+                    struct timespec pause={0,1000000}; nanosleep(&pause,NULL);
+                }
+                continue;
             }
             if (status == VM_WAITING && execution.crawl) {
                 vm_execution_poll_network(&execution, 0);
@@ -2705,6 +2719,23 @@ bool vm_execution_enable_process(VMExecution *execution)
     execution->process_enabled = true;
     return true;
 }
+
+bool vm_execution_enable_owned_process(VMExecution *execution, VMProcessOwner **owner)
+{
+    if(!owner || !vm_execution_enable_process(execution)) return false;
+    execution->process_owner=owner;
+    return true;
+}
+bool vm_execution_process_grant(const VMExecution *execution)
+{
+#ifdef __wasi__
+    (void)execution; return false;
+#else
+    return execution && (!execution->embedded || execution->process_enabled);
+#endif
+}
+bool vm_execution_host_wait(const VMExecution *execution)
+{ return execution && execution->status==VM_WAITING && (execution->process || execution->sleeping); }
 
 bool vm_execution_enable_console_input(VMExecution *execution)
 {

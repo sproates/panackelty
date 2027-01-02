@@ -534,11 +534,15 @@ drains cleanup; embedded execution destruction remains nonblocking. Embedders us
 Hosts must keep the runtime loaded until `process_async_drain` completes.
 
 Internal owned admission can retain a `VMProcessOwner` ledger through producer,
-result and process-group cleanup. Its nonblocking count lets a future task owner
+result and process-group cleanup. Its nonblocking count lets a task owner
 observe its own cleanup without draining unrelated processes. The caller and
 admitted producers hold separate references; completed retained handles remain
-charged. Existing callers use the allocation-free unowned path. This prerequisite
-does not yet grant subprocess access to public workers.
+charged. Existing callers use the allocation-free unowned path. Public native workers lazily attach this ledger on their first async process
+call. Cancellation keeps the task joining until its producer count is zero;
+retirement releases the task reference. Scope trees inherit the root invocation
+grant. Browser execution and callbacks without a worker bridge cannot acquire
+native subprocess access. Process/timer waits use nonblocking polls; the CLI
+pauses briefly when the scope tree has no ready tasks.
 
 ## State execution
 

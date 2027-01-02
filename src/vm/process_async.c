@@ -68,13 +68,10 @@ static void free_process(VMProcess *process)
     bool admitted = process->admitted;
     VMProcessOwner *owner=process->owner;
     free(process);
-    if(owner) {
-        atomic_fetch_sub(&owner->active,1);
-        process_owner_release(owner);
-    }
     if (admitted) {
         pthread_mutex_lock(&drain_mutex);
         atomic_fetch_sub(&active_processes, 1);
+        if(owner) { atomic_fetch_sub(&owner->active,1); process_owner_release(owner); }
         pthread_cond_broadcast(&drained);
         pthread_mutex_unlock(&drain_mutex);
     }

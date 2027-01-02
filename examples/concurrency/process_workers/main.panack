@@ -1,0 +1,33 @@
+import stdlib/workers as workers
+import stdlib/process/async as process
+import stdlib/path as path
+import stdlib/time as time
+import stdlib/encoding/utf8 as utf8
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+async command(script: Str): Result[Str,Str] {
+  executable <- path.from_text("/bin/sh") or problem { return Error("Invalid shell path") }
+  output <- await process.run({executable: executable, arguments: ["-c", script],
+    stdin: "".encode_utf8(), working_directory: path.current(),
+    environment: process.ExactEnvironment([]), timeout: time.seconds(5), output_limit: 4096})
+    or problem { return Error(problem.render()) }
+  if output.termination != process.Exited(0) { return Error("Command failed") }
+  text <- utf8.decode(output.stdout) or problem { return Error("Command output is not UTF-8") }
+  Ok(text)
+}
+
+async body(scope: workers.Scope): Result[Str,Str] {
+  first <- workers.spawn(scope, @command, "printf 'first command'") or problem { return Error(problem.render()) }
+  second <- workers.spawn(scope, @command, "printf 'second command'") or problem { return Error(problem.render()) }
+  a <- await workers.join(first) or problem { return Error(problem.render()) }
+  b <- await workers.join(second) or problem { return Error(problem.render()) }
+  Ok("${a}; ${b}")
+}
+
+async main(): Unit {
+  match await workers.scope(@body) {
+    Ok(report) => { written = await console.write_line(report); () },
+    Error(problem) => { written = await console.write_error_line(problem.render()); await host.exit(1) }
+  }
+}

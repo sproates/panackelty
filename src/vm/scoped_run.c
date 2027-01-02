@@ -70,6 +70,9 @@ static VMScopedRun *create(VM *vm,VMWorkerScope *parent,VMScopedTask caller,cons
         run->owner=vm_worker_scope_create(&template,limits,failure,error);
     }
     if(!run->owner) goto failed;
+    if(!parent && vm_execution_process_grant(vm->execution) && !vm_worker_scope_enable_process(run->owner)) {
+        *error="VM trap: invalid worker process grant"; goto failed;
+    }
     if(!vm_worker_scope_scope_limit(run->owner,n[1])) { *error="VM trap: invalid worker scope limit"; goto failed; }
     if(!vm_worker_scope_value_limits(run->owner,n[7],n[10])) { *error="VM trap: invalid worker transfer limits"; goto failed; }
     if(!vm_worker_scope_channel_limits(run->owner,n[3],n[4],n[5])) { *error="VM trap: invalid worker channel limits"; goto failed; }
@@ -92,6 +95,8 @@ VMScopedRun *vm_scoped_run_create(VM *vm,const VMScopedRequest *r,const char **e
 { return create(vm,NULL,(VMScopedTask){0},r,error); }
 VMScopedRun *vm_scoped_run_child(VMWorkerScope *parent,VMScopedTask caller,const VMScopedRequest *r,const char **error)
 { return create(NULL,parent,caller,r,error); }
+bool vm_scoped_run_idle(const VMScopedRun *run)
+{ return run && !run->special && !run->error && vm_worker_scope_idle(run->owner); }
 bool vm_scoped_run_ready(const VMScopedRun *run)
 { return run && (run->special || run->error || vm_worker_scope_status(run->owner)>=SCOPE_SUCCEEDED); }
 bool vm_scoped_run_poll(VMScopedRun *run)

@@ -1,0 +1,27 @@
+pub import stdlib/workers/types::{OptionProblem, LimitKind, TransferError, FailureSummary, FailureReport, WorkerFault}
+pub import stdlib/workers/channel::{ChannelError}
+pub import stdlib/workers/spawn::{SpawnError}
+pub import stdlib/workers/control::{ControlError}
+pub enum MapError {
+  InvalidOptions(OptionProblem), InputLimit(Nat), ReportLimit(TransferError),
+  Channel(ChannelError), Spawn(SpawnError), Control(ControlError), Internal(Str),
+  DeadlineBeforeStart, Deadline, Cancelled, AtCapacity(LimitKind),
+  TaskFailed(FailureSummary), UnobservedFailure(FailureReport), Fault(WorkerFault)
+}
+impl MapError {
+  pub pure render(): Str {
+    match self {
+      InvalidOptions(problem) => "Invalid map option " + problem.option + ": " + problem.reason,
+      InputLimit(limit) => "Map input exceeds ${limit} items.",
+      ReportLimit(problem) => "Map report exceeds its retention limits. Inspect ReportLimit for the cause.",
+      Channel(problem) => problem.render(), Spawn(problem) => problem.render(), Control(problem) => problem.render(),
+      Internal(message) => message,
+      DeadlineBeforeStart() => "The map deadline elapsed before execution.",
+      Deadline() => "The map deadline elapsed.", Cancelled() => "The map was cancelled.",
+      AtCapacity(limit) => "An enclosing worker scope has insufficient capacity for the map.",
+      TaskFailed(problem) => "Map infrastructure failed: " + problem.preview,
+      UnobservedFailure(problem) => "Map infrastructure has unobserved failures: " + problem.first.preview,
+      Fault(problem) => "Map worker fault. Inspect Fault for its category."
+    }
+  }
+}

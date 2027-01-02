@@ -41,11 +41,12 @@ channel, nested-scope and host tests retain their boundaries. A local ASan/UBSan
 snapshot run passes; allocator fault tests separately check exact retained-memory
 baselines. The focused worker-host profile includes the new checks.
 
-## Remaining map implementation
+## Original implementation requirements
 
 Keep the reviewed API and semantics in [the design](public-worker-api-design.md#convenience-concurrent-map):
 
-- An Isolate scope, bounded producer/worker pool and typed event channel.
+- A bounded producer/worker pool and typed event channel. The original Isolate
+  choice is refined below for infrastructure failures.
 - Claim records committed before handler execution, and terminal item results
   committed separately, preserving typed errors and input ordering.
 - On the first observed failure under stop policy, stop admission, cancel and join
@@ -61,3 +62,51 @@ implementation. Settle those with executable boundary cases before exposing the
 public convenience. Final PW6 work also includes the seven-scenario generality
 matrix, reference/guides, matching browser acceptance and installed source/saved
 acceptance. None of these is claimed complete by the handler-forwarding fix.
+
+## Public implementation candidate
+
+The prerequisite is merged as #1050 (`8cd2f8eb`), using its passing focused
+Linux/macOS checks. The public `workers.map` implementation now builds on those
+scope, spawn, channel, cancellation and join operations. The
+[reference](../../reference/worker-map.md) defines the options and exact outcome
+semantics; [file inspection](../../../examples/concurrency/mapped_workers/README.md)
+provides a complete consumer.
+
+The implementation refines the earlier Isolate choice: domain errors are typed
+message data, while infrastructure task failures trigger scope cancellation. This
+avoids a collector waiting forever after a worker cannot send its terminal event.
+Stop-on-error cancels producer/workers, joins them, then drains committed records.
+Claim commitment, rather than a claim about executed effects, distinguishes
+Cancelled from NotStarted.
+
+A separate retention channel admits every indexed outcome under `report_bytes`.
+Its capacity is the input count; it is drained only after all outcomes have been
+admitted. Fixed bookkeeping remains bounded by `max_items`. This is a snapshot
+budget, not an RSS claim. Final report transfer also obeys the scope limits.
+The 128-item capacity-one case exposed the general scope's 65536 transfer-work
+limit. Defaults retain the ordinary scope budget and accept up to 64 items, so
+a default map also fits a default parent scope. The 128-item case explicitly
+raises max_items and value_work to 262144; child limits still cannot raise
+ancestor limits.
+
+The compiler now permits an async function named `map` only in the exact trusted
+`stdlib/workers` module. User declarations, spoofed project modules and non-async
+reserved declarations remain rejected; bare `map()` stays the collection
+constructor. The refreshed v10 seed carries that narrow allowance; worker programs
+still use the existing v11 format. No native runtime change is needed in this batch.
+
+Focused acceptance covers source execution and verified saved-bytecode replay
+without source, ordered and delayed results, typed domain failures, captures,
+empty and 128-item inputs, invalid options before effects, report exhaustion,
+stop/cancelled/not-started outcomes, deadlines, borrowed ancestor endpoints,
+infrastructure transfer failure and traps. The compiler binding suite and retained
+callback checks cover the affected compiler/capture boundaries. Final PW6 matching
+browser, installed-tool, generality and performance acceptance remain separate.
+
+Local focused evidence: 4,138 compiler binding assertions pass; the candidate seed
+reproduces byte for byte; 16 map cases pass in source and verified source-free saved
+form, including aggregate retention exhaustion, repeated stop races and parent
+cancellation. Nine retained higher-order callback cases also pass in both forms.
+The file-inspection application compiles and runs from saved bytecode. Documentation,
+workflow structure and diff checks pass. The focused worker-host route includes
+these map/seed checks for Linux and macOS; hosted results remain a merge gate.

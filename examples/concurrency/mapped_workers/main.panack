@@ -1,0 +1,32 @@
+import stdlib/workers as workers
+import stdlib/filesystem/async as files
+import stdlib/console/async as console
+import stdlib/path as paths
+import stdlib/host/async as host
+
+async inspect(name: Str): Result[Nat,Str] {
+  path <- paths.from_text(name) or problem {return Error("Invalid file path")}
+  data <- await files.read(path,1048576) or problem {
+    return Error(problem.render())
+  }
+  Ok(data.len())
+}
+
+async main(): Unit {
+  arguments=await host.arguments()
+  report <- await workers.map(arguments,@inspect,
+    options:{..workers.map_defaults(),policy:workers.MapPolicy.CollectErrors()}) or problem {
+    ignored=await console.write_error_line(problem.render())
+    await host.exit(1)
+  }
+  for index in 0..arguments.len() {
+    description=match report.outcomes[index] {
+      workers.MapOutcome.Succeeded(bytes)=>"${bytes} bytes",
+      workers.MapOutcome.Failed(problem)=>problem,
+      workers.MapOutcome.Cancelled()=>"cancelled",
+      workers.MapOutcome.NotStarted()=>"not started"
+    }
+    ignored=await console.write_line("${arguments[index]}: ${description}")
+  }
+  ()
+}

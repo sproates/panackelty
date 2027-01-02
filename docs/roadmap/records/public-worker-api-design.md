@@ -346,7 +346,7 @@ map[J,R,E](inputs: [J], handler: AsyncFn[J,Result[R,E]],
            options: MapOptions = map_defaults()): Result[MapReport[R,E],MapError]
 ```
 
-It is async, creates an Isolate scope with a bounded pool and channels, streams
+It is async, creates a scope with a bounded pool and channels, streams
 indexed inputs, collects outcomes while workers run, and returns results in input
 order. Per-item Result[R,E] values are sent as typed message data, preserving E
 rather than triggering the scope's fail-fast diagnostic-summary path. A bounded
@@ -361,6 +361,12 @@ faults return MapError rather than a fabricated complete per-item report. Distin
 Report retention has an explicit budget; a caller with a large/infinite stream
 uses the foundation and incremental collector instead of accumulating an array.
 The convenience cannot mint broader authority or bypass scope budgets.
+
+Implementation refinement: the enclosing scope uses CancelOnError for infrastructure
+failures. Domain errors remain typed event data under both map policies. A failed
+event transfer must terminate the pool rather than leave an Isolate collector waiting
+for an event that can never arrive. Concrete defaults and retention accounting are
+specified in the [map reference](../../reference/worker-map.md).
 
 ## Developer-tool acceptance consumer
 
@@ -478,8 +484,9 @@ These are design contracts, not assertions of existing compiler/runtime support.
 
 Correction review also required explicit cancellation boundaries for borrowed
 ancestor channels, generation-safe lifetime wording, incomplete progress after
-cancellation between publication/reporting, and Isolate mode inside map so typed
-item errors survive. Those contracts are specified above. The reviewer found no
+cancellation between publication/reporting, and preservation of typed item errors
+inside map. The original Isolate mechanism is refined above to distinguish item
+errors from infrastructure failure. The reviewer found no
 further objection to the revised general-purpose scope.
 
 Final targeted correction review confirmed all four follow-up corrections resolved,

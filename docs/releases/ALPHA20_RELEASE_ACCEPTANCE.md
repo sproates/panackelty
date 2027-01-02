@@ -1,5 +1,7 @@
 # Alpha.20 publication and default promotion
 
+Published native version: `0.1.0-alpha.20`.
+
 Alpha.20 was published on 29 December 2026 from
 `7c6dfbb88f334db9cf8a80171d3c6c87011b1f53` after PR #1001. The annotated tag
 resolves to that commit, whose tree matches the focused-validated PR head.

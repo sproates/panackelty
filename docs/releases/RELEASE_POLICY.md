@@ -5,27 +5,40 @@ rollout across core, installer, browser and website. Website publication is the
 final delivery step, after the packages, installer and updated playground are
 verified. The gates below describe individual parts, not overall completion.
 
-Panackelty `0.1.0-alpha.19` is the latest published native developer preview;
-see its [acceptance record](ALPHA19_RELEASE_ACCEPTANCE.md). Website/default pins
-also select alpha.19, and the browser remains on alpha.17. It is intended for learning,
-experimentation, feedback, and non-critical terminal programs. It is not yet
-recommended for production systems or irreplaceable data.
+## Published baseline
+
+| Coordinate | Value |
+| --- | --- |
+| Installer default | `0.1.0-alpha.20` |
+| Acceptance record | [Alpha.20 publication and default promotion](ALPHA20_RELEASE_ACCEPTANCE.md) |
+
+The installer default identifies the published baseline promoted for new
+installations. A newer release can be published before that default is promoted;
+this table does not claim to discover GitHub's latest release. Development
+`VERSION` may advance independently. The acceptance record gives the separately
+versioned browser/editor artifacts and website promotion evidence, rather than
+duplicating their pins here.
+
+The developer preview is intended for learning, experimentation, feedback and
+non-critical terminal programs. It is not yet recommended for production systems
+or irreplaceable data. This correction does not establish non-alpha compatibility
+or support promises.
 
 ## Supported systems
 
-The initial preview targets:
+The published native archives target:
 
 - Ubuntu 22.04 or newer on x86-64
-- Apple silicon (arm64) running macOS 15 or newer for alpha.15, alpha.16 and alpha.17. Alpha.14 supports macOS 14 or newer.
+- Apple silicon (arm64) running macOS 15 or newer. Older releases retain their
+  recorded platform requirements.
 
 Each supported release archive must pass the exact-artifact smoke test on its
 target system. Other POSIX-like systems may work from source but are best effort.
-Windows and other processor architectures are not supported by the initial
-preview.
+Windows and other processor architectures are outside this published native
+archive support.
 
 Downloaded toolchains require the operating system, a terminal, `tar`, and
-the platform's standard SHA-256 utility for download verification. Alpha.15,
-alpha.16 and alpha.17 Linux archives require `libcurl4`, `zlib1g`, `libssl3` and
+the platform's standard SHA-256 utility for download verification. Linux archives require `libcurl4`, `zlib1g`, `libssl3` and
 `ca-certificates` on Ubuntu 22.04. macOS archives use system curl/zlib and bundle
 OpenSSL crypto into the VM; users do not need Homebrew. Source builds require
 the development headers and `curl-config` described in the installation guide. The archive
@@ -42,7 +55,9 @@ Coverage reporting is independent of release readiness. See the
 [coverage publication guide](../../tests/README.md#public-coverage-publication)
 for collection schedules, manual runs and report selection. Report freshness and
 coverage amounts do not block promotion or publication. Fast coverage-policy
-checks and full product, sanitizer and native package validation remain required.
+checks and the applicable product, sanitizer and package evidence remain required.
+Accepted evidence may be reused only through the validated routes below; coverage
+publication is not a substitute for that evidence.
 
 After its required checks pass and it is merged, use either release entry point:
 
@@ -54,11 +69,12 @@ After its required checks pass and it is merged, use either release entry point:
   If `main` advances before dispatch, refresh the SHA and review the new commit.
   Manual releases take their notes from the matching nonempty changelog section.
 
-Both paths pin every checkout to the event's commit. A release tag must exactly
-match `v` followed by `VERSION`. The workflow runs the complete development suite,
-then independently builds and smoke-tests Linux x86-64 and macOS arm64 archives.
-Only after both matrix jobs succeed does the final job download their retained
-archives and verify SHA-256 checksums and source-commit provenance.
+Both paths pin release-source checkouts to the selected commit. A release tag
+must exactly match `v` followed by `VERSION`. The workflow selects validation
+and package routes explicitly; it does not require fresh validation and builds
+when accepted evidence and artifacts satisfy the reuse contracts. Both native
+platform jobs must succeed before publication can consume their retained assets.
+Checksums, provenance and the complete asset set are verified before publishing.
 
 The Linux package job also builds the platform-independent `panackelty-browser-runtime-<version>.tar.gz` dependency bundle and checksum. The publish gate verifies it alongside the native archives; downstream browser releases can pin this immutable core asset instead of cloning the core repository.
 
@@ -72,6 +88,52 @@ publication can be retried with the same commit and matching tag if no release
 was created. If GitHub created a partial release, inspect it before recovery;
 the workflow will not overwrite it. Release runs are serialized and never cancel
 an in-progress publication.
+
+## Validation routes
+
+The workflow distinguishes validation evidence from native package production.
+These are the accepted values at its final validation gate:
+
+| Validation mode | Meaning |
+| --- | --- |
+| `fresh` | Run the complete project validation for the selected source and retain evidence |
+| `reused` | Verify an explicitly supplied producer run/attempt and its matching evidence; do not repeat the accepted checks |
+| `focused` | Use the explicitly selected, scope-checked runtime/editor evidence route; this is not arbitrary permission to skip checks |
+
+The manual dispatch exposes these profiles:
+
+| Validation profile | Scope |
+| --- | --- |
+| `complete` | Default selection; fresh validation or verified reuse of matching complete evidence |
+| `runtime-editor-v1` | Historical bounded runtime/editor candidate contract, checked by `runtime_release_scope.sh` and `runtime_release_evidence.sh` |
+
+The runtime/editor profile and alpha.20 candidate scripts have explicit baseline
+and scope restrictions. A later release needs an appropriate reviewed evidence
+route; changing only a version or bypassing an allowlist does not make historical
+evidence applicable. Retain source/toolchain/platform identities and explain any
+accepted differences. Invalid or unavailable supplied evidence stops the run;
+it must not silently fall back to an expensive fresh run or ignore the failure.
+
+| Native package mode | Meaning |
+| --- | --- |
+| `fresh` | Build the target archive and run its applicable package checks |
+| `reused` | Acquire the original accepted target artifacts from the specified producer run/attempt and verify identity, hashes and provenance |
+
+Package reuse is separate for Linux and macOS. Reusing validation does not by
+itself establish package acceptance; reusing archives does not waive validation.
+The signed macOS installer and final asset verification retain their own gates.
+
+An explicit manual rehearsal requires all validation and native-archive producer
+pairs. It verifies reused artifacts and signing without publishing. It is not a
+fresh-build fallback or publication approval. No release, signing or rehearsal
+is started merely by editing this policy or running its consistency check.
+
+`make docs` checks the installer-default coordinate against `scripts/install.sh`
+and the acceptance record's `Published native version` field, and checks the
+mode/profile tables against `.github/workflows/release.yml`, offline.
+The existing workflow-contract tests check the gates' behaviour. This bounded
+check cannot discover new GitHub releases, verify cross-repository deployed pins
+or prove arbitrary prose correct; those remain release review responsibilities.
 
 ## Compatibility during the preview
 
@@ -107,7 +169,8 @@ supersedes earlier preview artifacts. Security handling is described in
 The optional `scripts/install.sh` has an explicit default release version; it
 never guesses GitHub's latest release (which may omit prereleases). After a new
 release's supported archives and checksums are public and verified, update that
-default, README installer examples, and `tests/release_installer.sh`'s explicit
+default, this policy's published-baseline table/acceptance link, README installer
+examples, and `tests/release_installer.sh`'s explicit
 repeat-version check together. Run the published-release acceptance on both
 supported platforms before promoting the new default or website guidance.
 Preserve manual installation as an alternative. Changes to archive layout,

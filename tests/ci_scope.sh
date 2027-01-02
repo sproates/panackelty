@@ -7,6 +7,18 @@ trap 'rm -r "$work"' EXIT
 unset VALIDATION_PROFILE_FILE VALIDATION_TIMINGS_FILE
 index=0
 fail() { echo "FAIL CI: $*" >&2; exit 1; }
+# Minimal policy inputs for isolated documentation-entry fixtures. Keep real
+# tables/gates, without copying unrelated release prose and its linked documents.
+policy_fixture() {
+    mkdir -p scripts docs/releases .github/workflows
+    cp "$root/scripts/check_release_policy.rb" "$root/scripts/install.sh" scripts/
+    cp "$root/.github/workflows/release.yml" .github/workflows/
+    awk '/^\|/ { print; next } { print "" }' "$root/docs/releases/RELEASE_POLICY.md" > docs/releases/RELEASE_POLICY.md
+    local acceptance
+    acceptance=$(sed -n 's/^| Acceptance record | .*](\([^)]*\)) |$/\1/p' docs/releases/RELEASE_POLICY.md)
+    [[ -n "$acceptance" ]] || fail 'missing fixture acceptance link'
+    awk '/^Published native version: /' "$root/docs/releases/$acceptance" > "docs/releases/$acceptance"
+}
 fixture() {
     index=$((index + 1))
     mkdir "$work/$index"
@@ -90,7 +102,7 @@ commit; route workflow
 printf 'int changed;\n' >> src/main.c
 commit; route full
 # Dependency setup helpers stay on the focused CI route.
-for path in scripts/ci_apt.sh tests/ci_apt.sh scripts/release_assets.sh scripts/release_macos_package.sh tests/release_delivery.sh tests/unit/harness/release.sh; do
+for path in scripts/check_release_policy.rb tests/release_policy.rb scripts/ci_apt.sh tests/ci_apt.sh scripts/release_assets.sh scripts/release_macos_package.sh tests/release_delivery.sh tests/unit/harness/release.sh; do
   fixture
   mkdir -p "$(dirname "$path")"
   printf '#!/bin/sh\nexit 0\n' > "$path"
@@ -475,6 +487,7 @@ route docs
 fixture
 mkdir scripts
 cp "$root"/scripts/{ci_docs.sh,ci_scope.sh,validation_components.sh,validate_change.sh,check_docs.sh,doc_links.awk} scripts/
+policy_fixture
 cp "$root/Makefile" .
 printf '0.0.0-test\n' > VERSION
 commit; base=$head
@@ -491,11 +504,18 @@ awk '{ if ($0 == "Positioning copy.") $0 = "Locally updated positioning copy."; 
 mv "$work/readme" README.md
 PATH="$work/forbidden:$PATH" bash scripts/validate_change.sh --run "$base" > "$work/output" 2>&1 || { cat "$work/output"; fail 'local README positioning route'; }
 [[ ! -e build && ! -e panack-vm ]] || fail 'README positioning created native artifacts'
+# A stale policy must fail the same docs entry point, without native/network work.
+cp docs/releases/RELEASE_POLICY.md "$work/policy-original"
+sed 's/^| Installer default |.*$/| Installer default | `0.0.0-alpha.1` |/' "$work/policy-original" > docs/releases/RELEASE_POLICY.md
+if PATH="$work/forbidden:$PATH" bash scripts/validate_change.sh --run "$base" > "$work/output" 2>&1; then fail 'local stale release policy accepted'; fi
+grep -F 'policy installer default differs' "$work/output" >/dev/null || fail 'wrong policy failure'
+cp "$work/policy-original" docs/releases/RELEASE_POLICY.md
 # The workflow route runs the focused configuration contracts and never falls
 # through to make docs or the full compiler suite.
 fixture
 mkdir -p scripts .github/workflows tests/unit/harness tests/source_coverage .github/actions/artifact-network
 cp "$root"/scripts/{ci_docs.sh,ci_scope.sh,validation_components.sh,validate_change.sh,check_docs.sh,doc_links.awk} scripts/
+policy_fixture
 cp "$root"/Makefile .
 printf '%s\n' 'printf "ci_scope\\n" >> "$VALIDATION_CALLS"' > tests/ci_scope.sh
 printf '%s\n' 'printf "ci_apt\\n" >> "$VALIDATION_CALLS"' > tests/ci_apt.sh

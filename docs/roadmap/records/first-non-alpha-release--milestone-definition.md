@@ -5,8 +5,10 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Current assessment, 2 January 2027
 
-The [release-promises proposal](nonalpha-release-promises.md) now presents the
-remaining owner decisions together. Its recommendations are not accepted policy.
+The [release-promises proposal](nonalpha-release-promises.md) records the owner’s
+direction: a few more alpha releases, approximately two or three without a fixed
+countdown, followed by concurrent LTS and experimental tracks. Detailed promises,
+support lifetimes and promotion rules remain undecided.
 
 
 The [bounded readiness assessment](nonalpha-readiness-assessment.md) supersedes
@@ -14,8 +16,9 @@ current-state claims in the October definition below. It credits delivered
 compiler understanding, packages/HTTP, practical libraries/workers, tooling,
 examples and independent website ownership. It identifies release-policy drift,
 explicit compatibility/support/performance decisions and selected-candidate
-acceptance. The recommended first batch is the policy correction with a focused
-consistency check; implementation and publication remain unstarted. GI#265 stays
+acceptance. The policy correction and focused consistency check are complete in #1070.
+Further alpha work should address practical gaps; candidate preparation and
+publication remain unstarted. GI#265 stays
 open, with no version, date or overall completion percentage selected.
 
 ## First non-alpha release — milestone definition (historical scope)

@@ -5,8 +5,10 @@ credits completed work. F1 corrects release-policy drift and adds an offline
 consistency check with mutation controls. Compatibility/support promises, performance
 dispositions and final candidate acceptance remain explicit owner/release decisions.
 The [release-promises proposal](roadmap/records/nonalpha-release-promises.md)
-presents those decisions together; all remain proposed, with no change to the
-published alpha policy. No new language feature, version or publication is selected. GI#310 remains parked
+records the owner’s direction: a few more alphas, approximately two or three,
+followed by concurrent LTS and experimental tracks. This is not a fixed countdown.
+Detailed compatibility, support lifetime, platform and promotion rules remain
+undecided, with no change to the published alpha policy. No new language feature, version or publication is selected. GI#310 remains parked
 pending release selection; its accepted scope is unchanged.
 
 GI#310 examples delivery and release-handover consolidation are complete: 67

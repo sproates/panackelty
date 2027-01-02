@@ -11,8 +11,12 @@ of a release candidate or a new engineering programme.
 The [release-promises proposal](nonalpha-release-promises.md) presents P1–P6
 together: compatibility, tested platforms, maintenance/support, supported scope,
 separate performance dispositions and a finite independent acceptance journey.
-Every decision remains proposed. This does not select a release version, accept
-performance limitations for non-alpha, or authorise execution/publication.
+The owner subsequently clarified the direction: a few more alpha releases
+(approximately two or three, not a fixed countdown), then concurrent LTS and
+experimental tracks. Detailed promises remain undecided; stable 0.x and the
+90-day support window are no longer assumed. Continue practical gap-driven alpha
+work rather than require all release-policy decisions now. No version, non-alpha
+performance acceptance or execution/publication is authorised.
 
 ## F1 delivery follow-up, 2 January 2027
 

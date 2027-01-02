@@ -101,7 +101,7 @@ budgets. Defaults are now 1 MiB bodies, 64 KiB headers, 30-second fetches,
 60-second page invocations and a five-minute scheduler budget. The application
 guide explains the flags and supported maxima. See the
 [budget follow-up](../roadmap/records/idiomatic-site-audit-budgets.md).
-The site-audit journey remains pending final owner acceptance.
+The owner accepted the revised site-audit example on 2 January 2027; see the acceptance record below.
 
 For an adaptation, locate where you would add a metadata check and its report
 field. Explain how a missing description differs from robots denial or failure
@@ -176,18 +176,38 @@ and [worker workload](../roadmap/records/idiomatic-worker-workload.md), includin
 focused Linux/macOS runs [53310803848](https://github.com/sproates/panackelty/actions/runs/53310803848)
 and [53316097450](https://github.com/sproates/panackelty/actions/runs/53316097450).
 Recording acceptance uses documentation checks only; no application checks are
-repeated. The separate site-audit and exact-ledger review journeys remain pending.
+repeated. At that point the separate site-audit and exact-ledger review journeys remained pending. Site-audit acceptance is recorded below.
 Using the ledger within the accepted developer example does not automatically
 accept its separate domain/API walkthrough. Release handover remains separate.
 
+## Site-auditor acceptance, 2 January 2027
+
+The owner explicitly accepted the site-auditor example after an assisted
+walkthrough of a representative report, partial results and adding a custom
+heading check. The reviewed integration baseline is
+`c0d9a74ca5b4c14a12b9e4cdfdc1daa586419a2c`, containing the configurable response
+and timeout budgets in [PR #1062](https://github.com/sproates/panackelty/pull/1062).
+
+The walkthrough explained findings versus incomplete coverage, robots exclusion,
+fetch/page/scheduler deadlines, pending work and the page-inspection extension
+point. The report and custom-check snippet were illustrative, checked against
+the current source; no fresh crawl or execution of the adaptation was claimed.
+This is guided acceptance, not unaided catalogue discovery or owner-run installation.
+
+Execution evidence is reused from local application acceptance and the focused
+Linux/macOS [run 53323590681](https://github.com/sproates/panackelty/actions/runs/53323590681)
+at `35ef8906f2f72a071fad26f84adcd758877b30aa`. Recording this decision uses
+documentation checks only. Exact-ledger review and release-specific handover remain.
+
 ## Record the remaining decisions
 
-Developer-tool acceptance is complete. Record the other journeys separately:
+
+Developer-tool and site-auditor acceptance are complete. Record the ledger decision separately:
 
 | Journey | Found it through the catalogue? | Understood success and failure? | Adaptation attempted or reading only? | Friction and decision |
 | --- | --- | --- | --- | --- |
 | Developer tasks and concurrent build | Guided walkthrough; unaided discovery not claimed | Owner accepted the explained contract | Assisted review; no owner execution claimed | Accepted 2 January 2027 after real workflows and configurable timeouts |
-| Site audit | Pending | Pending | Pending | Pending |
+| Site audit | Guided walkthrough; unaided discovery not claimed | Owner accepted findings and partial-result semantics | Assisted source review; no owner execution claimed | Accepted 2 January 2027 after configurable budgets and the report/adaptation walkthrough |
 | Exact ledger | Pending | Pending | Pending | Pending |
 
 Include the reviewed revision, any toolchain actually used, the task attempted

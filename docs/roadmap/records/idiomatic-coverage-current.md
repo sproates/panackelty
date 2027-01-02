@@ -21,8 +21,7 @@ evidence. Preparation is complete; no new human replay or execution is claimed.
 The first human developer-tool review requested a substantial workflow and configurable timeouts. The [follow-up](idiomatic-developer-workflow.md) implements ledger project packaging and bounded per-step settings. The owner accepted the revised developer-tool example on 2 January 2027 through an assisted walkthrough; counts are unchanged.
 
 The site-audit review requested configurable response and timeout budgets; the
-[follow-up](idiomatic-site-audit-budgets.md) records that change. Final site-audit
-acceptance remains pending.
+[follow-up](idiomatic-site-audit-budgets.md) records that change. The owner accepted the revised example after its assisted walkthrough on 2 January 2027.
 
 ## All 24 strands
 
@@ -30,8 +29,7 @@ The worker-build human review also requested a real workload and configurable
 per-file deadlines. The [ledger batch follow-up](idiomatic-worker-workload.md)
 delivers both, reusing the existing application and worker API. The owner accepted
 this worker workload as part of the developer example. The [review record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027)
-distinguishes assisted review from unaided discovery or execution. Site-audit and
-exact-ledger acceptance and release handover remain; no units or slots are added.
+distinguishes assisted review from unaided discovery or execution. Site-auditor acceptance is also recorded. Exact-ledger acceptance and release handover remain; no units or slots are added.
 
 Each row names the current teaching surface and its evidence. “Covered” here
 means that selected tasks have canonical source, explanation and failure/boundary

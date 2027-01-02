@@ -8,6 +8,8 @@ and [reference](../reference/SPEC.md).
 The [composition guide](COMPOSITION_EXAMPLES.md) covers timing/deadlines, raw streams,
 HTTP body folds, gzip boundaries and diagnostic repair. The [current coverage ledger](../roadmap/records/idiomatic-coverage-current.md)
 maps all 24 teaching strands and distinguishes delivered lessons from remaining acceptance.
+The [practical examples review pack](EXAMPLES_REVIEW.md) brings together developer
+tasks, site auditing and exact ledgers for human acceptance, reusing existing evidence.
 
 ## Choose a toolchain and run a program
 
@@ -121,7 +123,7 @@ sites. Project READMEs own invocation arguments, limits and failure semantics.
 | Inventory files and report changes | [Inventory guide](FILE_INVENTORY.md), [application](../../examples/tools/inventory/README.md) | Bounded traversal, incremental digests, strict snapshots, deterministic comparison and create-only publication |
 | Collect validated catalogue records | [Catalogue guide](CATALOGUE_COLLECTION.md), [application](../../examples/html/catalogue_collector/README.md) | Typed routes, category identity, exact prices, concurrent extraction and deterministic CSV/JSON reports |
 | Run configured task sequences | [Developer task guide](DEVELOPER_TASKS.md), [application](../../examples/tools/developer_tools/README.md) | Strict configuration, exact launch inputs, ordered steps, bounded child lifetime and partial-completion reporting |
-| Build files using another tool | [Developer tools](../../examples/tools/developer_tools/README.md), [complete guide](DEVELOPER_TOOLS.md) | Configurable discovery and bounded subprocesses; currently serial, with explicit output and failure policies |
+| Build files using another tool | [Developer tools](../../examples/tools/developer_tools/README.md), [complete guide](DEVELOPER_TOOLS.md) | Sorted serial builds by default; `build --jobs 1..4` uses the public streaming worker pool on the matching post-alpha.20 development toolchain |
 
 The [practical I/O guide](PRACTICAL_IO_EXAMPLES.md) adds complete input/report,
 resource-lifetime and public HTML lessons. The formerly internal
@@ -138,6 +140,28 @@ For small JSON programs, start with [round trips](../../examples/json_round_trip
 [explicit limits](../../examples/json_limits.panack). The [worked guide](LANGUAGE_DATA_EXAMPLES.md)
 explains them; the [typed HTTP contract](../../examples/network/typed_http/src/contract.panack)
 shows the same boundaries inside a larger application.
+
+## Run concurrent tasks
+
+These examples need the matching development compiler, VM and standard library
+after alpha.20. Start with the [worker guide](WORKERS.md) for ownership, typed
+recovery and cancellation. Public workers run ordinary source handlers;
+execution is cooperative within one VM, not multicore CPU execution. The crawler
+above supplies its own page-scheduling abstraction over concurrent work.
+
+| Task | Canonical example | What to learn |
+| --- | --- | --- |
+| Start a task and collect its result | [Scoped worker](../../examples/concurrency/scoped_worker/README.md) | Spawn, join and scope lifetime; prints `42` |
+| Read a finite list of files | [Worker map](../../examples/concurrency/mapped_workers/README.md) | Bounded concurrency and typed per-item errors in input order |
+| Process a stream while discovery continues | [Streaming pool](../../examples/concurrency/streaming_pool/README.md) | Bounded channels, backpressure, concurrent collection and explicit closure |
+| Connect processing stages | [Two-stage pipeline](../../examples/concurrency/two_stage/README.md) | Incremental results and failure cancellation across stages |
+| Keep a worker serving requests | [Request/reply](../../examples/concurrency/request_reply/README.md) | Forty request cycles and safe channel reuse |
+| Give a stage its own lifetime | [Nested workers](../../examples/concurrency/nested_workers/README.md) | Child scopes, ancestor channel borrowing and cancellation boundaries |
+| Overlap external commands | [Process workers](../../examples/concurrency/process_workers/README.md) | Start both commands before joining; host permissions still apply |
+| Apply workers to a real tool | [Concurrent developer builds](DEVELOPER_TOOLS.md#concurrent-builds-in-the-development-version) | Incremental discovery, subprocess work, per-file publication and partial failure |
+
+The [accepted worker evidence](../roadmap/records/public-worker-pw6-acceptance.md)
+is separate from the [pending human examples review](EXAMPLES_REVIEW.md).
 
 ## Explore algorithms or VM execution
 

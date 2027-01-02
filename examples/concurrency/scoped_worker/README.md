@@ -29,10 +29,11 @@ The default policy is `FailurePolicy.CancelOnError`. Choose
 `FailurePolicy.Isolate` when the body should inspect a task's typed failure and
 recover. An unjoined task failure still fails the scope under Isolate.
 
-This first slice supports named handlers, transferable captures, worker-created
-work, cancellation and deadlines. Execution is cooperative in one VM. Nested
-scopes and host I/O within workers belong to later batches; unsupported
-worker operations produce a scope fault. The console write in this example runs
-after the scope has finished.
+The current implementation supports named handlers, transferable captures,
+worker-created work, cancellation and deadlines. Execution is cooperative in
+one VM. For nested scopes and supported host I/O, see the
+[worker guide](../../../docs/guides/WORKERS.md). Unsupported worker operations
+produce a scope fault. The console write in this example runs after the scope
+has finished.
 
 For bounded typed messaging, see the [producer/consumer example](../typed_channels/README.md).

@@ -14,6 +14,9 @@ The selected B3 curriculum is delivered on integration after its focused checks.
 This is not acceptance of every public operation, independent teaching quality,
 or the first non-alpha release. The [B5 agent replay](idiomatic-b5-replay.md) adds
 three independent adaptations; the [installed-user replay](idiomatic-b5-installed.md) also passes. Human acceptance remains.
+The [B5 review pack](../../guides/EXAMPLES_REVIEW.md), prepared on 2 January 2027,
+connects three application journeys and the public worker catalogue to retained
+evidence. Preparation is complete; no new human replay or execution is claimed.
 
 ## All 24 strands
 
@@ -40,7 +43,7 @@ evidence. It does not mean that every exported symbol has a dedicated example.
 | I15 Resource lifetime | Practical staged publication, inventory, raw stream and gzip | Acquire/work/close, create-only publication, cleanup and alias invalidation. Process termination is not source-level cleanup execution |
 | I16 Subprocesses | [Developer tasks B3-11–16](../../guides/DEVELOPER_TASKS.md) | Explicit environment/arguments, stdin, bounded outputs, failure and partial sequence completion; source/saved/installed acceptance reused |
 | I17 Time/async | [B3-30–31](../../guides/COMPOSITION_EXAMPLES.md), uptime service | Monotonic readings, exact durations, deadline equality, expiry and immediate versus suspending work; deterministic arithmetic and controlled slow peer |
-| I18 State/concurrency | [Work queue B3-18–21](../../guides/WORK_QUEUE.md), catalogue routing/export, composition walkthrough | Atomic mutation/results, snapshots, rolling admission, partial cancellation and completion order. GAP-001 resolved on next: public workers and developer pool accepted under GI#1013 |
+| I18 State/concurrency | [Work queue B3-18–21](../../guides/WORK_QUEUE.md), catalogue routing/export, composition walkthrough, [public worker tasks](../../guides/EXAMPLES.md#run-concurrent-tasks) | Atomic mutation/results, snapshots, rolling admission, partial cancellation and completion order. GAP-001 resolved on next: public workers and developer pool accepted under GI#1013 |
 | I19 TCP/HTTP clients | [B3-32–34](../../guides/COMPOSITION_EXAMPLES.md), diagnostic client, retained TCP exchange | Raw versus framed body bytes, limits, EOF, HTTP status and TLS detail. Existing transport conformance is reused, not rerun wholesale |
 | I20 Services/contracts | [Work queue B3-17–21](../../guides/WORK_QUEUE.md), typed HTTP and listener lifecycle | Strict peer validation, concurrent calls, bounded state and orderly stop. Persistence/authentication are outside the selected application |
 | I21 JSON | B2 round-trip/configuration/limits, ledger schema, inventory snapshots | Exact numbers, duplicates, escaping, budgets, NonFiniteDecimal and explicit domain conversion. Automatic record codecs are not promised |

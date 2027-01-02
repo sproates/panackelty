@@ -174,5 +174,6 @@ parity, a 20-file nested build with Unicode/space paths and exclusions, literal
 arguments, exact environments, ordering, failure stop and installed relocation.
 `sh tests/developer_tools.sh` retains the discovery/build boundary and failed-output
 checks. This is focused acceptance, not full verification or general performance
-acceptance. Broader HTTP/concurrency/compression teaching and the separate public
-worker API remain programme work.
+acceptance. The [composition guide](COMPOSITION_EXAMPLES.md) covers the related
+HTTP/compression lessons; the [worker guide](WORKERS.md) covers the accepted public
+worker API on `next`. Human examples acceptance remains separate.

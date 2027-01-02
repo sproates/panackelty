@@ -17,6 +17,14 @@ The following minimum outcomes are required, with detailed acceptance still to
 be defined where stated. Open scope prevents a credible overall completion
 percentage; do not double-count contributing programmes or call planning delivery.
 
+**Owner planning directions, 2 January 2027:** consider LSP support, stronger
+language/compiler–VM separation, FFI, more complete networking and database
+connectivity. The LSP research should also consider accessibility to LLMs beyond
+editor integration. These are wishes for planning, not agreed implementation
+scope or additional release gates. See the [direction record](nonalpha-planning-directions.md)
+for the distinction between owner wishes and unapproved research suggestions.
+The dated required-outcomes table below does not turn these wishes into commitments.
+
 | Required outcome | Existing work and remaining definition |
 | --- | --- |
 | Compiler work | GI#180 is included in Alpha.14 (RM#151); its release-specific workstreams, scope and acceptance criteria remain undefined. Define a bounded scope before selecting implementation. |

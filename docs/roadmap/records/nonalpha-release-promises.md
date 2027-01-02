@@ -1,52 +1,60 @@
 # Proposed promises for the first non-alpha release
 
-GI#265 / RM#126, 2 January 2027. **Proposal for owner review. None of the decisions
-below is accepted by this document or its merge.** Baseline: core `d1fb89b5`, after
+GI#265 / RM#126, 2 January 2027. **Owner direction recorded; detailed release promises remain provisional.** Baseline: core `d1fb89b5`, after
 release-policy consistency correction #1070. This proposal reuses the
 [readiness assessment](nonalpha-readiness-assessment.md) and existing acceptance;
 no program, benchmark, installer or release was run.
 
-## Recommended direction
+## Owner direction: further alphas, then concurrent tracks
 
-Aim for a **stable 0.x release** of the delivered native language and tools, with
-explicit promises inside one minor release line. Select its exact version only
-after agreeing the contract. This would be a supported language for practical
-command-line tools, automation, data processing and bounded HTTP services. It
-would not promise universal suitability, zero defects, parser speed parity or
-long-term bytecode compatibility.
+The owner expects a few more alpha releases, approximately two or three, to make
+Panackelty a truly useful and solid language before its first non-alpha release.
+This is a planning expectation, not a fixed countdown, release allocation or date.
+Choose alpha work from practical gaps and evidence of usefulness, correctness and
+usability. Do not make settling every future release promise the next prerequisite.
 
-A beta is a valid alternative if we still need to change the supported language
-or library contract freely. A 1.0 release would be a larger commitment to stability
-across future feature releases. I recommend stable 0.x because the practical
-capability is demonstrated, while leaving room for deliberate evolution between
-minor lines. The version label alone supplies none of these guarantees: the
-compatibility rules below are the proposed contract.
+The intended future model has **concurrent LTS and experimental tracks**:
 
-The accepted examples and public APIs define the initial use cases. More inference,
-a formatter, a new test framework, an interactive debugger, Windows, Homebrew and
-multicore VM execution are not added as prerequisites. A concrete blocker in an
-agreed use case can still require a fix. Public workers provide scoped concurrent
-execution; they do not promise CPU parallelism across cores inside one VM.
+- **LTS:** a dependable baseline for real projects, maintained with conservative
+  fixes and predictable compatibility while experimental development continues.
+- **Experimental:** a place to try language and implementation changes before
+  they become part of a future stable baseline, with breaking changes identified.
 
-## Decisions to review together
+Users should be able to keep a working project on its chosen toolchain while
+trying the experimental track separately. Side-by-side installation, project
+pinning and upgrade behaviour need a later design against the existing tools;
+this document does not claim that track-aware selection is already implemented.
 
-Every row is **proposed, awaiting owner decision**. Rows P1–P6 can be accepted or
-amended together; P5 has distinct performance choices so it cannot become an
-accidental blanket acceptance. Approval of this proposal would select scope and
-promises, not accept an unbuilt candidate or authorise publication.
+The stable 0.x recommendation and 90-day previous-line support window from the
+initial proposal were not accepted and are no longer the assumed direction.
+Keep version numbering, LTS lifetime, backport eligibility, overlapping LTS lines,
+experimental cadence, promotion criteria and channel command syntax undecided.
+Concurrent tracks do not require creating maintenance branches or changing the
+installer now. No current alpha is designated LTS by this decision.
 
-| Decision | Recommendation | Main alternative / consequence |
+## Questions retained for later decisions
+
+The owner has agreed the direction above, not the detailed P1–P6 promises below.
+Keep these as preparation for a later decision as the next alphas supply evidence.
+There is no request to accept the whole release contract now.
+
+| Area | Direction or evidence retained | Still to settle |
 | --- | --- | --- |
-| P1: release meaning and compatibility | Stable 0.x; preserve documented source/library/CLI behaviour within each minor line, with compatible patch releases and documented migrations between breaking minor releases | Beta if interface changes are still expected without these commitments; 1.0 if broader compatibility is intended now |
-| P2: platforms | Initially claim Ubuntu 22.04 and 24.04 x86-64 and Apple-silicon macOS 15. Add another OS version only with recorded candidate evidence | Broader “or newer” support requires a clearly stated compatibility/testing policy; Windows/Linux ARM64 remain separate work |
-| P3: support | Maintain the latest stable minor line; give the previous stable minor line 90 days of critical security/data-integrity fixes after its successor ships. Community support, no response-time SLA | Latest-line-only support costs less, but users must migrate immediately for fixes; a longer support window adds maintenance work |
-| P4: supported interfaces and scope | Published language/library/CLI contracts, documented bundled package APIs and project/editor workflows; maintainability review focused on changed critical paths | Broader promised tools or a whole-codebase tidying gate need named gaps and bounded acceptance, not an open-ended quality label |
-| P5a: worker performance | Retain the explicitly accepted worker workload scope and budgets; refresh only invalidated evidence | Reopen only for a changed supported workload, invalidated evidence or demonstrated regression |
-| P5b: parser performance | Carry the recorded first-version parser cost as an explicit limitation for bounded extraction; do not claim Beautiful Soup performance parity | Make a fixed parser workload and target a release blocker, with a separately bounded optimisation batch |
-| P5c: startup and development feedback | Permit documented managed-launch cost for ordinary tools/services, subject to the maintenance journey remaining usable. Do not promise cheap repeated process invocation. Review compile/test feedback separately | Treat short-command latency as a required use case and agree a measured target before implementation. GI#106 is not closed by this proposal |
-| P6: final acceptance | One independent clean-user developer-tool/ledger maintenance journey, plus focused exact-artifact platform checks and retained service/library evidence | Broader independent journeys add cost; select them only for gaps the existing evidence cannot answer |
+| P1: compatibility | Dependable LTS alongside explicitly experimental evolution | Version numbering, compatibility boundaries, deprecation and migration rules |
+| P2: platforms | Use actual installation and candidate evidence | The advertised OS/version/architecture matrix for each track |
+| P3: support | Maintain LTS while experimental development continues | Support lifetime, fix/backport policy, overlap and end-of-support rules |
+| P4: supported scope | Practical applications expose gaps; retain completed engineering evidence | Final public surface and bounded maintainability acceptance |
+| P5: performance | Retain accepted worker results and honest parser/startup/development-feedback evidence | Any additional fixes and explicit non-alpha limitation acceptance; GI#106 remains open |
+| P6: final acceptance | Retain the independent maintenance journey as a possible acceptance approach | Candidate, exact acceptance scope and experimental-to-LTS promotion criteria |
 
-## P1: compatibility people can rely on
+The remaining sections preserve useful compatibility questions, performance
+evidence and an acceptance sketch from the initial proposal. They are provisional
+options, not adopted policy or prerequisites for the next alpha. No new inference,
+formatter, test framework, debugger, platform or multicore implementation is
+selected here. Public workers provide concurrency, not CPU parallelism across
+cores inside one VM.
+
+## P1: provisional compatibility sketch
 
 A minor line means releases with the same major and minor numbers. A patch update
 within that line should continue to accept supported source and preserve its
@@ -85,9 +93,10 @@ and acceptance cases, not a promise that every sample file is a permanent API.
 
 ## P2–P3: platforms and support
 
-The recommended initial release matrix is deliberately specific: Ubuntu 22.04
+The initial proposal considered a specific release matrix: Ubuntu 22.04
 and 24.04 on x86-64, plus macOS 15 on Apple silicon. These correspond to retained
-installation/CI evidence; they still need the selected candidate's acceptance.
+installation/CI evidence, not an agreed future support matrix. Revisit the matrix
+when a candidate and track commitments are selected.
 Other OS versions can be added before release if the same focused checks pass
 and the support table is updated. Until then, other POSIX environments are best
 effort. Do not infer Windows, Intel Mac or Linux ARM64 support from source portability.
@@ -97,23 +106,16 @@ published claims. Its existing policy remains unchanged until a new contract is
 accepted and published. Browser support stays separately documented and verified;
 a native file/process/server promise does not extend to the browser playground.
 
-Normal bug fixes go to the latest patch of the latest stable minor line. Under
-the recommended transition window, the immediately previous stable minor line
-receives fixes for critical security defects and defects that can corrupt user
-data for 90 days after its successor's publication. Older lines receive no promised
-backports. Publish the end date; retain old immutable downloads without describing
-them as maintained. There is no prior stable line when the first one ships.
+LTS maintenance would continue alongside experimental development. The duration,
+which fixes qualify, whether successive LTS lines overlap and what backport
+validation requires remain open. The earlier 90-day window is not a commitment.
+A later support design should name maintained lines and end dates, distinguish
+retained downloads from supported releases, and explain migration between tracks.
 
-This is a real maintainer obligation, not just reassuring wording. Adopting it
-requires a supported-lines table and a way to build/test a critical backport;
-it does not require running multiple maintenance branches now. If that obligation
-is disproportionate, explicitly choose latest-line-only support instead.
-
-Use the existing private vulnerability-reporting channel and coordinated fixes.
-Offer community bug reports and migration guidance, with no guaranteed response
-time, availability or commercial support contract. Applications remain responsible
-for deployment-specific testing, backups and operating limits. The project should
-stand behind its stated correctness contracts without claiming absence of defects.
+Existing vulnerability reporting remains in place. This proposal creates no new
+response-time, availability or commercial support guarantee, and does not alter
+the published security policy. Final support promises should reflect maintenance
+capacity as well as the needs of people using the language in real projects.
 
 ## P4: supported scope and maintainability
 
@@ -204,14 +206,18 @@ No unresolved defect that breaks an agreed workflow or correctness/security
 boundary may be silently deferred. Missing evidence stays missing. The owner
 accepts the candidate explicitly, then publication requires separate approval.
 
-## Effect of a decision
+## Next steps and boundaries
 
-After owner review, record P1–P6 as accepted, amended or deferred in GI#265 and
-this document. Implement only necessary contract/support documentation and any
-agreed fixes, then prepare candidate acceptance using the
-[existing handover](idiomatic-release-handover.md). Further alpha releases remain
-possible; agreeing the target does not select a version or force immediate release.
+Continue alpha development around concrete practical gaps. Retain existing
+acceptance and record new evidence as the language becomes more useful and solid.
+Select each alpha's scope separately; do not assign work to numbered future
+releases or start candidate preparation merely because this proposal exists.
 
-For now, the published alpha policy, security policy, platform claims and installer
-defaults are unchanged. This proposal's validation is documentation/link and
-whitespace checks only. No full verification or publication is authorised.
+Revisit P1–P6 and the track details when there is enough evidence to make useful
+commitments. The [existing handover](idiomatic-release-handover.md) remains
+available for a selected release; it does not require that release to be non-alpha.
+The examples programme's release-dependent work remains parked pending selection.
+
+Published alpha policy, security policy, platform claims and installer defaults
+remain unchanged. This update uses documentation checks only; no full verification,
+track implementation, release candidate or publication is authorised.

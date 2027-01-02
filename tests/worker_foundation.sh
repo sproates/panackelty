@@ -28,3 +28,6 @@ sh tests/native_headers.sh
 node tests/public_worker_nested.cjs build/fault/test_faults
 printf '%s\n' 'Reusable task identity and retained worker acceptance passed.'
 node tests/public_worker_host.cjs
+
+# Retain older bytecode, registry, CLI and module-runner consumers.
+sh tests/nightly_worker_contracts.sh core

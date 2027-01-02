@@ -18,14 +18,16 @@ The [B5 review pack](../../guides/EXAMPLES_REVIEW.md), prepared on 2 January 202
 connects three application journeys and the public worker catalogue to retained
 evidence. Preparation is complete; no new human replay or execution is claimed.
 
-The first human developer-tool review requested a substantial workflow and configurable timeouts. The [follow-up](idiomatic-developer-workflow.md) implements ledger project packaging and bounded per-step settings. Revised human acceptance remains pending; counts are unchanged.
+The first human developer-tool review requested a substantial workflow and configurable timeouts. The [follow-up](idiomatic-developer-workflow.md) implements ledger project packaging and bounded per-step settings. The owner accepted the revised developer-tool example on 2 January 2027 through an assisted walkthrough; counts are unchanged.
 
 ## All 24 strands
 
 The worker-build human review also requested a real workload and configurable
 per-file deadlines. The [ledger batch follow-up](idiomatic-worker-workload.md)
-delivers both, reusing the existing application and worker API. Revised human
-acceptance remains pending; this adds no curriculum units or application slots.
+delivers both, reusing the existing application and worker API. The owner accepted
+this worker workload as part of the developer example. The [review record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027)
+distinguishes assisted review from unaided discovery or execution. Site-audit and
+exact-ledger acceptance and release handover remain; no units or slots are added.
 
 Each row names the current teaching surface and its evidence. “Covered” here
 means that selected tasks have canonical source, explanation and failure/boundary

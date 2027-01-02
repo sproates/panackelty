@@ -5,8 +5,12 @@ Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integr
 The [B5 human review pack](../../guides/EXAMPLES_REVIEW.md) is prepared, with
 developer tasks, site audit and ledger journeys linked to existing evidence.
 The task catalogue now includes public worker patterns and concurrent builds.
-Documentation checks only: no fresh execution, human acceptance, release
-allocation or website publication is implied. The website handover remains
+The owner accepted the developer-tool journey, including real project packaging
+and worker-ledger processing, on 2 January 2027 after an assisted walkthrough.
+See the [acceptance record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027).
+Site-audit and exact-ledger review remain pending. This acceptance update uses
+documentation checks only; no fresh execution, release allocation or website
+publication is implied. The website handover remains
 release-specific; this repository review pack introduces no live-site change.
 
 The owner selected a comprehensive body of idiomatic examples together with

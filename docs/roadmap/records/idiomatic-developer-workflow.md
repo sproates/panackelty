@@ -2,8 +2,9 @@
 
 GI#310 human review follow-up, 2 January 2027. The owner found the initial
 message/checksum introduction too slight and requested a real project workflow
-with configurable timeouts. This implements that feedback; human acceptance of
-the revised example remains pending.
+with configurable timeouts. This implements that feedback. The owner accepted
+the revised developer example on 2 January 2027; see the
+[assisted-review record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027).
 
 ## Contract
 

@@ -1,12 +1,19 @@
 # PW6: public worker acceptance
 
-GI#1013. Core #1051 is merged as `1e317912`, using its exact-head focused
-[Linux/macOS results](https://github.com/sproates/panackelty/actions/runs/53278199077).
-That implements map on the public scope/channel foundation; #1050 supplied
-higher-order capture forwarding. This completion candidate adds the remaining
-complete demonstrations, reference/guide and relocated installed acceptance.
-Matching [browser #28](https://github.com/sproates/panackelty-browser/pull/28)
-pins that core revision and remains unpublished.
+GI#1013. Implementation and functional acceptance are integrated through
+[core #1052](https://github.com/sproates/panackelty/pull/1052), merge `308a29b8`,
+and [browser #28](https://github.com/sproates/panackelty-browser/pull/28),
+merge `cc22aaef`. Public map is integrated through #1051 (`1e317912`);
+#1050 supplied higher-order capture forwarding. The demonstrations, reference/guide,
+relocated installed replay and matching browser acceptance are complete.
+Overall performance acceptance remains open. Nothing is released or published.
+
+## Hosted integration evidence
+
+- Core #1052 head `c0680c19`: [focused Linux/macOS acceptance](https://github.com/sproates/panackelty/actions/runs/53286089311) passed, including relocated source/saved consumers, failure shutdown, bounded measurements and documentation/workflow checks. Runtime/compiler evidence from #1051 is reused.
+- Browser #28: [candidate acceptance](https://github.com/sproates/panackelty-browser/actions/runs/53285852150) passed 40 contracts and 48 real-browser tests, with deterministic builds and source-free WASI replay. Publication was skipped.
+- Browser branch protection required a PR-triggered check despite the exact-head dispatched result. An empty commit `1698e4a` preserved the validated tree byte for byte; [the required PR run](https://github.com/sproates/panackelty-browser/actions/runs/53287138094) then passed before merge. No protection was bypassed. For future browser integration, run authorised acceptance through the required PR check when the candidate is ready; a standalone dispatch does not replace that protected-branch gate.
+- This reconciliation changes informational records only. Product/build/test files are unchanged from the accepted merged revisions; use documentation/link checks, not another product validation cycle.
 
 ## Generality assessment
 
@@ -61,12 +68,12 @@ threshold is invented and overall owner performance acceptance remains open.
 
 ## Completion boundary
 
-Local functional examples, failure shutdown, isolated installation and browser
-fixtures pass. Exact-head hosted acceptance is the merge gate for the core and
-browser candidates. After both merge, PW1–PW6 implementation and functional
-acceptance can be described as integrated. Overall performance acceptance,
-release allocation and publication remain owner decisions; keep GI#1013 open
-while that acceptance remains outstanding. Do not mark the programme released.
+PW1–PW6 implementation and functional acceptance are integrated. The seven-scenario
+matrix, failure shutdown, installed replay and matching browser checks have passed.
+Overall performance acceptance remains explicitly open, with bounded measurements
+as evidence rather than newly invented pass/fail thresholds. GI#1013 stays open.
+Release allocation, stable installation and publication have not been authorised
+by this completion reconciliation; no such actions are performed.
 
 ### Local map measurement, macOS arm64
 
@@ -82,3 +89,19 @@ The serial and scoped wait paths have different scheduling delays, so W1's lower
 observed wait time is not evidence of faster computation. Browser/native contracts
 and host permissions do not change these performance observations. Hosted runs
 retain their own samples; platform results are not acceptance thresholds.
+
+### Hosted map measurement
+
+Five-sample medians from the accepted #1052 focused run; complete samples remain
+in the run log and PR. Units are milliseconds, including VM process startup.
+
+| Platform and workload | Serial | W1 | W4 |
+| --- | --- | --- | --- |
+| Linux, 64 tiny items | 5.33 | 22.00 | 26.07 |
+| Linux, eight 20 ms waits | 166.16 | 170.78 | 48.37 |
+| macOS, 64 tiny items | 4.54 | 15.51 | 21.00 |
+| macOS, eight 20 ms waits | 449.83 | 201.55 | 51.53 |
+
+The macOS serial wait path had substantial scheduling delay. Its W1 comparison
+is not a CPU speedup claim. These observations support useful wait overlap and
+show the cost for tiny computation; they do not settle overall performance acceptance.

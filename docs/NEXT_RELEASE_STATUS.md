@@ -1,15 +1,6 @@
 # Next release status
 
-GI#1013 public map is integrated through #1051. [PW6 completion acceptance](roadmap/records/public-worker-pw6-acceptance.md) covers the seven-scenario matrix, guides, relocated source/saved installation and matching browser #28. Local evidence passes; candidate integration and owner performance acceptance remain open. No publication.
-
-GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
-focused validation. The browser candidate remains unpublished. The
-[reconciled PW1 acceptance ledger](roadmap/records/public-worker-pw1-acceptance.md)
-records the completed public lifecycle/escape cases, corrected compiler rejection
-and bounded performance baseline. The [PW2 native channel foundation](roadmap/records/public-worker-channels-foundation.md)
-is merged through #1037. The [public channel integration](roadmap/records/public-worker-channel-operations.md)
-adds typed endpoints, asynchronous send/receive and same-scope delegation. The
-producer/consumer is merged in #1038. The [streaming-pool acceptance record](roadmap/records/public-worker-pool-acceptance.md) adds multi-worker source/saved replay, failure/saturation checks and a bounded performance baseline. The [PW2 acceptance ledger](roadmap/records/public-worker-pw2-acceptance.md) includes matching browser #25. Browser #25 is merged as `5d204aa7`, completing PW2 implementation gates; PW3–PW6 and publication are not complete.
+GI#1013 PW1–PW6 implementation and functional acceptance are integrated through core #1052 (`308a29b8`) and matching browser #28 (`cc22aaef`). All seven generality scenarios, guides/reference and relocated source/saved installation are covered. Overall performance acceptance remains open; GI#1013 stays open. No full verification or publication. See the [PW6 ledger](roadmap/records/public-worker-pw6-acceptance.md).
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;

@@ -19,7 +19,8 @@ for(const [file,type,v] of [['process_async.c','VMProcess','process'],['root_rea
 {
  const p=path.join(root,'src/vm/execute.c');let s=fs.readFileSync(p,'utf8');
  s=once(s,'#include "platform.h"',`#include "platform.h"\n#define DIAG_COMPONENT "execute.c"\n${header}`);
- s=once(s,'struct timespec pause={0,1000000}; nanosleep(&pause,NULL);','uint64_t diag_start=diag_now();\n                    struct timespec pause={0,1000000}; nanosleep(&pause,NULL);\n                    diag_add(2,diag_now()-diag_start);');fs.writeFileSync(p,s);
+ const idle=s.includes('(void)host_completion_wait(observed, 1);')?'(void)host_completion_wait(observed, 1);':'struct timespec pause={0,1000000}; nanosleep(&pause,NULL);';
+ s=once(s,idle,'uint64_t diag_start=diag_now();\n                    '+idle+'\n                    diag_add(2,diag_now()-diag_start);');fs.writeFileSync(p,s);
 }
 {
  const p=path.join(root,'src/vm/scoped_run.c');let s=fs.readFileSync(p,'utf8');

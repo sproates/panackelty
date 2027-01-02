@@ -148,6 +148,7 @@ static void *read_worker(void *context)
     read->result = result;
     read->error = isolated.error;
     read->done = true;
+    host_completion_notify();
     if (read->temporary_worker) {
         /* Keep temporary ownership until the execution accepts the result or
          * abandons it. Cleanup stays on this bounded worker, never the event loop. */

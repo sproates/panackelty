@@ -2423,9 +2423,16 @@ Value *execute(VM *vm, Function *function, Value **arguments)
             if (status == VM_YIELDED) continue;
             if ((status == VM_COMPLETED || status == VM_EXITED) && owns_runtime && http_runtime_active(&runtime)) continue;
             if (status == VM_WAITING && execution.scoped_pending) {
+#ifndef __wasi__
+                uint64_t observed = host_completion_epoch();
+#endif
                 vm_execution_poll_network(&execution,0);
                 if(!active && vm_scoped_run_idle(execution.scoped_run)) {
+#ifndef __wasi__
+                    (void)host_completion_wait(observed, 1);
+#else
                     struct timespec pause={0,1000000}; nanosleep(&pause,NULL);
+#endif
                 }
                 continue;
             }

@@ -1,6 +1,7 @@
 #include "platform.h"
 
 #include "console_write.h"
+#include "host_capabilities.h"
 #include "host_types.h"
 #include "numeric.h"
 #include "value.h"
@@ -106,6 +107,7 @@ static void *write_worker(void *context)
     pthread_mutex_lock(&operation->mutex);
     operation->result = result;
     operation->done = true;
+    host_completion_notify();
     bool abandoned = operation->abandoned;
     pthread_cond_signal(&operation->completed);
     pthread_mutex_unlock(&operation->mutex);

@@ -130,3 +130,167 @@ pub release_channel[T](channel: Channel[T]): Result[Unit,ChannelError] {
   result <- scoped_release(channel) or code { return Error(channel_problem(code)) }
   Ok(result)
 }
+
+// Finite-array convenience over the public scope/channel machinery.
+pub enum MapPolicy { StopOnError, CollectErrors }
+pub import stdlib/workers/map_outcomes::{MapOutcome, MapReport}
+pub record MapOptions {
+  jobs: Nat, capacity: Nat, max_items: Nat, report_bytes: Nat,
+  policy: MapPolicy, scope: ScopeOptions
+}
+pub pure map_defaults(): MapOptions {
+  MapOptions(4,4,64,1048576,MapPolicy.StopOnError(),scope_defaults())
+}
+pub import stdlib/workers/map_errors::{MapError}
+record MapJob[J] { index: Nat, value: J }
+record MapItem[R,E] { index: Nat, outcome: MapOutcome[R,E] }
+enum MapEvent[R,E] { Claimed(Nat), Finished(Nat,Result[R,E]), WorkerDone }
+record MapProducer[J] { inputs: [J], output: Sender[MapJob[J]] }
+record MapTransform[J,R,E] { input: Receiver[MapJob[J]], output: Sender[MapEvent[R,E]] }
+record MapLedger { claimed: Set[Nat], finished: Set[Nat], done: Nat, stopped: Bool }
+
+pure map_channel_options(options: MapOptions): ChannelOptions {
+  ChannelOptions(options.scope.snapshot_bytes,options.scope.value_bytes,
+    options.scope.value_nodes,options.scope.value_work,options.scope.value_depth)
+}
+async map_produce[J](context: MapProducer[J]): Result[Unit,MapError] {
+  for index in 0..context.inputs.len() {
+    await send(context.output,MapJob(index,context.inputs[index])) or p {return Error(MapError.Channel(p))}
+  }
+  close(context.output) or p {return Error(MapError.Channel(p))}
+  Ok(())
+}
+async map_transform[J,R,E](context: MapTransform[J,R,E],handler: AsyncFn[J,Result[R,E]]): Result[Unit,MapError] {
+  while true {
+    next <- await receive(context.input) or p {return Error(MapError.Channel(p))}
+    match next {
+      None() => {break},
+      Some(job) => {
+        // Claim commitment precedes handler execution, even if stop races it.
+        await send(context.output,MapEvent.Claimed(job.index)) or p {return Error(MapError.Channel(p))}
+        result=await handler(job.value)
+        await send(context.output,MapEvent.Finished(job.index,result)) or p {return Error(MapError.Channel(p))}
+      }
+    }
+  }
+  await send(context.output,MapEvent.WorkerDone()) or p {return Error(MapError.Channel(p))}
+  Ok(())
+}
+async map_retain[R,E](output: Sender[MapItem[R,E]],item: MapItem[R,E]): Result[Unit,MapError] {
+  match await send(output,item) {
+    Ok(done)=>Ok(()),
+    Error(problem)=>match problem {
+      ChannelError.Transfer(detail)=>Error(MapError.ReportLimit(detail)),
+      ChannelError.InvalidOptions(detail)=>Error(MapError.Channel(problem)),
+      ChannelError.ScopeClosed()=>Error(MapError.Channel(problem)),
+      ChannelError.ForeignScope()=>Error(MapError.Channel(problem)),
+      ChannelError.ChannelReleased()=>Error(MapError.Channel(problem)),
+      ChannelError.Closed()=>Error(MapError.Channel(problem)),
+      ChannelError.Busy()=>Error(MapError.Channel(problem)),
+      ChannelError.AtCapacity(detail)=>Error(MapError.Channel(problem))
+    }
+  }
+}
+async map_record[R,E](ledger: MapLedger,event: MapEvent[R,E],retained: Sender[MapItem[R,E]],policy: MapPolicy,count: Nat): Result[MapLedger,MapError] {
+  match event {
+    MapEvent.Claimed(index) => {
+      if index>=count || ledger.claimed.has(index) {return Error(MapError.Internal("Invalid map claim"))}
+      Ok({..ledger,claimed:ledger.claimed.add(index)})
+    },
+    MapEvent.Finished(index,result) => {
+      if index>=count || !ledger.claimed.has(index) || ledger.finished.has(index) {return Error(MapError.Internal("Invalid map result"))}
+      outcome=match result {Ok(value)=>MapOutcome.Succeeded(value),Error(problem)=>MapOutcome.Failed(problem)}
+      await map_retain(retained,MapItem(index,outcome)) or return
+      failed=match result {Ok(value)=>false,Error(problem)=>true}
+      Ok({..ledger,finished:ledger.finished.add(index),stopped:ledger.stopped || (failed && policy==MapPolicy.StopOnError())})
+    },
+    MapEvent.WorkerDone() => Ok({..ledger,done:ledger.done+1})
+  }
+}
+async map_join(task: Task[Unit,MapError],stopped: Bool): Result[Unit,MapError] {
+  match await join(task) {
+    Ok(done)=>Ok(()),
+    Error(problem)=>match problem {
+      JoinError.Failed(detail)=>Error(detail),
+      JoinError.Cancelled()=>if stopped {Ok(())} else {Error(MapError.Cancelled())},
+      JoinError.InvalidHandle(detail)=>Error(MapError.Internal(problem.render()))
+    }
+  }
+}
+async map_run[J,R,E](owner: Scope,inputs: [J],handler: AsyncFn[J,Result[R,E]],options: MapOptions): Result[MapReport[R,E],MapError] {
+  if inputs.len()==0 {empty:[MapOutcome[R,E]]=[];return Ok(MapReport(empty,false))}
+  incoming <- channel[MapJob[J]](owner,options.capacity,map_channel_options(options)) or p {return Error(MapError.Channel(p))}
+  events <- channel[MapEvent[R,E]](owner,options.capacity,map_channel_options(options)) or p {return Error(MapError.Channel(p))}
+  item_bytes=if options.report_bytes<options.scope.value_bytes {options.report_bytes} else {options.scope.value_bytes}
+  retained <- channel[MapItem[R,E]](owner,inputs.len(),{..map_channel_options(options),bytes:options.report_bytes,value_bytes:item_bytes}) or p {return Error(MapError.Channel(p))}
+  worker=async (context:MapTransform[J,R,E]):Result[Unit,MapError] => await map_transform(context,handler)
+  mut tasks: [Task[Unit,MapError]]=[]
+  for index in 0..options.jobs {
+    task <- spawn[MapTransform[J,R,E],Unit,MapError](owner,worker,MapTransform(incoming.receiver,events.sender)) or p {return Error(MapError.Spawn(p))}
+    tasks=tasks.append(task)
+  }
+  produce=async (context:MapProducer[J]):Result[Unit,MapError] => await map_produce(context)
+  producer <- spawn[MapProducer[J],Unit,MapError](owner,produce,MapProducer(inputs,incoming.sender)) or p {return Error(MapError.Spawn(p))}
+  mut ledger=MapLedger(set(),set(),0,false)
+  while ledger.done<options.jobs && !ledger.stopped {
+    next <- await receive(events.receiver) or p {return Error(MapError.Channel(p))}
+    match next {
+      None()=>{return Error(MapError.Internal("Map events closed before completion"))},
+      Some(event)=>{updated <- await map_record(ledger,event,retained.sender,options.policy,inputs.len()) or return;ledger=updated}
+    }
+  }
+  if ledger.stopped {
+    cancel(producer) or p {return Error(MapError.Control(p))}
+    for task in tasks {cancel(task) or p {return Error(MapError.Control(p))}}
+  }
+  await map_join(producer,ledger.stopped) or return
+  for task in tasks {await map_join(task,ledger.stopped) or return}
+  close(events.sender) or p {return Error(MapError.Channel(p))}
+  // Committed results belong to the channel after their sender has retired.
+  while true {
+    next <- await receive(events.receiver) or p {return Error(MapError.Channel(p))}
+    match next {None()=>{break},Some(event)=>{updated <- await map_record(ledger,event,retained.sender,options.policy,inputs.len()) or return;ledger=updated}}
+  }
+  if !ledger.stopped && (ledger.done!=options.jobs || ledger.finished.len()!=inputs.len()) {return Error(MapError.Internal("Incomplete map report"))}
+  for index in 0..inputs.len() {
+    if !ledger.finished.has(index) {
+      outcome:MapOutcome[R,E]=if ledger.claimed.has(index) {MapOutcome.Cancelled()} else {MapOutcome.NotStarted()}
+      await map_retain(retained.sender,MapItem(index,outcome)) or return
+    }
+  }
+  close(retained.sender) or p {return Error(MapError.Channel(p))}
+  mut items:[MapItem[R,E]]=[]
+  while true {
+    next <- await receive(retained.receiver) or p {return Error(MapError.Channel(p))}
+    match next {None()=>{break},Some(item)=>{items=items.append(item)}}
+  }
+  mut outcomes:[MapOutcome[R,E]]=[]
+  for item in items.sort_by(pure (left:MapItem[R,E],right:MapItem[R,E]):Bool => left.index<right.index) {outcomes=outcomes.append(item.outcome)}
+  Ok(MapReport(outcomes,ledger.stopped))
+}
+pub async map[J,R,E](inputs: [J],handler: AsyncFn[J,Result[R,E]],options: MapOptions=map_defaults()): Result[MapReport[R,E],MapError] {
+  if options.jobs==0 || options.jobs>16 {return Error(MapError.InvalidOptions(OptionProblem("jobs","use 1–16 workers")))}
+  if options.capacity==0 || options.capacity>64 {return Error(MapError.InvalidOptions(OptionProblem("capacity","use 1–64 queued messages")))}
+  if options.max_items==0 {return Error(MapError.InvalidOptions(OptionProblem("max_items","must be positive")))}
+  if inputs.len()>options.max_items {return Error(MapError.InputLimit(options.max_items))}
+  if options.report_bytes==0 || options.report_bytes>options.scope.snapshot_bytes {return Error(MapError.InvalidOptions(OptionProblem("report_bytes","must be positive and fit the scope snapshot budget")))}
+  if options.scope.active_tasks<options.jobs+2 || options.scope.task_records<options.jobs+2 || options.scope.pending_operations<options.jobs+2 || options.scope.channels<3 || options.scope.queued_messages<inputs.len()+2*options.capacity {
+    return Error(MapError.InvalidOptions(OptionProblem("scope","must cover the coordinator, producer, workers and three channels")))
+  }
+  // Domain errors are message data. Only infrastructure failures use fail-fast.
+  result=await scope[MapReport[R,E],MapError](async (owner:Scope):Result[MapReport[R,E],MapError] => await map_run(owner,inputs,handler,options),failure:FailurePolicy.CancelOnError(),options:options.scope)
+  match result {
+    Ok(report)=>Ok(report),
+    Error(problem)=>match problem {
+      ScopeError.Body(detail)=>Error(detail),
+      ScopeError.InvalidOptions(detail)=>Error(MapError.InvalidOptions(detail)),
+      ScopeError.DeadlineBeforeStart()=>Error(MapError.DeadlineBeforeStart()),
+      ScopeError.Deadline()=>Error(MapError.Deadline()),
+      ScopeError.Cancelled()=>Error(MapError.Cancelled()),
+      ScopeError.AtCapacity(detail)=>Error(MapError.AtCapacity(detail)),
+      ScopeError.TaskFailed(detail)=>Error(MapError.TaskFailed(detail)),
+      ScopeError.UnobservedFailure(detail)=>Error(MapError.UnobservedFailure(detail)),
+      ScopeError.Fault(detail)=>Error(MapError.Fault(detail))
+    }
+  }
+}

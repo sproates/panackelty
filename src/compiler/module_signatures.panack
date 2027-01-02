@@ -487,12 +487,15 @@ pub pure check_module_signatures(
       mut seen: Set[Str] = set()
       mut valid: Bool = diagnostics.len() == before
       core_owner: Bool = owner.module == ModuleIdentity(ToolchainModulePackage(), "core.panack")
+      worker_map: Bool = name == "map" &&
+        owner.module == ModuleIdentity(ToolchainModulePackage(), "workers.panack") &&
+        effect == Some(signature_effect(false, true))
       if (module_reserved_binding(name) ||
         name == "Rat" ||
         name == "Array") &&
         !(core_owner &&
         (name == "Option" ||
-        name == "Result")) {
+        name == "Result")) && !worker_map {
         diagnostics = diagnostics.append(
           Diagnostic(
           "declaration " + name + " conflicts with a reserved core identity",

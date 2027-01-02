@@ -40,9 +40,10 @@ completion accounting to native subprocess/timer workers. The final filesystem/c
 batch adds task-owned producer/deferred cleanup and matching backend acceptance;
 its core #1047 and browser #27 are merged with passing focused checks.
 The [PW5 developer-tool pool](public-worker-developer-pool.md) is integrated. PW5 lifecycle and bounded measurements are integrated through #1049.
-[PW6 map assessment](public-worker-map-assessment.md) identified and addresses the
-handler-forwarding prerequisite; the public convenience and final acceptance remain
-open. Performance is not declared accepted.
+[PW6 map assessment](public-worker-map-assessment.md) records the merged #1050
+handler-forwarding prerequisite and the public map implementation candidate, with
+ordered typed results, stop/collect policies and bounded report retention. Final
+generality, browser and installed acceptance remain open. Performance is not declared accepted.
 
 ## What exists, and what needs implementation
 

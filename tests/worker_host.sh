@@ -24,3 +24,4 @@ build/fault/test_faults console-io
 sh tests/browser_runtime_bundle.sh
 make -j2 snapshot-check
 node tests/public_worker_callbacks.cjs
+sh tests/worker_map.sh

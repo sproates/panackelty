@@ -1272,6 +1272,17 @@ pure namespace_signature_tests(): [TestResult] {
   results = results.append(std_testing.equal_str("public guard accessible helper", signature_test_error("pub pure exposed(value: Nat): Bool { true }; pub type Good = Nat where value => exposed(value)"), "ok"))
   results = results.append(std_testing.equal_str("reserved core nominal rejected", signature_test_error("pub record Option[T] { value: T }"), "declaration Option conflicts with a reserved core identity"))
   results = results.append(std_testing.equal_str("reserved scalar nominal rejected", signature_test_error("pub record Nat { value: Int }"), "declaration Nat conflicts with a reserved core identity"))
+  results = results.append(std_testing.equal_str("user map function remains reserved", signature_test_error("pub async map(): Nat { 0 }"), "declaration map conflicts with a reserved core identity"))
+  for source in ["pub async map(): Nat { 0 }", "pub pure map(): Nat { 0 }", "pub record map { value: Nat }"] {
+    worker_module = signature_test_module(ModuleIdentity(ToolchainModulePackage(), "workers.panack"), source)
+    worker_checked = check_module_signatures(ModuleBindingGraph([worker_module.bindings], []), [worker_module], worker_module)
+    results = results.append(std_testing.expect("only toolchain async map may use reserved name: " + source,
+      (worker_checked.diagnostics.len() == 0) == (source == "pub async map(): Nat { 0 }"), "incorrect reserved-name exception"))
+    spoof = signature_test_module(namespace_identity("workers.panack"), source)
+    refused = check_module_signatures(ModuleBindingGraph([spoof.bindings], []), [spoof], spoof)
+    results = results.append(std_testing.expect("project workers cannot claim toolchain map: " + source,
+      refused.diagnostics.len() > 0, "project spoof accepted"))
+  }
   results = results.append(std_testing.equal_str("duplicate parameter rejected", signature_test_error("pub record Pair[T,T] { value: T }"), "invalid or duplicate type parameter T"))
   results = results.append(std_testing.equal_str("callable Void parameter rejected", signature_test_error("pub pure f(value: Fn[Void,Nat]): Nat { 0 }"), "signature f.value: Void is only valid as a function return type"))
   results = results.append(std_testing.equal_str("async Void result rejected", signature_test_error("pub async f(): Void {}"), "signature f.return: Void is only valid as a function return type"))

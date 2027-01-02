@@ -1,0 +1,2 @@
+pub enum MapOutcome[R,E] { Succeeded(R), Failed(E), Cancelled, NotStarted }
+pub record MapReport[R,E] { outcomes: [MapOutcome[R,E]], stopped: Bool }

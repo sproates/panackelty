@@ -1,5 +1,11 @@
 # Idiomatic Panackelty: examples and real applications
 
+Delivery and [release-handover consolidation](idiomatic-release-handover.md) are complete.
+The handover maps downloads to evidence and identifies checks tied to the selected
+release. Park further programme work pending release selection; GI#310 remains
+open for those release-dependent steps. No new implementation is required by this
+consolidation, and no publication is authorised.
+
 The [release handover](idiomatic-release-handover.md) is prepared in website PR #100: 15 unpublished pages with
 installation/version guidance and retained execution evidence. The owner accepted the preview. The [distribution assessment](idiomatic-distribution-readiness.md)
 checks all six application archives. The follow-up corrects native crawler inclusion

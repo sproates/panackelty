@@ -131,6 +131,12 @@ the new release rather than rerunning that historical script or bypassing its ga
 
 ## Release checklist
 
+The [consolidated handover](idiomatic-release-handover.md#distribution-and-evidence-map)
+maps each delivery to existing evidence and defines the candidate-specific checks
+and change-based reruns. This remains the single release checklist; implementation
+and handover are complete pending release selection.
+
+
 - [x] Owner accepted the 15-page preview at the revision above.
 - [x] All six local application archives match their inventories and source bytes.
 - [x] Prepared HTTP apps contain their needed public packages.

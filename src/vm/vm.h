@@ -143,6 +143,12 @@ bool vm_execution_enable_tcp(VMExecution *execution);
 bool vm_execution_enable_filesystem(VMExecution *execution);
 /* Console output and invocation snapshot, independently granted by embedders. */
 bool vm_execution_enable_process(VMExecution *execution);
+struct VMProcessOwner;
+/* Internal scoped admission: the ledger slot outlives this execution. First use
+ * creates a ledger; its task and producers retain independent references. */
+bool vm_execution_enable_owned_process(VMExecution *, struct VMProcessOwner **);
+bool vm_execution_process_grant(const VMExecution *);
+bool vm_execution_host_wait(const VMExecution *);
 bool vm_execution_enable_console(VMExecution *execution);
 /* Reading process stdin requires its own explicit embedding permission. */
 bool vm_execution_enable_console_input(VMExecution *execution);

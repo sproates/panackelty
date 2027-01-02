@@ -386,6 +386,28 @@ void worker_scope_artifact(const char *path)
     puts("scoped typed async artifact: 42");
 }
 
+void public_worker_host_artifact(const char *path)
+{
+    FILE *file=fopen(path,"rb"); assert(file && !fseek(file,0,SEEK_END));
+    long size=ftell(file); assert(size>0 && !fseek(file,0,SEEK_SET));
+    uint8_t *bytes=malloc((size_t)size); assert(bytes);
+    assert(fread(bytes,1,(size_t)size,file)==(size_t)size && !fclose(file));
+    Program program={0}; const char *error=NULL;
+    assert(decode(bytes,(size_t)size,&program,&error)); free(bytes);
+    assert(verify(&program,&error)); Function *main=program_function(&program,"main"); assert(main);
+    for(size_t granted=0;granted<2;granted++) {
+        VM vm={.program=&program};
+        VMExecution *run=vm_execution_create_async(&vm,main,NULL,NULL,NULL,&error); assert(run && !error);
+        assert(!vm_execution_process_grant(run));
+        if(granted) assert(vm_execution_enable_process(run));
+        VMExecutionStatus status;
+        do {status=vm_execution_advance(run,1024);} while(status==VM_YIELDED);
+        assert(status==VM_TRAPPED && vm.error && !strcmp(vm.error,"VM trap: scoped workers require an invocation owner"));
+        assert(vm_execution_destroy(run));
+    }
+    free_program(&program); puts("unbridged callback scope refusal: ok");
+}
+
 void public_worker_artifact(const char *path)
 {
     FILE *file=fopen(path,"rb"); assert(file && !fseek(file,0,SEEK_END));

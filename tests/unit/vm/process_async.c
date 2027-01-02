@@ -3,6 +3,7 @@
 #undef NDEBUG
 #endif
 #include "process_async.h"
+#include "tasks.h"
 #include "numeric.h"
 #include "verify.h"
 #include <assert.h>
@@ -291,8 +292,39 @@ void process_async_contracts(void)
     finish(process); release_inputs(args);
 }
 #else
+static void process_task_admission_faults(void)
+{
+    char *names[]={"exe","args","input","cwd","env","timeout","limit"};
+    Instruction code[9]={0};
+    for(size_t i=0;i<7;i++) code[i]=(Instruction){.op=OP_LOAD,.name=names[i]};
+    code[7]=(Instruction){.op=OP_AWAIT_CALL,.name="process_run_isolated_async",.arity=7};
+    code[8]=(Instruction){.op=OP_RETURN};
+    Function entry={.name="run",.is_async=true,.params=names,.param_count=7,.ins=code,.ins_count=9};
+    fault_reset(0); Value *args[7]; inputs(args,"printf ok");
+    Program program={.functions=&entry,.count=1}; VM vm={.program=&program};
+    size_t baseline=fault_live(), bytes=fault_live_bytes(), attempt;
+    for(attempt=1;attempt<250;attempt++) {
+        fault_reset(attempt); const char *error=NULL;
+        VMTasks *tasks=vm_tasks_create_reusable(&vm,2,2,&error);
+        if(tasks) {
+            assert(vm_tasks_enable_process(tasks));
+            VMTaskId id=vm_tasks_spawn(tasks,(VMTaskId){0},&entry,args,UINT64_MAX,&error);
+            if(id.slot) {
+                assert(vm_tasks_pump(tasks,0,16));
+                assert(vm_tasks_cancel(tasks,id));
+                if(vm_tasks_status(tasks,id)==TASK_JOINING) assert(!vm_tasks_retire(tasks,id));
+            }
+            assert(vm_tasks_destroy(tasks));
+        }
+        process_async_drain();
+        assert(fault_live()==baseline && fault_live_bytes()==bytes && !fault_children() && !fault_descriptors());
+        if(!fault_triggered()) break;
+    }
+    assert(attempt>20 && attempt<250); fault_reset(0); release_inputs(args);
+}
 void process_async_faults(void)
 {
+    process_task_admission_faults();
     fault_reset(0);
     Value *args[7]; inputs(args, "printf ok");
     size_t baseline = fault_live();

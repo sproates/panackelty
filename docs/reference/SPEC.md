@@ -2337,6 +2337,18 @@ waiting callers still occupy task slots. Admission exhaustion returns
 admitted work before returning; cancelling a task cancels and joins that task's
 owned nested scopes without cancelling unrelated peers. Borrower cancellation
 removes its own waits without closing ancestor channels or discarding committed
-messages. Workers still have no host I/O grants. See the [nested example](../../examples/concurrency/nested_workers/README.md),
+messages.
+
+Native CLI scopes permit `stdlib/process/async.run` and asynchronous timers.
+Process settings and typed errors retain their ordinary API contracts; the native
+four-process admission limit is shared across scopes. Cancellation and deadlines
+wait for the affected task's process-group cleanup before a join or scope result
+can complete. Unrelated tasks continue. Async sleep suspends only its caller.
+Nested scopes inherit their invocation's process grant. Browser execution does
+not receive native process access, and embedded callbacks without a worker bridge
+refuse scope entry before body effects. Filesystem/console worker grants and
+ordinary blocking process calls remain unavailable. Cancellation cannot roll
+back external effects. See the [process example](../../examples/concurrency/process_workers/README.md),
+[nested example](../../examples/concurrency/nested_workers/README.md),
 [first example](../../examples/concurrency/scoped_worker/README.md)
 and [implementation plan](../roadmap/records/public-worker-implementation.md).

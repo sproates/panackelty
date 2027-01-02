@@ -64,6 +64,9 @@ VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Val
  * Grant before the session's first pump (including a zero-budget pump). Never
  * inherited by children; grants neither listeners nor other host services. */
 bool vm_tasks_enable_network(VMTasks *, VMTaskId);
+/* Configure before admissions. Each task lazily creates its producer ledger. */
+bool vm_tasks_enable_process(VMTasks *);
+bool vm_tasks_host_wait(const VMTasks *, VMTaskId);
 /* Native synchronous typed entry with a closed generic environment. */
 VMTaskId vm_tasks_spawn_typed(VMTasks *, VMTaskId, Function *, Value **,
     VMSchemaHandle *const *, size_t, uint64_t, const char **);
@@ -89,6 +92,8 @@ bool vm_tasks_pump(VMTasks *tasks, uint64_t now, size_t budget);
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId task);
 /* READY roots only; descendants do not contribute to this count. */
 size_t vm_tasks_ready_roots(const VMTasks *tasks);
+/* Reusable root arena: ready dispatch or queued completions prevent an idle pause. */
+bool vm_tasks_idle(const VMTasks *);
 /* Retained terminal records; monotonic in fixed mode, decremented on retirement. */
 size_t vm_tasks_terminal_count(const VMTasks *tasks);
 VMTaskStatus vm_tasks_status(const VMTasks *tasks, VMTaskId task);

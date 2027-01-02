@@ -10,12 +10,15 @@
  * integers. The verified-value boundary below supplies source authority.
  * Single owning thread; nested native owners share ancestor quotas and root
  * scheduling. Public continuations borrow ancestor endpoints, with caller-owned
- * waits and channel-owner payload charges. No host services or reentrant entry.
+ * waits and channel-owner payload charges. Invocation-derived async process grants; no reentrant entry.
  * Public channel operations complete between dispatches through owned tickets.
  * Allocation/VM faults are terminal integration failures, never user Error(E).
  * The verified Program and template invocation snapshots must outlive the tree.
  * Returned immutable data may outlive both. */
 typedef struct VMWorkerScope VMWorkerScope;
+/* Internal invocation-derived grant; configure a root before its body starts. */
+bool vm_worker_scope_enable_process(VMWorkerScope *);
+bool vm_worker_scope_idle(const VMWorkerScope *);
 typedef struct { uint64_t owner, generation; size_t slot; } VMScopedTask;
 typedef struct { VMScopedTask target, caller; } VMScopedJoin;
 typedef enum { SCOPE_CANCEL_ON_ERROR, SCOPE_ISOLATE } VMScopedPolicy;

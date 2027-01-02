@@ -1,4 +1,5 @@
 #include "tasks.h"
+#include "process_async.h"
 
 #include <stdlib.h>
 
@@ -6,6 +7,8 @@ typedef struct {
     VMTasks *owner;
     VM vm;
     VMExecution *execution;
+    VMProcessOwner *process_owner;
+    bool unsupported_service;
     size_t slot, parent;
     uint64_t deadline, generation, incarnation;
     VMTaskStatus status, outcome;
@@ -30,7 +33,7 @@ struct VMTasks {
     size_t count, capacity, event_capacity, event_head, event_count, cursor;
     uint64_t identity, now;
     size_t registered, released, terminal_count, ready_roots;
-    bool pumping, pumped, settle_dirty, reusable;
+    bool pumping, pumped, settle_dirty, reusable, process_enabled;
     uint64_t worker_owner;
     VMWorkerAdmission worker_admission;
     void *worker_context;
@@ -244,6 +247,15 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
         *task = (Task){.incarnation = previous_incarnation};
         return (VMTaskId){0};
     }
+    if(tasks->process_enabled) {
+        if(!vm_execution_enable_owned_process(task->execution,&task->process_owner)) {
+            vm_execution_destroy(task->execution);
+            process_owner_release(task->process_owner);
+            if(!vm_coverage_run_close(task->vm.coverage_run)) vm_coverage_gap(tasks->template_vm.coverage);
+            *task=(Task){.incarnation=previous_incarnation};
+            *error="native VM out of memory"; return (VMTaskId){0};
+        }
+    }
     vm_execution_enable_worker(task->execution, register_worker, task);
     if (index == tasks->count) tasks->count++;
     if (!task->parent) tasks->ready_roots++;
@@ -263,6 +275,14 @@ bool vm_tasks_enable_network(VMTasks *tasks, VMTaskId id)
     return task && !tasks->pumped && !tasks->pumping && task->status == TASK_READY &&
            vm_execution_enable_tcp(task->execution);
 }
+
+bool vm_tasks_enable_process(VMTasks *tasks)
+{
+    if(!tasks || tasks->count || tasks->pumping || tasks->pumped) return false;
+    tasks->process_enabled=true; return true;
+}
+bool vm_tasks_host_wait(const VMTasks *tasks,VMTaskId id)
+{ const Task *t=lookup(tasks,id); return t && vm_execution_host_wait(t->execution); }
 
 VMTaskId vm_tasks_spawn_typed(VMTasks *tasks, VMTaskId parent, Function *function, Value **arguments,
     VMSchemaHandle *const *types, size_t type_count, uint64_t deadline, const char **error)
@@ -319,6 +339,7 @@ static void finish_body(Task *task, VMTaskStatus outcome)
         } else if (outcome == TASK_TRAPPED) {
             task->error = task->vm.error;
         }
+        task->unsupported_service=vm_execution_unsupported_service(task->execution);
         vm_execution_destroy(task->execution);
         task->execution = NULL;
     }
@@ -335,6 +356,13 @@ static void finish_body(Task *task, VMTaskStatus outcome)
     task->owner->settle_dirty = true;
 }
 
+static bool quiescent(const Task *task)
+{
+    if(process_owner_active(task->process_owner)) return false;
+    for(size_t i=task->slot;i<task->owner->count;i++)
+        if(task->owner->tasks[i].parent==task->slot && !terminal(&task->owner->tasks[i])) return false;
+    return true;
+}
 static void cancel_tree(VMTasks *tasks, size_t root)
 {
     /* Reverse creation order is a non-recursive child-before-parent teardown. */
@@ -342,8 +370,7 @@ static void cancel_tree(VMTasks *tasks, size_t root)
         Task *task = &tasks->tasks[i];
         if (task->status != TASK_INVALID && !terminal(task) && descendant(tasks, task, root)) {
             finish_body(task, TASK_CANCELLED);
-            set_status(task, TASK_CANCELLED);
-            tasks->terminal_count++;
+            if(quiescent(task)) { set_status(task,TASK_CANCELLED); tasks->terminal_count++; }
         }
     }
 }
@@ -354,8 +381,7 @@ static void cancel_children(VMTasks *tasks, size_t parent)
         Task *task = &tasks->tasks[i];
         if (task->status != TASK_INVALID && task->slot != parent && !terminal(task) && descendant(tasks, task, parent)) {
             finish_body(task, TASK_CANCELLED);
-            set_status(task, TASK_CANCELLED);
-            tasks->terminal_count++;
+            if(quiescent(task)) { set_status(task,TASK_CANCELLED); tasks->terminal_count++; }
         }
     }
 }
@@ -365,33 +391,31 @@ static void settle(VMTasks *tasks)
     if (!tasks->settle_dirty) {
         return;
     }
+    tasks->settle_dirty = false;
     /* Parent ids precede children, so one reverse traversal propagates failure
      * and joins all ancestors without recursive native calls. */
     for (size_t i = tasks->count; i-- > 0;) {
         Task *task = &tasks->tasks[i];
         if (task->status == TASK_JOINING) {
-            bool joined = true;
-            for (size_t child = i + 1; child < tasks->count; child++) {
-                if (tasks->tasks[child].parent == task->slot && !terminal(&tasks->tasks[child])) {
-                    joined = false;
-                }
-            }
-            if (joined) {
+            if (quiescent(task)) {
                 set_status(task, task->outcome);
                 tasks->terminal_count++;
+            } else if(process_owner_active(task->process_owner)) {
+                /* Producer acknowledgement is external to the VM event queue.
+                 * Pure task trees retain event-driven settlement. */
+                tasks->settle_dirty = true;
             }
         }
         if (terminal(task) && task->status != TASK_COMPLETED && task->parent) {
             Task *parent = &tasks->tasks[task->parent - 1];
             if (!terminal(parent) && parent->outcome != TASK_TRAPPED &&
-                parent->outcome != TASK_EXITED) {
+                parent->outcome != TASK_EXITED && parent->outcome != TASK_CANCELLED) {
                 finish_body(parent, TASK_TRAPPED);
                 parent->error = "child task did not complete successfully";
                 cancel_children(tasks, parent->slot);
             }
         }
     }
-    tasks->settle_dirty = false;
 }
 
 bool vm_tasks_cancel(VMTasks *tasks, VMTaskId id)
@@ -411,6 +435,7 @@ bool vm_tasks_retire(VMTasks *tasks, VMTaskId id)
     if (!task || !tasks->reusable || tasks->pumping || !terminal(task) ||
         task->execution || task->pending || task->parent) return false;
     release(task->result);
+    process_owner_release(task->process_owner);
     uint64_t incarnation = task->incarnation;
     *task = (Task){.incarnation = incarnation};
     tasks->terminal_count--;
@@ -550,6 +575,9 @@ size_t vm_tasks_ready_roots(const VMTasks *tasks)
     return tasks ? tasks->ready_roots : 0;
 }
 
+bool vm_tasks_idle(const VMTasks *tasks)
+{ return tasks && tasks->reusable && !tasks->ready_roots && !tasks->event_count; }
+
 size_t vm_tasks_terminal_count(const VMTasks *tasks)
 {
     return tasks ? tasks->terminal_count : 0;
@@ -607,6 +635,7 @@ bool vm_tasks_destroy(VMTasks *tasks)
     for (size_t i = tasks->count; i-- > 0;) {
         Task *task = &tasks->tasks[i];
         vm_execution_destroy(task->execution);
+        process_owner_release(task->process_owner);
         if (!vm_coverage_run_close(task->vm.coverage_run)) vm_coverage_gap(tasks->template_vm.coverage);
         release_request(task);
         release(task->result);
@@ -694,4 +723,4 @@ bool vm_tasks_complete_scoped(VMTasks *tasks, VMTaskId id, Value *value, const c
 }
 
 bool vm_tasks_unsupported_service(const VMTasks *tasks,VMTaskId id)
-{ const Task *t=lookup(tasks,id); return t && vm_execution_unsupported_service(t->execution); }
+{ const Task *t=lookup(tasks,id); return t && (t->unsupported_service || vm_execution_unsupported_service(t->execution)); }

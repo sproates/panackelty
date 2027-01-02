@@ -46,6 +46,7 @@ void task_contracts(void);
 void worker_scope_contracts(void);
 void worker_scope_artifact(const char *);
 void public_worker_artifact(const char *);
+void public_worker_host_artifact(const char *);
 void worker_execution_contracts(void);
 void task_artifact(const char *path);
 void worker_dispatch_artifact(const char *path);
@@ -1925,6 +1926,9 @@ int main(int argc, char **argv)
     if (argc == 5 && !strcmp(argv[1], "worker-http")) {
         worker_http_artifact(argv[2], argv[3], argv[4]);
         return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "public-worker-host-artifact")) {
+        public_worker_host_artifact(argv[2]); return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "public-worker-artifact")) {
         public_worker_artifact(argv[2]);

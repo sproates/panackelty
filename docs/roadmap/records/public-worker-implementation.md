@@ -35,8 +35,9 @@ connects continuations, typed capacity errors and borrowed endpoint authority.
 Native source/saved acceptance is merged through #1043. The
 [PW3 completion review](public-worker-pw3-acceptance.md) maps the gates to native
 and matching browser #26 evidence. Both are merged.
-[PW4 host ownership](public-worker-host-ownership.md) starts with per-owner process
-completion accounting; public service-grant integration remains. Performance is
+[PW4 host ownership](public-worker-host-ownership.md) connects per-task process
+completion accounting to native subprocess/timer workers. Filesystem/console
+ownership and matching backend acceptance remain. Performance is
 not declared accepted.
 
 ## What exists, and what needs implementation

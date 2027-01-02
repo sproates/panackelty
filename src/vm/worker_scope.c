@@ -353,6 +353,23 @@ static VMScopedResult transfer_reason(VMWorkerScope *s)
     default:return SCOPED_TRANSFER;
     }
 }
+static bool capture_callable(const Value *value,void *context,uint32_t *index)
+{
+    VMWorkerScope *s=context;
+    if(!value || value->kind!=V_CLOSURE || !value_schema(value) ||
+       vm_schema_handle_owner(value_schema(value))!=s->program->schema_owner ||
+       vm_schema_handle_kind(value_schema(value))!=SCHEMA_CALLABLE) return false;
+    size_t count=vm_schema_handle_arity(value_schema(value));
+    if(!count) return false;
+    VM vm={.program=s->program};
+    VMCallable resolved=vm_resolve_callable(&vm,(Value *)value,count-1);
+    if(!resolved.function || resolved.closure!=value) return false;
+    for(size_t i=0;i<s->program->count;i++) if(&s->program->functions[i]==resolved.function) {
+        if(i>UINT32_MAX) return false;
+        *index=(uint32_t)i; return true;
+    }
+    return false;
+}
 static VMScopedResult admit(VMWorkerScope *s, Function *fn, Value *context,
     VMSchemaHandle *const *types, size_t count, VMScopedTask *out, bool body, Value *callable)
 {
@@ -393,7 +410,7 @@ if(callable) {
     size_t captures_count=callable->as.named.count;
     VMSchemaStatus captured=SCHEMA_OK;
     for(size_t i=0;i<captures_count;i++) {
-        VMSnapshotStatus transferred=vm_snapshot_create_authorized(s->snapshots,vm_schema_call_parameter(call,i),callable->as.named.values[i],s->identity,transfer_authority,s,&captures[i]);
+        VMSnapshotStatus transferred=vm_snapshot_create_capture(s->snapshots,vm_schema_call_parameter(call,i),callable->as.named.values[i],s->identity,transfer_authority,capture_callable,s,&captures[i]);
         if(transferred!=SNAPSHOT_OK) { captured=transferred==SNAPSHOT_NO_MEMORY?SCHEMA_NO_MEMORY:SCHEMA_INVALID; break; }
     }
     if(captured==SCHEMA_OK) captured=vm_schema_closure_create(value_schema(callable),call,fn->name,captures,captures_count,&entry);

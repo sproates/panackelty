@@ -22,3 +22,5 @@ build/vm/test_modules console-io
 build/fault/test_faults filesystem-io
 build/fault/test_faults console-io
 sh tests/browser_runtime_bundle.sh
+make -j2 snapshot-check
+node tests/public_worker_callbacks.cjs

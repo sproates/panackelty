@@ -125,15 +125,33 @@ static VMSnapshotStatus schema_status(VMSchemaStatus status)
 static const Value *child_at(const Entry *entry, size_t index)
 {
     const Value *value = entry->source;
-    return value->kind == V_RECORD || value->kind == V_VARIANT ?
+    return value->kind == V_RECORD || value->kind == V_VARIANT || value->kind == V_CLOSURE ?
         value->as.named.values[index] : value->as.sequence.items[index];
 }
-static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t work, uint64_t owner, VMSnapshotAuthority authority, void *context, VMSnapshotReason *reason)
+static VMSnapshotStatus layout(Entry *entry, size_t *total, size_t limit, size_t work, uint64_t owner, VMSnapshotAuthority authority, VMSnapshotCallable callable, void *context, VMSnapshotReason *reason)
 {
     const Value *value = entry->source;
     if (!value || (!owner && (value->worker_endpoint_contained || value->key_forbidden))) return SNAPSHOT_INVALID;
     if (!charge(total, 1, sizeof(ExtendedValue), limit)) return SNAPSHOT_LIMIT;
     switch (value->kind) {
+case V_CLOSURE: {
+    uint32_t function=0;
+    if(!callable || !value_schema(value) ||
+       !value->as.named.name || value->as.named.count>VM_SCHEMA_MAX_ARITY ||
+       (value->as.named.count && !value->as.named.values) || !callable(value,context,&function)) return SNAPSHOT_INVALID;
+    VMSchemaCall *call=value->as.named.schema_call;
+    if(call ? !vm_schema_closure_contract(value_schema(value),call,value->as.named.count) :
+       (value->as.named.count || !vm_schema_callable_contract(value_schema(value),function))) return SNAPSHOT_INVALID;
+    entry->children=value->as.named.count; entry->variant=function;
+    for(size_t i=0;i<entry->children;i++) {
+        VMSchemaHandle *capture=vm_schema_call_parameter(call,i);
+        if(!capture || (vm_schema_handle_kind(capture)!=SCHEMA_CALLABLE &&
+           !vm_schema_scoped_snapshot_eligible(capture))) return SNAPSHOT_INVALID;
+    }
+    if(entry->children>work) { *reason=SNAPSHOT_REASON_WORK; return SNAPSHOT_LIMIT; }
+    return text_charge(total,value->as.named.name,limit) &&
+        charge(total,entry->children,sizeof(Value *),limit)?SNAPSHOT_OK:SNAPSHOT_LIMIT;
+}
     case V_SCOPED: {
         bool permitted=owner && (authority?authority(value,context):value->as.scoped.owner==owner);
         if(owner && !permitted) *reason=SNAPSHOT_REASON_CAPABILITY;
@@ -204,7 +222,13 @@ static VMSnapshotStatus copy_entry(VMSnapshotBudget *budget, Entry *entry, size_
 {
     const Value *source = entry->source;
     Value *copy = NULL;
-    if (source->kind == V_SCOPED) {
+if (source->kind == V_CLOSURE) {
+    VMSchemaStatus status=source->as.named.schema_call?
+        vm_schema_closure_create(value_schema(source),source->as.named.schema_call,
+            source->as.named.name,budget->children,entry->children,&copy):
+        vm_schema_callable_create(value_schema(source),(uint32_t)entry->variant,source->as.named.name,&copy);
+    if(status!=SCHEMA_OK) return schema_status(status);
+    } else if (source->kind == V_SCOPED) {
         VMSchemaStatus status = vm_schema_scoped_create(value_schema(source), source->as.scoped.owner,
             source->as.scoped.slot, source->as.scoped.generation, &copy);
         if (status != SCHEMA_OK) return schema_status(status);
@@ -265,14 +289,14 @@ static VMSnapshotStatus copy_entry(VMSnapshotBudget *budget, Entry *entry, size_
 }
 
 static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *type,
-                                    const Value *source, uint64_t owner, VMSnapshotAuthority authority, void *context, Value **out)
+                                    const Value *source, uint64_t owner, VMSnapshotAuthority authority, VMSnapshotCallable callable, void *context, Value **out)
 {
     if (!out) return SNAPSHOT_INVALID;
     *out = NULL;
     if (!budget || !type || !source || budget->root->busy) return SNAPSHOT_INVALID;
     budget->reason=SNAPSHOT_REASON_SCHEMA;
     for(VMSnapshotBudget *b=budget;b;b=b->parent) if(b->closed) return SNAPSHOT_CLOSED;
-    if (!(owner ? vm_schema_scoped_snapshot_eligible(type) : vm_schema_snapshot_eligible(type))) return SNAPSHOT_INVALID;
+    if (!(callable && vm_schema_handle_kind(type)==SCHEMA_CALLABLE) && !(owner ? vm_schema_scoped_snapshot_eligible(type) : vm_schema_snapshot_eligible(type))) return SNAPSHOT_INVALID;
     budget->root->busy = true; budget->reason=SNAPSHOT_REASON_BYTES;
     size_t count = 1, ordered = 0, current = 0, work = 0, copy_work = 0;
     size_t total = sizeof(VMSnapshotReservation), limit = budget->limit - budget->used;
@@ -281,7 +305,7 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
     if(budget->value_bytes && limit>budget->value_bytes) limit=budget->value_bytes;
     Entry *entries = budget->entries;
     entries[0] = (Entry){.source = source, .parent = SIZE_MAX, .height = 1};
-    VMSnapshotStatus status = layout(&entries[0], &total, limit, budget->work, owner, authority, context, &budget->reason);
+    VMSnapshotStatus status = layout(&entries[0], &total, limit, budget->work, owner, authority, callable, context, &budget->reason);
     /* Iterative depth-first planning detects active-path cycles, then records
      * child-before-parent copy order. Each memo comparison consumes work. */
     while (status == SNAPSHOT_OK) {
@@ -316,7 +340,7 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
         if(budget->value_depth && entry->depth+1>=budget->value_depth) { budget->reason=SNAPSHOT_REASON_DEPTH; status=SNAPSHOT_LIMIT; break; }
         entries[count] = (Entry){.source = child, .parent = current, .depth=entry->depth+1, .height=1};
         current = count++;
-        status = layout(&entries[current], &total, limit, budget->work, owner, authority, context, &budget->reason);
+        status = layout(&entries[current], &total, limit, budget->work, owner, authority, callable, context, &budget->reason);
     }
     if(status==SNAPSHOT_INVALID && budget->reason!=SNAPSHOT_REASON_CAPABILITY) budget->reason=SNAPSHOT_REASON_SCHEMA;
     bool matches = false;
@@ -329,6 +353,14 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
      * memoisation does not skip distinct member/collection schema obligations. */
     for (size_t i = 0; status == SNAPSHOT_OK && i < count; i++) {
         const Value *value = entries[i].source;
+        if(value->kind==V_CLOSURE && value->as.named.schema_call) {
+            for(size_t j=0;status==SNAPSHOT_OK && j<value->as.named.count;j++) {
+                status=schema_status(vm_schema_runtime_check_work(
+                    vm_schema_call_parameter(value->as.named.schema_call,j),
+                    value->as.named.values[j],&matches,&schema_work));
+                if(status==SNAPSHOT_OK && !matches) status=SNAPSHOT_INVALID;
+            }
+        }
         if (value->kind != V_RECORD && value->kind != V_VARIANT) continue;
         VMSchemaStatus checked = vm_schema_nominal_members_check_work(value_schema(value), value,
             entries[i].variant, &matches, &schema_work);
@@ -374,17 +406,24 @@ static VMSnapshotStatus snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle
 
 VMSnapshotStatus vm_snapshot_create(VMSnapshotBudget *budget, VMSchemaHandle *type,
                                     const Value *source, Value **out)
-{ return snapshot_create(budget, type, source, 0, NULL, NULL, out); }
+{ return snapshot_create(budget, type, source, 0, NULL, NULL, NULL, out); }
 VMSnapshotStatus vm_snapshot_create_scoped(VMSnapshotBudget *budget, VMSchemaHandle *type,
                                     const Value *source, uint64_t owner, Value **out)
 {
     if (!owner) { if (out) *out = NULL; return SNAPSHOT_INVALID; }
-    return snapshot_create(budget, type, source, owner, NULL, NULL, out);
+    return snapshot_create(budget, type, source, owner, NULL, NULL, NULL, out);
 }
 
 VMSnapshotStatus vm_snapshot_create_authorized(VMSnapshotBudget *budget,VMSchemaHandle *type,
     const Value *source,uint64_t owner,VMSnapshotAuthority authority,void *context,Value **out)
 {
     if(!owner || !authority) { if(out) *out=NULL; return SNAPSHOT_INVALID; }
-    return snapshot_create(budget,type,source,owner,authority,context,out);
+    return snapshot_create(budget,type,source,owner,authority,NULL,context,out);
+}
+
+VMSnapshotStatus vm_snapshot_create_capture(VMSnapshotBudget *budget,VMSchemaHandle *type,
+    const Value *source,uint64_t owner,VMSnapshotAuthority authority,VMSnapshotCallable callable,void *context,Value **out)
+{
+    if(!owner || !authority || !callable) { if(out) *out=NULL; return SNAPSHOT_INVALID; }
+    return snapshot_create(budget,type,source,owner,authority,callable,context,out);
 }

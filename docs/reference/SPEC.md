@@ -2331,6 +2331,13 @@ and State cannot retain them. Typed bounded channels support send, receive,
 close/drain and explicit retirement. A channel message may contain endpoints
 owned by its destination scope or an ancestor, never a descendant.
 
+Native higher-order worker wrappers may capture a typed callable directly. Its
+immutable capture graph is copied under scope transfer limits, and every callable
+is checked against the live program. Nested capabilities retain their ownership
+rules; State and host resources remain refused. Ordinary contexts, results and
+channel messages do not gain callable transfer. This does not expose `workers.map`
+yet; its report policy and final browser acceptance remain part of PW6.
+
 Nested scopes share ancestor resource limits and the earliest deadline. Their
 waiting callers still occupy task slots. Admission exhaustion returns
 `ScopeError.AtCapacity(LimitKind)`, including `LimitKind.Scopes`. A scope drains all

@@ -588,6 +588,68 @@ static void highest_snapshot_parameter(void)
     vm_schema_budget_release(schemas);
 }
 
+static bool capture_authority(const Value *value,void *context)
+{ (void)value; (void)context; return false; }
+static bool capture_function(const Value *value,void *context,uint32_t *function)
+{
+    (void)context;
+    if(!strcmp(value->as.named.name,"named")) *function=0;
+    else if(!strcmp(value->as.named.name,"wrap")) *function=1;
+    else return false;
+    return true;
+}
+static void callable_captures(void)
+{
+    VMSchemaType types[]={{SCHEMA_CORE,SCHEMA_NAT,VM_SCHEMA_CLOSED,0,0},
+        {SCHEMA_CALLABLE,SCHEMA_ASYNC,VM_SCHEMA_CLOSED,0,2}};
+    uint32_t arguments[]={0,0},binders[]={0,0},parameters[]={0,1,0};
+    VMSchemaInput input={.types=types,.type_count=2,.arguments=arguments,.argument_count=2,.binders=binders,.binder_count=2};
+    VMSchemaFunction fn[]={{0,0,0,1,0,SCHEMA_ASYNC},{1,1,1,2,0,SCHEMA_ASYNC}};
+    VMSchemaFunctions functions={fn,2,parameters,3};
+    VMSchemaBudget *schemas=vm_schema_budget_create(SIZE_MAX);assert(schemas);
+    VMSchemaStatus status;VMSchemaOwner *owner=vm_schema_owner_create_with_functions(schemas,&input,&functions,&status);assert(owner);
+    VMSchemaHandle *type=NULL;assert(vm_schema_resolve(owner,1,VM_SCHEMA_CLOSED,NULL,0,&type)==SCHEMA_OK);
+    VMSchemaCall *call=NULL;assert(vm_schema_call_create(owner,1,NULL,0,&call)==SCHEMA_OK);
+    Value *named=NULL,*inner=NULL,*outer=NULL,*copy=NULL;
+    assert(vm_schema_callable_create(type,0,"named",&named)==SCHEMA_OK);
+    assert(vm_schema_closure_create(type,call,"wrap",&named,1,&inner)==SCHEMA_OK);
+    assert(vm_schema_closure_create(type,call,"wrap",&inner,1,&outer)==SCHEMA_OK);
+    VMSnapshotBudget *b=budget(65536);
+    assert(vm_snapshot_create(b,type,outer,&copy)==SNAPSHOT_INVALID);
+    assert(vm_snapshot_create_authorized(b,type,outer,1,capture_authority,NULL,&copy)==SNAPSHOT_INVALID);
+    assert(!vm_schema_snapshot_eligible(type)&&!vm_schema_channel_snapshot_eligible(type));
+    assert(vm_snapshot_create_capture(b,type,outer,1,capture_authority,capture_function,NULL,&copy)==SNAPSHOT_OK);
+    assert(copy!=outer&&copy->as.named.values[0]!=inner&&copy->as.named.values[0]->as.named.values[0]!=named);
+    release(copy);copy=NULL;assert(!vm_snapshot_budget_used(b));
+    /* A cycle in the physical capture graph must not recurse or leak. */
+    outer->as.named.values[0]=outer;
+    assert(vm_snapshot_create_capture(b,type,outer,1,capture_authority,capture_function,NULL,&copy)==SNAPSHOT_INVALID);
+    outer->as.named.values[0]=inner;assert(!copy&&!vm_snapshot_budget_used(b));
+    char *saved_name=named->as.named.name;named->as.named.name="forged";
+    assert(vm_snapshot_create_capture(b,type,outer,1,capture_authority,capture_function,NULL,&copy)==SNAPSHOT_INVALID);
+    named->as.named.name=saved_name;
+    assert(vm_snapshot_budget_value_limits(b,65536,1));
+    assert(vm_snapshot_create_capture(b,type,outer,1,capture_authority,capture_function,NULL,&copy)==SNAPSHOT_LIMIT);
+    assert(vm_snapshot_reason(b)==SNAPSHOT_REASON_DEPTH&&!copy&&!vm_snapshot_budget_used(b));
+    vm_snapshot_budget_release(b);
+#ifdef PANACK_TEST_INJECT
+    size_t baseline=fault_live(),schema_used=vm_schema_budget_used(schemas),sites=0;
+    for(size_t failure=0;!failure||failure<=sites;failure++) {
+        fault_reset(failure);b=vm_snapshot_budget_create(65536,32,1024);
+        if(b) {
+            VMSnapshotStatus result=vm_snapshot_create_capture(b,type,outer,1,capture_authority,capture_function,NULL,&copy);
+            if(result==SNAPSHOT_OK) release(copy);
+            else assert(result==SNAPSHOT_NO_MEMORY&&fault_triggered()&&!copy);
+            copy=NULL;assert(!vm_snapshot_budget_used(b));vm_snapshot_budget_release(b);
+        } else assert(fault_triggered());
+        if(!failure)sites=fault_attempts();
+        fault_reset(0);assert(fault_live()==baseline&&vm_schema_budget_used(schemas)==schema_used);
+    }
+#endif
+    release(outer);release(inner);release(named);vm_schema_call_release(call);vm_schema_handle_release(type);
+    vm_schema_owner_release(owner);assert(!vm_schema_budget_used(schemas));vm_schema_budget_release(schemas);
+}
+
 static void benchmark(Fixture *f)
 {
     Value *items[64];for(size_t i=0;i<64;i++){items[i]=value_size(i);assert(items[i]);}
@@ -607,7 +669,7 @@ int main(int argc, char **argv)
 {
     Fixture f=fixture();
     if(argc==2&&!strcmp(argv[1],"--bench")){benchmark(&f);dispose(&f);return 0;}
-    assert(argc==1);highest_snapshot_parameter();phantom_and_recursive_eligibility();scalars(&f);sharing(&f);retained_holder_lifetimes(&f);collections(&f);rejection(&f);shared_schema_limit(&f);uniform_nominal_snapshot();typed_queue(&f);
+    assert(argc==1);callable_captures();highest_snapshot_parameter();phantom_and_recursive_eligibility();scalars(&f);sharing(&f);retained_holder_lifetimes(&f);collections(&f);rejection(&f);shared_schema_limit(&f);uniform_nominal_snapshot();typed_queue(&f);
 #ifdef PANACK_TEST_INJECT
     allocation_failures(&f);
 #endif

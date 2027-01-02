@@ -39,9 +39,10 @@ and matching browser #26 evidence. Both are merged.
 completion accounting to native subprocess/timer workers. The final filesystem/console
 batch adds task-owned producer/deferred cleanup and matching backend acceptance;
 its core #1047 and browser #27 are merged with passing focused checks.
-The [PW5 developer-tool pool](public-worker-developer-pool.md) is now a runnable
-application candidate. PW5 lifecycle and bounded measurements are recorded in its completion candidate.\nPW6 remains open. Performance is
-not declared accepted.
+The [PW5 developer-tool pool](public-worker-developer-pool.md) is integrated. PW5 lifecycle and bounded measurements are integrated through #1049.
+[PW6 map assessment](public-worker-map-assessment.md) identified and addresses the
+handler-forwarding prerequisite; the public convenience and final acceptance remain
+open. Performance is not declared accepted.
 
 ## What exists, and what needs implementation
 

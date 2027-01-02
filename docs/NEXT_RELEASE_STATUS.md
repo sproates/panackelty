@@ -1,6 +1,6 @@
 # Next release status
 
-GI#1013 PW5's [developer-tool pool](roadmap/records/public-worker-developer-pool.md) is merged through #1048. Lifecycle, payload-limit and bounded measurement acceptance are in the completion candidate. PW1–PW4 are integrated; PW6 and owner performance acceptance remain open. No publication.
+GI#1013 PW5 is integrated through #1049. [PW6](roadmap/records/public-worker-map-assessment.md) starts with generic handler forwarding needed by the reviewed map API. Its native candidate preserves ordinary payload restrictions. Map and final PW6 acceptance remain open, as does owner performance acceptance. No publication.
 
 GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
 focused validation. The browser candidate remains unpublished. The

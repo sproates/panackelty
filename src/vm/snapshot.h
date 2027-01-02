@@ -43,6 +43,11 @@ VMSnapshotStatus vm_snapshot_create_scoped(VMSnapshotBudget *, VMSchemaHandle *,
 typedef bool (*VMSnapshotAuthority)(const Value *,void *);
 VMSnapshotStatus vm_snapshot_create_authorized(VMSnapshotBudget *,VMSchemaHandle *,
     const Value *,uint64_t,VMSnapshotAuthority,void *,Value **);
+/* Callable captures only: the adapter verifies each callable against its live
+ * program. Ordinary contexts/messages keep their existing eligibility rules. */
+typedef bool (*VMSnapshotCallable)(const Value *,void *,uint32_t *);
+VMSnapshotStatus vm_snapshot_create_capture(VMSnapshotBudget *,VMSchemaHandle *,
+    const Value *,uint64_t,VMSnapshotAuthority,VMSnapshotCallable,void *,Value **);
 /* Called only by Value destruction. Each copied node retains its reservation,
  * including independently owned copies of normally immortal Bool/Unit values. */
 void vm_snapshot_value_release(VMSnapshotReservation *reservation);

@@ -5062,3 +5062,10 @@ near-limit Unicode diagnostics and collector failure with a live sibling.
 `node tests/developer_worker_benchmark.cjs` records bounded first/repeated saved
 serial/1/2/4 observations while checking identical outputs; it asserts no speed
 threshold. Both run in the focused developer-tasks profile.
+
+PW6 handler forwarding uses `tests/public_worker_callbacks.cjs` for nine native
+source/saved cases: generic named/immutable/nested callbacks, typed failures,
+State/capture-limit refusals, unchanged callable-channel refusal, ancestor endpoint
+borrowing and forbidden ancestor Scope capture. `snapshot-check` adds callable
+capture copying, cycle/identity/depth negatives and allocation-failure rollback.
+The focused worker-host route retains nested/host/owner checks alongside these.

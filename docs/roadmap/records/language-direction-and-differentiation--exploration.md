@@ -177,7 +177,13 @@ exceptions, finally or automatic cleanup, and selects no release allocation.
 
 **RM#64: Inference and diagnostics** · [GI#170: Inference and diagnostics](https://github.com/sproates/panackelty/issues/170).
 
-**Allocated to alpha.17 as an assessment by owner decision, 28 November 2026.**
+**Current position, 2 January 2027:** the [bounded assessment](inference-diagnostics-assessment.md)
+reproduces the recorded cases and recommends named/default callback consistency
+as the first implementation batch. Implementation remains unselected, with no
+numbered alpha allocation. The broader research candidates below are not assessed
+or approved by that bounded result.
+
+**Historical allocation, 28 November 2026:** allocated to alpha.17 as an assessment.
 Existing inference decisions still require GI#134 explanations in alpha.15.
 The assessment scope remains; implementation needs a later decision.
 Historical owner direction, 2026-10-15:

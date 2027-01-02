@@ -1,0 +1,56 @@
+import stdlib/workers as workers
+import stdlib/console/async as console
+import stdlib/host/async as host
+
+record Stage { input: workers.Receiver[Nat], output: workers.Sender[Nat], square: Bool }
+record Summary { count: Nat, total: Nat }
+async produce(output: workers.Sender[Nat]): Result[Unit,Str] {
+  for value in 1..65 { await workers.send(output,value) or p { return Error(p.render()) } }
+  workers.close(output) or p { return Error(p.render()) }
+  Ok(())
+}
+async transform(context: Stage): Result[Unit,Str] {
+  while true {
+    next <- await workers.receive(context.input) or p { return Error(p.render()) }
+    match next {
+      None() => { break },
+      Some(value) => {
+        result=if context.square {value*value} else {value+1}
+        await workers.send(context.output,result) or p { return Error(p.render()) }
+      }
+    }
+  }
+  workers.close(context.output) or p { return Error(p.render()) }
+  Ok(())
+}
+async collect(input: workers.Receiver[Nat]): Result[Summary,Str] {
+  mut count: Nat = 0
+  mut total: Nat = 0
+  while true {
+    next <- await workers.receive(input) or p { return Error(p.render()) }
+    match next { None()=>{break},Some(value)=>{count+=1;total+=value} }
+  }
+  Ok(Summary(count,total))
+}
+async body(owner: workers.Scope): Result[Summary,Str] {
+  input <- workers.channel[Nat](owner,1) or p { return Error(p.render()) }
+  middle <- workers.channel[Nat](owner,1) or p { return Error(p.render()) }
+  output <- workers.channel[Nat](owner,1) or p { return Error(p.render()) }
+  producer <- workers.spawn(owner,@produce,input.sender) or p { return Error(p.render()) }
+  first <- workers.spawn(owner,@transform,Stage(input.receiver,middle.sender,true)) or p { return Error(p.render()) }
+  second <- workers.spawn(owner,@transform,Stage(middle.receiver,output.sender,false)) or p { return Error(p.render()) }
+  collector <- workers.spawn(owner,@collect,output.receiver) or p { return Error(p.render()) }
+  await workers.join(producer) or p { return Error(p.render()) }
+  await workers.join(first) or p { return Error(p.render()) }
+  await workers.join(second) or p { return Error(p.render()) }
+  summary <- await workers.join(collector) or p { return Error(p.render()) }
+  workers.release_channel(input) or p { return Error(p.render()) }
+  workers.release_channel(middle) or p { return Error(p.render()) }
+  workers.release_channel(output) or p { return Error(p.render()) }
+  Ok(summary)
+}
+async main(): Unit {
+  summary <- await workers.scope(@body) or p {ignored=await console.write_error_line(p.render());await host.exit(1)}
+  ignored=await console.write_line("${summary.count} results; total ${summary.total}")
+  ()
+}

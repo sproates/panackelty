@@ -11,6 +11,10 @@ or the [complete crawler](CRAWLING.md) for bounded groups of owned workers.
 Those are supported application APIs. Internal worker modules are implementation
 interfaces, not a general public task scheduler.
 
+The development branch now provides [public scoped workers](WORKERS.md), including
+spawn/join, typed channels and map. The released alpha.17 behaviour described below
+remains distinct; public workers require the matching post-alpha.20 toolchain.
+
 ## Await a result, rather than launch a detached task
 
 An `async` function can call pure helpers and await supported async operations.
@@ -74,7 +78,7 @@ its main function returns. `close()` starts bounded draining; `destroy()` cancel
 remaining work. SIGINT/SIGTERM use the server's bounded shutdown. See the
 [server lifecycle reference](../reference/http-server.md) for exact outcomes.
 
-Worker endpoints are supplied to crawler handlers by their owner. There is no
+In alpha.17, worker endpoints are supplied to crawler handlers by their owner. There is no
 public constructor, `spawn`, `join`, detached task or general worker-queue API.
 An endpoint is authority for the current invocation, not an integer identifying
 a queue you can reopen later. Pass it only through the supported handler flow.
@@ -206,5 +210,5 @@ when relying on those guarantees.
 
 The supported building blocks are useful beyond scraping: async services,
 explicit state and bounded subprocess/file operations already support practical
-tools. General public worker construction and multicore Panackelty execution
-remain separate work, not implied features of alpha.17.
+tools. Public worker construction is now implemented on `next`; multicore Panackelty
+execution remains separate work. Neither is an implied feature of alpha.17.

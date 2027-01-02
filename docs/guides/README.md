@@ -28,6 +28,8 @@
 
 ## Async programs
 
+- [Public scoped workers](WORKERS.md): map, streaming pipelines, request/reply and lifetime management on `next`.
+
 - [Concurrency and ownership](CONCURRENCY.md): cooperative work, snapshots, shared State, cancellation and limits.
 - [Async and HTTP](ASYNC_AND_HTTP.md).
 - [HTTP playbook](HTTP_PLAYBOOK.md): build a working server.

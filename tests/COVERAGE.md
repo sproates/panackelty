@@ -5069,3 +5069,12 @@ State/capture-limit refusals, unchanged callable-channel refusal, ancestor endpo
 borrowing and forbidden ancestor Scope capture. `snapshot-check` adds callable
 capture copying, cycle/identity/depth negatives and allocation-failure rollback.
 The focused worker-host route retains nested/host/owner checks alongside these.
+
+PW6 completion acceptance uses `tests/worker_acceptance.sh`: two complete generality
+programs, injected stage-failure shutdown, relocated installed scope/process/map/
+request-reply/two-stage source and saved replay, and a bounded serial/W1/W4 map
+measurement. The focused `worker-acceptance` route runs on Linux and macOS, reusing
+#1051 compiler/runtime evidence. Matching browser #28 exercises map and forwarded
+captures in WASI source/saved replay and Chromium/Firefox/WebKit Stop/restart.
+See the [PW6 ledger](../docs/roadmap/records/public-worker-pw6-acceptance.md) for the
+seven-scenario evidence and outstanding owner performance acceptance.

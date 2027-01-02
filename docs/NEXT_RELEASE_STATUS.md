@@ -1,6 +1,6 @@
 # Next release status
 
-GI#1013 PW5 is integrated through #1049. [PW6](roadmap/records/public-worker-map-assessment.md) starts with generic handler forwarding needed by the reviewed map API. Its native candidate preserves ordinary payload restrictions. Map and final PW6 acceptance remain open, as does owner performance acceptance. No publication.
+GI#1013 public map is integrated through #1051. [PW6 completion acceptance](roadmap/records/public-worker-pw6-acceptance.md) covers the seven-scenario matrix, guides, relocated source/saved installation and matching browser #28. Local evidence passes; candidate integration and owner performance acceptance remain open. No publication.
 
 GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
 focused validation. The browser candidate remains unpublished. The

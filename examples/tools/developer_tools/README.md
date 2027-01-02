@@ -1,6 +1,6 @@
 # Developer tools
 
-One application demonstrating configurable file discovery, explicit subprocess execution, a small build loop and configured task sequences. The [complete guide](https://github.com/sproates/panackelty/blob/next/docs/guides/DEVELOPER_TOOLS.md)
+One application demonstrating configurable file discovery, explicit subprocess execution, a small build loop and configured task sequences. The [complete guide](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/docs/guides/DEVELOPER_TOOLS.md)
 defines matching, output, limits, failure behaviour and publication.
 
 From the repository root, using the matching development toolchain:
@@ -24,9 +24,9 @@ this project demonstrates their composition and the broader configurable contrac
 ## Configured tasks
 
 The development version adds `dev-tools tasks CONFIG` and `dev-tools task CONFIG NAME`.
-The [task guide](https://github.com/sproates/panackelty/blob/next/docs/guides/DEVELOPER_TASKS.md)
+The [task guide](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/docs/guides/DEVELOPER_TASKS.md)
 defines the strict JSON schema, exact environment, directory rules and failure policy.
-Start with the real [ledger project workflow](../ledger/tasks.json): check,
+Start with the real [ledger project workflow](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/examples/tools/ledger/tasks.json): check,
 compile, run a balanced ledger and create an application archive.
 
 ```sh
@@ -54,9 +54,24 @@ processes and publish each successful output. Per-file failures are counted whil
 other work continues. Progress order is unspecified. The command without this
 option and configured task sequences retain their serial behaviour.
 
-The [batch ledger workflow](../../../docs/guides/LEDGER_BATCH.md) uses the real
+The [batch ledger workflow](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/docs/guides/LEDGER_BATCH.md) uses the real
 ledger application to produce independent account reports, with exact balances
 and per-file recovery. See the concurrent-build section of the complete guide.
 This worker mode is not
 available in the published alpha.20 toolchain. Its focused acceptance is
 `sh tests/developer_workers.sh`.
+
+## Get the complete source workspace
+
+The [source workspace ZIP](https://github.com/sproates/panackelty/archive/d2c2eb809434371eb8d28162c98902c92806191b.zip)
+contains the examples, task files, sample data, public packages and full guides
+used by these links. Extract it into a directory you own and work from its root.
+Installing this application only installs its named command and selected files;
+it does not create that authoring workspace. In particular, the ledger task
+workflow and worker-batch inputs belong to the full workspace.
+
+This snapshot is development source, not a native toolchain download. For the
+post-alpha.20 examples, follow its [contributor setup](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/CONTRIBUTING.md)
+and use the compiler, VM and library from that same snapshot. The current
+manifest spelling of alpha.20 does not establish compatibility with the published
+alpha.20 toolchain. Release-specific downloads and pins will be selected separately.

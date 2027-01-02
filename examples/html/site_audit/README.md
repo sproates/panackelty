@@ -34,7 +34,7 @@ prepared directory. Recipients can use `panack install ./site-audit.tar.gz --off
 
 Installation takes a private copy; subsequent source edits do not change the
 installed application. No extra executable needs to be added to PATH. Normal
-application update/removal commands are described in [Applications](https://github.com/sproates/panackelty/blob/next/docs/guides/APPLICATIONS.md).
+application update/removal commands are described in [Applications](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/docs/guides/APPLICATIONS.md).
 Only audit sites you are authorised to access. The checks use a local fixture;
 no public website is contacted by repository acceptance.
 
@@ -167,3 +167,18 @@ invalid commands and installed named dispatch. Configurable budgets cover exact
 body-byte boundaries, larger UTF-8 pages and headers, slow fetches and robots,
 page/scheduler deadlines with partial results, and validation before any network
 request. The isolated installed application also exercises the new options. It does not run full verification.
+
+## Get the complete source workspace
+
+The [source workspace ZIP](https://github.com/sproates/panackelty/archive/d2c2eb809434371eb8d28162c98902c92806191b.zip)
+contains the examples, task files, sample data, public packages and full guides
+used by these links. Extract it into a directory you own and work from its root.
+Installing this application only installs its named command and selected files;
+it does not create that authoring workspace. In particular, the ledger task
+workflow and worker-batch inputs belong to the full workspace.
+
+This snapshot is development source, not a native toolchain download. For the
+post-alpha.20 examples, follow its [contributor setup](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/CONTRIBUTING.md)
+and use the compiler, VM and library from that same snapshot. The current
+manifest spelling of alpha.20 does not establish compatibility with the published
+alpha.20 toolchain. Release-specific downloads and pins will be selected separately.

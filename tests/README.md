@@ -1451,3 +1451,8 @@ production sources and the checkout VM are untouched. Its one initial and one
 repeated observation per case measure host work, ready-result gaps, idle waits
 and pumping. These overlapping, instrumented totals are not acceptance timings.
 See the [reproduction, correction and samples](../docs/roadmap/records/public-worker-subprocess-diagnosis.md).
+
+`sh tests/examples_distribution.sh` checks the native installed inventory, crawler
+bytes, relocated auditor/collector source and saved-bytecode help, vendored
+preparation and rejection of a missing crawler dependency. It reuses existing
+application behaviour evidence and does not build or publish a release.

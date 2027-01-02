@@ -11,6 +11,27 @@ maps all 24 teaching strands and distinguishes delivered lessons from remaining 
 The [practical examples review pack](EXAMPLES_REVIEW.md) brings together developer
 tasks, site auditing and exact ledgers for human acceptance, reusing existing evidence.
 
+## Obtain a complete source workspace
+
+Download the [reviewed source ZIP](https://github.com/sproates/panackelty/archive/d2c2eb809434371eb8d28162c98902c92806191b.zip)
+and extract it into a directory you own. It contains the whole repository at
+`d2c2eb80`, including `examples/`, `packages/`, `docs/guides/`, the ledger's
+`tasks.json` and `batch/` inputs. Commands below start at the extracted root.
+You do not need to create manifests or collect individual files from GitHub.
+
+This is development source, not a compiled toolchain. Follow that snapshot's
+[contributor setup](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/CONTRIBUTING.md)
+for source-build requirements and use its compiler, VM and standard library
+together. Examples labelled post-alpha.20 require that matching development
+build. The snapshot predates the native crawler-packaging correction but includes
+the crawler source needed by these workspace examples.
+
+Installing a named application makes an owned command available through
+`panack NAME`; it does not install this workspace. Minimal application archives
+include only their selected files. Keep the source workspace for the developer
+task and worker-batch walkthroughs. Future release preparation will replace the
+development snapshot with the selected release's source and exact toolchain pins.
+
 ## Choose a toolchain and run a program
 
 The catalogue baseline is **native alpha.20**, with explicitly labelled later additions.

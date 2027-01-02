@@ -60,7 +60,7 @@ The prepared project contains its public dependencies. It can be packed with
 `panack pack` from that directory and installed independently of this checkout.
 Preparation is create-only and discards its own stage on failure.
 
-See the [worked guide](../../../docs/guides/CATALOGUE_COLLECTION.md) for the
+See the [worked guide](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/docs/guides/CATALOGUE_COLLECTION.md) for the
 contracts, module tour and teaching units. `sh tests/catalogue_collector.sh` runs
 focused local-fixture acceptance, including actual overlap and installed relocation.
 
@@ -69,3 +69,18 @@ under sustained same-origin concurrency, an earlier waiter can expire while late
 requests obtain admission. Such results remain explicitly incomplete. Serial mode
 avoids competing pacing waiters; it does not change fetch deadlines. This batch
 does not claim a crawler fairness fix.
+
+## Get the complete source workspace
+
+The [source workspace ZIP](https://github.com/sproates/panackelty/archive/d2c2eb809434371eb8d28162c98902c92806191b.zip)
+contains the examples, task files, sample data, public packages and full guides
+used by these links. Extract it into a directory you own and work from its root.
+Installing this application only installs its named command and selected files;
+it does not create that authoring workspace. In particular, the ledger task
+workflow and worker-batch inputs belong to the full workspace.
+
+This snapshot is development source, not a native toolchain download. For the
+post-alpha.20 examples, follow its [contributor setup](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/CONTRIBUTING.md)
+and use the compiler, VM and library from that same snapshot. The current
+manifest spelling of alpha.20 does not establish compatibility with the published
+alpha.20 toolchain. Release-specific downloads and pins will be selected separately.

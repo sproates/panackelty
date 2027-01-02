@@ -6,6 +6,34 @@ The owner accepted website preview #100 at website commit
 `0a3ce83fdc85502a88260fe30329dfb8fb73e93a`. Its canonical guide snapshot remains
 core `926e7d3a`. This acceptance covers the reviewed content, not deployment.
 
+## Packaging correction follow-up, 2 January 2027
+
+The development install recipe now includes `packages/crawl`, applies the same
+interrupted-project guard and transient-lock cleanup as the other packages, and
+registers its files in the installed inventory. Both native archives and macOS
+installers consume that recipe. No new release artifact is published.
+
+All six application READMEs now use immutable repository links for material
+outside their minimal archive and offer the complete source workspace ZIP at
+`d2c2eb809434371eb8d28162c98902c92806191b`. The catalogue explains extraction,
+workspace-root commands and matching development-toolchain requirements. The
+snapshot includes all authoring inputs; named application installation does not
+supply the ledger task/batch workspace. Release version and lock alignment remain
+separate, with no version selected here.
+
+The focused `tests/examples_distribution.sh` checks the real install recipe,
+complete installed inventory, crawler file bytes, relocated source/saved help for
+the auditor and collector, both vendored preparation routes and rejection when
+the crawler is removed. Existing application behaviour/installation evidence is
+reused. Local macOS inventory, both relocated application checks and the missing-
+dependency negative case pass. Documentation targets were checked against the
+immutable Git tree; website snapshot/rendering checks remain focused. This is not
+a signed installer or selected-release acceptance run.
+
+The sections below preserve the original assessment; its native omission and
+README-link findings are corrected by this follow-up. Actual release-package
+inspection and version-specific replay remain on the release checklist.
+
 ## Three different deliverables
 
 1. **Source workspace:** the immutable core source archive contains the learning
@@ -108,9 +136,11 @@ the new release rather than rerunning that historical script or bypassing its ga
 - [x] Prepared HTTP apps contain their needed public packages.
 - [x] Source-workspace versus named-application boundaries are documented.
 - [ ] Select the release version, supported artifacts and distribution ownership.
-- [ ] Correct the missing native crawl package and inspect actual candidate contents.
+- [x] Correct the native crawl recipe and verify its relocated installation inventory.
+- [ ] Inspect the actual selected release archive/installer contents.
 - [ ] Align exact manifest pins and dependency locks with the chosen toolchain.
-- [ ] Resolve packaged README links and provide the author-workspace acquisition route.
+- [x] Resolve packaged README links and provide the immutable author-workspace acquisition route.
+- [ ] Select the final release snapshot for those links and downloads.
 - [ ] Select a release-evidence route appropriate to this revision.
 - [ ] Replay affected installation/relocation and source/saved commands using the
       actual selected packages; reuse unchanged evidence elsewhere.

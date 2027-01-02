@@ -3485,6 +3485,16 @@ coverage corpus. Final seed refresh and full checks remain for the settled batch
 
 ## Command-based process adapters, 21 November 2026
 
+PW4's `worker-host` route adds independent owner accounting: two real children,
+cancellation/reaping of one while its peer remains alive, completed retained
+results and rejected admission. Owned allocation sweeps cover retained and early
+caller release with exact allocation/byte baselines. Thread, pipe, fork, poll and
+read fault cases verify owner cleanup. The focused route retains ordinary/async
+source and saved-bytecode process checks. Local process contracts also pass
+AddressSanitizer/UndefinedBehaviorSanitizer (macOS leak detection disabled; the
+allocator sweeps provide the allocation evidence). Public-worker host grants
+and their lifecycle integration remain future PW4 work.
+
 `tests/process_async.sh` checks ordinary/async source and saved-bytecode paths,
 explicit environments, stdin/stdout/stderr, nonzero exits, signals, deadlines,
 output limits, launch failure and effect/type rejection. Native process tests

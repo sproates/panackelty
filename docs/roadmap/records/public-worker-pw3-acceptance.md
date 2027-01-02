@@ -4,8 +4,8 @@ GI#1013. Native nested composition is merged through #1043 as
 `1abe7d628a1d1bf33963ce3ca3ced803acf71953`. The matching
 [browser candidate #26](https://github.com/sproates/panackelty-browser/pull/26)
 pins that exact compiler/VM/stdlib pair. This ledger records the implementation
-gates and their limits. Integration is complete only after the browser candidate
-and this completion record are merged; no release or publication is included.
+gates and their limits. Both are now merged: browser #26 as `7fcc012a` and core #1044 as `167607c5`.
+PW3 implementation integration is complete; no release or publication is included.
 
 ## Gate review
 
@@ -42,9 +42,9 @@ evidence; the successful build used the intact WASI SDK 34.0 installation.
 ## What completion means
 
 The PW3 implementation review found no remaining native composition feature gap
-within its agreed scope. The outstanding integration steps are browser #26 and
-this record. Once both merge with their applicable checks, PW3's implementation
-gates are complete. That does not settle worker performance or complete GI#1013.
+within its agreed scope. Browser #26 and core #1044 passed their applicable checks and are merged, so
+PW3's implementation gates are complete. That does not settle worker performance
+or complete GI#1013.
 
 The nested 256-item pipeline measured 8.338 ms warm median locally. The retained
 PW2 workload measured 5.157 ms, but their collector checks differ, so that pair
@@ -60,3 +60,5 @@ the developer-tool application and useful overlap; PW6 supplies the convenience
 operation, broader generality matrix, guides and installed acceptance. The examples
 programme's public-worker gap remains open. The existing website follow-up remains
 gated on release acceptance; nothing is published by this completion review.
+
+Browser exact-head run [53218773765](https://github.com/sproates/panackelty-browser/actions/runs/53218773765) passed on `1a57ec2cdcd51940283d070b1c8261456d215109`, including all three engines; publication was skipped. Core documentation run [53218926878](https://github.com/sproates/panackelty/actions/runs/53218926878) passed on `7dc59d60ca7d90e4598a0e35377e79e0520d5cde`. Merge reconciliation reuses those exact implementation/documentation results.

@@ -533,6 +533,13 @@ drains cleanup; embedded execution destruction remains nonblocking. Embedders us
 `vm_execution_enable_process`; HTTP/TCP request children inherit that grant.
 Hosts must keep the runtime loaded until `process_async_drain` completes.
 
+Internal owned admission can retain a `VMProcessOwner` ledger through producer,
+result and process-group cleanup. Its nonblocking count lets a future task owner
+observe its own cleanup without draining unrelated processes. The caller and
+admitted producers hold separate references; completed retained handles remain
+charged. Existing callers use the allocation-free unowned path. This prerequisite
+does not yet grant subprocess access to public workers.
+
 ## State execution
 
 `state.c` owns cells and reservation tokens. `execute.c` runs State transforms

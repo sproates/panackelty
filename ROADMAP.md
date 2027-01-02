@@ -1,4 +1,4 @@
-GI#1013 PW3 native composition is merged through #1043. The [completion review](docs/roadmap/records/public-worker-pw3-acceptance.md) maps all implementation gates to evidence; matching browser #26 and this record remain to integrate. Performance is measured, not accepted. PW4 host-service ownership is next after integration. No publication.
+GI#1013 PW3 implementation gates are integrated through core #1044 and browser #26. [PW4 host ownership](docs/roadmap/records/public-worker-host-ownership.md) now has a native per-owner process ledger and a concrete integration plan. Public process/filesystem/console grants remain disabled in workers until their ownership hooks are connected. Performance acceptance and PW5–PW6 remain open. No publication.
 
 PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)

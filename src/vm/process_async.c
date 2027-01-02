@@ -14,11 +14,24 @@
 #define PROCESS_COPY_LIMIT (32u * 1024u * 1024u)
 #define PROCESS_IO_LIMIT (16u * 1024u * 1024u)
 
+struct VMProcessOwner { atomic_uint references, active; };
+VMProcessOwner *process_owner_create(void)
+{
+    VMProcessOwner *owner=calloc(1,sizeof(*owner));
+    if(owner) { atomic_init(&owner->references,1); atomic_init(&owner->active,0); }
+    return owner;
+}
+size_t process_owner_active(const VMProcessOwner *owner)
+{ return owner?atomic_load(&owner->active):0; }
+void process_owner_release(VMProcessOwner *owner)
+{ if(owner && atomic_fetch_sub(&owner->references,1)==1) free(owner); }
+
 struct VMProcess {
     VM worker_vm;
     Value *arguments[7], *result;
     char *ticket;
     bool isolated, done, abandoned, admitted;
+    VMProcessOwner *owner;
 #ifndef __wasi__
     atomic_bool cancelled;
     pthread_mutex_t mutex;
@@ -53,7 +66,12 @@ static void free_process(VMProcess *process)
     pthread_cond_destroy(&process->completed);
     pthread_mutex_destroy(&process->mutex);
     bool admitted = process->admitted;
+    VMProcessOwner *owner=process->owner;
     free(process);
+    if(owner) {
+        atomic_fetch_sub(&owner->active,1);
+        process_owner_release(owner);
+    }
     if (admitted) {
         pthread_mutex_lock(&drain_mutex);
         atomic_fetch_sub(&active_processes, 1);
@@ -106,7 +124,7 @@ static bool add_bytes(size_t *total, size_t amount)
 }
 #endif
 
-VMProcess *process_async_start(VM *vm, Value **arguments, bool isolated)
+VMProcess *process_async_start_owned(VM *vm, Value **arguments, bool isolated,VMProcessOwner *owner)
 {
     const ValueKind kinds[] = {V_PATH, V_ARRAY, V_BYTES, V_PATH, V_ARRAY, V_DURATION, V_NAT};
     for (size_t i = 0; i < 7; i++) {
@@ -151,6 +169,13 @@ VMProcess *process_async_start(VM *vm, Value **arguments, bool isolated)
         process->result = process_error(isolated, "resource_limit", 0); process->done = true; return process;
     }
     process->admitted = true;
+    if(owner) {
+        /* At most PROCESS_WORKERS producers can retain a ledger. Admission and
+         * the caller's reference remain owned by the invoking VM thread. */
+        atomic_fetch_add(&owner->references,1);
+        atomic_fetch_add(&owner->active,1);
+        process->owner=owner;
+    }
     for (size_t i = 0; i < 7; i++) {
         process->arguments[i] = copy_operand(arguments[i]);
         if (!process->arguments[i]) { free_process(process); return NULL; }
@@ -176,10 +201,13 @@ VMProcess *process_async_start(VM *vm, Value **arguments, bool isolated)
     pthread_attr_destroy(&attributes);
     if (error) { process->result = process_error(isolated, "resource_limit", error); process->done = true; }
 #else
+    (void)owner;
     process->result = process_error(isolated, "unsupported_host", 0); process->done = true;
 #endif
     return process;
 }
+VMProcess *process_async_start(VM *vm,Value **arguments,bool isolated)
+{ return process_async_start_owned(vm,arguments,isolated,NULL); }
 
 bool process_async_poll(VMProcess *process)
 {

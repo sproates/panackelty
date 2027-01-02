@@ -1,5 +1,12 @@
 # Next release status
 
+GI#310 examples release-handover preparation is complete: 67 learning units and six
+applications are delivered; the three selected owner walkthroughs are accepted. The
+[handover record](roadmap/records/idiomatic-release-handover.md) links website
+PR #100's unpublished 15-page candidate. Review, release/version selection and
+package-specific website promotion remain; no release is allocated or published.
+Existing execution evidence is reused, with documentation/rendering checks only.
+
 GI#1013 public workers are complete. PW1–PW6 functional acceptance is integrated through core #1052 and browser #28; the owner accepted the performance scope after #1056 (`536dfa56`) on 2 January 2027. GAP-001 is resolved on next, with no further tuning selected. See the [owner acceptance](roadmap/records/public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027). Release allocation and publication remain separate; this completion update uses documentation checks only.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,

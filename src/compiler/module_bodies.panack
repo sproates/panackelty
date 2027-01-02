@@ -610,17 +610,21 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
       mut stored_type = checked.body.type;
       match required {
         None() => {}, Some(type) => {
-          accepted = body_require_value(current, checked.body, type, "named argument")
-          diagnostics = diagnostics.concat(accepted.diagnostics)
-          deferred = deferred.concat(accepted.deferred)
+          // An incomplete expectation supplies callback input context, not a
+          // final contract. Keep the callback's actual result evidence for the
+          // positional inference pass below. Concrete expectations still need
+          // checking here, before later arguments can invalidate guard facts.
           if body_type_complete(type) {
+            accepted = body_require_value(current, checked.body, type, "named argument")
+            diagnostics = diagnostics.concat(accepted.diagnostics)
+            deferred = deferred.concat(accepted.deferred)
             if accepted.diagnostics.len() == 0 && accepted.deferred.len() == 0 { stored_type = Some(type) }
             else if accepted.deferred.len() > 0 && body_guard_spec(current, type) != None() {
               diagnostics = diagnostics.append(Diagnostic("named argument requires " + body_type_text(type) +
                 "; guard is not proven; validate the value explicitly", checked.body.span.start))
             }
+            checked = body_refine(current, checked, type)
           }
-          checked = body_refine(current, checked, type)
         }
       }
       name = "$argument${index}"

@@ -1089,7 +1089,11 @@ names: `connect(port: 8082, host: "localhost")`. Positional arguments fill leadi
 positions and must precede named arguments. Named arguments may appear in any
 order. Unknown labels, duplicate supply and missing required arguments are errors.
 Labels are part of the declaration's calling contract, including imported and
-re-exported functions and known methods.
+re-exported functions and known methods. Generic calls use callback input/result
+evidence consistently whether supplied arguments are positional or named and
+whether defaults are omitted. An incomplete contextual callback result is inferred
+from the callback before final argument compatibility is checked; genuinely missing
+callback input types still require annotations.
 
 Defaults follow required parameters, for example:
 

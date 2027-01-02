@@ -1,3 +1,9 @@
+GI#170: named/default callback inference now has six source/saved execution
+fixtures, eleven safety/ambiguity rejections and cold/warm/imported-body cache
+checks in `tests/named_callback_inference.sh`. Existing named/default, value
+ergonomics and 21 nested-worker cases retain guard, effect and lifecycle coverage.
+See the [bounded delivery record](../docs/roadmap/records/named-callback-inference.md).
+
 GI#1013 PW3 native owners: `worker-nested-check` covers tree admission,
 root scheduling, deadline inheritance, task-owned cancellation, retained outcomes,
 sibling/message isolation, 128 retire/recreate cycles and 64 owners. Its instrumented

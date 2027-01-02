@@ -1,0 +1,8 @@
+pub pure apply[T](callback: PureFn[Nat,T], value: Nat = 1): T { callback(value) }
+pub pure with_fallback[T](callback: PureFn[Nat,T], fallback: Option[T] = None()): T { callback(1) }
+pub pure compose[A,B](first: PureFn[Nat,A], second: PureFn[A,B]): B { second(first(1)) }
+pub pure forward[T](callback: PureFn[Nat,T]): T { apply(callback: callback) }
+pub record Box[T] { value: T }
+impl[T] Box[T] {
+  pub pure convert[R](callback: PureFn[T,R], unused: Nat = 0): R { callback(self.value) }
+}

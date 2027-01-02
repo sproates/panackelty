@@ -1,0 +1,25 @@
+import "library.panack" as library
+pure apply[T](callback: PureFn[Nat,T], value: Nat = 1): T { callback(value) }
+value(label: Str, number: Nat): Nat { print(label); number }
+callback(label: Str): PureFn[Nat,Nat] { print(label); (n: Nat): Nat => n + 1 }
+pure defaults[T](callback: PureFn[Nat,T], first: Nat = 2, second: Nat = first + 1): T { callback(first + second) }
+type Positive = Nat where n => n > 0
+pure guarded[T](callback:PureFn[Nat,T], value:Positive):T {callback(value)}
+main(): Void {
+  print(apply((n: Nat): Nat => n + 1))
+  print(apply(callback: (n: Nat): Nat => n + 1))
+  print(apply(callback: (n) => n + 1))
+  print(library.apply((n: Nat): Nat => n + 1))
+  print(library.with_fallback(callback: (n) => n + 1))
+  print(library.forward((n: Nat): Nat => n + 1))
+  print(library.compose(second: (n: Nat): Str => "${n}", first: (n: Nat): Nat => n + 1))
+  box = library.Box(3)
+  print(box.convert(callback: (n) => n + 2))
+  print(defaults(callback: (n) => n + 1))
+  print(apply(value: value("value", 4), callback: callback("callback")))
+  print(apply(callback: if true { print("inline"); (n: Nat): Nat => n + 2 } else { (n: Nat): Nat => n }, value: value("last", 5)))
+  mut n:Nat=1
+  if n>0 { print(guarded(value:n,callback:if true {n=0; (x:Nat):Nat=>x} else {(x:Nat):Nat=>x})) }
+  print(n)
+  print(library.compose(first: (n: Nat): Int => -1, second: (n: Int): Int => n))
+}

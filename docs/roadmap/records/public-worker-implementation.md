@@ -364,3 +364,9 @@ and browser #28 with their exact-head checks. All planned implementation and fun
 acceptance batches are integrated. The owner has explicitly kept overall performance
 acceptance open. GI#1013 therefore remains open, independently of release allocation
 and publication.
+
+The [2 January bounded performance review](public-worker-performance-review.md)
+reuses the existing PW1–PW6 measurements and proposes explicit practical-overhead
+and overlap budgets. It recommends a bounded current-head reproduction of the
+hosted macOS short-subprocess penalty before overall acceptance. There is no
+owner acceptance, new performance implementation or release allocation.

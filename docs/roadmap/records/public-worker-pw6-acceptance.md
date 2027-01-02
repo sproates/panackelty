@@ -7,6 +7,10 @@ merge `cc22aaef`. Public map is integrated through #1051 (`1e317912`);
 #1050 supplied higher-order capture forwarding. The demonstrations, reference/guide,
 relocated installed replay and matching browser acceptance are complete.
 Overall performance acceptance remains open. Nothing is released or published.
+The [bounded review](public-worker-performance-review.md) recommends resolving
+the hosted macOS short-subprocess overhead before overall acceptance; it credits
+the existing useful overlap and functional results. Budgets remain proposals.
+
 
 ## Hosted integration evidence
 

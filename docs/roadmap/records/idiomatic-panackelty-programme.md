@@ -1,6 +1,6 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 independent agent and representative installed-user replay delivered; human acceptance and release handover remain. Updated 2 January 2027.
+Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 independent agent and representative installed-user replay delivered; all three selected human review journeys accepted; release-specific handover remains. Updated 2 January 2027.
 
 The [B5 human review pack](../../guides/EXAMPLES_REVIEW.md) is prepared, with
 developer tasks, site audit and ledger journeys linked to existing evidence.
@@ -8,7 +8,7 @@ The task catalogue now includes public worker patterns and concurrent builds.
 The owner accepted the developer-tool journey, including real project packaging
 and worker-ledger processing, on 2 January 2027 after an assisted walkthrough.
 See the [acceptance record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027).
-The owner also accepted the revised site auditor after its report, partial-results and adaptation walkthrough. See the [site-auditor acceptance record](../../guides/EXAMPLES_REVIEW.md#site-auditor-acceptance-2-january-2027). Exact-ledger review remains pending. This acceptance update uses
+The owner also accepted the revised site auditor after its report, partial-results and adaptation walkthrough. See the [site-auditor acceptance record](../../guides/EXAMPLES_REVIEW.md#site-auditor-acceptance-2-january-2027). The owner has also accepted the exact-ledger walkthrough; see its [acceptance record](../../guides/EXAMPLES_REVIEW.md#exact-ledger-acceptance-2-january-2027). All three selected human review journeys are accepted; release-specific handover remains. This acceptance update uses
 documentation checks only; no fresh execution, release allocation or website
 publication is implied. The website handover remains
 release-specific; this repository review pack introduces no live-site change.

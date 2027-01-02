@@ -3,7 +3,7 @@
 This pack supports the human acceptance of the examples programme, GI#310. The
 question is whether a reader can find a useful pattern, understand its contract
 and adapt it without relying on knowledge outside the public documentation.
-Passing implementation checks is necessary, but does not answer that question.
+Passing implementation checks is necessary, but does not answer that question.\nThe owner accepted all three selected journeys through assisted walkthroughs on\n2 January 2027; the records below distinguish that from unaided discovery or execution.
 
 Start with [examples by task](EXAMPLES.md). Review the three journeys below, then
 record what was clear and where you had to guess. Reading the guides and source
@@ -197,18 +197,43 @@ This is guided acceptance, not unaided catalogue discovery or owner-run installa
 Execution evidence is reused from local application acceptance and the focused
 Linux/macOS [run 53323590681](https://github.com/sproates/panackelty/actions/runs/53323590681)
 at `35ef8906f2f72a071fad26f84adcd758877b30aa`. Recording this decision uses
-documentation checks only. Exact-ledger review and release-specific handover remain.
+documentation checks only. The subsequent exact-ledger acceptance is recorded below; release-specific handover remains.
 
-## Record the remaining decisions
+## Exact-ledger acceptance, 2 January 2027
+
+The owner explicitly accepted the ledger example after the assisted walkthrough
+of its supplied balanced/discrepancy samples, exact arithmetic, checkpoint
+semantics, command statuses and adaptation through the typed transaction model.
+The reviewed integration baseline is `3d67ebe69b9ca8ed9a19027f34bc6ff3555573cf`.
+
+The walkthrough showed why a matching close does not hide an earlier checkpoint
+error and why expected values never replace the calculated running balance.
+It covered omitted versus invalid checkpoints, strict input validation, exact
+reporting, the input/transaction bounds and the distinction between checking a
+supplied ledger and matching independent bank/accounting sources. The suggested
+export importer was an adaptation explanation, not a newly implemented feature.
+
+This is guided owner acceptance, not unaided discovery, owner execution or an
+executed importer trial. Existing evidence comes from the
+[A5 delivery](../roadmap/records/idiomatic-a5-ledger.md),
+[installed-user replay](../roadmap/records/idiomatic-b5-installed.md) and the
+checked-in `tests/ledger.sh` expected reports. No ledger or application tests
+were rerun to record this decision; only documentation checks apply.
+
+All three selected human review journeys are now accepted. Release-specific
+installation/version guidance and website handover remain separate.
+
+## Recorded decisions
 
 
-Developer-tool and site-auditor acceptance are complete. Record the ledger decision separately:
+
+Developer-tool, site-auditor and exact-ledger acceptance are complete:
 
 | Journey | Found it through the catalogue? | Understood success and failure? | Adaptation attempted or reading only? | Friction and decision |
 | --- | --- | --- | --- | --- |
 | Developer tasks and concurrent build | Guided walkthrough; unaided discovery not claimed | Owner accepted the explained contract | Assisted review; no owner execution claimed | Accepted 2 January 2027 after real workflows and configurable timeouts |
 | Site audit | Guided walkthrough; unaided discovery not claimed | Owner accepted findings and partial-result semantics | Assisted source review; no owner execution claimed | Accepted 2 January 2027 after configurable budgets and the report/adaptation walkthrough |
-| Exact ledger | Pending | Pending | Pending | Pending |
+| Exact ledger | Guided walkthrough; unaided discovery not claimed | Owner accepted exact arithmetic, checkpoints and failure semantics | Assisted source/fixture review; no owner execution or importer trial claimed | Accepted 2 January 2027 with its stated scope and limits |
 
 Include the reviewed revision, any toolchain actually used, the task attempted
 and links to confusing passages or missing capabilities. A guided walkthrough
@@ -220,7 +245,7 @@ Tie a proposed blocker to an agreed supported scenario and its evidence. Do not
 turn every inconvenience into a language feature or silently accept a defect
 by documenting it.
 
-GI#310 remains open for human acceptance and release-specific handover. The
+GI#310 remains open for release-specific handover. The selected human review journeys are accepted; this is not acceptance of the first non-alpha release. The
 [coverage ledger](../roadmap/records/idiomatic-coverage-current.md) still counts
 67 learning units and six applications; these review routes add no units.
 Website changes, release allocation and publication need a separate decision.

@@ -432,6 +432,8 @@ jobs:
         run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Check configured tasks and installed use
         run: sh tests/developer_tasks.sh
+      - name: Check bounded public worker builds
+        run: sh tests/developer_workers.sh
       - name: Check retained discovery and build behaviour
         run: sh tests/developer_tools.sh
       - name: Check documentation and workflow structure

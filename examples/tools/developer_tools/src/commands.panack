@@ -33,7 +33,7 @@ pub async run(executable: Path, arguments: [Str], input: Str): Result[Nat, Str] 
   }
 }
 
-async output_path(root: Path, relative: Str): Result[Path, Str] {
+pub async output_path(root: Path, relative: Str): Result[Path, Str] {
   parts = patterns.parts(relative)
   mut folder = root
   await discovery.directory(folder) or return

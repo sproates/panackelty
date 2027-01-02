@@ -1,4 +1,4 @@
-GI#1013 PW3 is integrated, and PW4 process/timer support is merged through #1046. [PW4 host acceptance](docs/roadmap/records/public-worker-host-ownership.md) now includes filesystem/console ownership and a native/browser capability matrix. Final core/browser candidates require focused hosted acceptance and integration. PW5–PW6 and performance acceptance remain open. No publication.
+GI#1013 PW1–PW4 are integrated, including [native/browser host acceptance](docs/roadmap/records/public-worker-host-ownership.md) through core #1047 and browser #27. [PW5 developer-tool workers](docs/roadmap/records/public-worker-developer-pool.md) now have a runnable bounded build pipeline candidate. PW5 acceptance, PW6 and performance acceptance remain open. No publication.
 
 PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)

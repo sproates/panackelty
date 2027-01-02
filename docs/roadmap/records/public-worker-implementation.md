@@ -38,7 +38,9 @@ and matching browser #26 evidence. Both are merged.
 [PW4 host ownership](public-worker-host-ownership.md) connects per-task process
 completion accounting to native subprocess/timer workers. The final filesystem/console
 batch adds task-owned producer/deferred cleanup and matching backend acceptance;
-its core/browser candidates remain to integrate. Performance is
+its core #1047 and browser #27 are merged with passing focused checks.
+The [PW5 developer-tool pool](public-worker-developer-pool.md) is now a runnable
+application candidate. Remaining PW5 acceptance and PW6 are open. Performance is
 not declared accepted.
 
 ## What exists, and what needs implementation

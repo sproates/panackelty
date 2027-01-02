@@ -162,3 +162,33 @@ and relocates the project, and exercises success, repeat/changed builds and
 failure/limit cases with independent expected output. It is also registered in
 the functional suite. This is a bounded example suitable for learning and small
 local transformations, not a replacement for a dependency-graph build system.
+
+## Concurrent builds in the development version
+
+With the matching development toolchain, add `--jobs 1`, `--jobs 2` or `--jobs 4`
+(`3` is also accepted) before the build paths:
+
+```sh
+./bin/panack run --project examples/tools/developer_tools/panack.json build --jobs 4 demo/input demo/output '**/*.txt' '**/generated/**' /usr/bin/tr a-z A-Z
+```
+
+One producer discovers inputs incrementally. A bounded queue feeds the requested
+number of workers; each reads a file, runs the command and atomically publishes
+successful output. A collector reports results as they finish. This overlaps
+subprocess and I/O work; it does not make Panackelty computation multicore.
+
+Progress order is unspecified. A failed file is reported on stderr while other
+files continue. The final stdout line is `built N file(s); failed M file(s)`;
+any failed file makes the command exit 1. Its previous output is preserved.
+Discovery or pipeline failure cancels outstanding work and reports an error,
+without a final success summary. Already published files remain.
+
+The existing discovery, file-size, process-output and timeout limits apply.
+Both queues hold at most the requested number of items. Input discovery and
+output-parent creation belong to one producer, so workers do not compete to create
+shared folders. Omit `--jobs` to keep the original sorted serial behaviour.
+Configured task sequences are unchanged. The pinned released installation above
+does not include this development-only worker mode.
+
+The implementation is in [pool.panack](../../examples/tools/developer_tools/src/pool.panack).
+Run `sh tests/developer_workers.sh` for focused source/saved acceptance.

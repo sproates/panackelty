@@ -1,6 +1,6 @@
 # Next release status
 
-GI#1013 [PW4 host ownership](roadmap/records/public-worker-host-ownership.md) now covers native process, filesystem, console and timer workers, including cleanup-aware joins. Matching browser acceptance preserves captured output and explicit native-service refusals. Final candidates remain to integrate after focused checks. PW5–PW6 and performance acceptance remain open; no publication.
+GI#1013 PW4 is integrated through core #1047 and browser #27 with passing focused native/browser checks. The [PW5 developer-tool pool](roadmap/records/public-worker-developer-pool.md) adds incremental discovery and bounded concurrent builds as a candidate. Remaining PW5 acceptance, PW6 and performance acceptance stay open; no publication.
 
 GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
 focused validation. The browser candidate remains unpublished. The

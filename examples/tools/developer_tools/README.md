@@ -34,3 +34,15 @@ defines the strict JSON schema, exact environment, directory rules and failure p
 Steps are serial, bounded and stop on failure. Completed effects remain; there is
 no rollback, implicit shell or general worker API. Run `sh tests/developer_tasks.sh`
 for focused configuration, task-sequence and installed-command acceptance.
+
+## Development worker builds
+
+The matching development toolchain supports `build --jobs 1..4` before the input
+and output paths. Discovery streams into bounded queues; workers overlap child
+processes and publish each successful output. Per-file failures are counted while
+other work continues. Progress order is unspecified. The command without this
+option and configured task sequences retain their serial behaviour.
+
+See the concurrent-build section of the complete guide. This worker mode is not
+available in the published alpha.20 toolchain. Its focused acceptance is
+`sh tests/developer_workers.sh`.

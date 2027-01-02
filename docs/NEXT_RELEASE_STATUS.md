@@ -1,5 +1,11 @@
 # Next release status
 
+GI#170: the [bounded assessment](roadmap/records/inference-diagnostics-assessment.md)
+reproduces callback inference inconsistency through named/default calls and a
+separate Map empty-value context failure. The recommended first batch is callback
+consistency, preserving existing input-only inference and rejection rules.
+Assessment complete; implementation and release allocation remain unselected.
+
 GI#265: the [non-alpha readiness assessment](roadmap/records/nonalpha-readiness-assessment.md)
 credits completed work. F1 corrects release-policy drift and adds an offline
 consistency check with mutation controls. Compatibility/support promises, performance

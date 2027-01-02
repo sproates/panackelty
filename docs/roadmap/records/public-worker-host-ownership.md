@@ -140,3 +140,14 @@ four explicit backend refusals in source, source-free bytecode and real engines.
 PW4's implementation is ready for integration once the core and matching browser
 candidates pass their focused hosted checks. PW5, PW6 and performance acceptance
 remain separate. No release, stable-installation change or publication is included.
+
+## Integrated PW4 acceptance
+
+Core #1047 merged as `183c7c15`; browser #27 merged as `6b3bc3de` with the
+core implementation pinned to `8cd5de3b`. The exact-head
+[Linux/macOS host checks](https://github.com/sproates/panackelty/actions/runs/53236409973)
+and [browser checks](https://github.com/sproates/panackelty-browser/actions/runs/53236445701)
+passed. Browser acceptance includes WASI source/saved execution and Chromium,
+Firefox and WebKit. The retained local public-worker suite passed all 66 cases.
+PW4 implementation and backend acceptance are integrated; PW5/PW6 and performance
+acceptance remain open. No full verification or publication was run for integration.

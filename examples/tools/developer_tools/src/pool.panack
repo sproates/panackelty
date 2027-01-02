@@ -1,0 +1,122 @@
+import "discovery.panack" as discovery
+import "commands.panack" as commands
+pub import "patterns.panack" as patterns
+import stdlib/workers as workers
+import stdlib/filesystem/async as files
+import stdlib/console/async as console
+import stdlib/path as paths
+
+record Work { name: Str, source: Path, target: Path }
+record Summary { built: Nat, failed: Nat }
+record Finished { name: Str, outcome: Result[Str,Str] }
+record Config { root: Path, destination: Path, include: patterns.Pattern, excludes: [patterns.Pattern], executable: Path, arguments: [Str], jobs: Nat }
+record Producer { config: Config, output: workers.Sender[Work] }
+record Transform { executable: Path, arguments: [Str], input: workers.Receiver[Work], output: workers.Sender[Finished] }
+
+async produce(context: Producer): Result[Nat,Str] {
+  // One producer creates output parents, avoiding competing mkdir operations.
+  await discovery.visit(context.config.root, context.config.include, context.config.excludes,
+    async (name: Str): Result[Unit,Str] => {
+      target <- await commands.output_path(context.config.destination, name)
+      source <- discovery.child(context.config.root, name)
+      await workers.send(context.output, Work(name, source, target)) or p { return Error(p.render()) }
+      Ok(())
+    })
+}
+
+async transform_file(item: Work, context: Transform): Result[Str,Str] {
+  input <- await files.read(item.source, 65536) or p { return Error(p.render()) }
+  output <- await commands.execute(context.executable, context.arguments, input, paths.current())
+  match output.termination {
+    commands.process.Signalled(signal) => { return Error("process terminated by signal ${signal}") },
+    commands.process.Exited(status) => {
+      if status != 0 {
+        stderr <- commands.text(output.stderr)
+        return Error("process exited ${status}: ${stderr}")
+      }
+    }
+  }
+  stderr <- commands.text(output.stderr)
+  await files.write_atomic(item.target, output.stdout) or p { return Error(p.render()) }
+  Ok(stderr)
+}
+
+async transform(context: Transform): Result[Unit,Str] {
+  while true {
+    next <- await workers.receive(context.input) or p { return Error(p.render()) }
+    match next {
+      None() => { return Ok(()) },
+      Some(item) => {
+        outcome = await transform_file(item, context)
+        await workers.send(context.output, Finished(item.name, outcome)) or p { return Error(p.render()) }
+      }
+    }
+  }
+  Ok(())
+}
+
+async collect(input: workers.Receiver[Finished]): Result[Summary,Str] {
+  mut built: Nat = 0
+  mut failed: Nat = 0
+  while true {
+    next <- await workers.receive(input) or p { return Error(p.render()) }
+    match next {
+      None() => { break },
+      Some(item) => match item.outcome {
+        Ok(warning) => {
+          if warning != "" { await console.write_error("${item.name}: ${warning}") or p { return Error(p.render()) } }
+          await console.write_line("built ${item.name}") or p { return Error(p.render()) }
+          built += 1
+        },
+        Error(problem) => {
+          await console.write_error_line("failed ${item.name}: ${problem}") or p { return Error(p.render()) }
+          failed += 1
+        }
+      }
+    }
+  }
+  Ok(Summary(built, failed))
+}
+
+async pipeline(scope: workers.Scope, config: Config): Result[Nat,Str] {
+  input <- workers.channel[Work](scope, capacity: config.jobs) or p { return Error(p.render()) }
+  output <- workers.channel[Finished](scope, capacity: config.jobs) or p { return Error(p.render()) }
+  collector <- workers.spawn(scope, @collect, output.receiver) or p { return Error(p.render()) }
+  mut tasks: [workers.Task[Unit,Str]] = []
+  for index in 0..config.jobs {
+    task <- workers.spawn(scope, @transform, Transform(config.executable, config.arguments, input.receiver, output.sender)) or p { return Error(p.render()) }
+    tasks = tasks.append(task)
+  }
+  producer <- workers.spawn(scope, @produce, Producer(config, input.sender)) or p { return Error(p.render()) }
+  count <- await workers.join(producer) or p { return Error(p.render()) }
+  workers.close(input.sender) or p { return Error(p.render()) }
+  for task in tasks { await workers.join(task) or p { return Error(p.render()) } }
+  workers.close(output.sender) or p { return Error(p.render()) }
+  summary <- await workers.join(collector) or p { return Error(p.render()) }
+  if summary.built + summary.failed != count { return Error("Missing file results") }
+  await console.write_line("built ${summary.built} file(s); failed ${summary.failed} file(s)") or p { return Error(p.render()) }
+  Ok(summary.failed)
+}
+
+pub async build(root: Path, destination: Path, include: patterns.Pattern, excludes: [patterns.Pattern], executable: Path, arguments: [Str], jobs: Nat): Result[Nat,Str] {
+  if jobs == 0 || jobs > 4 { return Error("Use 1–4 workers.") }
+  await discovery.directory(root) or return
+  await discovery.directory(destination) or return
+  overlap <- await files.directories_overlap(root, destination) or p { return Error(p.render()) }
+  if overlap { return Error("Input and output directories must not overlap") }
+  config = Config(root, destination, include, excludes, executable, arguments, jobs)
+  match await workers.scope[Nat,Str](async (scope: workers.Scope): Result[Nat,Str] => await pipeline(scope, config)) {
+    Ok(failed) => Ok(failed),
+    Error(problem) => match problem {
+      workers.ScopeError.Body(message) => Error(message),
+      workers.ScopeError.AtCapacity(limit) => Error(problem.render()),
+      workers.ScopeError.InvalidOptions(detail) => Error(problem.render()),
+      workers.ScopeError.DeadlineBeforeStart() => Error(problem.render()),
+      workers.ScopeError.Deadline() => Error(problem.render()),
+      workers.ScopeError.Cancelled() => Error(problem.render()),
+      workers.ScopeError.TaskFailed(detail) => Error(problem.render()),
+      workers.ScopeError.UnobservedFailure(detail) => Error(problem.render()),
+      workers.ScopeError.Fault(detail) => Error(problem.render())
+    }
+  }
+}

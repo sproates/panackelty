@@ -2,6 +2,7 @@ import "patterns.panack" as patterns
 import "discovery.panack" as discovery
 import "commands.panack" as commands
 import "tasks.panack" as tasks
+import "pool.panack" as pool
 import stdlib/host/async as host
 import stdlib/console/async as console
 
@@ -14,7 +15,7 @@ pure tail(arguments: [Str], start: Nat): [Str] {
 async usage(): Result[Nat, Str] {
   await console.write_line("dev-tools find ROOT INCLUDE [EXCLUDE ...]") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools run INPUT EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
-  await console.write_line("dev-tools build ROOT OUTPUT INCLUDE EXCLUDE EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
+  await console.write_line("dev-tools build [--jobs 1..4] ROOT OUTPUT INCLUDE EXCLUDE EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools tasks CONFIG") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools task CONFIG NAME") or problem { return Error(problem.render()) }
   Ok(2)
@@ -69,6 +70,17 @@ async perform(arguments: [Str]): Result[Nat, Str] {
       await console.write_line(name) or problem { return Error(problem.render()) }
     }
     return Ok(0)
+  }
+  if arguments[0] == "build" && arguments.len() > 1 && arguments[1] == "--jobs" {
+    if arguments.len() < 8 { return await usage() }
+    if arguments[2] != "1" && arguments[2] != "2" && arguments[2] != "3" && arguments[2] != "4" { return await usage() }
+    root <- discovery.path(arguments[3])
+    destination <- discovery.path(arguments[4])
+    include <- patterns.parse(arguments[5])
+    exclude <- patterns.parse(arguments[6])
+    executable <- discovery.path(arguments[7])
+    failed <- await pool.build(root, destination, include, [exclude], executable, tail(arguments, 8), arguments[2].parse_nat())
+    return Ok(if failed == 0 { 0 } else { 1 })
   }
   if arguments[0] == "build" {
     if arguments.len() < 6 { return await usage() }

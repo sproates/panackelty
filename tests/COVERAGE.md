@@ -5044,3 +5044,13 @@ contracts plus retained nested/channel cases. The matching browser candidate
 checks scoped captured output and filesystem/input/process/timer refusals through
 source, source-free artifacts and Chromium/Firefox/WebKit. No execution-coverage
 percentage or worker-performance acceptance is inferred from these checks.
+
+### PW5 developer-tool worker build
+
+`sh tests/developer_workers.sh` checks the complete development application from
+source and verified saved bytecode. Child handshakes prove 1/2/4-worker execution
+and active bounds. Empty input, partial failure, preservation of failed output,
+missing executables, invalid counts, producer cancellation and incremental
+limit failure are covered. The focused `developer_tasks` Linux/macOS profile
+runs it beside the retained serial and installed configured-task checks. It does
+not establish performance or release acceptance.

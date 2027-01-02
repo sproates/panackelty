@@ -1,4 +1,5 @@
 pub import "patterns.panack" as patterns
+import stdlib/state/async as state
 import stdlib/path as paths
 import stdlib/filesystem/async as files
 
@@ -23,10 +24,10 @@ pub async directory(path: Path): Result[Unit, Str] {
   Ok(())
 }
 
-pub async discover(root: Path, include: patterns.Pattern, excludes: [patterns.Pattern]): Result[[Str], Str] {
+pub async visit(root: Path, include: patterns.Pattern, excludes: [patterns.Pattern], handler: AsyncFn[Str,Result[Unit,Str]]): Result[Nat, Str] {
   await directory(root) or return
   mut pending = Directory(root, "", 0, Done())
-  mut found: [Str] = []
+  mut found: Nat = 0
   mut visited: Nat = 0
   while true {
     match pending {
@@ -56,8 +57,9 @@ pub async discover(root: Path, include: patterns.Pattern, excludes: [patterns.Pa
             },
             files.RegularFile() => {
               if patterns.matches(include, relative) {
-                if found.len() == 256 { return Error("Discovery exceeds 256 matching files") }
-                found = found.append(relative)
+                if found == 256 { return Error("Discovery exceeds 256 matching files") }
+                await handler(relative) or return
+                found += 1
               }
             },
             files.SymbolicLink() => {},
@@ -67,5 +69,15 @@ pub async discover(root: Path, include: patterns.Pattern, excludes: [patterns.Pa
       }
     }
   }
+  Ok(found)
+}
+
+pub async discover(root: Path, include: patterns.Pattern, excludes: [patterns.Pattern]): Result[[Str], Str] {
+  names = await state.create[[Str]]([])
+  count <- await visit(root, include, excludes, async (name: Str): Result[Unit,Str] => {
+    updated = await state.update(names, pure (current: [Str]): [Str] => current.append(name))
+    Ok(())
+  })
+  found = await state.read(names)
   Ok(found.sort_by(@before))
 }

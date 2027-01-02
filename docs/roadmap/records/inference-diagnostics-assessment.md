@@ -165,3 +165,10 @@ direction. No specific release is allocated.
   of these probes. No benchmark programme, full verification or publication.
 - No published website claims change. Public API/spec and release policy are
   unchanged; implementation would need its own documentation review.
+
+## Second implementation follow-up
+
+The [Map insertion correction](map-context-inference.md) addresses the recorded
+empty-value context failure and its internal diagnostic. The original probes
+remain baseline evidence; the delivery record states the new safety tests and
+the separate nested-guard diagnostic limitation.

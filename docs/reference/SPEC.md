@@ -1160,12 +1160,19 @@ tokens = tokens.append(token)
 modified. `Map[K,V]` provides `map.put(key, value)`, `map.has(key)`, and
 `map.get(key)`. `Set[T]` provides `set.add(value)` and `set.has(value)`. Updates
 return new collections rather than mutating their receivers. Map keys and set
-elements are currently restricted to scalar types, including `Rat` and `Unit`. `get` traps when a key is
+elements cannot contain State cells, callbacks or scoped capabilities. `get` traps when a key is
 missing. On `next` after alpha.20, `map.lookup(key): Option[V]` handles absence and
 `map.keys(): [K]` exposes a snapshot in existing last-put order. See the
 [Map reference](maps.md) for replacement order, lifetime and cost.
 
 Receiver operations use owned dot calls.
+On `next`, a Map receiver's known key/value types constrain empty arguments to
+`put`. For example, `Map[Str,Option[Nat]]` supplies `Nat` when inserting `None()`;
+nested empty variants, arrays and maps use the same hole constraints. Existing
+outer annotations can also supply the Map type. Concrete incompatible types and
+restricted key types remain errors. If neither receiver nor surrounding context
+supplies enough evidence, annotate the Map or the argument.
+
 The former global primitive aliases and receiver-to-global sugar remain rejected;
 namespace calls still use dots.
 

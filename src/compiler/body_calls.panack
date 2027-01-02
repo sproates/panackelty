@@ -2064,10 +2064,10 @@ pure body_collection_call_solutions(
       Some(collection) => if collection.identity == SignatureCore("Map") && collection.arguments.len() == 2 {
         match children[1].type {
           None() => [],
-          Some(key) => body_solutions(collection.arguments[0], key).concat(
+          Some(key) => body_map_slot_solutions(collection.arguments[0], key).concat(
             match children[2].type {
               None() => [],
-              Some(value) => body_solutions(collection.arguments[1], value)
+              Some(value) => body_map_slot_solutions(collection.arguments[1], value)
             }
           )
         }
@@ -2092,4 +2092,11 @@ pure body_collection_call_solutions(
       []
     }
   }
+}
+
+// Receiver holes still learn from supplied values. Conversely, empty argument
+// constructors learn from the receiver slot. Solutions bind holes only; the
+// ordinary value checks above still reject incompatible concrete types.
+pure body_map_slot_solutions(slot: SignatureType, value: SignatureType): [BodySolution] {
+  body_solutions(slot, value).concat(body_solutions(value, slot))
 }

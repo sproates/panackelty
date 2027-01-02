@@ -1,0 +1,4 @@
+pub pure missing[T](values:Map[Str,Option[T]]):Map[Str,Option[T]] {
+  values.put("none",None())
+}
+pub pure fresh():Map[Str,Option[Nat]] {map().put("none",None())}

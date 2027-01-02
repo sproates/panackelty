@@ -1,3 +1,5 @@
+GI#170 Map insertion: `tests/map_context.sh` covers six source/saved execution fixtures, fifteen negative cases, exact ambiguity positions, imported generic context and cold/warm/rebound cache reuse. Empty constructors cannot hide callback or State keys; permitted callback values remain valid. [Evidence and diagnostic limits](../docs/roadmap/records/map-context-inference.md).
+
 GI#170: named/default callback inference now has six source/saved execution
 fixtures, eleven safety/ambiguity rejections and cold/warm/imported-body cache
 checks in `tests/named_callback_inference.sh`. Existing named/default, value

@@ -1,0 +1,33 @@
+import "library.panack" as library
+type Positive = Nat where n => n > 0
+receiver():Map[Str,Option[Nat]] {print("receiver"); map()}
+key():Str {print("key"); "none"}
+value():Option[Nat] {print("value"); None()}
+main():Void {
+  values:Map[Str,Option[Nat]]=map()
+  stored=values.put("none",None()).put("some",Some(0))
+  print(stored.lookup("none"))
+  print(stored.lookup("some"))
+  nested:Map[Str,Option[Option[Nat]]]=map()
+  print(nested.put("nested",Some(None())).lookup("nested"))
+  lists:Map[Str,[Nat]]=map()
+  print(lists.put("empty",[]).lookup("empty"))
+  maps:Map[Str,Map[Str,Nat]]=map()
+  print(maps.put("empty",map()).get("empty").keys())
+  results:Map[Str,Result[Nat,Str]]=map()
+  print(results.put("ok",Ok(42)).get("ok"))
+  print(results.put("error",Error("bad")).get("error"))
+  keys:Map[Option[Nat],Str]=map()
+  print(keys.put(None(),"missing").lookup(None()))
+  inferred=map().put("one",Some(1))
+  print(inferred.lookup("one"))
+  annotated:Map[Str,Option[Nat]]=map().put("none",None())
+  print(annotated.lookup("none"))
+  print(library.missing(values).lookup("none"))
+  print(library.fresh().lookup("none"))
+  guarded:Map[Str,Option[Positive]]=map()
+  print(guarded.put("none",None()).lookup("none"))
+  callbacks:Map[Str,Option[PureFn[Nat,Nat]]]=map()
+  print(callbacks.put("none",None()).has("none"))
+  print(receiver().put(key(),value()).lookup("none"))
+}

@@ -1,14 +1,15 @@
 # Next release status
 
 GI#170: [named/default callback consistency](roadmap/records/named-callback-inference.md)
-is implemented with a refreshed seed and focused checks, pending validated integration.
-The Map empty-value issue remains a separate follow-up. No release is allocated.
+is integrated through #1074. [Map insertion context and diagnostics](roadmap/records/map-context-inference.md)
+is the second correction, with a refreshed seed and focused acceptance, taking
+effect on validated integration. The wider programme remains open; no release is allocated.
 
 Assessment history: the [bounded assessment](roadmap/records/inference-diagnostics-assessment.md)
 reproduces callback inference inconsistency through named/default calls and a
 separate Map empty-value context failure. The recommended first batch is callback
 consistency, preserving existing input-only inference and rejection rules.
-Assessment complete; implementation and release allocation remain unselected.
+Both selected implementation batches are recorded above. Release allocation remains unselected.
 
 GI#265: the [non-alpha readiness assessment](roadmap/records/nonalpha-readiness-assessment.md)
 credits completed work. F1 corrects release-policy drift and adds an offline

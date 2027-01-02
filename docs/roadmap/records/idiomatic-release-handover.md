@@ -60,7 +60,7 @@ release validation or publication is claimed.
 
 ## Remaining release work
 
-1. Owner reviews the candidate website and selects the release/toolchain scope.
+1. Owner accepted the candidate website at `0a3ce83f` on 2 January 2027. Release/toolchain scope still needs selection.
 2. Confirm archive contents, compiler/VM/library compatibility and application
    distribution choices. Replace candidate/version wording and source/package
    acquisition links with the accepted release coordinates. Do not imply examples
@@ -70,6 +70,7 @@ release validation or publication is claimed.
 4. Promote the reviewed routes through normal website navigation and assembly
    under explicit publication approval, then verify the deployed content.
 
-Preparation is complete. Preview acceptance and the release-specific promotion
-remain, so GI#310 stays open. The 67 learning units and six applications do not
+Preparation and owner preview acceptance are complete. The
+[distribution assessment](idiomatic-distribution-readiness.md) records six checked
+application inventories and concrete remaining release gates, so GI#310 stays open. The 67 learning units and six applications do not
 change, and this is not acceptance of the first non-alpha release.

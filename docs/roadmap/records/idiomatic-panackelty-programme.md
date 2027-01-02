@@ -1,6 +1,13 @@
 # Idiomatic Panackelty: examples and real applications
 
-Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 independent agent and representative installed-user replay delivered; human acceptance and release handover remain. Updated 1 January 2027.
+Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 independent agent and representative installed-user replay delivered; human acceptance and release handover remain. Updated 2 January 2027.
+
+The [B5 human review pack](../../guides/EXAMPLES_REVIEW.md) is prepared, with
+developer tasks, site audit and ledger journeys linked to existing evidence.
+The task catalogue now includes public worker patterns and concurrent builds.
+Documentation checks only: no fresh execution, human acceptance, release
+allocation or website publication is implied. The website handover remains
+release-specific; this repository review pack introduces no live-site change.
 
 The owner selected a comprehensive body of idiomatic examples together with
 substantial applications that do useful work. This is not a collection of syntax

@@ -12,6 +12,7 @@
 - [Create a tool and share it](SHARE_A_TOOL.md): the complete author-and-recipient journey.
 - [Incremental compilation](INCREMENTAL_COMPILATION.md): reuse checked work between commands.
 - [Examples by task](EXAMPLES.md): runnable patterns, prerequisites and coverage gaps.
+- [Review the practical examples](EXAMPLES_REVIEW.md): developer tasks, site audit and exact ledger journeys, with retained evidence and pending human acceptance.
 - [Language and data examples](LANGUAGE_DATA_EXAMPLES.md): 24 worked units, boundaries and adaptation exercises.
 - [API recipes](API_RECIPES.md): text, collections, test reports and host errors.
 

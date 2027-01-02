@@ -1,7 +1,7 @@
 # A bounded streaming worker pool
 
 This development example uses the public `stdlib/workers` API. It needs the
-unreleased PW2 toolchain on `next`; alpha.20 does not provide these operations.
+matching development toolchain on `next`; alpha.20 does not provide these operations.
 From the repository root, run:
 
 ```sh
@@ -11,7 +11,8 @@ From the repository root, run:
 The output is `6 results; total 91`. The producer sends six integers, two workers
 square them, and a collector checks and totals their results while they run.
 `pool.panack` contains the reusable pipeline; `main.panack` owns the scope and
-prints its summary after the scope finishes. Worker-side host I/O comes in PW4.
+prints its summary after the scope finishes. For supported worker-side host I/O,
+see the [worker guide](../../../docs/guides/WORKERS.md).
 
 ## Why the collector runs concurrently
 

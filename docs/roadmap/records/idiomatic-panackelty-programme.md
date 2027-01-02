@@ -1,5 +1,9 @@
 # Idiomatic Panackelty: examples and real applications
 
+The [release handover](idiomatic-release-handover.md) is prepared in website PR #100: 15 unpublished pages with
+installation/version guidance and retained execution evidence. Preview review,
+release selection, final package guidance and publication remain.
+
 Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 independent agent and representative installed-user replay delivered; all three selected human review journeys accepted; release-specific handover remains. Updated 2 January 2027.
 
 The [B5 human review pack](../../guides/EXAMPLES_REVIEW.md) is prepared, with

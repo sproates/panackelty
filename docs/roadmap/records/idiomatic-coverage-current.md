@@ -1,5 +1,9 @@
 # Current examples coverage
 
+The [release handover](idiomatic-release-handover.md) is prepared in website PR #100: 15 unpublished pages with
+installation/version guidance and retained execution evidence. Preview review,
+release selection, final package guidance and publication remain.
+
 GI#310, B3 completion and B5 agent replay, 1 January 2027. This reconciles the B1 baseline with
 B2, A1–A6 and the final selected B3 lessons. The dated B1 and initial inventory
 remain historical evidence; their lists of missing lessons are not current status.

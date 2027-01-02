@@ -249,3 +249,8 @@ GI#310 remains open for release-specific handover. The selected human review jou
 [coverage ledger](../roadmap/records/idiomatic-coverage-current.md) still counts
 67 learning units and six applications; these review routes add no units.
 Website changes, release allocation and publication need a separate decision.
+
+The [release handover preparation](../roadmap/records/idiomatic-release-handover.md)
+now links the unpublished website candidate and its version/installation guidance.
+All three selected walkthroughs remain accepted; website preview review and
+release-specific promotion are separate.

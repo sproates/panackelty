@@ -166,8 +166,9 @@ evidence is reused; this batch does not claim fresh browser timings, a latency
 guarantee, general compiler regression acceptance or multicore Panackelty execution.
 The change removes idle host-result delay, not channel/snapshot costs.
 
-GI#1013 remains open for the owner's acceptance decision. No release, publication
-or stable installation change is authorised by this recommendation. The final
+The owner accepted this performance scope on 2 January 2027 and requested
+closure of GI#1013; see the [owner acceptance](public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027). No release, publication or stable
+installation change follows from acceptance. The final
 record update changes informational Markdown only; reuse the product checks above
 and run documentation/link checks, not another product validation cycle.
 

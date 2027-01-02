@@ -10,8 +10,8 @@ implementation and functional acceptance remain complete.
 The [completed reproduction and correction](public-worker-subprocess-diagnosis.md)
 addresses the concern below. Native host-completion notifications meet the
 proposed practical-overhead and overlap budgets in focused Linux/macOS checks.
-The current recommendation is acceptance with the documented limits and no
-further tuning; owner acceptance remains open. The original review and samples
+The owner accepted that scope on 2 January 2027 with the documented limits
+and no further tuning. See the [owner acceptance](public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027). The original review and samples
 below are preserved as the basis for that bounded work.
 
 ## Original recommendation: fix before overall acceptance
@@ -32,7 +32,8 @@ Waiting work is already useful: four workers reduced the delayed-child workload
 by about 3.5 times on both hosted platforms. Preserve that result and the completed
 correctness, cancellation and installation evidence. The recommendation opens
 one bounded performance follow-up, not another general compiler/VM investigation.
-GI#1013 stays open; no release, publication or stable installation change follows.
+At this original review, GI#1013 stayed open; the later owner acceptance is
+recorded above. No release, publication or stable installation change follows.
 
 ## Proposed budgets
 

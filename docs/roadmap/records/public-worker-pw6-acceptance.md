@@ -6,12 +6,33 @@ and [browser #28](https://github.com/sproates/panackelty-browser/pull/28),
 merge `cc22aaef`. Public map is integrated through #1051 (`1e317912`);
 #1050 supplied higher-order capture forwarding. The demonstrations, reference/guide,
 relocated installed replay and matching browser acceptance are complete.
-Overall performance acceptance remains open. Nothing is released or published.
-The [bounded correction](public-worker-subprocess-diagnosis.md) resolves the
-demonstrated short-subprocess penalty with native completion notifications.
-Focused Linux/macOS comparisons meet the proposed budgets. Recommendation:
-accept this performance scope and stop tuning; the owner's decision remains open.
+Implementation, functional acceptance and the selected performance scope are
+complete. The owner accepted performance on 2 January 2027 after the native
+[completion-wakeup correction](public-worker-subprocess-diagnosis.md), merged
+in [#1056](https://github.com/sproates/panackelty/pull/1056) at `536dfa56`.
+GI#1013 is complete; release allocation and publication remain separate.
 
+## Owner acceptance, 2 January 2027
+
+The owner explicitly accepted the performance scope and requested closure of
+GI#1013. Retain PW1–PW6 functional, source/saved, installed and browser evidence.
+The accepted native correction passed focused Linux/macOS checks at `69ae3a9e`
+in [run 53303636272](https://github.com/sproates/panackelty/actions/runs/53303636272);
+the final informational commit passed documentation checks in
+[run 53304169365](https://github.com/sproates/panackelty/actions/runs/53304169365).
+
+The accepted practical W1 budget is the larger of 25 ms or 20% added elapsed
+time for the fixed sixteen-file comparisons. Delayed W4 work takes less than
+half both serial and W1 time. Linux short-task overhead is about 3 ms; macOS
+serial/W1 ranges overlap. Existing tiny-map, channel and resource evidence and
+its limits remain recorded. This accepts the selected first-version scope,
+not a universal throughput, tail-latency, RSS or multicore guarantee.
+
+No further tuning is selected. GAP-001 public worker creation is resolved on
+next; it is not yet a published capability. The 67-unit examples curriculum
+and six application slots retain their own human acceptance and release handover.
+This completion update uses documentation checks only. No full verification,
+release, website publication or stable installation change.
 
 ## Hosted integration evidence
 
@@ -69,14 +90,14 @@ Local and hosted sample values are recorded below or in the linked PR checks.
 PW5's real subprocess comparison remains the practical application evidence.
 Tiny CPU work should normally stay serial; map pays for admission, snapshots,
 channels and report retention. Waiting workloads can overlap. No new performance
-threshold is invented and overall owner performance acceptance remains open.
+threshold was invented in that batch; subsequent owner acceptance is recorded above.
 
 ## Completion boundary
 
 PW1–PW6 implementation and functional acceptance are integrated. The seven-scenario
 matrix, failure shutdown, installed replay and matching browser checks have passed.
-Overall performance acceptance remains explicitly open, with bounded measurements
-as evidence rather than newly invented pass/fail thresholds. GI#1013 stays open.
+The later bounded review and correction supplied the accepted performance scope
+recorded above. These baseline observations retain their original context.
 Release allocation, stable installation and publication have not been authorised
 by this completion reconciliation; no such actions are performed.
 
@@ -109,4 +130,4 @@ in the run log and PR. Units are milliseconds, including VM process startup.
 
 The macOS serial wait path had substantial scheduling delay. Its W1 comparison
 is not a CPU speedup claim. These observations support useful wait overlap and
-show the cost for tiny computation; they do not settle overall performance acceptance.
+show the cost for tiny computation; they did not alone settle performance acceptance. See the later owner decision above.

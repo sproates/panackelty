@@ -314,9 +314,16 @@ public-worker design. This is source/API and user-task evidence, not a new runti
 failure or an implemented feature. It demonstrates why real programming exercises
 matter beyond internal test coverage.
 
-Initial ledger entry **GAP-001** is Unclassified for the non-alpha milestone,
+Resolution, 2 January 2027: **GAP-001 is resolved on next** through GI#1013.
+Public scope/task/channel/map operations, the streaming developer tool and
+source/saved/installed workflows are implemented; the selected performance
+scope is accepted. See the [owner acceptance](public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027). Human examples acceptance and release
+allocation are separate. The capability is not yet published.
+
+The following initial classification is historical: **GAP-001** was Unclassified
+for the non-alpha milestone,
 with required-before-release proposed if general source-level concurrency is an
-agreed release promise. The owner has selected design work, not yet classified
+agreed release promise. At that checkpoint the owner had selected design work, not yet classified
 its release necessity or accepted implementation. Its relevant scenario is a
 streaming developer tool using public workers without native glue. Acceptance
 would require the selected public contract and complete source/saved/installed

@@ -42,8 +42,9 @@ its core #1047 and browser #27 are merged with passing focused checks.
 The [PW5 developer-tool pool](public-worker-developer-pool.md) is integrated. PW5 lifecycle and bounded measurements are integrated through #1049.
 [PW6 completion](public-worker-pw6-acceptance.md) is integrated through core #1052
 and browser #28. Public map, the seven-scenario matrix, practical guide/reference
-and relocated installed source/saved acceptance are complete. Overall performance
-acceptance remains open; no release or publication is implied.
+and relocated installed source/saved acceptance are complete. The owner accepted
+the performance scope on 2 January 2027 after #1056; GI#1013 is complete.
+No release or publication is implied.
 
 ## What exists, and what needs implementation
 
@@ -357,23 +358,18 @@ for each helper edit. The assessment itself uses documentation, links, whitespac
 and the existing hosted documentation route only. No full verification, stable
 installation update, website publication or release allocation is authorised here.
 
-## PW6 completion
+## PW6 completion and owner acceptance
 
-The [completion ledger](public-worker-pw6-acceptance.md) records merged core #1052
-and browser #28 with their exact-head checks. All planned implementation and functional
-acceptance batches are integrated. The owner has explicitly kept overall performance
-acceptance open. GI#1013 therefore remains open, independently of release allocation
-and publication.
+The [owner acceptance](public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027) records integrated core #1052/browser #28 functional acceptance
+and the native completion-wakeup correction #1056. The owner accepted the selected
+performance scope on 2 January 2027 and requested closure of GI#1013.
 
-The [2 January bounded performance review](public-worker-performance-review.md)
-reuses the existing PW1–PW6 measurements and proposes explicit practical-overhead
-and overlap budgets. It recommends a bounded current-head reproduction of the
-hosted macOS short-subprocess penalty before overall acceptance. There is no
-owner acceptance, new performance implementation or release allocation.
+The [bounded review](public-worker-performance-review.md) and
+[reproduction/correction](public-worker-subprocess-diagnosis.md) retain the
+original concern, diagnosis and normal-build Linux/macOS results. No further
+performance search is selected. GAP-001 is resolved on next; examples human
+acceptance and release-specific handover remain separate.
 
-The [completed bounded correction](public-worker-subprocess-diagnosis.md)
-reproduces the hosted macOS penalty, identifies delayed completion delivery and
-adds native completion notifications. Focused correctness and normal-build
-comparisons meet the proposed budgets on Linux and macOS. The recommendation
-is now acceptance with the documented limits, without further tuning. GI#1013
-remains open for the owner's decision; no release or publication follows.
+Acceptance retains the documented cooperative-execution, tiny-workload and
+resource limits. No release, website publication or stable installation change.
+Reuse the accepted checks; this completion update is documentation-only.

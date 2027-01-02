@@ -4,6 +4,7 @@ These records preserve decisions, scope, stable RM identifiers and dated evidenc
 For the current release and selected next work, see the [roadmap](../../ROADMAP.md).
 Dated plans describe the decision at that time; they do not override published release status.
 
+- [Primary-cause call diagnostics](records/primary-cause-diagnostics.md)
 - [Named/default callback inference](records/named-callback-inference.md)
 - [Map insertion context and diagnostics](records/map-context-inference.md)
 - [Nested guarded Map insertion diagnostics](records/map-guard-diagnostics.md)

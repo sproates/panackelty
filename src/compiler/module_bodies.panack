@@ -514,7 +514,7 @@ pure body_call_with_receiver(
   mut defaults = false
   for parameter in parameters { defaults = defaults || parameter.fallback != None() }
   if !named && !(defaults && arguments.len() < parameters.len()) {
-    body_call_positional(context, target, arguments, types, type_spans, span, locals, path, receiver, expected)
+    body_call_positional(context, target, arguments, types, type_spans, span, locals, path, receiver, expected, map())
   } else if parameters.len() == 0 {
     body_failure("named arguments require a statically resolved declaration; callable values require all positional arguments", span)
   } else {
@@ -601,6 +601,7 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
     mut spans: [SourceSpan] = []
     mut names: Map[Nat, Str] = map()
     mut deferred: [SourceSpan] = []
+    mut reported_arguments: Map[Nat,SignatureType] = map()
     index = 0
     for value in values {
       position = positions[index]
@@ -616,7 +617,21 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
           // checking here, before later arguments can invalidate guard facts.
           if body_type_complete(type) {
             accepted = body_require_value(current, checked.body, type, "named argument")
-            diagnostics = diagnostics.concat(accepted.diagnostics)
+            match checked.body.type {
+              None() => {}, Some(actual) => {
+                if accepted.diagnostics.len() == 1 && accepted.diagnostics[0].message ==
+                    "named argument is " + body_type_text(actual) + ", expected " + body_type_text(type) {
+                  reported_arguments = reported_arguments.put(position, type)
+                }
+              }
+            }
+            for problem in accepted.diagnostics {
+              effect_conflict = match checked.body.type {
+                None() => false, Some(actual) => body_effect_conflict(type, actual, context.owner, None())
+              }
+              diagnostics = diagnostics.append(Diagnostic(problem.message +
+                (if effect_conflict { ". Callback effects must match the required callable type." } else { "" }), problem.position))
+            }
             deferred = deferred.concat(accepted.deferred)
             if accepted.diagnostics.len() == 0 && accepted.deferred.len() == 0 { stored_type = Some(type) }
             else if accepted.deferred.len() > 0 && body_guard_spec(current, type) != None() {
@@ -643,6 +658,7 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
       index = index + 1
     }
     mut ordered_values: [Expr] = []
+    mut default_diagnostics: [Diagnostic] = []
     mut slot: Nat = 0
     for parameter in parameters {
       if !names.has(slot) {
@@ -658,7 +674,7 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
                 helper_types = if signature.parameters.len() == types.len() { types } else { [] }
                 helper_spans = if signature.parameters.len() == types.len() { type_spans } else { [] }
                 checked = body_call_positional(current, BodyDeclaration(signature.binding), ordered_values, helper_types, helper_spans, span, visible, path.append(index), None(),
-                  if slot < expectations.len() { expectations[slot] } else { None() })
+                  if slot < expectations.len() { expectations[slot] } else { None() }, reported_arguments)
                 name = "$argument${index}"
                 identity = BodyLocalIdentity(context.owner, path.concat([index, 0]), name)
                 statements = statements.append(BoundBody(BodyBinding(identity, checked.body.type, false, None(), None()), span,
@@ -666,7 +682,7 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
                 spans = spans.append(span)
                 visible = visible.put(name, BodyLocal(identity, checked.body.type, false))
                 names = names.put(slot, name)
-                diagnostics = diagnostics.concat(checked.diagnostics)
+                default_diagnostics = default_diagnostics.concat(checked.diagnostics)
                 deferred = deferred.concat(checked.deferred)
                 index = index + 1
               }
@@ -677,7 +693,28 @@ pure body_named_call(context: BodyContext, target: BodyTarget, parameters: [Func
       ordered_values = ordered_values.append(NameExpr(if names.has(slot) { names.get(slot) } else { "$missing" }))
       slot = slot + 1
     }
-    call = body_call_positional(current, target, ordered_values, types, type_spans, span, visible, path.append(index), None(), expected)
+    call = body_call_positional(current, target, ordered_values, types, type_spans, span, visible, path.append(index), None(), expected, reported_arguments)
+    // Generated default helpers forward earlier arguments. Report a forwarded
+    // mismatch through the written call when that exact failure is already
+    // present there; preserve every other default diagnostic.
+    call_name = match target {
+      BodyCore(name) => name, BodyDeclaration(binding) => module_declaration_display(binding)
+    }
+    for problem in default_diagnostics {
+      mut covered = false
+      for argument_index in 0..parameters.len() {
+        number = argument_index + 1
+        prefix = "argument ${number} to parameter default is "
+        if problem.message.starts_with(prefix) {
+          translated = "argument ${number} to " + call_name + " is " +
+            problem.message.slice(prefix.len(), problem.message.len())
+          for primary in call.diagnostics {
+            covered = covered || (primary.message == translated && primary.position == problem.position)
+          }
+        }
+      }
+      if !covered { diagnostics = diagnostics.append(problem) }
+    }
     BodyResult(BoundBody(BodyBlock(true, None(), spans), span, statements.append(call.body), call.body.type,
       [], [], [], [], [], []), diagnostics.concat(call.diagnostics), deferred.concat(call.deferred))
   }
@@ -693,7 +730,8 @@ pure body_call_positional(
   locals: Map[Str, BodyLocal],
   path: [Nat],
   receiver: Option[BodyResult],
-  expected_output: Option[SignatureType]
+  expected_output: Option[SignatureType],
+  reported_arguments: Map[Nat,SignatureType]
 ): BodyResult {
   mut current_context: BodyContext = incoming_context
   mut children: [BoundBody] = []
@@ -862,6 +900,7 @@ pure body_call_positional(
           index = index + 1
         }
         mut inference_origins: Map[Nat,SourceSpan] = map()
+        mut inference_failures: Set[Nat] = set()
         mut inference_deferred: Bool = false
         if types.len() > 0 {
           type_span: SourceSpan = body_type_argument_count_span(
@@ -927,12 +966,17 @@ pure body_call_positional(
                 }
                 match inference.failure {
                   Some(message) => {
-                    diagnostics = diagnostics.append(
+                    inference_failures = inference_failures.add(index)
+                    reported = match substitute_signature_type(contract.inputs[index], contract.owner, inferred) {
+                      Error(problem) => false,
+                      Ok(expected) => reported_arguments.has(index) && reported_arguments.get(index) == expected
+                    }
+                    if !reported { diagnostics = diagnostics.append(
                       Diagnostic(
                         "inference for " + contract.name + ": " + message,
                         child.span.start
                       )
-                    )
+                    ) }
                   },
                   None() => {
                     inferred = inference.arguments
@@ -966,12 +1010,25 @@ pure body_call_positional(
                 deferred = deferred.append(span)
               } else {
                 parameter_name: Str = contract.parameters[index]
-                diagnostics = diagnostics.append(
+                mut blocked_by_effect = false
+                mut child_index: Nat = 0
+                for child in children {
+                  if child_index < contract.inputs.len() {
+                    match child.type {
+                      None() => {}, Some(actual) => {
+                        blocked_by_effect = blocked_by_effect || body_effect_conflict(
+                          contract.inputs[child_index], actual, contract.owner, Some(index))
+                      }
+                    }
+                  }
+                  child_index = child_index + 1
+                }
+                if !blocked_by_effect { diagnostics = diagnostics.append(
                   Diagnostic(
                   "cannot infer type parameter " + parameter_name + " for " + contract.name + "; supply explicit type arguments",
                   span.start
-                )
-                )
+                  )
+                ) }
               }
             }
             index = index + 1
@@ -998,7 +1055,28 @@ pure body_call_positional(
                   expected,
                   "argument ${number} to " + contract.name
                 )
-                diagnostics = diagnostics.concat(required.diagnostics)
+                mut redundant = false
+                mut effect_conflict = false
+                if required.diagnostics.len() > 0 {
+                  match child.type {
+                    None() => {}, Some(actual) => {
+                      effect_conflict = body_effect_conflict(contract.inputs[index], actual, contract.owner, None())
+                      redundant = required.diagnostics.len() == 1 &&
+                        required.diagnostics[0].message == "argument ${number} to " + contract.name +
+                          " is " + body_type_text(actual) + ", expected " + body_type_text(expected) &&
+                        ((reported_arguments.has(index) && reported_arguments.get(index) == expected) ||
+                          (inference_failures.has(index) && body_type_complete(expected) && body_generic_conflict_covers(
+                            context, contract.inputs[index], actual, expected, contract.owner)))
+                    }
+                  }
+                }
+                if !redundant {
+                  for problem in required.diagnostics {
+                    diagnostics = diagnostics.append(Diagnostic(problem.message +
+                      (if effect_conflict { ". Callback effects must match the required callable type." } else { "" }),
+                      problem.position))
+                  }
+                }
                 deferred = deferred.concat(required.deferred)
                 refined_child: BodyResult = body_refine(
                   context,
@@ -4308,6 +4386,65 @@ record BodyInference {
   deferred: Bool,
   type_joins: [TypeJoinEvidence],
   failure: Option[Str]
+}
+
+pure body_parameter_occurs(type: SignatureType, owner: DeclarationIdentity, index: Nat): Bool {
+  if type.identity == SignatureParameter(owner, index) { return true }
+  for argument in type.arguments {
+    if body_parameter_occurs(argument, owner, index) { return true }
+  }
+  false
+}
+
+// Diagnostic dependency only: an incompatible callable head prevents gathering
+// the generic evidence beneath it. Never use this to infer or accept a value.
+pure body_effect_conflict(template: SignatureType, actual: SignatureType,
+  owner: DeclarationIdentity, parameter: Option[Nat]): Bool {
+  match template.identity {
+    SignatureCallable(expected_effect) => match actual.identity {
+      SignatureCallable(actual_effect) => {
+        if expected_effect != actual_effect &&
+            !(expected_effect == SignatureOrdinary() && actual_effect == SignaturePure()) {
+          return match parameter {
+            None() => true, Some(index) => body_parameter_occurs(template, owner, index)
+          }
+        }
+      },
+      SignatureCore(name) => {}, SignatureNominal(identity) => {},
+      SignatureParameter(binder, index) => {}, SignatureHole(binder, path, index) => {}
+    },
+    SignatureCore(name) => {}, SignatureNominal(identity) => {},
+    SignatureParameter(binder, index) => {}, SignatureHole(binder, path, index) => {}
+  }
+  compatible_head = template.identity == actual.identity ||
+    (template.identity == SignatureCallable(SignatureOrdinary()) && actual.identity == SignatureCallable(SignaturePure()))
+  if compatible_head && template.arguments.len() == actual.arguments.len() {
+    for index in 0..template.arguments.len() {
+      if body_effect_conflict(template.arguments[index], actual.arguments[index], owner, parameter) { return true }
+    }
+  }
+  false
+}
+
+// A final whole-argument mismatch duplicates a reported inference conflict only
+// when all non-generic parts of that argument still satisfy their requirements.
+pure body_generic_conflict_covers(context: BodyContext, template: SignatureType,
+  actual: SignatureType, expected: SignatureType, owner: DeclarationIdentity): Bool {
+  match template.identity {
+    SignatureParameter(binder, index) => if binder == owner { return true },
+    SignatureCore(name) => {}, SignatureNominal(identity) => {},
+    SignatureCallable(effect) => {}, SignatureHole(binder, path, index) => {}
+  }
+  if body_compatibility(context, actual, expected) == Some(true) { return true }
+  if template.identity != actual.identity || actual.identity != expected.identity ||
+      template.arguments.len() != actual.arguments.len() || actual.arguments.len() != expected.arguments.len() ||
+      actual.arguments.len() == 0 { return false }
+  for index in 0..template.arguments.len() {
+    if !body_generic_conflict_covers(context, template.arguments[index], actual.arguments[index], expected.arguments[index], owner) {
+      return false
+    }
+  }
+  true
 }
 
 pure body_infer(

@@ -294,6 +294,7 @@ functional-impl: native-module-build package-tool $(BUILD_DIR)/vm/static_http_cl
 	@$(PROFILE) functional/named-arguments sh tests/named_arguments.sh
 	@$(PROFILE) functional/map-context sh tests/map_context.sh
 	@$(PROFILE) functional/named-callback-inference sh tests/named_callback_inference.sh
+	@$(PROFILE) functional/primary-cause-diagnostics sh tests/primary_cause_diagnostics.sh
 	@$(PROFILE) functional/http-state-examples node tests/http_state_examples.cjs
 	@$(PROFILE) functional/ergonomic-examples node tests/ergonomic_examples.cjs
 	@$(PROFILE) functional/worker-endpoints sh tests/worker_endpoints.sh

@@ -13,7 +13,7 @@ and fixture programs are not additional lessons.
 The selected B3 curriculum is delivered on integration after its focused checks.
 This is not acceptance of every public operation, independent teaching quality,
 or the first non-alpha release. The [B5 agent replay](idiomatic-b5-replay.md) adds
-three independent adaptations; the [installed-user replay](idiomatic-b5-installed.md) also passes. Human acceptance remains.
+three independent adaptations; the [installed-user replay](idiomatic-b5-installed.md) also passes. All three selected human review journeys are now accepted after guided walkthroughs; release-specific handover remains.
 The [B5 review pack](../../guides/EXAMPLES_REVIEW.md), prepared on 2 January 2027,
 connects three application journeys and the public worker catalogue to retained
 evidence. Preparation is complete; no new human replay or execution is claimed.
@@ -29,7 +29,7 @@ The worker-build human review also requested a real workload and configurable
 per-file deadlines. The [ledger batch follow-up](idiomatic-worker-workload.md)
 delivers both, reusing the existing application and worker API. The owner accepted
 this worker workload as part of the developer example. The [review record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027)
-distinguishes assisted review from unaided discovery or execution. Site-auditor acceptance is also recorded. Exact-ledger acceptance and release handover remain; no units or slots are added.
+distinguishes assisted review from unaided discovery or execution. Site-auditor acceptance is also recorded. Exact-ledger acceptance is now recorded too; release-specific handover remains; no units or slots are added.
 
 Each row names the current teaching surface and its evidence. “Covered” here
 means that selected tasks have canonical source, explanation and failure/boundary
@@ -92,7 +92,7 @@ The [B5 independent agent batch](idiomatic-b5-replay.md) completed discovery,
 adaptation, project creation/local dependency addition, packaging and failure
 recovery across three tasks. The [installed-user batch](idiomatic-b5-installed.md)
 adds archive installation, relocated named use, recovery, update and rollback for
-two representative applications. Human replay remains. Existing wider installer
+two representative applications. The owner has now accepted all three selected\njourneys through guided walkthroughs; unaided human execution is not claimed. Existing wider installer
 checks are reused, not relabelled as independent evidence.
 Follow-up documentation review is separate from the initial unaided discovery.
 

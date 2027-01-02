@@ -119,6 +119,29 @@ for mode in source saved; do
   printf 'Developer task %s workflows passed\n' "$mode"
 done
 cmp "$work/build-source.out" "$work/build-saved.out"
+# The omitted default must allow work beyond the former five-second ceiling.
+cat > "$fixture/delay.json" <<'JSON'
+{"schema":1,"tasks":[{"name":"delay","steps":[{"name":"wait","executable":"/bin/sleep","arguments":["6"]}]}]}
+JSON
+mode=saved
+phase=default-timeout
+expect 0 task "$fixture/delay.json" delay
+grep -qx 'task delay: complete' "$work/result.err"
+# A task default applies at execution, and a step can override it.
+cat > "$fixture/override.json" <<'JSON'
+{"schema":1,"tasks":[{"name":"override","timeout_seconds":1,"steps":[{"name":"wait","executable":"/bin/sleep","arguments":["2"],"timeout_seconds":10}]}]}
+JSON
+expect 0 task "$fixture/override.json" override
+cat > "$fixture/inherited.json" <<'JSON'
+{"schema":1,"tasks":[{"name":"inherited","timeout_seconds":1,"steps":[{"name":"wait","executable":"/bin/sh","arguments":["timeout.sh"]},{"name":"never","executable":"/bin/sh","arguments":["never.sh"]}]}]}
+JSON
+for mode in source saved; do
+  phase="$mode-inherited-timeout"
+  expect 1 task "$fixture/inherited.json" inherited
+  grep -q 'inherited/wait:.*did not complete' "$work/result.err"
+  ! kill -0 "$(cat "$fixture/child.pid")" 2>/dev/null
+  test ! -e "$fixture/never.marker"
+done
 mode=saved
 phase=failures
 for kind in failed timeout signal invalid-text large missing; do
@@ -172,4 +195,29 @@ cmp "$work/example-list.expected" "$work/example-list.out"
 env HOME="$work/application-home" "$panack" dev-tools task "$work/moved-source/tasks.example.json" message > "$work/example-message.out" 2> "$work/example-message.err"
 printf 'HELLO FROM A CONFIGURED TASK\n' > "$work/example-message.expected"
 cmp "$work/example-message.expected" "$work/example-message.out"
+# Exercise the documented workflow unchanged against a copy of the real ledger.
+# Preserve its relative launcher layout; no outputs enter the author checkout.
+phase=ledger-project-workflow
+mkdir -p "$work/review/bin" "$work/review/examples/tools"
+ln -s "$panack" "$work/review/bin/panack"
+cp -R examples/tools/ledger "$work/review/examples/tools/ledger"
+ledger="$work/review/examples/tools/ledger"
+expect 0 task "$ledger/tasks.json" package
+grep -qx 'Result: reconciled' "$work/result.out"
+grep -qx 'Calculated closing: 89.95' "$work/result.out"
+test -s "$ledger/build/ledger.bc"
+test -s "$ledger/build/ledger.tar.gz"
+mkdir "$work/ledger-unpacked"
+tar -xzf "$ledger/build/ledger.tar.gz" -C "$work/ledger-unpacked"
+cmp "$ledger/src/main.panack" "$work/ledger-unpacked/src/main.panack"
+cmp "$ledger/balanced.json" "$work/ledger-unpacked/balanced.json"
+# Invalid real project source must stop the workflow before compile/sample/pack.
+phase=ledger-project-failure
+rm "$ledger/build/ledger.bc" "$ledger/build/ledger.tar.gz"
+printf '\nthis is not valid Panackelty\n' >> "$ledger/src/main.panack"
+expect 1 task "$ledger/tasks.json" package
+grep -q 'package/check: process exited' "$work/result.err"
+test ! -e "$ledger/build/ledger.bc"
+test ! -e "$ledger/build/ledger.tar.gz"
+! grep -q 'task package/compile' "$work/result.err"
 printf 'Developer tasks: configuration, ordered builds, failures and installed relocation passed.\n'

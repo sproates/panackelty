@@ -18,6 +18,8 @@ The [B5 review pack](../../guides/EXAMPLES_REVIEW.md), prepared on 2 January 202
 connects three application journeys and the public worker catalogue to retained
 evidence. Preparation is complete; no new human replay or execution is claimed.
 
+The first human developer-tool review requested a substantial workflow and configurable timeouts. The [follow-up](idiomatic-developer-workflow.md) implements ledger project packaging and bounded per-step settings. Revised human acceptance remains pending; counts are unchanged.
+
 ## All 24 strands
 
 Each row names the current teaching surface and its evidence. “Covered” here

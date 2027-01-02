@@ -7,9 +7,9 @@ import stdlib/path as paths
 import stdlib/console/async as console
 import stdlib/encoding/utf8 as utf8
 
-pub async execute(executable: Path, arguments: [Str], input: Bytes, directory: Path, environment: [Str] = ["LC_ALL=C"]): Result[process.ProcessOutput, Str] {
+pub async execute(executable: Path, arguments: [Str], input: Bytes, directory: Path, environment: [Str] = ["LC_ALL=C"], timeout_seconds: Nat = 5): Result[process.ProcessOutput, Str] {
   command = process.Command(executable, arguments, input, directory,
-    process.ExactEnvironment(environment), time.seconds(5), 65536)
+    process.ExactEnvironment(environment), time.seconds(timeout_seconds), 65536)
   output <- await process.run(command) or problem { return Error(problem.render()) }
   Ok(output)
 }

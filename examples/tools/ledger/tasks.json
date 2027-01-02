@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "tasks": [
+    {
+      "name": "package",
+      "timeout_seconds": 600,
+      "steps": [
+        {
+          "name": "prepare",
+          "executable": "/bin/mkdir",
+          "arguments": [
+            "-p",
+            "build"
+          ],
+          "timeout_seconds": 60,
+          "environment": [
+            "LC_ALL=C",
+            "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
+          ]
+        },
+        {
+          "name": "check",
+          "executable": "../../../bin/panack",
+          "arguments": [
+            "check",
+            "--project",
+            "panack.json"
+          ],
+          "environment": [
+            "LC_ALL=C",
+            "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
+          ]
+        },
+        {
+          "name": "compile",
+          "executable": "../../../bin/panack",
+          "arguments": [
+            "compile",
+            "--project",
+            "panack.json",
+            "-o",
+            "build/ledger.bc"
+          ],
+          "environment": [
+            "LC_ALL=C",
+            "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
+          ]
+        },
+        {
+          "name": "sample",
+          "executable": "../../../bin/panack",
+          "arguments": [
+            "run",
+            "build/ledger.bc",
+            "reconcile",
+            "balanced.json"
+          ],
+          "timeout_seconds": 60,
+          "environment": [
+            "LC_ALL=C",
+            "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
+          ]
+        },
+        {
+          "name": "pack",
+          "executable": "../../../bin/panack",
+          "arguments": [
+            "pack",
+            "--output",
+            "build/ledger.tar.gz"
+          ],
+          "environment": [
+            "LC_ALL=C",
+            "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
+          ]
+        }
+      ]
+    }
+  ]
+}

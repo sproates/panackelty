@@ -9,7 +9,7 @@ on:
         description: 'Run one focused application or documentation suite'
         type: choice
         default: none
-        options: [none, ledger, inventory, catalogue, composition, documents, pack-lock, numeric, map-access, worker-foundation, worker-pool, worker-host, worker-acceptance, nightly-worker-contracts, worker-performance, worker-diagnosis]
+        options: [none, task-config, ledger, inventory, catalogue, composition, documents, pack-lock, numeric, map-access, worker-foundation, worker-pool, worker-host, worker-acceptance, nightly-worker-contracts, worker-performance, worker-diagnosis]
       work_queue:
         description: 'Check the stateful work queue and installed client only'
         type: boolean
@@ -513,7 +513,7 @@ jobs:
           sh tests/fixture_inventory.sh
           git diff --check
   developer_tasks:
-    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && inputs.developer_tasks && !inputs.work_queue && inputs.application == 'none' }}
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.work_queue && ((inputs.developer_tasks && inputs.application == 'none') || inputs.application == 'task-config') }}
     name: Developer tasks (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -533,10 +533,13 @@ jobs:
       - name: Check configured tasks and installed use
         run: sh tests/developer_tasks.sh
       - name: Check bounded public worker builds
+        if: ${{ inputs.application != 'task-config' }}
         run: sh tests/developer_workers.sh
       - name: Check developer worker lifecycle and bounds
+        if: ${{ inputs.application != 'task-config' }}
         run: node tests/developer_worker_lifecycle.cjs
       - name: Measure bounded developer worker workloads
+        if: ${{ inputs.application != 'task-config' }}
         run: node tests/developer_worker_benchmark.cjs
       - name: Check retained discovery and build behaviour
         run: sh tests/developer_tools.sh

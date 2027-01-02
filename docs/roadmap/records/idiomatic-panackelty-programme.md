@@ -8,7 +8,7 @@ The task catalogue now includes public worker patterns and concurrent builds.
 The owner accepted the developer-tool journey, including real project packaging
 and worker-ledger processing, on 2 January 2027 after an assisted walkthrough.
 See the [acceptance record](../../guides/EXAMPLES_REVIEW.md#developer-tool-acceptance-2-january-2027).
-Site-audit and exact-ledger review remain pending. This acceptance update uses
+The owner also accepted the revised site auditor after its report, partial-results and adaptation walkthrough. See the [site-auditor acceptance record](../../guides/EXAMPLES_REVIEW.md#site-auditor-acceptance-2-january-2027). Exact-ledger review remains pending. This acceptance update uses
 documentation checks only; no fresh execution, release allocation or website
 publication is implied. The website handover remains
 release-specific; this repository review pack introduces no live-site change.
@@ -57,8 +57,7 @@ record](guarded-interpolation.md). It does not change the programme's release
 classification or close the remaining numeric/collection API proposals.
 
 The site-audit review requested configurable response and timeout budgets; the
-[follow-up](idiomatic-site-audit-budgets.md) records that change. Final site-audit
-acceptance remains pending.
+[follow-up](idiomatic-site-audit-budgets.md) records that change. Site-audit acceptance is now recorded in the review pack.
 
 ## Purpose: evidence for the first non-alpha release
 

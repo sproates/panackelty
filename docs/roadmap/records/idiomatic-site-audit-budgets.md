@@ -28,7 +28,7 @@ Documentation uses `make docs`; full verification is not run.
 
 ## Remaining acceptance and website impact
 
-This implements the review request, not final human acceptance of the site auditor.
+The owner subsequently accepted the revised site auditor after its assisted walkthrough on 2 January 2027. See the [review record](../../guides/EXAMPLES_REVIEW.md#site-auditor-acceptance-2-january-2027); this reuses the existing execution evidence.
 The exact-ledger journey and release-specific handover also remain. There is no
 live website change: the development application is not yet published. Its eventual
 release documentation should use the updated command guide and defaults.

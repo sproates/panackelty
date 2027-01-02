@@ -1425,3 +1425,14 @@ policy skips, capacity bounds and packed installation after source relocation.
 It also checks retained site-audit distribution preparation after extracting the
 shared helper. The manual profile uses `application=catalogue` on Linux/macOS;
 no live shop or full verification is involved.
+
+### Public-worker nightly integration contracts
+
+`sh tests/nightly_worker_contracts.sh` checks the legacy consumers of the public
+worker ABI: typed bytecode versions, native corpus diagnostics, exact registry
+rows and owner grants, compiler help in source and bytecode, native-module output,
+and the installed/archive file inventory. The `core` and `package` selections
+are reused by worker-foundation and installed worker acceptance respectively.
+The manual Validation profile choice `nightly-worker-contracts` runs both on
+Linux and macOS without full verification. See the
+[nightly diagnosis](../docs/roadmap/records/nightly-worker-contract-drift.md).

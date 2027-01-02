@@ -91,7 +91,7 @@ static void owned_process_contracts(void)
     process_async_destroy(p); assert(!process_owner_active(owner));
     release_inputs(args); process_owner_release(owner);
     assert(!process_owner_active(NULL)); process_owner_release(NULL);
-    puts("independent process owner quiescence: ok");
+    /* The enclosing module runner owns its success transcript. */
 }
 /* A descendant holds the FIFO reader open. Keeping our writer open prevents EOF
  * from making it exit independently; ENXIO then proves cleanup closed its reader.

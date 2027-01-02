@@ -7,3 +7,6 @@ trap 'rm -rf "$work"' 0
 make -j2 install PREFIX="$work/toolchain"
 PANACK_PW6_INSTALL="$work/toolchain" node tests/public_worker_acceptance.cjs
 node tests/public_worker_map_measure.cjs
+
+# Public stdlib additions must also satisfy the exact archive inventory.
+sh tests/nightly_worker_contracts.sh package

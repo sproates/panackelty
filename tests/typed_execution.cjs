@@ -32,6 +32,10 @@ try {
   run('./panack-vm', ['run', artifact]);
   assert.match(run(probe, [artifact]), /typed saved execution:/);
   if (process.argv[4]) assert.match(run(path.resolve(process.argv[4]), ['typed-artifact', artifact]), /allocation failures: ok/);
+  // v11 preserves ordinary v10 programs; scoped operations have separate contracts.
+  const v11 = Buffer.from(bytes); v11.writeUInt16BE(11, 9);
+  fs.writeFileSync(artifact, v11);
+  run('./panack-vm', ['run', artifact]);
   // Parse only the public envelope and function-contract layout, independently
   // of the writer, to corrupt valid saved programs at the runtime boundaries.
   let cursor = 13;
@@ -63,8 +67,8 @@ try {
   const parameterStart = bytes.readUInt32BE(passContract + 8);
   const parameterOffset = contracts + 8 + names.length * 21 + parameterStart * 4;
   rejectChanged(b => b.writeUInt32BE(messageType, parameterOffset), /typed argument mismatch/);
-  // Unknown versions and profiles cannot inherit v10 permission.
-  rejectChanged(b => b.writeUInt16BE(11, 9), /unsupported bytecode version/);
+  // Unknown versions and profiles cannot inherit typed-profile permission.
+  rejectChanged(b => b.writeUInt16BE(0xffff, 9), /unsupported bytecode version/);
   rejectChanged(b => b.writeUInt32BE(0xffffffff, 13), /typed section exceeds limit/);
   const constructors = [], executableNames = [];
   function readName() {

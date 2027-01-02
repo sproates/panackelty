@@ -17,3 +17,4 @@ usage: panack coverage-run ARTIFACT.bc INVENTORY RAW [arguments...]
        panack locate ARTIFACT.bc --source SOURCE.panack --source-map MAP --function NAME --instruction PC
        panack compile --project panack.json -o ARTIFACT.bc --source-map MAP
        panack locate --project panack.json ARTIFACT.bc --source-map MAP --frame FUNCTION_INDEX PC [--frame FUNCTION_INDEX PC ...]
+Colour: put --color=auto|always|never immediately after check, compile, run, disasm or explain.

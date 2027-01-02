@@ -585,7 +585,7 @@ pure specialised_tests(): [testing.TestResult] {
   }
   fixed = native_contracts()
   specialised = native_specialisations()
-  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 94))
+  results = results.append(testing.equal_nat("specialised registry count", specialised.len(), 104))
   results = results.append(testing.equal_str("specialised contracts valid", validate_specialisations(fixed, specialised), ""))
   for contract in specialised {
     results = results.append(testing.expect("specialised lookup/" + contract.name,
@@ -648,6 +648,16 @@ pure specialised_tests(): [testing.TestResult] {
     "    {\"worker_crawl_run_async\", 5, false, BUILTIN_CRAWL_RUN, async_service_only},",
     "    {\"worker_send_value_async\", 2, false, BUILTIN_WORKER_SEND, async_service_only},",
     "    {\"worker_receive_value_async\", 1, false, BUILTIN_WORKER_RECEIVE, async_service_only},",
+    "    {\"scoped_run_async\", 3, false, BUILTIN_SCOPED, async_service_only},",
+    "    {\"scoped_spawn\", 4, false, BUILTIN_SCOPED, scoped_execution_only},",
+    "    {\"scoped_join_async\", 1, false, BUILTIN_SCOPED, async_service_only},",
+    "    {\"scoped_cancel\", 1, false, BUILTIN_SCOPED, scoped_execution_only},",
+    "    {\"scoped_stop\", 1, false, BUILTIN_SCOPED, scoped_execution_only},",
+    "    {\"scoped_channel\", 3, false, BUILTIN_SCOPED, scoped_execution_only},",
+    "    {\"scoped_send_async\", 2, false, BUILTIN_SCOPED, async_service_only},",
+    "    {\"scoped_receive_async\", 1, false, BUILTIN_SCOPED, async_service_only},",
+    "    {\"scoped_close\", 1, false, BUILTIN_SCOPED, scoped_execution_only},",
+    "    {\"scoped_release\", 1, false, BUILTIN_SCOPED, scoped_execution_only},",
     "    {\"duration_ticks\", 1, true, BUILTIN_ORDINARY, host_type_call},",
     "    {\"instant_add\", 2, true, BUILTIN_ORDINARY, host_type_call},",
     "    {\"instant_difference\", 2, true, BUILTIN_ORDINARY, host_type_call},",
@@ -704,7 +714,7 @@ pure specialised_tests(): [testing.TestResult] {
           mut expected_output = header + "\n/* Specialised compiler-owned operations. */"
           mut row_index = 0
           for row in rows {
-            if row_index == 49 {
+            if row_index == 59 {
               expected_output = expected_output + "\n/* Fixed-signature operations. */" +
                 prefix.slice(header.len(), prefix.len()) + "\n/* Specialised compiler-owned operations. */"
             }
@@ -788,6 +798,16 @@ pure specialised_owner_validation_tests(): [testing.TestResult] {
     ["worker_crawl_batch_async", "internal/crawl/async.panack", "batch"],
     ["worker_crawl_run_async", "internal/crawl/async.panack", "run"],
     ["worker_receive_value_async", "internal/worker/typed.panack", "receive"],
+    ["scoped_run_async", "workers.panack", "scope"],
+    ["scoped_spawn", "workers.panack", "spawn"],
+    ["scoped_join_async", "workers.panack", "join"],
+    ["scoped_cancel", "workers.panack", "cancel"],
+    ["scoped_stop", "workers.panack", "cancel_scope"],
+    ["scoped_channel", "workers.panack", "channel"],
+    ["scoped_send_async", "workers.panack", "send"],
+    ["scoped_receive_async", "workers.panack", "receive"],
+    ["scoped_close", "workers.panack", "close"],
+    ["scoped_release", "workers.panack", "release_channel"],
     ["async_fake_read", "testing_async.panack", "read"],
     ["tcp_service", "tcp_service.panack", "serve"]
   ]

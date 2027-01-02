@@ -133,6 +133,7 @@ share/panackelty/stdlib/network/http_stream/async.panack
 share/panackelty/stdlib/network/http_stream/errors.panack
 share/panackelty/stdlib/network/tcp/async.panack
 share/panackelty/stdlib/network/tcp/errors.panack
+share/panackelty/stdlib/numeric.panack
 share/panackelty/stdlib/package_filesystem.panack
 share/panackelty/stdlib/package_filesystem/async.panack
 share/panackelty/stdlib/path.panack
@@ -161,6 +162,16 @@ share/panackelty/stdlib/time.panack
 share/panackelty/stdlib/time/async.panack
 share/panackelty/stdlib/time/errors.panack
 share/panackelty/stdlib/validation.panack
+share/panackelty/stdlib/workers.panack
+share/panackelty/stdlib/workers/channel.panack
+share/panackelty/stdlib/workers/control.panack
+share/panackelty/stdlib/workers/join.panack
+share/panackelty/stdlib/workers/map_errors.panack
+share/panackelty/stdlib/workers/map_outcomes.panack
+share/panackelty/stdlib/workers/message.panack
+share/panackelty/stdlib/workers/scope.panack
+share/panackelty/stdlib/workers/spawn.panack
+share/panackelty/stdlib/workers/types.panack
 share/panackelty/toolchain-protocol
 tools/http-server/README.md
 tools/http-server/panack.json

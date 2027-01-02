@@ -1,0 +1,125 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M5 Pro",
+  "files": 16,
+  "bytes_per_file": 4096,
+  "revision": "f67e5153c9ee5a5b3bd60a23391ba5851998f861",
+  "compilation_timed": false,
+  "rows": [
+    {
+      "workload": "cat",
+      "jobs": "serial",
+      "first_ms": 208.931041,
+      "warm_ms": [
+        112.661917,
+        77.884083,
+        33.727958
+      ],
+      "median_ms": 77.884083,
+      "min_ms": 33.727958,
+      "max_ms": 112.661917
+    },
+    {
+      "workload": "cat",
+      "jobs": 1,
+      "first_ms": 271.620042,
+      "warm_ms": [
+        203.071625,
+        81.159458,
+        82.32375
+      ],
+      "median_ms": 82.32375,
+      "min_ms": 81.159458,
+      "max_ms": 203.071625
+    },
+    {
+      "workload": "cat",
+      "jobs": 2,
+      "first_ms": 115.901,
+      "warm_ms": [
+        57.927708,
+        71.6505,
+        54.939584
+      ],
+      "median_ms": 57.927708,
+      "min_ms": 54.939584,
+      "max_ms": 71.6505
+    },
+    {
+      "workload": "cat",
+      "jobs": 4,
+      "first_ms": 62.725209,
+      "warm_ms": [
+        54.635459,
+        64.554375,
+        39.637917
+      ],
+      "median_ms": 54.635459,
+      "min_ms": 39.637917,
+      "max_ms": 64.554375
+    },
+    {
+      "workload": "delay-50ms",
+      "jobs": "serial",
+      "first_ms": 1333.204083,
+      "warm_ms": [
+        1321.018417,
+        1393.313417,
+        1349.712458
+      ],
+      "median_ms": 1349.712458,
+      "min_ms": 1321.018417,
+      "max_ms": 1393.313417
+    },
+    {
+      "workload": "delay-50ms",
+      "jobs": 1,
+      "first_ms": 1398.658917,
+      "warm_ms": [
+        1383.791792,
+        1397.196166,
+        1415.304166
+      ],
+      "median_ms": 1397.196166,
+      "min_ms": 1383.791792,
+      "max_ms": 1415.304166
+    },
+    {
+      "workload": "delay-50ms",
+      "jobs": 2,
+      "first_ms": 572.757208,
+      "warm_ms": [
+        621.820542,
+        592.185333,
+        618.83025
+      ],
+      "median_ms": 618.83025,
+      "min_ms": 592.185333,
+      "max_ms": 621.820542
+    },
+    {
+      "workload": "delay-50ms",
+      "jobs": 4,
+      "first_ms": 325.414667,
+      "warm_ms": [
+        313.434958,
+        303.143084,
+        316.175916
+      ],
+      "median_ms": 313.434958,
+      "min_ms": 303.143084,
+      "max_ms": 316.175916
+    }
+  ],
+  "application_sha256": {
+    "commands.panack": "3f934536daf5368e86e1b2dc57c50a95709d0d2a1a0dbadf342316e52d6d0d4c",
+    "discovery.panack": "0f9e4d92f31c502d8bd12b04052f83d9a70342fc6477b25e60e10ae628033c42",
+    "main.panack": "e15e0aac07eead83a1dacc341cc6eadd1806e4db8ab8f39d81749e6d6d87ae4d",
+    "patterns.panack": "b279ae4e8dae5b6c7af6b3f649a449cb609dd3525f4d188d945aa504f0d73dff",
+    "pool.panack": "cbb45fa0677b9a6f87bce814477aa43d9951c3a482c4d6c320f4e5c0773b6499",
+    "task_config.panack": "860eb009579eb598bf6a710d3c7c2c896202a79d499a6942f77cb2e7802674d9",
+    "tasks.panack": "25b9abc37e5dddc148efa92b2922be4994858462a7963d11ceecdea661897435"
+  },
+  "note": "Base revision plus the PW5 collector diagnostic chunking correction. Application hashes identify measured source. First observations are not controlled cold-cache measurements."
+}

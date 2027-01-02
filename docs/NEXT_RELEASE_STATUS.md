@@ -1,6 +1,6 @@
 # Next release status
 
-GI#1013 PW4 is integrated through core #1047 and browser #27 with passing focused native/browser checks. The [PW5 developer-tool pool](roadmap/records/public-worker-developer-pool.md) adds incremental discovery and bounded concurrent builds as a candidate. Remaining PW5 acceptance, PW6 and performance acceptance stay open; no publication.
+GI#1013 PW5's [developer-tool pool](roadmap/records/public-worker-developer-pool.md) is merged through #1048. Lifecycle, payload-limit and bounded measurement acceptance are in the completion candidate. PW1–PW4 are integrated; PW6 and owner performance acceptance remain open. No publication.
 
 GI#1013: PW1 is complete through core #1036 and browser #24, both merged using
 focused validation. The browser candidate remains unpublished. The

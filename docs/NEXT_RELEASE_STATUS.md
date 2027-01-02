@@ -1,6 +1,10 @@
 # Next release status
 
-GI#170: the [bounded assessment](roadmap/records/inference-diagnostics-assessment.md)
+GI#170: [named/default callback consistency](roadmap/records/named-callback-inference.md)
+is implemented with a refreshed seed and focused checks, pending validated integration.
+The Map empty-value issue remains a separate follow-up. No release is allocated.
+
+Assessment history: the [bounded assessment](roadmap/records/inference-diagnostics-assessment.md)
 reproduces callback inference inconsistency through named/default calls and a
 separate Map empty-value context failure. The recommended first batch is callback
 consistency, preserving existing input-only inference and rejection rules.

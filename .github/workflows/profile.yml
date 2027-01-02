@@ -9,7 +9,7 @@ on:
         description: 'Run one focused application or documentation suite'
         type: choice
         default: none
-        options: [none, task-config, worker-build, ledger, inventory, catalogue, composition, documents, pack-lock, numeric, map-access, worker-foundation, worker-pool, worker-host, worker-acceptance, nightly-worker-contracts, worker-performance, worker-diagnosis, examples-distribution]
+        options: [none, task-config, worker-build, ledger, inventory, catalogue, composition, documents, pack-lock, numeric, map-access, worker-foundation, worker-pool, worker-host, worker-acceptance, nightly-worker-contracts, worker-performance, worker-diagnosis, examples-distribution, callback-inference]
       work_queue:
         description: 'Check the stateful work queue and installed client only'
         type: boolean
@@ -364,6 +364,38 @@ jobs:
           make native package-tool
           sh tests/application_pack_lock.sh
       - name: Check documentation and workflow structure
+        run: |
+          make docs
+          sh tests/workflow_yaml.sh
+          git diff --check
+  named_callback_inference:
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.application == 'callback-inference' }}
+    name: Named/default callback inference (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Verify seed and focused compiler contracts
+        run: |
+          make native
+          export PANACKELTY_STDLIB_PATH="$PWD/src/stdlib"
+          PANACKELTY_BOOTSTRAP_ROOT="$PWD" ./panack-vm run bootstrap/compiler-v10.bc compile src/compiler/main.panack -o build/callback-compiler.bc
+          cmp bootstrap/compiler-v10.bc build/callback-compiler.bc
+          ./panack-vm check build/callback-compiler.bc
+          sh tests/named_callback_inference.sh
+          sh tests/named_arguments.sh
+          sh tests/ergonomic_values.sh
+          node tests/public_worker_nested.cjs
+      - name: Check documentation and workflow contracts
         run: |
           make docs
           sh tests/workflow_yaml.sh

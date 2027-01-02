@@ -2,6 +2,10 @@
 
 This directory contains the compiler being implemented in Panackelty:
 
+Named/default call binding preserves actual callback types until final generic
+inference. It checks complete contextual types at the original argument evaluation
+point to retain guard-fact validity. See the [correction and focused evidence](../../docs/roadmap/records/named-callback-inference.md).
+
 The development launcher and direct compiler emit v11 for programs containing public scoped capabilities
 and v10 for other standalone sources and resolved applications during integration. The launcher rejects a request for v9
 output before touching the destination. The VM accepts v10 and v11 for checking,

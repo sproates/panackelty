@@ -1,0 +1,15 @@
+import stdlib/workers as workers
+import stdlib/console/async as console
+import stdlib/host/async as host
+async main(): Unit {
+  result = await workers.scope(async (scope: workers.Scope): Result[Nat,Str] => {
+    task <- workers.spawn(scope, async (n: Nat): Result[Nat,Str] => { Ok(n + 1) }, 41)
+      or problem { return Error(problem.render()) }
+    n <- await workers.join(task) or problem { return Error(problem.render()) }
+    Ok(n)
+  })
+  match result {
+    Ok(n) => { written = await console.write_line("${n}"); () },
+    Error(problem) => { written = await console.write_error_line(problem.render()); await host.exit(1) }
+  }
+}

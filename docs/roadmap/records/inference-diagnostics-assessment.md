@@ -5,6 +5,13 @@ RM#64 / GI#170, 2 January 2027. Assessed current `next` at
 not an inference implementation or release allocation. The next few alpha releases
 remain selected by practical gaps, without a fixed countdown to non-alpha.
 
+## First implementation follow-up
+
+The [named/default callback correction](named-callback-inference.md) implements the
+first recommended batch, subject to its focused hosted checks and integration.
+The findings and probe snapshots below preserve the pre-fix baseline. The Map
+case remains separate; broader inference work is not selected.
+
 ## Finding and recommendation
 
 **First fix generic callback inference through named arguments and omitted

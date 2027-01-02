@@ -13,7 +13,7 @@ ci_static_validation_path() {
     # Retain the retired release gate path while its deletion crosses next/main;
     # deleting CI-only code must not select product validation.
     case "$1" in
-        .github/dependabot.yml|tests/action_pins.rb|scripts/check_action_pins.rb|.github/workflows/*.yml|.github/workflows/*.yaml|\
+        .github/dependabot.yml|tests/action_pins.rb|scripts/check_action_pins.rb|tests/release_policy.rb|scripts/check_release_policy.rb|.github/workflows/*.yml|.github/workflows/*.yaml|\
         .github/actions/upload-with-diagnostics/action.yml|.github/actions/artifact-network/action.yml|\
         .github/actions/artifact-network/index.cjs|.github/actions/artifact-network/index.test.cjs|\
         scripts/ci_published_transport.sh|tests/published_transport.test.cjs|scripts/ci_apt.sh|tests/ci_apt.sh|scripts/nightly_source.sh|tests/nightly_source.sh|scripts/ci_report.sh|scripts/ci_doc_links.awk|tests/ci_report.sh|scripts/ci_scope.sh|scripts/validate_change.sh|scripts/ci_gate.sh|scripts/ci_package_gate.sh|\

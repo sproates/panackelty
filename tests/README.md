@@ -1456,3 +1456,10 @@ See the [reproduction, correction and samples](../docs/roadmap/records/public-wo
 bytes, relocated auditor/collector source and saved-bytecode help, vendored
 preparation and rejection of a missing crawler dependency. It reuses existing
 application behaviour evidence and does not build or publish a release.
+
+`make docs` also checks the release policy offline through the existing Ruby
+workflow-check tooling. `ruby tests/release_policy.rb` exercises stale installer
+coordinates, acceptance identity, missing/changed validation modes and profiles,
+and coherent promotion without coupling published defaults to development
+`VERSION`. The workflow-contract suite includes these mutation controls; neither
+check builds native tools, contacts GitHub or publishes a release.

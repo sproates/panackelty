@@ -86,4 +86,5 @@ while IFS= read -r -d '' document; do
     done < "$links"
 done < "$documents"
 [[ "$failed" == 0 ]] || exit 1
+ruby "$script_dir/check_release_policy.rb"
 printf 'Informational documentation and local file links passed.\n'

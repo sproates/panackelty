@@ -53,7 +53,11 @@ Follow [the release policy](RELEASE_POLICY.md#release-gate).
 Follow [installer maintenance](RELEASE_POLICY.md#optional-installer-maintenance).
 
 - [ ] Update and merge the default release version, help/examples and affected
-      installer tests together, after the public archives are verified.
+      installer tests together, after the public archives are verified. Keep the
+      release policy's installer-default table and acceptance link aligned; the
+      linked acceptance record must declare its published native version using
+      the field illustrated in the current acceptance record. `make docs` checks
+      agreement.
 - [ ] Verify the published installer selects the new release without a version
       argument. Check explicit version selection, repeat installation and upgrade
       behaviour using the relevant existing acceptance tests.

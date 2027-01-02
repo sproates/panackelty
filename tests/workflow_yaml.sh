@@ -36,6 +36,7 @@ puts "Validated YAML syntax and top-level workflow structure for #{paths.length}
 RUBY
 
 ruby scripts/check_action_pins.rb
+ruby tests/release_policy.rb
 
 ruby <<'RUBY'
 require 'yaml'

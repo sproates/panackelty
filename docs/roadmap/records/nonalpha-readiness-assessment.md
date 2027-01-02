@@ -6,6 +6,27 @@ failure record were read; no compiler, application, benchmark or verification
 suite was run. This is a bounded evidence assessment, not independent execution
 of a release candidate or a new engineering programme.
 
+## F1 delivery follow-up, 2 January 2027
+
+The release policy now identifies the installer-promoted published baseline and
+links its acceptance record, while keeping independently versioned browser/editor
+coordinates in that record. It documents the existing fresh/reused/focused
+validation routes, separate native package modes and bounded historical profile.
+No release mechanism or non-alpha support promise changes.
+
+The offline policy check runs through both local and hosted documentation checks.
+It compares the installer default with the policy and acceptance-record identity,
+and compares documented mode/profile tables with the release workflow. Fifteen
+mutation/control cases include stale coordinates, changed/missing declarations,
+valid future promotion and independent development-version changes. Existing Ruby
+workflow-check infrastructure runs those controls; CI routes the checker itself
+as workflow tooling, without requiring product verification.
+
+F1 implementation is complete subject to this change's focused checks and merge.
+The assessment below records the original findings and recommendation; F2/F3 and
+the owner decision table remain open. No further implementation or publication
+is selected by this follow-up.
+
 ## Finding
 
 Panackelty now has substantial evidence for practical use: namespaces and reusable

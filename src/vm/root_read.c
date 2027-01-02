@@ -56,6 +56,7 @@ static const FilesystemOperation FILESYSTEM_OPERATIONS[] = {
 struct VMRootRead {
     Value *arguments[4], *result;
     VMStageLease *lease;
+    VMIOOwner *owner;
     const char *error;
     bool done, abandoned, admitted, temporary_worker, accepted;
     const FilesystemOperation *operation;
@@ -96,6 +97,7 @@ static void discard_temporary(VMRootRead *read)
     int error = !strcmp(read->operation->name, "fs_temp_directory") ? rmdir(name) : unlink(name);
     if (error && errno != ENOENT) {
         int native_error = errno;
+        io_owner_fail(read->owner);
         fprintf(stderr, "Panack could not remove temporary path '%s' after cancellation: %s (errno %d). Remove this path when it is no longer needed.\n",
                 name, strerror(native_error), native_error);
     }
@@ -112,11 +114,13 @@ static void free_read(VMRootRead *read)
     pthread_mutex_destroy(&read->mutex);
     bool admitted = read->admitted;
     size_t reserved_bytes = read->reserved_bytes;
+    VMIOOwner *owner=read->owner;
     free(read);
     if (admitted) {
         atomic_fetch_sub(&pending_bytes, reserved_bytes);
         atomic_fetch_sub(&active_reads, 1);
     }
+    io_owner_leave(owner);
 }
 
 static void *read_worker(void *context)
@@ -177,7 +181,10 @@ VMRootRead *root_read_start(VM *vm, Value **arguments, bool identity_only)
 }
 
 VMRootRead *filesystem_async_start(VM *vm, const char *name, Value **arguments)
+{ return filesystem_async_start_owned(vm,name,arguments,NULL); }
+VMRootRead *filesystem_async_start_owned(VM *vm, const char *name, Value **arguments,VMIOOwner *owner)
 {
+    (void)owner;
     const FilesystemOperation *operation = NULL;
     for (size_t i = 0; i < sizeof(FILESYSTEM_OPERATIONS) / sizeof(*FILESYSTEM_OPERATIONS); i++) {
         if (!strcmp(name, FILESYSTEM_OPERATIONS[i].name)) operation = &FILESYSTEM_OPERATIONS[i];
@@ -252,6 +259,7 @@ VMRootRead *filesystem_async_start(VM *vm, const char *name, Value **arguments)
         return read;
     }
     read->admitted = true;
+    read->owner=owner; io_owner_enter(owner);
     size_t bytes = atomic_load(&pending_bytes);
     while (reservation <= FILE_PENDING_BYTES - bytes &&
            !atomic_compare_exchange_weak(&pending_bytes, &bytes, bytes + reservation)) {

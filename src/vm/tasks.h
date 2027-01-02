@@ -66,6 +66,7 @@ VMTaskId vm_tasks_spawn(VMTasks *tasks, VMTaskId parent, Function *function, Val
 bool vm_tasks_enable_network(VMTasks *, VMTaskId);
 /* Configure before admissions. Each task lazily creates its producer ledger. */
 bool vm_tasks_enable_process(VMTasks *);
+bool vm_tasks_enable_io(VMTasks *,unsigned);
 bool vm_tasks_host_wait(const VMTasks *, VMTaskId);
 /* Native synchronous typed entry with a closed generic environment. */
 VMTaskId vm_tasks_spawn_typed(VMTasks *, VMTaskId, Function *, Value **,

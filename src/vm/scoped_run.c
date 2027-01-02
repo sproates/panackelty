@@ -73,6 +73,9 @@ static VMScopedRun *create(VM *vm,VMWorkerScope *parent,VMScopedTask caller,cons
     if(!parent && vm_execution_process_grant(vm->execution) && !vm_worker_scope_enable_process(run->owner)) {
         *error="VM trap: invalid worker process grant"; goto failed;
     }
+    if(!parent && !vm_worker_scope_enable_io(run->owner,vm_execution_io_grants(vm->execution))) {
+        *error="VM trap: invalid worker I/O grant"; goto failed;
+    }
     if(!vm_worker_scope_scope_limit(run->owner,n[1])) { *error="VM trap: invalid worker scope limit"; goto failed; }
     if(!vm_worker_scope_value_limits(run->owner,n[7],n[10])) { *error="VM trap: invalid worker transfer limits"; goto failed; }
     if(!vm_worker_scope_channel_limits(run->owner,n[3],n[4],n[5])) { *error="VM trap: invalid worker channel limits"; goto failed; }

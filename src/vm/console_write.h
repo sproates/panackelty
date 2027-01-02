@@ -2,6 +2,7 @@
 #define PANACKELTY_CONSOLE_WRITE_H
 
 #include "vm.h"
+#include "io_owner.h"
 
 typedef struct VMConsoleWrite VMConsoleWrite;
 
@@ -10,6 +11,7 @@ typedef struct VMConsoleWrite VMConsoleWrite;
 VMConsoleWrite *console_write_start(VM *vm, const Value *message, bool standard_error);
 VMConsoleWrite *console_write_start_mode(VM *vm, const Value *message, bool standard_error,
                                          bool newline, bool legacy);
+VMConsoleWrite *console_write_start_owned(VM *, const Value *, bool, bool, bool, VMIOOwner *);
 Value *console_output_call(VM *vm, const char *name, Value **arguments);
 bool console_write_poll(VMConsoleWrite *write);
 void console_write_wait(VMConsoleWrite *write);

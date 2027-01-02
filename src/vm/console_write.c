@@ -22,6 +22,7 @@
 
 struct VMConsoleWrite {
     uint8_t *bytes;
+    VMIOOwner *owner;
     size_t length;
     int fd;
     bool admitted, done, abandoned;
@@ -61,10 +62,12 @@ static void free_write(VMConsoleWrite *operation)
     pthread_cond_destroy(&operation->completed);
     pthread_mutex_destroy(&operation->mutex);
     bool admitted = operation->admitted;
+    VMIOOwner *owner=operation->owner;
     free(operation);
     if (admitted) {
         atomic_fetch_sub(&active_writes, 1);
     }
+    io_owner_leave(owner);
 }
 
 static void *write_worker(void *context)
@@ -120,6 +123,8 @@ VMConsoleWrite *console_write_start(VM *vm, const Value *message, bool standard_
 
 VMConsoleWrite *console_write_start_mode(VM *vm, const Value *message, bool standard_error,
                                          bool newline, bool legacy)
+{ return console_write_start_owned(vm,message,standard_error,newline,legacy,NULL); }
+VMConsoleWrite *console_write_start_owned(VM *vm,const Value *message,bool standard_error,bool newline,bool legacy,VMIOOwner *owner)
 {
     if (message->kind != V_STR) {
         vm->error = "VM trap: console output requires Str";
@@ -150,6 +155,7 @@ VMConsoleWrite *console_write_start_mode(VM *vm, const Value *message, bool stan
         return operation;
     }
 #ifdef __wasi__
+    (void)owner;
     /* WASI standard streams are bounded host sinks. No native thread or file
      * descriptor ownership is needed; resume through the usual completion. */
     Value *success = host_variant("Ok", value_unit());
@@ -172,6 +178,7 @@ VMConsoleWrite *console_write_start_mode(VM *vm, const Value *message, bool stan
         return operation;
     }
     operation->admitted = true;
+    operation->owner=owner; io_owner_enter(owner);
     operation->length = message->as.bytes.length + (newline ? 1 : 0);
     operation->bytes = malloc(operation->length ? operation->length : 1);
     if (!operation->bytes) {

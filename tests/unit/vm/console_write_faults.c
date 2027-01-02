@@ -29,12 +29,16 @@ static void await_idle(void)
 static void complete_write(Value *message)
 {
     VM vm = {0};
-    VMConsoleWrite *operation = start_write(&vm, message);
+    VMIOOwner *owner=io_owner_create();
+    VMConsoleWrite *operation = owner?console_write_start_owned(&vm,message,false,!checked_api,!checked_api,owner):NULL;
     if (operation) {
         console_write_wait(operation);
         console_write_destroy(operation);
     }
     await_idle();
+    struct timespec delay={0,1000000};
+    for(size_t i=0;i<5000 && io_owner_active(owner);i++) nanosleep(&delay,NULL);
+    assert(!io_owner_active(owner)); io_owner_release(owner);
 }
 
 static void console_write_fault_variant(void)
@@ -68,7 +72,8 @@ static void console_write_fault_variant(void)
     fault_reset(0);
     fault_pause_writes(true);
     VM vm = {0};
-    VMConsoleWrite *pending = start_write(&vm, message);
+    VMIOOwner *owner=io_owner_create(); assert(owner);
+    VMConsoleWrite *pending = console_write_start_owned(&vm,message,false,!checked_api,!checked_api,owner);
     assert(pending);
     struct timespec delay = {.tv_nsec = 1000000};
     for (size_t i = 0; i < 5000 && !fault_write_paused(); i++) {
@@ -76,9 +81,11 @@ static void console_write_fault_variant(void)
     }
     assert(fault_write_paused() && !console_write_poll(pending));
     console_write_destroy(pending);
-    assert(console_write_active_count() == 1 && fault_descriptors() == 1);
+    assert(console_write_active_count() == 1 && fault_descriptors() == 1 && io_owner_active(owner)==1);
     fault_pause_writes(false);
     await_idle();
+    for(size_t i=0;i<5000 && io_owner_active(owner);i++) nanosleep(&delay,NULL);
+    assert(!io_owner_active(owner)); io_owner_release(owner);
     assert(fault_live() == baseline && fault_descriptors() == 0);
 
     VMConsoleWrite *retained[4];

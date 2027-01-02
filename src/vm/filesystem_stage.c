@@ -23,7 +23,7 @@
 #define STAGE_TABLE_LIMIT 32
 #define CHUNK_LIMIT 65536
 struct Stage { int parent, directory; char *parent_path; char name[64]; bool live, consumed; atomic_bool busy; };
-struct VMFilesystemStages { struct Stage slots[STAGE_LIMIT]; atomic_size_t count, references; VMStageOwner *owner; struct VMFilesystemStages *cleanup_next; };
+struct VMFilesystemStages { struct Stage slots[STAGE_LIMIT]; atomic_size_t count, references; VMStageOwner *owner; VMIOOwner *io_owner; atomic_bool cleanup_failed; struct VMFilesystemStages *cleanup_next; };
 #endif
 
 struct VMStageOwner {
@@ -244,6 +244,7 @@ static bool stage_table_ensure(VM *vm)
         if (!table) { atomic_fetch_sub(&stage_tables, 1); return false; }
         atomic_init(&table->references, 1);
         atomic_init(&table->count, 0);
+        atomic_init(&table->cleanup_failed,false);
         for (size_t i = 0; i < STAGE_LIMIT; i++) atomic_init(&table->slots[i].busy, false);
         vm->filesystem_stages = table;
     }
@@ -264,11 +265,14 @@ static void stage_table_release(struct VMFilesystemStages *table)
     for (size_t i = 0; i < table->count; i++) {
         struct Stage *stage = &table->slots[i];
         int error = stage_release(stage);
-        if (error) { stage_cleanup_warning(stage, error); stage_forget(stage); }
+        if (error) { stage_cleanup_warning(stage, error); stage_forget(stage); atomic_store(&table->cleanup_failed,true); }
     }
     filesystem_stage_owner_release(table->owner);
+    VMIOOwner *owner=table->io_owner;
+    if(atomic_load(&table->cleanup_failed)) io_owner_fail(owner);
     free(table);
     atomic_fetch_sub(&stage_tables, 1);
+    io_owner_leave(owner);
 }
 #endif
 
@@ -283,12 +287,16 @@ void filesystem_stage_destroy(VM *vm)
 #endif
 }
 void filesystem_stage_destroy_deferred(VM *vm)
+{ filesystem_stage_destroy_deferred_owned(vm,NULL); }
+void filesystem_stage_destroy_deferred_owned(VM *vm,VMIOOwner *owner)
 {
+    (void)owner;
 #ifndef __EMSCRIPTEN__
     struct VMFilesystemStages *table = vm->filesystem_stages;
     vm->filesystem_stages = NULL;
     if (!table) return;
     stage_detach(table->owner);
+    table->io_owner=owner; io_owner_enter(owner);
     /* Transfer the invocation reference without allocating or doing host I/O. */
     pthread_mutex_lock(&cleanup_mutex);
     atomic_fetch_add(&pending_cleanup, 1);
@@ -825,7 +833,7 @@ void filesystem_stage_cancel_created(VMStageLease *lease)
 #ifndef __EMSCRIPTEN__
     struct Stage *stage = &lease->table->slots[lease->slot - 1];
     int error = stage_release(stage);
-    if (error) stage_cleanup_warning(stage, error);
+    if (error) { stage_cleanup_warning(stage, error); atomic_store(&lease->table->cleanup_failed,true); }
 #else
     (void)lease;
 #endif

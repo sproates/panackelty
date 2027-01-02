@@ -18,6 +18,7 @@
 typedef struct VMWorkerScope VMWorkerScope;
 /* Internal invocation-derived grant; configure a root before its body starts. */
 bool vm_worker_scope_enable_process(VMWorkerScope *);
+bool vm_worker_scope_enable_io(VMWorkerScope *,unsigned);
 bool vm_worker_scope_idle(const VMWorkerScope *);
 typedef struct { uint64_t owner, generation; size_t slot; } VMScopedTask;
 typedef struct { VMScopedTask target, caller; } VMScopedJoin;

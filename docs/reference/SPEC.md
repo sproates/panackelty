@@ -2346,8 +2346,13 @@ wait for the affected task's process-group cleanup before a join or scope result
 can complete. Unrelated tasks continue. Async sleep suspends only its caller.
 Nested scopes inherit their invocation's process grant. Browser execution does
 not receive native process access, and embedded callbacks without a worker bridge
-refuse scope entry before body effects. Filesystem/console worker grants and
-ordinary blocking process calls remain unavailable. Cancellation cannot roll
+refuse scope entry before body effects. Native workers also have asynchronous filesystem and console grants. Joins wait
+for abandoned I/O producers and staged-directory cleanup; cleanup failure is a
+backend fault. Accepted temporary paths remain the caller’s cleanup responsibility.
+Cancellation cannot interrupt every blocked host syscall, so cleanup may outlast
+a scope deadline. Console input is globally serialised. Browser workers support
+bounded captured output, but refuse filesystem, input, process and async sleep
+services. Ordinary blocking process calls remain unavailable. Cancellation cannot roll
 back external effects. See the [process example](../../examples/concurrency/process_workers/README.md),
 [nested example](../../examples/concurrency/nested_workers/README.md),
 [first example](../../examples/concurrency/scoped_worker/README.md)

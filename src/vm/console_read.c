@@ -17,6 +17,7 @@
 #define INPUT_BYTES 65536
 struct VMConsoleRead {
     size_t limit, count;
+    VMIOOwner *owner;
     int fd, native_error;
     const char *error;
     bool admitted, done, abandoned, accepted;
@@ -48,7 +49,9 @@ static void free_read(VMConsoleRead *operation)
 {
     if (operation->fd >= 0) close(operation->fd);
     free(operation->buffer);
+    VMIOOwner *owner=operation->owner;
     free(operation);
+    io_owner_leave(owner);
 }
 
 static void *input_worker(void *context)
@@ -95,7 +98,10 @@ static void *input_worker(void *context)
 #endif
 
 VMConsoleRead *console_read_start(VM *vm, const Value *limit)
+{ return console_read_start_owned(vm,limit,NULL); }
+VMConsoleRead *console_read_start_owned(VM *vm,const Value *limit,VMIOOwner *owner)
 {
+    (void)owner;
     if (limit->kind != V_NAT) { vm->error = "VM trap: console read limit requires Nat"; return NULL; }
     VMConsoleRead *operation = calloc(1, sizeof(*operation));
     if (!operation) return NULL;
@@ -114,6 +120,7 @@ VMConsoleRead *console_read_start(VM *vm, const Value *limit)
     }
     active = operation;
     operation->admitted = true;
+    operation->owner=owner; io_owner_enter(owner);
     if (pending_count || pending_eof || pending_error) {
         operation->done = true;
         pthread_mutex_unlock(&input_mutex);

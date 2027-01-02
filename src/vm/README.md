@@ -627,3 +627,13 @@ to typed frame admission. The frame still checks its owner, contract, arguments
 and result. General external entry retains pointer-membership scanning, and
 unresolved direct calls retain the existing lookup path. No instruction field,
 allocation or bytecode version is added.
+
+Public worker I/O uses `io_owner.h`: a lazy task-local ledger retained by admitted
+filesystem/console producers and deferred staged cleanup. Results, descriptors and
+unaccepted temporary objects must be released before the task becomes terminal.
+A staged table discharges its charge only after its final lease is released.
+Cleanup failures remain backend faults through nested cancellation. Owner polling
+never drains unrelated operations. Input arbitration and the existing adapter
+bounds remain process-wide. Cancellation may wait for a blocked syscall; it never
+makes a live producer's state reclaimable. Native scopes inherit explicit I/O
+grants, while the playground grants only bounded console output.

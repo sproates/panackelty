@@ -22,7 +22,7 @@ scope ownership, dynamic retirement and shared snapshot quotas. The
 endpoints, asynchronous send/receive, delegation and a runnable producer/consumer.
 The [streaming-pool acceptance record](public-worker-pool-acceptance.md) covers the
 multi-worker pipeline, bounded throughput and reclamation measurements. The [PW2 ledger](public-worker-pw2-acceptance.md) records the matching browser #25
-candidate, now merged as `5d204aa7`. PW2 implementation gates are met; PW3–PW6 remain.
+candidate, now merged as `5d204aa7`. PW2 implementation gates are met; later batches are reconciled below.
 The [execution foundation](public-worker-task-foundation.md),
 [native owner](public-worker-scope-owner.md),
 [capability/integration checkpoint](public-worker-capabilities.md) and
@@ -40,10 +40,10 @@ completion accounting to native subprocess/timer workers. The final filesystem/c
 batch adds task-owned producer/deferred cleanup and matching backend acceptance;
 its core #1047 and browser #27 are merged with passing focused checks.
 The [PW5 developer-tool pool](public-worker-developer-pool.md) is integrated. PW5 lifecycle and bounded measurements are integrated through #1049.
-[PW6 map assessment](public-worker-map-assessment.md) records the merged #1050
-handler-forwarding prerequisite and the public map implementation candidate, with
-ordered typed results, stop/collect policies and bounded report retention. The [PW6 completion candidate](public-worker-pw6-acceptance.md) covers generality,
-browser and installed acceptance; hosted integration remains pending. Performance is not declared accepted.
+[PW6 completion](public-worker-pw6-acceptance.md) is integrated through core #1052
+and browser #28. Public map, the seven-scenario matrix, practical guide/reference
+and relocated installed source/saved acceptance are complete. Overall performance
+acceptance remains open; no release or publication is implied.
 
 ## What exists, and what needs implementation
 
@@ -357,11 +357,10 @@ for each helper edit. The assessment itself uses documentation, links, whitespac
 and the existing hosted documentation route only. No full verification, stable
 installation update, website publication or release allocation is authorised here.
 
-## PW6 completion candidate
+## PW6 completion
 
-The [completion ledger](public-worker-pw6-acceptance.md) now maps every generality
-scenario to concrete source/saved evidence. It adds the missing two-stage and
-long-lived request/reply demonstrations, public guide/reference, relocated
-installed-user replay and matching browser #28. Core #1051 is merged. Candidate
-hosted checks and integration are tracked separately from owner performance
-acceptance and publication.
+The [completion ledger](public-worker-pw6-acceptance.md) records merged core #1052
+and browser #28 with their exact-head checks. All planned implementation and functional
+acceptance batches are integrated. The owner has explicitly kept overall performance
+acceptance open. GI#1013 therefore remains open, independently of release allocation
+and publication.

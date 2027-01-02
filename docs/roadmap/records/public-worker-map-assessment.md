@@ -1,5 +1,10 @@
 # PW6: map assessment and handler forwarding
 
+Current status: handler forwarding (#1050), public map (#1051) and final functional
+acceptance (#1052 and browser #28) are integrated. See the [completion ledger](public-worker-pw6-acceptance.md).
+Overall performance acceptance remains open. The assessment and candidate evidence
+below retain the implementation history.
+
 GI#1013. PW5 is integrated through #1049 (`44fb4a13`), with passing
 [focused Linux/macOS acceptance](https://github.com/sproates/panackelty/actions/runs/53264026205).
 Its functional gates and bounded measurements are complete; the owner's overall

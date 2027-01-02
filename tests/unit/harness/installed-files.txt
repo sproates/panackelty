@@ -19,6 +19,15 @@ libexec/panackelty/protected-migration.sh
 libexec/panackelty/retirement.sh
 libexec/panackelty/runtime-records.sh
 libexec/panackelty/toolchains.sh
+packages/crawl/README.md
+packages/crawl/panack.json
+packages/crawl/src/frontier.panack
+packages/crawl/src/report.panack
+packages/crawl/src/retry.panack
+packages/crawl/src/robots.panack
+packages/crawl/src/run.panack
+packages/crawl/src/scope.panack
+packages/crawl/src/site.panack
 packages/html/API.md
 packages/html/LICENSE
 packages/html/README.md

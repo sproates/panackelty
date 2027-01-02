@@ -2,8 +2,9 @@
 
 The [release handover](idiomatic-release-handover.md) is prepared in website PR #100: 15 unpublished pages with
 installation/version guidance and retained execution evidence. The owner accepted the preview. The [distribution assessment](idiomatic-distribution-readiness.md)
-checks all six application archives and identifies the remaining native package,
-version/lock and archive-documentation release gates. No publication is authorised.
+checks all six application archives. The follow-up corrects native crawler inclusion
+and archive documentation, with an immutable source-workspace download. Version/lock
+alignment and selected-release package acceptance remain. No publication is authorised.
 
 Programme GI#310. B1, B2, selected B3 curriculum and A1–A6 delivered on integration; B5 independent agent and representative installed-user replay delivered; all three selected human review journeys accepted; release-specific handover remains. Updated 2 January 2027.
 

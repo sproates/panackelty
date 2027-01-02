@@ -49,4 +49,19 @@ The complete snapshot is encoded before a staging directory is acquired.
 Publication is create-only; failed writes/publication discard the stage. Digest
 contexts are explicitly closed after read/update failures; finishing consumes them.
 
-See the [guide](../../../docs/guides/FILE_INVENTORY.md) for the implementation tour.
+See the [guide](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/docs/guides/FILE_INVENTORY.md) for the implementation tour.
+
+## Get the complete source workspace
+
+The [source workspace ZIP](https://github.com/sproates/panackelty/archive/d2c2eb809434371eb8d28162c98902c92806191b.zip)
+contains the examples, task files, sample data, public packages and full guides
+used by these links. Extract it into a directory you own and work from its root.
+Installing this application only installs its named command and selected files;
+it does not create that authoring workspace. In particular, the ledger task
+workflow and worker-batch inputs belong to the full workspace.
+
+This snapshot is development source, not a native toolchain download. For the
+post-alpha.20 examples, follow its [contributor setup](https://github.com/sproates/panackelty/blob/d2c2eb809434371eb8d28162c98902c92806191b/CONTRIBUTING.md)
+and use the compiler, VM and library from that same snapshot. The current
+manifest spelling of alpha.20 does not establish compatibility with the published
+alpha.20 toolchain. Release-specific downloads and pins will be selected separately.

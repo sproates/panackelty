@@ -106,6 +106,7 @@ static void *process_worker(void *context)
     pthread_mutex_lock(&process->mutex);
     process->result = result;
     process->done = true;
+    host_completion_notify();
     bool abandoned = process->abandoned;
     pthread_cond_signal(&process->completed);
     pthread_mutex_unlock(&process->mutex);

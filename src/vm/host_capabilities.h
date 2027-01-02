@@ -20,4 +20,13 @@ bool host_sleep_start(VM *vm, Value *duration, uint64_t *deadline, Value **resul
 bool host_sleep_poll(uint64_t deadline, Value **result);
 void host_sleep_wait(uint64_t deadline);
 
+#ifndef __wasi__
+/* Snapshot before polling host operations, then wait only if still idle.
+ * The shared epoch prevents a completion between poll and wait being lost.
+ * Notifications carry no result or ownership; callers must poll again. */
+uint64_t host_completion_epoch(void);
+void host_completion_notify(void);
+bool host_completion_wait(uint64_t observed, unsigned max_wait_ms);
+#endif
+
 #endif

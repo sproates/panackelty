@@ -13,6 +13,8 @@
 #include "verify.h"
 #include "value.h"
 #include "vm.h"
+#include "host_capabilities.h"
+#include <pthread.h>
 
 #include <assert.h>
 #include <fcntl.h>
@@ -23,6 +25,37 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+typedef struct { uint64_t epoch; bool changed; } CompletionWait;
+static void *completion_waiter(void *context)
+{
+    CompletionWait *wait = context;
+    /* Spurious wakeups are allowed; the epoch is the condition. */
+    for (size_t i = 0; i < 100 && !wait->changed; i++)
+        wait->changed = host_completion_wait(wait->epoch, 10);
+    return NULL;
+}
+static void host_completion_contracts(void)
+{
+    uint64_t epoch = host_completion_epoch();
+    assert(!host_completion_wait(epoch, 0));
+    assert(!host_completion_wait(epoch, 1));
+    host_completion_notify();
+    assert(host_completion_wait(epoch, 0)); /* completion before wait */
+    for (size_t trial = 0; trial < 64; trial++) {
+        epoch = host_completion_epoch();
+        CompletionWait waits[2] = {{epoch, false}, {epoch, false}};
+        pthread_t threads[2];
+        for (size_t i = 0; i < 2; i++)
+            assert(!pthread_create(&threads[i], NULL, completion_waiter, &waits[i]));
+        host_completion_notify(); /* must wake every observing invocation */
+        for (size_t i = 0; i < 2; i++) {
+            assert(!pthread_join(threads[i], NULL));
+            assert(waits[i].changed);
+        }
+        assert(!host_completion_wait(host_completion_epoch(), 0));
+    }
+}
 
 void decimal_format_contracts(void);
 void checked_numeric_contracts(void);
@@ -1888,6 +1921,10 @@ static void map_access_contracts(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 1 || (argc == 2 && !strcmp(argv[1], "host-completion"))) {
+        host_completion_contracts();
+        if (argc == 2) { puts("native host completion contracts: ok"); return 0; }
+    }
     if (argc == 2 && !strcmp(argv[1], "tcp-zero-grace")) {
         extern void tcp_zero_grace_contracts(void);
         tcp_zero_grace_contracts();

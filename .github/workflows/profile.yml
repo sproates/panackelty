@@ -9,7 +9,7 @@ on:
         description: 'Run one focused application or documentation suite'
         type: choice
         default: none
-        options: [none, ledger, inventory, catalogue, composition, documents, pack-lock, numeric, map-access, worker-foundation, worker-pool, worker-host, worker-acceptance, nightly-worker-contracts]
+        options: [none, ledger, inventory, catalogue, composition, documents, pack-lock, numeric, map-access, worker-foundation, worker-pool, worker-host, worker-acceptance, nightly-worker-contracts, worker-performance, worker-diagnosis]
       work_queue:
         description: 'Check the stateful work queue and installed client only'
         type: boolean
@@ -236,6 +236,56 @@ jobs:
         run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
       - name: Check exact nightly integration contracts
         run: sh tests/nightly_worker_contracts.sh
+      - name: Check documentation and workflow structure
+        run: |
+          make docs
+          sh tests/workflow_yaml.sh
+          git diff --check
+  worker_performance:
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.application == 'worker-performance' }}
+    name: Worker performance (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      PANACKELTY_COMPILE_CACHE_DIR: ${{ github.workspace }}/build/worker-performance-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Measure current short-subprocess overhead
+        run: sh tests/worker_performance.sh
+      - name: Check documentation and workflow structure
+        run: |
+          make docs
+          sh tests/workflow_yaml.sh
+          git diff --check
+  worker_diagnosis:
+    if: ${{ !inputs.language_data_examples && !inputs.diagnostic_colours && !inputs.explain_review_reuse && !inputs.nightly_compiler_contracts && !inputs.alpha20_promotion && !inputs.candidate_packages && !inputs.runtime_release_evidence && !inputs.source_map_replay && !inputs.native_failure_capture && !inputs.editor_support && !inputs.crawl_batch_trial && !inputs.runtime_groups_trial && !inputs.incremental_cache_trial && !inputs.process_launch_trial && !inputs.crawl_regression_trial && !inputs.guarded_interpolation && !inputs.site_audit && !inputs.practical_io_examples && !inputs.developer_tasks && !inputs.work_queue && inputs.application == 'worker-diagnosis' }}
+    name: Worker cost diagnosis (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      PANACKELTY_COMPILE_CACHE_DIR: ${{ github.workspace }}/build/worker-diagnosis-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: sudo bash scripts/ci_apt.sh libcurl4-openssl-dev zlib1g-dev libssl-dev
+      - name: Observe host work and completion delivery
+        run: sh tests/worker_diagnosis.sh
       - name: Check documentation and workflow structure
         run: |
           make docs

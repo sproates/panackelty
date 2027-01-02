@@ -29,6 +29,73 @@ extern char **environ;
 
 /* Typed POSIX services. Each call owns its descriptors and child-process cleanup. */
 
+static pthread_mutex_t completion_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t completion_changed;
+static pthread_once_t completion_once = PTHREAD_ONCE_INIT;
+static uint64_t completion_epoch;
+static bool completion_ready;
+
+static void completion_init(void)
+{
+    pthread_condattr_t attributes;
+    if (pthread_condattr_init(&attributes)) return;
+#ifndef __APPLE__
+    if (pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC)) {
+        pthread_condattr_destroy(&attributes);
+        return;
+    }
+#endif
+    completion_ready = !pthread_cond_init(&completion_changed, &attributes);
+    pthread_condattr_destroy(&attributes);
+}
+
+uint64_t host_completion_epoch(void)
+{
+    pthread_mutex_lock(&completion_mutex);
+    uint64_t observed = completion_epoch;
+    pthread_mutex_unlock(&completion_mutex);
+    return observed;
+}
+
+void host_completion_notify(void)
+{
+    pthread_once(&completion_once, completion_init);
+    pthread_mutex_lock(&completion_mutex);
+    completion_epoch++;
+    if (completion_ready) pthread_cond_broadcast(&completion_changed);
+    pthread_mutex_unlock(&completion_mutex);
+}
+
+bool host_completion_wait(uint64_t observed, unsigned max_wait_ms)
+{
+    pthread_once(&completion_once, completion_init);
+    struct timespec delay = {(time_t)(max_wait_ms / 1000),
+                            (long)(max_wait_ms % 1000) * 1000000};
+    pthread_mutex_lock(&completion_mutex);
+    if (completion_epoch == observed && max_wait_ms) {
+        if (!completion_ready) {
+            pthread_mutex_unlock(&completion_mutex);
+            nanosleep(&delay, NULL);
+            return host_completion_epoch() != observed;
+        }
+#ifdef __APPLE__
+        /* Relative timeout avoids wall-clock changes on Darwin. */
+        (void)pthread_cond_timedwait_relative_np(&completion_changed, &completion_mutex, &delay);
+#else
+        struct timespec deadline;
+        if (!clock_gettime(CLOCK_MONOTONIC, &deadline)) {
+            deadline.tv_sec += delay.tv_sec;
+            deadline.tv_nsec += delay.tv_nsec;
+            if (deadline.tv_nsec >= 1000000000) { deadline.tv_sec++; deadline.tv_nsec -= 1000000000; }
+            (void)pthread_cond_timedwait(&completion_changed, &completion_mutex, &deadline);
+        }
+#endif
+    }
+    bool changed = completion_epoch != observed;
+    pthread_mutex_unlock(&completion_mutex);
+    return changed;
+}
+
 static Value *hc_text(const char *s)
 {
     return value_data(V_STR, (const uint8_t *)s, strlen(s));

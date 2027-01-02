@@ -370,3 +370,10 @@ reuses the existing PW1–PW6 measurements and proposes explicit practical-overh
 and overlap budgets. It recommends a bounded current-head reproduction of the
 hosted macOS short-subprocess penalty before overall acceptance. There is no
 owner acceptance, new performance implementation or release allocation.
+
+The [completed bounded correction](public-worker-subprocess-diagnosis.md)
+reproduces the hosted macOS penalty, identifies delayed completion delivery and
+adds native completion notifications. Focused correctness and normal-build
+comparisons meet the proposed budgets on Linux and macOS. The recommendation
+is now acceptance with the documented limits, without further tuning. GI#1013
+remains open for the owner's decision; no release or publication follows.

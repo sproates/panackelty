@@ -1,5 +1,12 @@
 # Next release status
 
+GI#265: the [non-alpha readiness assessment](roadmap/records/nonalpha-readiness-assessment.md)
+credits completed work and recommends correcting current release-policy drift
+with a focused consistency check. Compatibility/support promises, performance
+dispositions and final candidate acceptance remain explicit owner/release decisions.
+No new language feature, version or publication is selected. GI#310 remains parked
+pending release selection; its accepted scope is unchanged.
+
 GI#310 examples delivery and release-handover consolidation are complete: 67
 learning units, six applications and the three selected owner walkthroughs.
 The [handover](roadmap/records/idiomatic-release-handover.md) maps source, native,

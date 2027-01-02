@@ -3,7 +3,18 @@
 This is a retained planning record. Dates and checkpoints below describe their
 original context; see the [roadmap](../../../ROADMAP.md) for current release status.
 
-## First non-alpha release — milestone definition
+## Current assessment, 2 January 2027
+
+The [bounded readiness assessment](nonalpha-readiness-assessment.md) supersedes
+current-state claims in the October definition below. It credits delivered
+compiler understanding, packages/HTTP, practical libraries/workers, tooling,
+examples and independent website ownership. It identifies release-policy drift,
+explicit compatibility/support/performance decisions and selected-candidate
+acceptance. The recommended first batch is the policy correction with a focused
+consistency check; implementation and publication remain unstarted. GI#265 stays
+open, with no version, date or overall completion percentage selected.
+
+## First non-alpha release — milestone definition (historical scope)
 
 <a id="rm-126"></a>
 

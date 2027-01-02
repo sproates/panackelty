@@ -4,7 +4,9 @@ GI#265: the [non-alpha readiness assessment](roadmap/records/nonalpha-readiness-
 credits completed work. F1 corrects release-policy drift and adds an offline
 consistency check with mutation controls. Compatibility/support promises, performance
 dispositions and final candidate acceptance remain explicit owner/release decisions.
-No new language feature, version or publication is selected. GI#310 remains parked
+The [release-promises proposal](roadmap/records/nonalpha-release-promises.md)
+presents those decisions together; all remain proposed, with no change to the
+published alpha policy. No new language feature, version or publication is selected. GI#310 remains parked
 pending release selection; its accepted scope is unchanged.
 
 GI#310 examples delivery and release-handover consolidation are complete: 67

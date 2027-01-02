@@ -6,6 +6,14 @@ failure record were read; no compiler, application, benchmark or verification
 suite was run. This is a bounded evidence assessment, not independent execution
 of a release candidate or a new engineering programme.
 
+## Owner decisions proposed, 2 January 2027
+
+The [release-promises proposal](nonalpha-release-promises.md) presents P1–P6
+together: compatibility, tested platforms, maintenance/support, supported scope,
+separate performance dispositions and a finite independent acceptance journey.
+Every decision remains proposed. This does not select a release version, accept
+performance limitations for non-alpha, or authorise execution/publication.
+
 ## F1 delivery follow-up, 2 January 2027
 
 The release policy now identifies the installer-promoted published baseline and

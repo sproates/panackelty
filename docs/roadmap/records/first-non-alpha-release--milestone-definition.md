@@ -5,6 +5,10 @@ original context; see the [roadmap](../../../ROADMAP.md) for current release sta
 
 ## Current assessment, 2 January 2027
 
+The [release-promises proposal](nonalpha-release-promises.md) now presents the
+remaining owner decisions together. Its recommendations are not accepted policy.
+
+
 The [bounded readiness assessment](nonalpha-readiness-assessment.md) supersedes
 current-state claims in the October definition below. It credits delivered
 compiler understanding, packages/HTTP, practical libraries/workers, tooling,

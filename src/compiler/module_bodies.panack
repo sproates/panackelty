@@ -2928,6 +2928,9 @@ pure check_module_bodies_mode(
               all_deferred: [SourceSpan] = checked.deferred.concat(required.deferred).concat(
                 body_unresolved_spans(checked.body)
               )
+              if diagnostics.len() == diagnostic_start {
+                diagnostics = diagnostics.concat(body_map_inference_diagnostics(context, checked.body))
+              }
               status: BodyCheckStatus = if diagnostics.len() > diagnostic_start {
                 BodyInvalid()
               } else {
@@ -4048,6 +4051,57 @@ pure body_finish_constraints(context: BodyContext, checked: BodyResult): BodyRes
       body.type_joins, body.callback_contracts, body.operator_checks,
       body.type_checks.concat(history)), diagnostics, deferred)
   } else { BodyResult(body, diagnostics, deferred) }
+}
+
+// Report genuinely missing Map.put input evidence only after surrounding
+// annotations and constraints have been solved. Never reject an empty argument
+// before its receiver or receiving annotation can supply the missing type.
+pure body_map_inference_diagnostics(context: BodyContext, body: BoundBody): [Diagnostic] {
+  mut diagnostics: [Diagnostic] = []
+  for child in body_evidence_children(body) {
+    diagnostics = diagnostics.concat(body_map_inference_diagnostics(context, child))
+  }
+  mut put = false
+  match body.node {
+    BodyCall(target, types, evidence) => match target {
+      BodyCore(name) => { put = name == "map_put" },
+      BodyDeclaration(binding) => match binding.intrinsic {
+        None() => {}, Some(id) => { put = owned_intrinsic_lowering(id) == "map_put" }
+      }
+    },
+    BodyLiteral(value) => {}, BodyInterpolation(parts) => {},
+    BodyLocalUse(local, captured_domain) => {}, BodyFunction(binding) => {},
+    BodyAnonymousFunction(anonymous) => {}, BodyArray() => {}, BodyUnary(operator) => {},
+    BodyBinary(operator) => {}, BodyField(name) => {}, BodyIndex() => {},
+    BodyIf(has_else) => {}, BodyBlock(has_tail, original_span, statement_spans) => {},
+    BodyMatch(targets, bindings, locations) => {},
+    BodyBinding(local, type, mutable, inferred, evidence) => {},
+    BodyAssignment(local, evidence) => {}, BodyWhile() => {}, BodyFor(local) => {}, BodyEmpty() => {}
+  }
+  if diagnostics.len() == 0 && put && body.children.len() == 3 {
+    // Context can reveal a forbidden key type even when the supplied key is
+    // empty. Check after solving, including context from a receiving annotation.
+    match body.children[1].type {
+      None() => {}, Some(type) => if body_state_restricted(context, type, [], false) {
+        diagnostics = diagnostics.append(Diagnostic(
+          "Map keys and Set elements cannot contain State cells or callbacks. Use an immutable identifier as the key and store the cell or callback as a Map value.",
+          body.children[1].span.start))
+      }
+    }
+    for index in 1..3 {
+      value = body.children[index]
+      match value.type {
+        None() => {}, Some(type) => if !body_type_complete(type) {
+          role = if index == 1 { "key" } else { "value" }
+          diagnostics = diagnostics.append(Diagnostic(
+            "cannot infer complete type for Map.put " + role +
+              "; annotate the Map receiver or the supplied " + role,
+            value.span.start))
+        }
+      }
+    }
+  }
+  diagnostics
 }
 
 pure body_unresolved_spans(body: BoundBody): [SourceSpan] {

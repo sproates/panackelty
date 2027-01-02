@@ -5,6 +5,7 @@ For the current release and selected next work, see the [roadmap](../../ROADMAP.
 Dated plans describe the decision at that time; they do not override published release status.
 
 - [Named/default callback inference](records/named-callback-inference.md)
+- [Map insertion context and diagnostics](records/map-context-inference.md)
 - [Bounded inference and diagnostics assessment](records/inference-diagnostics-assessment.md)
 - [Alpha.17 planning reconciliation](records/alpha17-planning-reconciliation.md)
 - [HTML and crawler documentation delivery](records/html-crawl-documentation.md)

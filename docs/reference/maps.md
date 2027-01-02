@@ -25,6 +25,11 @@ For `Map[Str,Option[Nat]]`, a stored `None()` is returned as `Some(None())`;
 an absent key returns `None()`. Generic key/value types come from the receiver.
 No import is required for these core methods.
 
+On `next`, the receiver also supplies missing insertion types: a
+`values: Map[Str,Option[Nat]]` accepts `values.put("none", None())` directly.
+Nested empty values follow the same rule. Concrete type conflicts still reject;
+an insertion with no usable type context asks for an annotation.
+
 ## Traversal order and lifetime
 
 Each `put` removes any equal previous key and appends the supplied key/value pair.

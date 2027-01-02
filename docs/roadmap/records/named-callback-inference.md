@@ -92,7 +92,8 @@ browser release pin. Browser packaging/promotion remains future release work.
 
 ## Remaining work and website impact
 
-The separate `Map.put(None())` context/diagnostic failure remains open in GI#170.
+The separate `Map.put(None())` failure is addressed by the subsequent
+[Map insertion correction](map-context-inference.md).
 This batch does not expand generic function references, return-context inference,
 the numeric model, public diagnostic schemas or the wider inference programme.
 Existing diagnostic wording for genuine multi-cause errors can still contain

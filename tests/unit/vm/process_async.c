@@ -42,6 +42,56 @@ static void finish(VMProcess *process)
 }
 
 #ifndef PANACK_TEST_INJECT
+static void owned_process_contracts(void)
+{
+    VMProcessOwner *owners[2]={process_owner_create(),process_owner_create()};
+    assert(owners[0] && owners[1]);
+    VMProcess *processes[2]={0};
+    char paths[2][64]={"/tmp/panack-owner-a-XXXXXX","/tmp/panack-owner-b-XXXXXX"};
+    pid_t children[2]={0};
+    VM vm={0};
+    for(size_t i=0;i<2;i++) {
+        int fd=mkstemp(paths[i]); assert(fd>=0 && !close(fd));
+        char command[256];
+        snprintf(command,sizeof(command),"echo $$ > '%s'; while :; do :; done",paths[i]);
+        Value *args[7]; inputs(args,command);
+        release(args[5]); args[5]=value_size(15000000000ULL); args[5]->kind=V_DURATION;
+        processes[i]=process_async_start_owned(&vm,args,true,owners[i]);
+        release_inputs(args); assert(processes[i] && !vm.error);
+    }
+    struct timespec delay={.tv_nsec=1000000};
+    for(size_t attempt=0;attempt<5000 && (!children[0] || !children[1]);attempt++) {
+        for(size_t i=0;i<2;i++) if(!children[i]) {
+            FILE *ready=fopen(paths[i],"r"); assert(ready);
+            int pid=0; if(fscanf(ready,"%d",&pid)==1) children[i]=(pid_t)pid;
+            fclose(ready);
+        }
+        if(!children[0] || !children[1]) nanosleep(&delay,NULL);
+    }
+    bool started=children[0]>0 && children[1]>0;
+    assert(process_owner_active(owners[0])==1 && process_owner_active(owners[1])==1);
+    process_async_destroy(processes[0]);
+    for(size_t attempt=0;attempt<5000 && process_owner_active(owners[0]);attempt++) nanosleep(&delay,NULL);
+    bool first_quiet=!process_owner_active(owners[0]);
+    bool second_live=started && !process_async_poll(processes[1]) && kill(children[1],0)==0;
+    bool first_reaped=started && kill(children[0],0)==-1 && errno==ESRCH;
+    /* Cleanup occurs even if a timing or launch assertion would fail. The
+     * owner-specific observation above deliberately does not use global drain. */
+    process_async_destroy(processes[1]); process_async_drain();
+    assert(!process_owner_active(owners[0]) && !process_owner_active(owners[1]));
+    for(size_t i=0;i<2;i++) { process_owner_release(owners[i]); assert(!unlink(paths[i])); }
+    assert(started && first_quiet && second_live && first_reaped);
+
+    VMProcessOwner *owner=process_owner_create(); assert(owner);
+    Value *args[7]; inputs(args,"printf ok");
+    VMProcess *p=process_async_start_owned(&vm,args,true,owner); assert(p);
+    process_async_wait(p);
+    assert(process_owner_active(owner)==1); /* A retained completed result is not retired. */
+    process_async_destroy(p); assert(!process_owner_active(owner));
+    release_inputs(args); process_owner_release(owner);
+    assert(!process_owner_active(NULL)); process_owner_release(NULL);
+    puts("independent process owner quiescence: ok");
+}
 /* A descendant holds the FIFO reader open. Keeping our writer open prevents EOF
  * from making it exit independently; ENXIO then proves cleanup closed its reader.
  * This also avoids depending on how quickly init reaps orphaned zombies. */
@@ -157,6 +207,7 @@ static void execution_contracts(void)
 
 void process_async_contracts(void)
 {
+    owned_process_contracts();
     descendant_cleanup_contracts();
     execution_contracts();
     VM vm = {0};
@@ -192,12 +243,15 @@ void process_async_contracts(void)
         result = process_async_result(retained[i]);
         assert(result && !strcmp(result->as.named.name, "Ok"));
     }
-    process = process_async_start(&vm, args, true);
+    VMProcessOwner *rejected_owner=process_owner_create(); assert(rejected_owner);
+    process = process_async_start_owned(&vm, args, true,rejected_owner);
     assert(process && process_async_poll(process));
+    assert(!process_owner_active(rejected_owner));
     result = process_async_result(process);
     assert(result && !strcmp(result->as.named.name, "Error"));
     assert(!strcmp((char *)result->as.named.values[0]->as.named.values[1]->as.bytes.data, "resource_limit"));
     process_async_destroy(process);
+    process_owner_release(rejected_owner);
     for (size_t i = 0; i < 4; i++) process_async_destroy(retained[i]);
     process_async_drain(); release_inputs(args);
 
@@ -242,6 +296,7 @@ void process_async_faults(void)
     fault_reset(0);
     Value *args[7]; inputs(args, "printf ok");
     size_t baseline = fault_live();
+    size_t baseline_bytes = fault_live_bytes();
     size_t attempted;
     for (attempted = 1; attempted < 250; attempted++) {
         fault_reset(attempted);
@@ -252,11 +307,27 @@ void process_async_faults(void)
         if (!fault_triggered()) break;
     }
     assert(attempted > 10 && attempted < 250);
+    for(size_t early=0;early<2;early++) {
+        for(attempted=1;attempted<250;attempted++) {
+            fault_reset(attempted);
+            VM vm={0}; VMProcessOwner *owner=process_owner_create();
+            VMProcess *owned=owner?process_async_start_owned(&vm,args,true,owner):NULL;
+            if(early) {process_owner_release(owner); owner=NULL;}
+            finish(owned);
+            assert(!process_owner_active(owner)); process_owner_release(owner);
+            assert(fault_live()==baseline && fault_live_bytes()==baseline_bytes && !fault_descriptors() && !fault_children());
+            if(!fault_triggered()) break;
+        }
+        assert(attempted>10 && attempted<250);
+    }
     const char *calls[] = {"pthread_create", "pipe", "fork", "poll", "read"};
     for (size_t i = 0; i < sizeof(calls) / sizeof(*calls); i++) {
-        fault_reset(0); fault_syscall(calls[i], 1, EIO);
+        fault_reset(0);
+        VMProcessOwner *owner=process_owner_create(); assert(owner);
+        fault_syscall(calls[i], 1, EIO);
         VM vm = {0};
-        finish(process_async_start(&vm, args, true));
+        finish(process_async_start_owned(&vm, args, true,owner));
+        assert(!process_owner_active(owner)); process_owner_release(owner);
         assert(fault_triggered() && fault_live() == baseline && !fault_descriptors() && !fault_children());
     }
     fault_reset(0);

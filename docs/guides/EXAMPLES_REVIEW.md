@@ -96,6 +96,13 @@ findings exits 1; an incomplete audit exits 3 and retains available results.
 `complete=true` describes the observed permitted frontier, not every page that
 might exist on the website. The page limit is not a transport-request limit.
 
+The owner agreed the audit scope and requested configurable response and timeout
+budgets. Defaults are now 1 MiB bodies, 64 KiB headers, 30-second fetches,
+60-second page invocations and a five-minute scheduler budget. The application
+guide explains the flags and supported maxima. See the
+[budget follow-up](../roadmap/records/idiomatic-site-audit-budgets.md).
+The site-audit journey remains pending final owner acceptance.
+
 For an adaptation, locate where you would add a metadata check and its report
 field. Explain how a missing description differs from robots denial or failure
 to prepare the audit. The source separates command validation, page work and

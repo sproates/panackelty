@@ -111,9 +111,9 @@ async finish(): Result[Unit,Str] { Ok(()) }
 
 pub async run(config: Config): Result[output.Audit,Str] {
   seed <- crawl.urls.parse(config.address)
-  site <- await crawl.sites.load(seed,crawl.sites.Policy("Panackelty",100,10000))
+  site <- await crawl.sites.load(seed,crawl.sites.Policy("Panackelty",100,config.fetch_timeout_seconds * 1000))
   scope = crawl.scopes.single(site)
-  policy = crawl.FetchPolicy(5000,8192,65536,crawl.RedirectPolicy.InScope(5),Some(scope),crawl.RetryPolicy.Never())
+  policy = crawl.FetchPolicy(config.fetch_timeout_seconds * 1000,config.max_header_bytes,config.max_body_bytes,crawl.RedirectPolicy.InScope(5),Some(scope),crawl.RetryPolicy.Never())
   initial <- frontier.create(config.address,frontier.Limits(config.max_pages,1048576,16))
   progress = await state.create(Progress(initial,[],0,0,0,0,0))
   sink = async (event: Event): Result[Unit,Str] => {
@@ -135,7 +135,7 @@ pub async run(config: Config): Result[output.Audit,Str] {
     Ok(None())
   }
   schedule <- await crawl.schedule(@handle,next,sink,@finish,
-    crawl.ScheduleLimits(crawl.Limits(262144,65536,4096,262144,10000),config.concurrency,config.max_pages,60000))
+    crawl.ScheduleLimits(crawl.Limits(262144,65536,4096,262144,config.page_timeout_seconds * 1000),config.concurrency,config.max_pages,config.crawl_timeout_seconds * 1000))
   result = await state.read(progress)
   mut problems: [Str] = []
   if frontier.closed(result.frontier) { problems = problems.append("page or frontier-text capacity reached") }

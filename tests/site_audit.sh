@@ -57,14 +57,14 @@ run_status 1 "$panack" run --project "$project" "$base/" --max-pages 12 --concur
 check_report full
 cp "$work/report.json" "$work/serial.json"
 curl --silent --fail "$base/stats" > "$work/stats.out"
-grep -qx 'requests=12 denied=0 overlap=false' "$work/stats.out"
+grep -qx 'requests=12 denied=0 overlap=false robots=1' "$work/stats.out"
 phase=saved-concurrent
 curl --silent --fail "$base/reset-parallel" > /dev/null
 run_status 1 "$panack" run "$work/audit.bc" "$base/" --max-pages 12 --concurrency 4 --json
 check_report full
 cmp "$work/serial.json" "$work/report.json"
 curl --silent --fail "$base/stats" > "$work/stats.out"
-grep -qx 'requests=12 denied=0 overlap=true' "$work/stats.out"
+grep -qx 'requests=12 denied=0 overlap=true robots=1' "$work/stats.out"
 phase=capacity
 curl --silent --fail "$base/reset" > /dev/null
 run_status 3 "$panack" run "$work/audit.bc" "$base/" --max-pages 3 --concurrency 1 --json
@@ -88,6 +88,44 @@ run_status 0 "$panack" run "$work/audit.bc" "$base/outside-redirect" --json
 check_report outside
 run_status 1 "$panack" run "$work/audit.bc" "$base/long-title" --json
 check_report title
+phase=response-budgets
+run_status 0 "$panack" run --project "$project" "$base/large" --json
+check_report large
+run_status 1 "$panack" run "$work/audit.bc" "$base/large" --max-body-bytes 65536 --json
+check_report large-limit
+run_status 0 "$panack" run "$work/audit.bc" "$base/body-1024" --max-body-bytes 1024 --json
+check_report binary
+run_status 1 "$panack" run "$work/audit.bc" "$base/body-1024" --max-body-bytes 1023 --json
+check_report body-limit
+run_status 0 "$panack" run "$work/audit.bc" "$base/body-max" --max-body-bytes 1048576 --max-header-bytes 65536 --fetch-timeout-seconds 60 --page-timeout-seconds 60 --crawl-timeout-seconds 3600 --json
+check_report binary
+run_status 0 "$panack" run "$work/audit.bc" "$base/large-header" --json
+check_report headers
+run_status 1 "$panack" run "$work/audit.bc" "$base/large-header" --max-header-bytes 8192 --json
+check_report header-limit
+phase=timeout-budgets
+run_status 0 "$panack" run "$work/audit.bc" "$base/long" --json
+check_report clean
+run_status 1 "$panack" run "$work/audit.bc" "$base/slow" --fetch-timeout-seconds 1 --json
+check_report fetch-timeout
+run_status 0 "$panack" run "$work/audit.bc" "$base/slow" --fetch-timeout-seconds 5 --json
+check_report clean
+run_status 3 "$panack" run "$work/audit.bc" "$base/budget-links" --concurrency 2 --fetch-timeout-seconds 5 --page-timeout-seconds 1 --crawl-timeout-seconds 10 --json
+check_report page-timeout
+run_status 3 "$panack" run "$work/audit.bc" "$base/budget-links" --concurrency 2 --fetch-timeout-seconds 5 --page-timeout-seconds 5 --crawl-timeout-seconds 1 --json
+check_report crawl-timeout
+run_status 0 "$panack" run "$work/audit.bc" "$base/clean" --json
+check_report clean
+phase=robots-budget
+curl --silent --fail "$base/reset-slow-robots" > /dev/null
+run_status 4 "$panack" run "$work/audit.bc" "$base/clean" --fetch-timeout-seconds 1 --json
+test ! -s "$work/report.json"
+grep -q 'robots unavailable' "$work/error.err"
+curl --silent --fail "$base/stats" > "$work/stats.out"
+grep -qx 'requests=0 denied=0 overlap=false robots=1' "$work/stats.out"
+run_status 0 "$panack" run "$work/audit.bc" "$base/clean" --fetch-timeout-seconds 5 --json
+check_report clean
+curl --silent --fail "$base/reset" > /dev/null
 phase=invalid-commands
 curl --silent --fail "$base/reset" > /dev/null
 for value in 0 129 -1 wrong 100000 λ; do
@@ -98,13 +136,27 @@ for value in 0 17 wrong; do
   run_status 2 "$panack" run "$work/audit.bc" "$base/" --concurrency "$value"
   test ! -s "$work/report.json"
 done
+for option in max-body-bytes max-header-bytes fetch-timeout-seconds page-timeout-seconds crawl-timeout-seconds; do
+  case "$option" in
+    max-body-bytes) over=1048577 ;;
+    max-header-bytes) over=65537 ;;
+    fetch-timeout-seconds|page-timeout-seconds) over=61 ;;
+    crawl-timeout-seconds) over=3601 ;;
+  esac
+  for value in 0 -1 1.5 1e1 λ 12345678 "$over"; do
+    run_status 2 "$panack" run "$work/audit.bc" "$base/" "--$option" "$value"
+    test ! -s "$work/report.json"
+  done
+  run_status 2 "$panack" run "$work/audit.bc" "$base/" "--$option"
+  run_status 2 "$panack" run "$work/audit.bc" "$base/" "--$option" 1 "--$option" 1
+done
 run_status 2 "$panack" run "$work/audit.bc" "$base/" --json --json
 run_status 2 "$panack" run "$work/audit.bc" "$base/" --unknown
 run_status 2 "$panack" run "$work/audit.bc" "$base/" --max-pages
 run_status 2 "$panack" run "$work/audit.bc"
 run_status 2 "$panack" run "$work/audit.bc" 'not a URL'
 curl --silent --fail "$base/stats" > "$work/stats.out"
-grep -qx 'requests=0 denied=0 overlap=false' "$work/stats.out"
+grep -qx 'requests=0 denied=0 overlap=false robots=0' "$work/stats.out"
 run_status 0 "$panack" run "$work/audit.bc" --help
 grep -q '^Usage: site-audit URL' "$work/report.json"
 phase=robots-unavailable
@@ -137,7 +189,10 @@ phase=installed-after-relocation
 mv "$work/distribution" "$work/moved-distribution"
 (cd "$work"; env HOME="$application_home" "$panack" site-audit "$base/clean" --json > "$work/relocated.json")
 cmp "$work/report.json" "$work/relocated.json"
+run_status 0 env HOME="$application_home" "$panack" site-audit "$base/large" --max-body-bytes 1048576 --fetch-timeout-seconds 30 --page-timeout-seconds 60 --crawl-timeout-seconds 300 --json
+check_report large
 phase=distribution-rejects-links
+
 mkdir -p "$work/bad-repository/examples/html/site_audit/src"
 ln -s /dev/null "$work/bad-repository/examples/html/site_audit/src/bad.panack"
 status=0

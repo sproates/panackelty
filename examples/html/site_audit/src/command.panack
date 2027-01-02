@@ -1,9 +1,13 @@
 import http/url as urls
-pub record Config { address: Str, max_pages: Nat, concurrency: Nat, json: Bool }
-pub pure usage(): Str { "Usage: site-audit URL [--max-pages 1..128] [--concurrency 1..16] [--json]" }
+pub record Config {
+  address: Str, max_pages: Nat, concurrency: Nat, json: Bool,
+  max_body_bytes: Nat, max_header_bytes: Nat, fetch_timeout_seconds: Nat,
+  page_timeout_seconds: Nat, crawl_timeout_seconds: Nat
+}
+pub pure usage(): Str { "Usage: site-audit URL [--max-pages 1..128] [--concurrency 1..16] [--max-body-bytes 1..1048576] [--max-header-bytes 1..65536] [--fetch-timeout-seconds 1..60] [--page-timeout-seconds 1..60] [--crawl-timeout-seconds 1..3600] [--json]" }
 
 pure number(text: Str, limit: Nat): Result[Nat,Str] {
-  if text.len() == 0 || text.len() > 3 { return Error("expected a positive whole number") }
+  if text.len() == 0 || text.len() > 7 { return Error("expected a positive whole number") }
   data = text.encode_utf8()
   for index in 0..data.len() {
     if data.at(index) < 48 || data.at(index) > 57 { return Error("expected decimal digits") }
@@ -18,6 +22,11 @@ pub pure parse(arguments: [Str]): Result[Config,Str] {
   address <- urls.parse(arguments[0])
   mut pages = 64
   mut concurrency = 4
+  mut body_bytes = 1048576
+  mut header_bytes = 65536
+  mut fetch_seconds = 30
+  mut page_seconds = 60
+  mut crawl_seconds = 300
   mut json = false
   mut seen: Set[Str] = set()
   mut index = 1
@@ -26,12 +35,24 @@ pub pure parse(arguments: [Str]): Result[Config,Str] {
     if seen.has(flag) { return Error("duplicate option: ${flag}") }
     seen = seen.add(flag)
     if flag == "--json" { json = true; index += 1; continue }
-    if flag != "--max-pages" && flag != "--concurrency" { return Error("unknown option: ${flag}") }
+    limit = if flag == "--max-pages" { 128 }
+      else if flag == "--concurrency" { 16 }
+      else if flag == "--max-body-bytes" { 1048576 }
+      else if flag == "--max-header-bytes" { 65536 }
+      else if flag == "--fetch-timeout-seconds" || flag == "--page-timeout-seconds" { 60 }
+      else if flag == "--crawl-timeout-seconds" { 3600 }
+      else { return Error("unknown option: ${flag}") }
     if index + 1 >= arguments.len() { return Error("missing value for ${flag}") }
-    value <- number(arguments[index + 1], if flag == "--max-pages" { 128 } else { 16 })
+    value <- number(arguments[index + 1], limit)
       or problem { return Error("${flag}: ${problem}") }
-    if flag == "--max-pages" { pages = value } else { concurrency = value }
+    if flag == "--max-pages" { pages = value }
+    else if flag == "--concurrency" { concurrency = value }
+    else if flag == "--max-body-bytes" { body_bytes = value }
+    else if flag == "--max-header-bytes" { header_bytes = value }
+    else if flag == "--fetch-timeout-seconds" { fetch_seconds = value }
+    else if flag == "--page-timeout-seconds" { page_seconds = value }
+    else { crawl_seconds = value }
     index += 2
   }
-  Ok(Config(urls.fetch_address(address), pages, concurrency, json))
+  Ok(Config(urls.fetch_address(address), pages, concurrency, json, body_bytes, header_bytes, fetch_seconds, page_seconds, crawl_seconds))
 }

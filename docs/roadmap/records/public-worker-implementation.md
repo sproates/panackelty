@@ -40,7 +40,7 @@ completion accounting to native subprocess/timer workers. The final filesystem/c
 batch adds task-owned producer/deferred cleanup and matching backend acceptance;
 its core #1047 and browser #27 are merged with passing focused checks.
 The [PW5 developer-tool pool](public-worker-developer-pool.md) is now a runnable
-application candidate. Remaining PW5 acceptance and PW6 are open. Performance is
+application candidate. PW5 lifecycle and bounded measurements are recorded in its completion candidate.\nPW6 remains open. Performance is
 not declared accepted.
 
 ## What exists, and what needs implementation
@@ -332,7 +332,7 @@ symlink handling and explicit executable/environment policy. Discovery in pool
 mode must emit incrementally instead of returning the complete names array.
 
 N transforms require N+3 active slots (producer, collector, coordinator), plus any
-nested work; validate this before effects. Initially accept --jobs 1 through 16,
+nested work; validate this before effects. The implemented developer tool accepts --jobs 1 through 4 (the existing native\nprocess admission limit), narrowing the initial 1–16 assessment,
 with two channel capacities of N and explicit snapshot headroom. The 1 MiB default
 per-value limit comfortably exceeds one 64 KiB payload plus bounded path metadata,
 but assert the actual charged schemas and near-limit inputs rather than relying

@@ -1,4 +1,4 @@
-GI#1013 PW1–PW4 are integrated, including [native/browser host acceptance](docs/roadmap/records/public-worker-host-ownership.md) through core #1047 and browser #27. [PW5 developer-tool workers](docs/roadmap/records/public-worker-developer-pool.md) now have a runnable bounded build pipeline candidate. PW5 acceptance, PW6 and performance acceptance remain open. No publication.
+GI#1013 PW1–PW4 are integrated. [PW5 developer-tool workers](docs/roadmap/records/public-worker-developer-pool.md) are merged through #1048; the completion candidate covers lifecycle acceptance, payload-limit diagnostic repair and bounded serial/1/2/4 measurements. PW6 and owner performance acceptance remain open. No publication.
 
 PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)

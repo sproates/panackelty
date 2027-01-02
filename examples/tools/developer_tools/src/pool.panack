@@ -55,6 +55,18 @@ async transform(context: Transform): Result[Unit,Str] {
   Ok(())
 }
 
+// Console writes accept 16 KiB. At most 4096 Unicode scalars fit even when
+// every scalar uses four UTF-8 bytes; slicing never splits a character.
+async diagnostic(message: Str): Result[Unit,Str] {
+  mut cursor: Nat = 0
+  while cursor < message.len() {
+    end = if cursor + 4096 < message.len() { cursor + 4096 } else { message.len() }
+    await console.write_error(message.slice(cursor, end)) or p { return Error(p.render()) }
+    cursor = end
+  }
+  Ok(())
+}
+
 async collect(input: workers.Receiver[Finished]): Result[Summary,Str] {
   mut built: Nat = 0
   mut failed: Nat = 0
@@ -64,12 +76,12 @@ async collect(input: workers.Receiver[Finished]): Result[Summary,Str] {
       None() => { break },
       Some(item) => match item.outcome {
         Ok(warning) => {
-          if warning != "" { await console.write_error("${item.name}: ${warning}") or p { return Error(p.render()) } }
+          if warning != "" { await diagnostic("${item.name}: ${warning}") or return }
           await console.write_line("built ${item.name}") or p { return Error(p.render()) }
           built += 1
         },
         Error(problem) => {
-          await console.write_error_line("failed ${item.name}: ${problem}") or p { return Error(p.render()) }
+          await diagnostic("failed ${item.name}: ${problem}\n") or return
           failed += 1
         }
       }

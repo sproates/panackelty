@@ -44,9 +44,72 @@ Existing developer-tool and configured-task checks retain serial and relocated
 application behaviour. The focused developer-tasks workflow runs these checks on
 Linux and macOS; no full verification is required.
 
-This is the runnable PW5 application slice. Bounded serial/1/2/4 measurements and
-remaining end-to-end cancellation/deadline acceptance are still to be reconciled
-before declaring PW5 complete. PW6 covers convenience APIs, broader guides and
+The original runnable slice is now followed by the lifecycle and measurement
+completion candidate below. PW6 covers convenience APIs, broader guides and
 installed acceptance. Neither performance acceptance nor publication follows from
 this batch. This code needs the matching development VM, compiler and standard
 library; the published alpha.20 installation cannot run the new worker mode.
+
+## PW5 completion candidate: lifecycle and measurements
+
+The runnable application is merged in #1048 (`f67e5153`). This follow-up completes
+the selected application gates, subject to focused hosted acceptance and merge.
+It does not change the worker runtime or compiler.
+
+`tests/developer_worker_lifecycle.cjs` imports the actual application module.
+Source and saved-bytecode cases cancel an enclosing task only after both child
+processes have started, and exercise an inherited scope deadline. Both verify
+child reaping before return and absence of cancelled output. The cancellation
+case then runs another build in the still-live enclosing invocation. Additional
+saved cases cover per-file five-second timeouts, preserved outputs, 64 KiB file
+payloads, near-limit result messages and collector failure while another child
+is running. Collector failure leaves an already committed output intact and
+cancels/reaps the other transform. No CLI signal-handling guarantee is inferred
+from these scoped-cancellation cases.
+
+The near-limit test exposed one application bug: 64 KiB subprocess stderr exceeds
+the console's 16 KiB message limit. The collector now writes diagnostics in at
+most 4096 Unicode scalars per chunk. Tests preserve 64,000 UTF-8 bytes of four-byte
+characters, for both successful warnings and failed commands, without converting
+a valid message into a pipeline failure. Other commands' console policy is unchanged.
+
+### Bounded measurements
+
+Run `node tests/developer_worker_benchmark.cjs` from the checkout. It compiles the
+application once, verifies the saved artifact, then compares serial and 1/2/4
+workers on sixteen 4096-byte files. Every output and final count is checked after
+each execution. Compilation, fixture creation and output verification are excluded
+from timings; VM process startup, file/process work and captured progress are
+included. One first observation is followed by three repetitions, with execution
+order rotated. The workloads are `/bin/cat` and a shell child that sleeps 50 ms
+then execs `/bin/cat`. This demonstrates subprocess overlap, not multicore
+Panackelty computation.
+
+The table is the second and final local pass, on an Apple M5 Pro, macOS arm64.
+The first pass already showed substantial variation for tiny commands; the one
+bounded repeat ran without overlapping acceptance tests. No cache eviction or
+thermal controls were imposed. “First” is not a controlled cold-cache result.
+Raw samples and application hashes are in the [measurement record](public-worker-developer-measurements.json).
+
+| Workload | Mode | First, ms | Repeated median, ms | Repeated range, ms |
+| --- | --- | ---: | ---: | ---: |
+| cat | Serial | 208.9 | 77.9 | 33.7–112.7 |
+| cat | 1 worker | 271.6 | 82.3 | 81.2–203.1 |
+| cat | 2 workers | 115.9 | 57.9 | 54.9–71.7 |
+| cat | 4 workers | 62.7 | 54.6 | 39.6–64.6 |
+| 50 ms child delay | Serial | 1333.2 | 1349.7 | 1321.0–1393.3 |
+| 50 ms child delay | 1 worker | 1398.7 | 1397.2 | 1383.8–1415.3 |
+| 50 ms child delay | 2 workers | 572.8 | 618.8 | 592.2–621.8 |
+| 50 ms child delay | 4 workers | 325.4 | 313.4 | 303.1–316.2 |
+
+On the delayed workload, one worker costs about 3.5% over serial; two and four
+workers reduce the observed median to 0.62 and 0.31 seconds. This is evidence that
+the application benefits from overlapping real child processes. The short cat
+workload is too variable to establish a stable overhead percentage or universal
+speedup. Hosted runs repeat the same bounded measurement and retain their samples
+in the workflow log; local numbers are not portability thresholds.
+
+PW5 functional acceptance and the bounded measurement pass are covered by this
+candidate. PW6 still owns convenience APIs, the remaining generality/reference
+matrix and installed acceptance. Overall performance acceptance stays open for
+the owner; no new numerical target, release or publication is implied.

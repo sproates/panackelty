@@ -434,6 +434,10 @@ jobs:
         run: sh tests/developer_tasks.sh
       - name: Check bounded public worker builds
         run: sh tests/developer_workers.sh
+      - name: Check developer worker lifecycle and bounds
+        run: node tests/developer_worker_lifecycle.cjs
+      - name: Measure bounded developer worker workloads
+        run: node tests/developer_worker_benchmark.cjs
       - name: Check retained discovery and build behaviour
         run: sh tests/developer_tools.sh
       - name: Check documentation and workflow structure

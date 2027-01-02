@@ -5054,3 +5054,11 @@ missing executables, invalid counts, producer cancellation and incremental
 limit failure are covered. The focused `developer_tasks` Linux/macOS profile
 runs it beside the retained serial and installed configured-task checks. It does
 not establish performance or release acceptance.
+
+PW5 completion adds `node tests/developer_worker_lifecycle.cjs`: actual application
+source/saved cancellation and inherited deadlines, child-reap acknowledgement,
+continued enclosing use, per-file timeout, preserved partial output, 64 KiB inputs,
+near-limit Unicode diagnostics and collector failure with a live sibling.
+`node tests/developer_worker_benchmark.cjs` records bounded first/repeated saved
+serial/1/2/4 observations while checking identical outputs; it asserts no speed
+threshold. Both run in the focused developer-tasks profile.

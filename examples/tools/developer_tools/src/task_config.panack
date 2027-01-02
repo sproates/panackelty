@@ -1,9 +1,10 @@
 import stdlib/json as json
 import stdlib/path as paths
+import stdlib/numeric as numeric
 
 pub record Step {
   name: Str, executable: Path, arguments: [Str], directory: Path,
-  input: Str, environment: [Str]
+  input: Str, environment: [Str], timeout_seconds: Nat
 }
 pub record Task { name: Str, steps: [Step] }
 
@@ -75,25 +76,34 @@ pure path(raw: json.Value): Result[Path,Str] {
   result <- paths.from_text(value) or problem { return Error("Invalid path") }
   Ok(result)
 }
-pure step(value: json.Value): Result[Step,Str] {
-  fields <- object(value,["name","executable","arguments","directory","stdin","environment"])
+pure timeout(value: json.Value): Result[Nat,Str] {
+  json.Value.Number(seconds) <- value {
+    if seconds < 1 || seconds > 3600 { return Error("timeout_seconds must be a whole number from 1 to 3600") }
+    result <- numeric.to_nat(seconds) or problem { return Error("timeout_seconds must be a whole number from 1 to 3600") }
+    return Ok(result)
+  } or { return Error("timeout_seconds must be a whole number from 1 to 3600") }
+}
+pure step(value: json.Value, default_timeout: Nat): Result[Step,Str] {
+  fields <- object(value,["name","executable","arguments","directory","stdin","environment","timeout_seconds"])
   name_value <- required(fields,"name"); label <- name(name_value)
   executable_value <- required(fields,"executable"); executable <- path(executable_value)
   arguments <- strings(member(fields,"arguments") ?? json.Value.Array([]),1024)
   directory <- path(member(fields,"directory") ?? json.Value.String("."))
   input <- text(member(fields,"stdin") ?? json.Value.String(""),4096,true)
   entries <- environment(member(fields,"environment") ?? json.Value.Array([json.Value.String("LC_ALL=C")]))
-  Ok(Step(label,executable,arguments,directory,input,entries))
+  seconds <- timeout(member(fields,"timeout_seconds") ?? json.Value.Number(default_timeout / 1))
+  Ok(Step(label,executable,arguments,directory,input,entries,seconds))
 }
 pure task(raw: json.Value): Result[Task,Str] {
-  fields <- object(raw,["name","steps"])
+  fields <- object(raw,["name","steps","timeout_seconds"])
   name_value <- required(fields,"name"); label <- name(name_value)
+  default_timeout <- timeout(member(fields,"timeout_seconds") ?? json.Value.Number(60 / 1))
   steps_value <- required(fields,"steps")
   json.Value.Array(items) <- steps_value {
     if items.len() == 0 || items.len() > 16 { return Error("Tasks require 1..16 steps") }
     mut steps: [Step] = []; mut seen: Set[Str] = set()
     for index in 0..items.len() {
-      value <- step(items[index]) or problem { return Error("${label} step ${index+1}: ${problem}") }
+      value <- step(items[index],default_timeout) or problem { return Error("${label} step ${index+1}: ${problem}") }
       if seen.has(value.name) { return Error("Duplicate step name: ${value.name}") }
       seen = seen.add(value.name); steps = steps.append(value)
     }

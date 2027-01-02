@@ -7,11 +7,12 @@ import stdlib/path as paths
 pure strings(values: [Str]): json.Value {
   json.Value.Array(values.map(pure (value: Str): json.Value => json.Value.String(value)))
 }
-pure step(name: Str, executable: Str, arguments: [Str], directory: Str, input: Str, environment: [Str]): json.Value {
+pure step(name: Str, executable: Str, arguments: [Str], directory: Str, input: Str, environment: [Str], timeout: Nat = 60): json.Value {
   json.Value.Object([
     json.Member("name",json.Value.String(name)), json.Member("executable",json.Value.String(executable)),
     json.Member("arguments",strings(arguments)), json.Member("directory",json.Value.String(directory)),
-    json.Member("stdin",json.Value.String(input)), json.Member("environment",strings(environment))
+    json.Member("stdin",json.Value.String(input)), json.Member("environment",strings(environment)),
+    json.Member("timeout_seconds",json.Value.Number(timeout / 1))
   ])
 }
 pure task(name: Str, steps: [json.Value]): json.Value {
@@ -35,7 +36,7 @@ main(): Unit {
     executable = if kind == "missing" { "./missing-executable" } else { "/bin/sh" }
     tasks = [task("test",[
       step("first","/bin/sh",["first.sh"],".","",["LC_ALL=C"]),
-      step("problem",executable,[kind+".sh"],".","",["LC_ALL=C"]),
+      step("problem",executable,[kind+".sh"],".","",["LC_ALL=C"],if kind == "timeout" { 1 } else { 60 }),
       step("never","/bin/sh",["never.sh"],".","",["LC_ALL=C"])
     ])]
   }

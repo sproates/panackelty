@@ -3,6 +3,12 @@
 Reconcile signed transactions against an expected closing balance, optionally
 checking running balances along the way. Calculations and reports are exact.
 
+For a complete repository project workflow, use [tasks.json](tasks.json) through
+the [developer task guide](../../../docs/guides/DEVELOPER_TASKS.md). It checks,
+compiles, runs the balanced sample and packs this application, with configurable
+per-step deadlines. The runner needs the matching development toolchain; the
+ledger itself retains its alpha.20 API baseline.
+
 From this directory with native alpha.20 or a matching development toolchain:
 
 ```sh

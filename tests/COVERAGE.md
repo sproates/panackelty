@@ -4965,6 +4965,13 @@ retains the existing discovery/build/process boundary cases. The opt-in
 `developer_tasks` profile runs these focused gates on Linux/macOS and reuses
 compilation artifacts/cache; it does not invoke full verification.
 
+The task checks also cover the 60-second default, task inheritance and step
+overrides, 1–3600 bounds and malformed timeout values. A child runs beyond the old
+five-second ceiling; a short inherited timeout stops and reaps its child in source
+and saved execution. The actual ledger project workflow checks, compiles, runs
+its balanced sample and packs an archive in a temporary copy. A source error
+stops later compilation and packaging. No full verification is part of that task.
+
 ## Stateful work queue
 
 `sh tests/work_queue.sh` checks the A4 model and strict JSON contract, source/saved

@@ -5,70 +5,86 @@ keep typing. `dev-tools` can validate that file, list its named tasks and run an
 ordered sequence of bounded subprocesses. This extends the existing discovery,
 process and build application; the source remains in one project.
 
-Configured tasks are available on `next`, using the alpha.20 language and public
-APIs. They are not in the earlier published developer-tool example. From the
-repository root, try it without installing:
+## Package a real project
+
+The [ledger workflow](../../examples/tools/ledger/tasks.json) checks and packages
+our exact-ledger application. It prepares an output directory, checks the project,
+compiles saved bytecode, runs the balanced ledger through that bytecode and then
+packs an installable archive. A failed check or sample stops packaging.
+
+Use the current checkout with its matching development compiler, VM and standard
+library. Configurable timeouts use checked numeric conversion added after
+alpha.20; the published alpha.20 library does not provide that API. From the
+repository root, try the workflow without installing the developer tool:
 
 ```sh
-panack run --project examples/tools/developer_tools/panack.json tasks examples/tools/developer_tools/tasks.example.json
-panack run --project examples/tools/developer_tools/panack.json task examples/tools/developer_tools/tasks.example.json message
+./bin/panack run --project examples/tools/developer_tools/panack.json tasks examples/tools/ledger/tasks.json
+./bin/panack run --project examples/tools/developer_tools/panack.json task examples/tools/ledger/tasks.json package
 ```
 
-This uses the project's manifest and does not register a named application. If
-you want `panack dev-tools` available from any directory, install the source:
+The task list contains `package`. Progress names each step on stderr. The sample
+prints the ledger report with `Calculated closing: 89.95` and `Result: reconciled`.
+The final step creates `examples/tools/ledger/build/ledger.tar.gz` and its checksum;
+`build/ledger.bc` is the compiled program. The archive contains the application
+sources and declared inputs, not a promise of a standalone native executable.
+No installation, publication or full verification is performed by this task.
+
+The configuration lives beside the ledger's manifest. Its launcher path
+`../../../bin/panack` selects this checkout's toolchain, relative to the ledger
+directory. For your own project, use your actual Panackelty launcher path and
+project inputs. Each compiler/package step explicitly supplies a system-utilities
+PATH and `LC_ALL=C`; there is no inherited environment or implicit shell expansion.
+The sample is a useful regression check, not a substitute for all ledger tests.
+
+After installing the current developer-tool source, the same task is:
 
 ```sh
-panack install --path examples/tools/developer_tools --offline
-panack dev-tools tasks examples/tools/developer_tools/tasks.example.json
-panack dev-tools task examples/tools/developer_tools/tasks.example.json message
+panack dev-tools task examples/tools/ledger/tasks.json package
 ```
 
-The list is `inspect`, then `message`. The message task prints:
+Installation makes the runner available; it does not copy the ledger project into
+its caller's directory. See [application installation](APPLICATIONS.md). Use the
+project invocation above when reviewing without changing installed applications.
 
-```text
-HELLO FROM A CONFIGURED TASK
-```
+Packing refuses to overwrite an existing archive. To repeat the workflow, move
+the previous archive and checksum aside, or deliberately remove those generated
+files first. A repeat refusal preserves the existing archive; earlier check,
+compile and sample steps may already have completed. There is no automatic cleanup
+of a user's prior release artifact.
 
-Its progress goes to stderr. `inspect` runs `wc` and `cksum` on the example's
-README; output values depend on that file's current contents. These commands use
-native macOS/Linux executable paths. If the tool is already installed, use the
-normal [application update workflow](APPLICATIONS.md) to select the new local
-source, or run the project directly with the checkout's `./bin/panack`:
+## Set a useful time budget
 
-```sh
-./bin/panack run --project examples/tools/developer_tools/panack.json task examples/tools/developer_tools/tasks.example.json inspect
-```
+An omitted timeout gives each configured step **60 seconds**. A task's
+`timeout_seconds` changes that default for its steps; an individual step can
+replace it. Values are JSON whole numbers from **1 to 3600**, inclusive. Zero,
+negative or fractional values, strings and null are configuration errors. Decimal
+or exponent notation is accepted when its exact numeric value is a whole number.
 
-## Describe a sequence once
-
-[The shipped configuration](../../examples/tools/developer_tools/tasks.example.json)
-is a runnable example. A project that already has Make targets could use:
+For example, the ledger workflow allows ten minutes for compiler/package work,
+while directory preparation and the sample retain a one-minute limit:
 
 ```json
 {
-  "schema": 1,
-  "tasks": [
-    {
-      "name": "check-and-package",
-      "steps": [
-        {"name": "check", "executable": "/usr/bin/make", "arguments": ["check"]},
-        {"name": "package", "executable": "/usr/bin/make", "arguments": ["package"]}
-      ]
-    }
+  "name": "package",
+  "timeout_seconds": 600,
+  "steps": [
+    {"name": "check", "executable": "../../../bin/panack", "arguments": ["check", "--project", "panack.json"]},
+    {"name": "sample", "executable": "../../../bin/panack", "arguments": ["run", "build/ledger.bc", "reconcile", "balanced.json"], "timeout_seconds": 60}
   ]
 }
 ```
 
-Save the configuration beside that project's Makefile. `dev-tools tasks FILE`
-validates the whole file and lists names in declaration order. `dev-tools task
-FILE check-and-package` runs `check` before `package`. If `check` fails, `package`
-doesn't start. Each process has five seconds, so choose appropriately small tasks;
-this example doesn't remove the tool's existing execution bounds.
+This excerpt illustrates inheritance; use the linked complete configuration for
+all five steps and their environments. The task value is a **per-step default**,
+not a total task deadline. Time spent by completed steps does not reduce the next
+step's budget. There is no unbounded setting. The original `run` and file `build`
+commands retain their five-second per-child limit.
 
 Tasks are independent named sequences, not dependencies in a build graph. There
-is no cycle resolution, parallel scheduler, implicit retry or incremental cache.
-The existing `build` command remains useful for bounded file transformations;
-configured tasks can invoke any suitable executable, including a prepared tool.
+is no cycle resolution, parallel scheduling of configured steps, implicit retry
+or incremental task cache. Use `build --jobs` for the separate streaming file
+transformation operation. The small [message and inspection configuration](../../examples/tools/developer_tools/tasks.example.json)
+remains available for learning literal input and subprocess output.
 
 ## Keep the launch inputs explicit
 
@@ -79,6 +95,7 @@ A step requires `name` and `executable`. Optional fields are:
 | `arguments` | `[]` | Literal argument array, with no shell expansion |
 | `directory` | `.` | Child directory, relative to the configuration file's parent unless absolute |
 | `stdin` | `""` | Literal UTF-8 text sent to the child |
+| `timeout_seconds` | Task default, otherwise `60` | Per-child deadline, 1–3600 whole seconds |
 | `environment` | `["LC_ALL=C"]` | Exact `NAME=value` entries; `[]` supplies no configured variables |
 
 A relative executable resolves in the child's directory. There is no PATH search:
@@ -124,7 +141,7 @@ task runner's own status. The original `run` command still forwards child status
 
 ## Failure doesn't undo completed work
 
-Each child has a five-second deadline and a combined stdout/stderr limit of
+Each child has its configured deadline and a combined stdout/stderr limit of
 65,536 bytes. Timeout and output-limit failures use the process API's termination
 and cleanup of the child group. Those limits apply per step; they are not an
 exact whole-sequence wall-clock bound.

@@ -7,10 +7,33 @@ pure check(name: Str, condition: Bool): testing.TestResult { testing.expect(name
 pure accepts(source: Str): Bool {
   match config.decode(source) { Ok(tasks) => true, Error(problem) => false }
 }
+pure timeout_is(source: Str, expected: Nat): Bool {
+  match config.decode(source) {
+    Ok(tasks) => tasks[0].steps[0].timeout_seconds == expected,
+    Error(problem) => false
+  }
+}
 main(): Void {
   base = "{\"schema\":1,\"tasks\":[{\"name\":\"check\",\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\"}]}]}"
   mut tests: [testing.TestResult] = []
   tests = tests.append(check("minimal configuration",accepts(base)))
+  tests = tests.append(check("default timeout is sixty seconds",timeout_is(base,60)))
+  for spelling in ["1", "3600", "60.0", "6e1"] {
+    candidate = "{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"timeout_seconds\":"+spelling+",\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\"}]}]}"
+    tests = tests.append(check("task timeout valid",accepts(candidate)))
+    candidate_step = "{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\",\"timeout_seconds\":"+spelling+"}]}]}"
+    tests = tests.append(check("step timeout valid",accepts(candidate_step)))
+  }
+  inherited = "{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"timeout_seconds\":120,\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\"}]}]}"
+  overridden = "{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"timeout_seconds\":120,\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\",\"timeout_seconds\":2}]}]}"
+  tests = tests.append(check("task timeout inherited",timeout_is(inherited,120)))
+  tests = tests.append(check("step timeout overrides task",timeout_is(overridden,2)))
+  for spelling in ["0", "-1", "1.5", "3601", "null", "true", "\"60\"", "[]", "{}"] {
+    candidate = "{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"timeout_seconds\":"+spelling+",\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\"}]}]}"
+    tests = tests.append(check("task timeout invalid",!accepts(candidate)))
+    candidate_step = "{\"schema\":1,\"tasks\":[{\"name\":\"x\",\"steps\":[{\"name\":\"one\",\"executable\":\"/bin/cat\",\"timeout_seconds\":"+spelling+"}]}]}"
+    tests = tests.append(check("step timeout invalid",!accepts(candidate_step)))
+  }
   for source in ["{}", "[]", "null", "{", "{\"schema\":2,\"tasks\":[]}",
     "{\"schema\":1,\"tasks\":[]}", "{\"schema\":1.5,\"tasks\":[]}",
     "{\"schema\":1,\"schema\":1,\"tasks\":[]}",

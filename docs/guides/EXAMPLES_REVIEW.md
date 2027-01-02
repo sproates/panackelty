@@ -12,32 +12,50 @@ inputs and result; none is claimed by this preparation pack.
 
 ## Version and evidence
 
-Prepared against `next` at `91f55490`, after public-worker acceptance on 2 January
-2027. The current application sources are in the repository. Alpha.20 supports
+Initially prepared against `next` at `91f55490`, after public-worker acceptance on
+2 January 2027. The developer journey below now incorporates the owner's first
+review feedback: a real project workflow and configurable timeouts, requiring
+the matching post-alpha.20 development toolchain. Alpha.20 supports
 the original configured tasks, ledger and site-audit APIs, but does not contain
 every current example or the public worker API. Use a matching development
 compiler, VM and standard library for current worker examples and concurrent
 developer builds. An alpha.20 installation alone cannot run that mode.
 
-The commands and outcomes below are retained contracts and evidence, not results
-of a new execution. This batch changes documentation only. It neither installs
-a development toolchain as stable nor asks the reviewer to run a test suite.
+The original pack reused retained contracts and evidence. The developer workflow
+follow-up adds focused execution evidence in its linked record; the site and
+ledger journeys still reuse their earlier acceptance. No human execution is
+claimed. Review does not require installing a development toolchain as stable
+or running a test suite.
 
 ## Run a repeatable developer task
 
 Find “Run configured task sequences” in the catalogue, then read
 [the task guide](DEVELOPER_TASKS.md) and its linked configuration and source.
-From the repository root, the supplied message task is:
+From the repository root, run the real ledger project workflow with the matching
+development toolchain:
 
 ```sh
-./bin/panack run --project examples/tools/developer_tools/panack.json task examples/tools/developer_tools/tasks.example.json message
+./bin/panack run --project examples/tools/developer_tools/panack.json task examples/tools/ledger/tasks.json package
 ```
 
-It prints `HELLO FROM A CONFIGURED TASK` on stdout, with progress on stderr.
-The guide explains literal arguments, explicit environment and directories
-relative to the configuration file. For an adaptation, describe a three-step
-prepare/check/package sequence. What happens if check exits 7? The runner exits
-1, package never starts, and effects of completed steps remain.
+It prepares an output directory, checks the project, compiles saved bytecode,
+runs the balanced sample (89.95 EUR) and packs an application archive. The guide
+explains the repository-relative launcher, explicit environment, generated files
+and refusal to overwrite an existing archive. For an adaptation, add your own
+project check before packing. If that check exits 7, the runner exits 1, packaging
+never starts and effects of completed steps remain.
+
+Steps default to 60 seconds. A task-level `timeout_seconds` supplies a different
+per-step default, and a step can override it; whole values 1–3600 are accepted.
+The ledger allows 600 seconds for compiler/package work and 60 for the sample.
+This is not a deadline for the entire sequence.
+
+The initial message-task review exposed the need for a substantial workflow and
+configurable timeouts. The follow-up is recorded in the
+[project-workflow acceptance record](../roadmap/records/idiomatic-developer-workflow.md).
+Human acceptance of this revised journey remains pending. The preparation-only
+statement above describes the original pack; this implementation follow-up has
+its own focused execution evidence.
 
 The [independent replay](../roadmap/records/idiomatic-b5-replay.md) exercised that
 failure and its repair in source and saved bytecode. The

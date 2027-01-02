@@ -19,7 +19,7 @@ pub async run(task: Task, file: Path): Result[Unit,Str] {
     }
     context = "${task.name}/${step.name}"
     await console.write_error_line("task ${context}") or problem { return Error(problem.render()) }
-    output <- await commands.execute(step.executable,step.arguments,step.input.encode_utf8(),directory,step.environment)
+    output <- await commands.execute(step.executable,step.arguments,step.input.encode_utf8(),directory,step.environment,step.timeout_seconds)
       or problem { return Error("${context}: ${problem}") }
     stdout <- commands.text(output.stdout) or problem { return Error("${context}: ${problem}") }
     stderr <- commands.text(output.stderr) or problem { return Error("${context}: ${problem}") }

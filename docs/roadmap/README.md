@@ -105,6 +105,7 @@ Dated plans describe the decision at that time; they do not override published r
 - [Next release — agreed scope, 2026-10-06](records/next-release--agreed-scope-2026-10-06.md)
 - [First non-alpha release — milestone definition](records/first-non-alpha-release--milestone-definition.md)
 - [First non-alpha readiness assessment](records/nonalpha-readiness-assessment.md)
+- [Proposed non-alpha release promises](records/nonalpha-release-promises.md)
 - [Standing performance engineering — ongoing](records/standing-performance-engineering--ongoing.md)
 - [Ambition and adoption focus](records/ambition-and-adoption-focus.md)
 - [Platform-specific installation instructions](records/platform-specific-installation-instructions.md)

@@ -76,7 +76,7 @@ try {
  }
 const cli=path.join(work,'cli.bc');
 run(['run',compiler,'compile',path.resolve('examples/tools/developer_tools/src/main.panack'),'-o',cli]);
-function buildArgs(executable,args){return ['run',cli,'build','--jobs','2',input,output,'*.txt','none',executable,...args];}
+function buildArgs(executable,args,seconds='60'){return ['run',cli,'build','--jobs','2','--timeout-seconds',seconds,input,output,'*.txt','none',executable,...args];}
 // Near-limit file payloads are written in workers; large diagnostic strings
 // cross the actual result channel and are consumed by its collector.
 for(let i=0;i<8;i++)fs.writeFileSync(path.join(input,i+'.txt'),'x'.repeat(65536));
@@ -100,7 +100,7 @@ console.log('developer lifecycle: 64 KiB files and near-limit result messages pa
 for(let i=2;i<8;i++)fs.unlinkSync(path.join(input,i+'.txt'));
 for(let i=0;i<2;i++)fs.writeFileSync(path.join(input,i+'.txt'),String(i));
 fs.rmSync(markers,{recursive:true});fs.mkdirSync(markers);
-const timed=spawnSync('./panack-vm',buildArgs('/bin/sh',[script,markers]),{env,encoding:'utf8',timeout:15000});
+const timed=spawnSync('./panack-vm',buildArgs('/bin/sh',[script,markers],'1'),{env,encoding:'utf8',timeout:15000});
 assert.ifError(timed.error);assert.equal(timed.status,1,timed.stdout+timed.stderr);
 assert.equal(timed.stdout,'built 0 file(s); failed 2 file(s)\n');
 assert.equal((timed.stderr.match(/did not complete/g)||[]).length,2);

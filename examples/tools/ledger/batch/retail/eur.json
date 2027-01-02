@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "unit": "EUR",
+  "opening": 1000,
+  "expected_closing": 1105.25,
+  "transactions": [
+    {"id": "invoice-1042", "amount": 125.5, "expected_balance": 1125.5},
+    {"id": "refund-1039", "amount": -20.25, "expected_balance": 1105.25}
+  ]
+}

@@ -9,9 +9,9 @@ import stdlib/path as paths
 record Work { name: Str, source: Path, target: Path }
 record Summary { built: Nat, failed: Nat }
 record Finished { name: Str, outcome: Result[Str,Str] }
-record Config { root: Path, destination: Path, include: patterns.Pattern, excludes: [patterns.Pattern], executable: Path, arguments: [Str], jobs: Nat }
+record Config { root: Path, destination: Path, include: patterns.Pattern, excludes: [patterns.Pattern], executable: Path, arguments: [Str], jobs: Nat, timeout_seconds: Nat }
 record Producer { config: Config, output: workers.Sender[Work] }
-record Transform { executable: Path, arguments: [Str], input: workers.Receiver[Work], output: workers.Sender[Finished] }
+record Transform { executable: Path, arguments: [Str], input: workers.Receiver[Work], output: workers.Sender[Finished], timeout_seconds: Nat }
 
 async produce(context: Producer): Result[Nat,Str] {
   // One producer creates output parents, avoiding competing mkdir operations.
@@ -26,7 +26,7 @@ async produce(context: Producer): Result[Nat,Str] {
 
 async transform_file(item: Work, context: Transform): Result[Str,Str] {
   input <- await files.read(item.source, 65536) or p { return Error(p.render()) }
-  output <- await commands.execute(context.executable, context.arguments, input, paths.current())
+  output <- await commands.execute(context.executable, context.arguments, input, paths.current(), timeout_seconds: context.timeout_seconds)
   match output.termination {
     commands.process.Signalled(signal) => { return Error("process terminated by signal ${signal}") },
     commands.process.Exited(status) => {
@@ -96,7 +96,7 @@ async pipeline(scope: workers.Scope, config: Config): Result[Nat,Str] {
   collector <- workers.spawn(scope, @collect, output.receiver) or p { return Error(p.render()) }
   mut tasks: [workers.Task[Unit,Str]] = []
   for index in 0..config.jobs {
-    task <- workers.spawn(scope, @transform, Transform(config.executable, config.arguments, input.receiver, output.sender)) or p { return Error(p.render()) }
+    task <- workers.spawn(scope, @transform, Transform(config.executable, config.arguments, input.receiver, output.sender, config.timeout_seconds)) or p { return Error(p.render()) }
     tasks = tasks.append(task)
   }
   producer <- workers.spawn(scope, @produce, Producer(config, input.sender)) or p { return Error(p.render()) }
@@ -110,13 +110,14 @@ async pipeline(scope: workers.Scope, config: Config): Result[Nat,Str] {
   Ok(summary.failed)
 }
 
-pub async build(root: Path, destination: Path, include: patterns.Pattern, excludes: [patterns.Pattern], executable: Path, arguments: [Str], jobs: Nat): Result[Nat,Str] {
+pub async build(root: Path, destination: Path, include: patterns.Pattern, excludes: [patterns.Pattern], executable: Path, arguments: [Str], jobs: Nat, timeout_seconds: Nat = 60): Result[Nat,Str] {
   if jobs == 0 || jobs > 4 { return Error("Use 1–4 workers.") }
+  if timeout_seconds == 0 || timeout_seconds > 3600 { return Error("Use a timeout of 1–3600 seconds.") }
   await discovery.directory(root) or return
   await discovery.directory(destination) or return
   overlap <- await files.directories_overlap(root, destination) or p { return Error(p.render()) }
   if overlap { return Error("Input and output directories must not overlap") }
-  config = Config(root, destination, include, excludes, executable, arguments, jobs)
+  config = Config(root, destination, include, excludes, executable, arguments, jobs, timeout_seconds)
   match await workers.scope[Nat,Str](async (scope: workers.Scope): Result[Nat,Str] => await pipeline(scope, config)) {
     Ok(failed) => Ok(failed),
     Error(problem) => match problem {

@@ -4958,6 +4958,14 @@ The dedicated `practical_io_examples` profile selects Linux/macOS only.
 
 ## Configured developer tasks
 
+The developer worker-build follow-up adds exact ledger batch reports with
+independent expected JSON, discrepant-account preservation, configured/default
+build timeouts, source/saved child cleanup and CLI option boundaries to
+`tests/developer_workers.sh`. The lifecycle suite retains cancellation and scope
+deadlines with an explicit short timeout. The `application=worker-build` hosted
+profile runs those checks and retained serial behaviour without benchmarks or
+unrelated application suites. See the [evidence record](../docs/roadmap/records/idiomatic-worker-workload.md).
+
 `sh tests/developer_tasks.sh` checks strict JSON configuration, source/saved named
 task execution, a 20-file build sequence, launch inputs, failure stop, timeout
 cleanup, packed relocation and installed use. `sh tests/developer_tools.sh`

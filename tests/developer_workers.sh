@@ -109,3 +109,84 @@ test "$(grep -c '^built ' "$work/limit.log")" -gt 0
 ! grep -F 'file(s)' "$work/limit.log"
 test "$(find "$work/many-out" -type f | wc -l | tr -d ' ')" -le 256
 printf 'Incremental discovery failure preserves bounded partial publication.\n'
+# Real project workload: one exact reconciliation report per account.
+"$panack" compile --project examples/tools/ledger/panack.json -o "$work/ledger.bc" > "$work/ledger-compile.log" 2>&1
+"$root/panack-vm" check "$work/ledger.bc"
+cp -R examples/tools/ledger/batch "$work/accounts"
+mkdir "$work/reports"
+for mode in source saved; do
+  invoke build --timeout-seconds 60 --jobs 4 "$work/accounts" "$work/reports" '**/*.json' none "$panack" run "$work/ledger.bc" reconcile - --json > "$work/ledger.log" 2> "$work/ledger.err"
+  test ! -s "$work/ledger.err"
+  test "$(tail -1 "$work/ledger.log")" = 'built 3 file(s); failed 0 file(s)'
+  cmp tests/fixtures/ledger/batch_expected/retail.json "$work/reports/retail/eur.json.out"
+  cmp tests/fixtures/ledger/batch_expected/subscriptions.json "$work/reports/subscriptions/gbp.json.out"
+  cmp tests/fixtures/ledger/batch_expected/reserve.json "$work/reports/reserve/eur.json.out"
+  # A discrepant account must not replace its previous reconciled report.
+  cp examples/tools/ledger/discrepancy.json "$work/accounts/retail/eur.json"
+  status=0
+  invoke build --jobs 4 --timeout-seconds 60 "$work/accounts" "$work/reports" '**/*.json' none "$panack" run "$work/ledger.bc" reconcile - --json > "$work/ledger-failure.log" 2> "$work/ledger-failure.err" || status=$?
+  test "$status" = 1
+  test "$(tail -1 "$work/ledger-failure.log")" = 'built 2 file(s); failed 1 file(s)'
+  grep -F 'failed retail/eur.json: process exited 1' "$work/ledger-failure.err"
+  cmp tests/fixtures/ledger/batch_expected/retail.json "$work/reports/retail/eur.json.out"
+  cmp tests/fixtures/ledger/batch_expected/subscriptions.json "$work/reports/subscriptions/gbp.json.out"
+  cp examples/tools/ledger/batch/retail/eur.json "$work/accounts/retail/eur.json"
+done
+# Per-file timeouts preserve old output and allow the other file to finish.
+mkdir "$work/timed" "$work/timed-out" "$work/long" "$work/long-out"
+printf slow > "$work/timed/slow.txt"
+printf fast > "$work/timed/fast.txt"
+printf long > "$work/long/long.txt"
+cat > "$work/timed.sh" <<'SH'
+value=$(/bin/cat)
+if [ "$value" = slow ]; then echo $$ > "$1"; exec /bin/sleep 30; fi
+printf 'completed %s' "$value"
+SH
+cat > "$work/long.sh" <<'SH'
+/bin/sleep 6
+/bin/cat
+SH
+for mode in source saved; do
+  printf preserve > "$work/timed-out/slow.txt.out"
+  status=0
+  invoke build --jobs 2 --timeout-seconds 1 "$work/timed" "$work/timed-out" '*.txt' none /bin/sh "$work/timed.sh" "$work/timed.pid" > "$work/timed.log" 2> "$work/timed.err" || status=$?
+  test "$status" = 1
+  test "$(cat "$work/timed-out/slow.txt.out")" = preserve
+  test "$(cat "$work/timed-out/fast.txt.out")" = 'completed fast'
+  test "$(tail -1 "$work/timed.log")" = 'built 1 file(s); failed 1 file(s)'
+  grep -F 'failed slow.txt:' "$work/timed.err" | grep 'did not complete'
+  ! kill -0 "$(cat "$work/timed.pid")" 2>/dev/null
+  # Explicit and default budgets both permit work beyond the former ceiling.
+  if [ "$mode" = source ]; then
+    invoke build --jobs 2 "$work/long" "$work/long-out" '*.txt' none /bin/sh "$work/long.sh" > "$work/long.log"
+  else
+    invoke build --jobs 2 --timeout-seconds 10 "$work/long" "$work/long-out" '*.txt' none /bin/sh "$work/long.sh" > "$work/long.log"
+  fi
+  test "$(cat "$work/long-out/long.txt.out")" = long
+done
+mode=saved
+# The serial form honours the same option; it still stops on the first failure.
+status=0
+invoke build --timeout-seconds 1 "$work/timed" "$work/timed-out" 'slow.txt' none /bin/sh "$work/timed.sh" "$work/timed.pid" > "$work/serial-timeout.log" 2> "$work/serial-timeout.err" || status=$?
+test "$status" = 1
+! kill -0 "$(cat "$work/timed.pid")" 2>/dev/null
+test "$(cat "$work/timed-out/slow.txt.out")" = preserve
+reject_options() {
+  status=0
+  invoke build "$@" > "$work/options.log" 2> "$work/options.err" || status=$?
+  test "$status" = 2
+  test ! -s "$work/options.err"
+}
+for seconds in 0 3601 -1 1.5 2x 1e1 999999999999999999999 ''; do
+  reject_options --jobs 2 --timeout-seconds "$seconds" "$work/input" "$work/output" '**' none /bin/cat
+done
+reject_options --timeout-seconds
+reject_options --jobs 2 --timeout-seconds
+reject_options --timeout-seconds 1 --timeout-seconds 2 "$work/input" "$work/output" '**' none /bin/cat
+reject_options --jobs 2 --jobs 3 "$work/input" "$work/output" '**' none /bin/cat
+reject_options --unknown "$work/input" "$work/output" '**' none /bin/cat
+invoke build --timeout-seconds 3600 --jobs 2 -- "$work/empty" "$work/output" '**' none /bin/cat > "$work/max.log"
+# Once the executable is reached, option-looking arguments belong to the child.
+invoke build --jobs 2 "$work/long" "$work/long-out" '*.txt' none /bin/sh -c 'printf "%s" "$1"' child --timeout-seconds > "$work/literal-option.log"
+test "$(cat "$work/long-out/long.txt.out")" = --timeout-seconds
+printf 'Real ledger worker workload, configurable timeouts and option boundaries passed.\n'

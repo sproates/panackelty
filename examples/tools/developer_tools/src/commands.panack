@@ -66,7 +66,8 @@ pub async output_path(root: Path, relative: Str): Result[Path, Str] {
 }
 
 pub async build(root: Path, destination: Path, include: patterns.Pattern,
-  excludes: [patterns.Pattern], executable: Path, arguments: [Str]): Result[Unit, Str] {
+  excludes: [patterns.Pattern], executable: Path, arguments: [Str], timeout_seconds: Nat = 60): Result[Unit, Str] {
+  if timeout_seconds == 0 || timeout_seconds > 3600 { return Error("Use a timeout of 1–3600 seconds.") }
   await discovery.directory(root) or return
   await discovery.directory(destination) or return
   overlap <- await files.directories_overlap(root, destination) or problem { return Error(problem.render()) }
@@ -77,7 +78,7 @@ pub async build(root: Path, destination: Path, include: patterns.Pattern,
     source <- discovery.child(root, name)
     input <- await files.read(source, 65536) or problem { return Error(problem.render()) }
     // Preserve the caller's working directory and explicit executable path.
-    output <- await execute(executable, arguments, input, paths.current()) or problem {
+    output <- await execute(executable, arguments, input, paths.current(), timeout_seconds: timeout_seconds) or problem {
       return Error("${name}: ${problem}")
     }
     match output.termination {

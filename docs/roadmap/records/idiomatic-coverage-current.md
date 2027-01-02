@@ -22,6 +22,11 @@ The first human developer-tool review requested a substantial workflow and confi
 
 ## All 24 strands
 
+The worker-build human review also requested a real workload and configurable
+per-file deadlines. The [ledger batch follow-up](idiomatic-worker-workload.md)
+delivers both, reusing the existing application and worker API. Revised human
+acceptance remains pending; this adds no curriculum units or application slots.
+
 Each row names the current teaching surface and its evidence. “Covered” here
 means that selected tasks have canonical source, explanation and failure/boundary
 evidence. It does not mean that every exported symbol has a dedicated example.

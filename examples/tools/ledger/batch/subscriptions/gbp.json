@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "unit": "GBP",
+  "opening": 250,
+  "expected_closing": 269.4,
+  "transactions": [
+    {"id": "subscription-217", "amount": 19.99, "expected_balance": 269.99},
+    {"id": "processing-fee-217", "amount": -0.59, "expected_balance": 269.4}
+  ]
+}

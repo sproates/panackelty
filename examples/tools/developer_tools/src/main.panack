@@ -12,10 +12,21 @@ pure tail(arguments: [Str], start: Nat): [Str] {
   result
 }
 
+pure timeout(value: Str): Option[Nat] {
+  data = value.encode_utf8()
+  if data.len() == 0 || data.len() > 4 { return None() }
+  for index in 0..data.len() {
+    if data.at(index) < 48 || data.at(index) > 57 { return None() }
+  }
+  seconds = value.parse_nat()
+  if seconds == 0 || seconds > 3600 { return None() }
+  Some(seconds)
+}
+
 async usage(): Result[Nat, Str] {
   await console.write_line("dev-tools find ROOT INCLUDE [EXCLUDE ...]") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools run INPUT EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
-  await console.write_line("dev-tools build [--jobs 1..4] ROOT OUTPUT INCLUDE EXCLUDE EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
+  await console.write_line("dev-tools build [--jobs 1..4] [--timeout-seconds 1..3600] [--] ROOT OUTPUT INCLUDE EXCLUDE EXECUTABLE [ARG ...]") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools tasks CONFIG") or problem { return Error(problem.render()) }
   await console.write_line("dev-tools task CONFIG NAME") or problem { return Error(problem.render()) }
   Ok(2)
@@ -71,25 +82,41 @@ async perform(arguments: [Str]): Result[Nat, Str] {
     }
     return Ok(0)
   }
-  if arguments[0] == "build" && arguments.len() > 1 && arguments[1] == "--jobs" {
-    if arguments.len() < 8 { return await usage() }
-    if arguments[2] != "1" && arguments[2] != "2" && arguments[2] != "3" && arguments[2] != "4" { return await usage() }
-    root <- discovery.path(arguments[3])
-    destination <- discovery.path(arguments[4])
-    include <- patterns.parse(arguments[5])
-    exclude <- patterns.parse(arguments[6])
-    executable <- discovery.path(arguments[7])
-    failed <- await pool.build(root, destination, include, [exclude], executable, tail(arguments, 8), arguments[2].parse_nat())
-    return Ok(if failed == 0 { 0 } else { 1 })
-  }
   if arguments[0] == "build" {
-    if arguments.len() < 6 { return await usage() }
-    root <- discovery.path(arguments[1])
-    destination <- discovery.path(arguments[2])
-    include <- patterns.parse(arguments[3])
-    exclude <- patterns.parse(arguments[4])
-    executable <- discovery.path(arguments[5])
-    await commands.build(root, destination, include, [exclude], executable, tail(arguments, 6)) or return
+    mut start = 1
+    mut jobs: Nat = 0
+    mut seconds: Nat = 60
+    mut has_timeout = false
+    while start < arguments.len() {
+      option = arguments[start]
+      if option == "--" { start += 1; break }
+      if option != "--jobs" && option != "--timeout-seconds" {
+        if option.starts_with("--") { return await usage() }
+        break
+      }
+      if start + 1 >= arguments.len() { return await usage() }
+      value = arguments[start+1]
+      if option == "--jobs" {
+        if jobs != 0 || (value != "1" && value != "2" && value != "3" && value != "4") { return await usage() }
+        jobs = value.parse_nat()
+      } else {
+        if has_timeout { return await usage() }
+        Some(parsed) <- timeout(value) { seconds = parsed } or { return await usage() }
+        has_timeout = true
+      }
+      start += 2
+    }
+    if arguments.len() < start + 5 { return await usage() }
+    root <- discovery.path(arguments[start])
+    destination <- discovery.path(arguments[start+1])
+    include <- patterns.parse(arguments[start+2])
+    exclude <- patterns.parse(arguments[start+3])
+    executable <- discovery.path(arguments[start+4])
+    if jobs > 0 {
+      failed <- await pool.build(root, destination, include, [exclude], executable, tail(arguments, start+5), jobs, seconds)
+      return Ok(if failed == 0 { 0 } else { 1 })
+    }
+    await commands.build(root, destination, include, [exclude], executable, tail(arguments, start+5), seconds) or return
     return Ok(0)
   }
   await usage()

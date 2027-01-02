@@ -64,7 +64,13 @@ named dispatch from another directory, updating and rollback. These are agent
 results, not a human usability result.
 
 Now follow [concurrent builds](DEVELOPER_TOOLS.md#concurrent-builds-in-the-development-version).
-The guide uses `build --jobs 4` to transform discovered files through subprocesses.
+The [worker batch guide](LEDGER_BATCH.md) uses `build --jobs 4` to reconcile
+independent account files through the compiled ledger application, producing exact
+JSON reports. It sets a configurable 60-second per-child timeout. A discrepant
+account counts as a failed file and preserves its old report; rerun the ledger
+directly to inspect the discrepancy, and do not mistake old output for current
+success. This follows the owner's second review request for a real worker workload
+and configurable build deadlines. Revised human acceptance remains pending.
 This is a separate operation from ordered configured tasks. Its producer,
 workers and collector use the ordinary public API. File failures are collected
 while other files continue; a pipeline failure cancels outstanding work.

@@ -5,7 +5,16 @@ measurements, not an optimisation batch or owner acceptance. The reviewed curren
 core baseline is `58832b03`, after the nightly contract correction. PW1–PW6
 implementation and functional acceptance remain complete.
 
-## Recommendation: fix before overall acceptance
+## Follow-up disposition
+
+The [completed reproduction and correction](public-worker-subprocess-diagnosis.md)
+addresses the concern below. Native host-completion notifications meet the
+proposed practical-overhead and overlap budgets in focused Linux/macOS checks.
+The current recommendation is acceptance with the documented limits and no
+further tuning; owner acceptance remains open. The original review and samples
+below are preserved as the basis for that bounded work.
+
+## Original recommendation: fix before overall acceptance
 
 Resolve the short-subprocess overhead observed in the hosted macOS developer-tool
 comparison before accepting overall public-worker performance. Sixteen 4 KiB

@@ -1436,3 +1436,18 @@ are reused by worker-foundation and installed worker acceptance respectively.
 The manual Validation profile choice `nightly-worker-contracts` runs both on
 Linux and macOS without full verification. See the
 [nightly diagnosis](../docs/roadmap/records/nightly-worker-contract-drift.md).
+
+### Bounded public-worker performance replay
+
+`sh tests/worker_performance.sh` checks native completion notifications and the
+retained host/lifecycle cases, then runs the fixed sixteen-file serial/W1/W4
+comparison with one warm-up and seven rotated samples. Output correctness is
+asserted; timing budgets are assessed in the record rather than flaky CI assertions.
+The manual `worker-performance` profile runs this on Linux and macOS.
+
+The separate `worker-diagnosis` profile runs `tests/worker_diagnosis.sh`. It exports
+the committed source to a disposable directory and instruments that VM only;
+production sources and the checkout VM are untouched. Its one initial and one
+repeated observation per case measure host work, ready-result gaps, idle waits
+and pumping. These overlapping, instrumented totals are not acceptance timings.
+See the [reproduction, correction and samples](../docs/roadmap/records/public-worker-subprocess-diagnosis.md).

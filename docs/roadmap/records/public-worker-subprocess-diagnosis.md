@@ -134,7 +134,67 @@ observations. These overlap across threads and must not be summed.
 | macos-15 | delay-50ms/1 | 1945.98 / 51.08 | 14.57 / 108.03 | 8.18 | 391 / 2084.11 | 57.03 |
 | macos-15 | delay-50ms/4 | 1904.47 / 0.36 | 10.87 / 33.49 | 13.40 | 9 / 46.14 | 511.38 |
 
-## Retained normal-build samples
+## Corrected normal-build acceptance: recommend accept
+
+[Run 53303636272](https://github.com/sproates/panackelty/actions/runs/53303636272)
+passed the focused native wakeup, host I/O, public source/saved worker, developer
+cancellation/deadline/cleanup, header, browser-bundle, workflow and documentation
+checks on Linux and macOS at exact head `69ae3a9e`. It then ran the same normal
+seven-sample comparison. Both platforms meet the proposed practical W1 overhead
+budget and the delayed-work W4 overlap requirement.
+
+| Platform | Workload | Serial median ms | W1 median ms | Added W1 ms | W4 median ms | Serial/W4 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Local M5 Pro | cat | 35.05 | 35.81 | 0.76 | 27.87 | 1.26 |
+| Local M5 Pro | delay-50ms | 1342.71 | 1322.36 | -20.35 | 308.38 | 4.35 |
+| ubuntu-22.04 | cat | 194.22 | 197.21 | 2.99 | 65.29 | 2.97 |
+| ubuntu-22.04 | delay-50ms | 1016.97 | 1019.64 | 2.67 | 269.97 | 3.77 |
+| macos-15 | cat | 83.32 | 75.05 | -8.27 | 53.93 | 1.55 |
+| macos-15 | delay-50ms | 1919.54 | 1854.16 | -65.38 | 527.96 | 3.64 |
+
+The hosted Linux short-task overhead is now 2.99 ms (about 1.5%), versus
+37.25 ms in the current-head baseline. Hosted Mac W1 is 75.05 ms versus 83.32 ms
+serial; their ranges overlap substantially. This removes the demonstrated
+penalty, not a claim that W1 inherently accelerates serial work. The different
+absolute serial medians between runs reinforce the need for within-run comparisons.
+
+Recommendation: accept the first-version native public-worker performance scope
+with the previously documented tiny-CPU, cooperative-execution and memory limits.
+Stop this optimisation batch. Do not add another measurement matrix or chase a
+smaller number after meeting the selected budgets. Earlier CPU/map and resource
+evidence is reused; this batch does not claim fresh browser timings, a latency
+guarantee, general compiler regression acceptance or multicore Panackelty execution.
+The change removes idle host-result delay, not channel/snapshot costs.
+
+GI#1013 remains open for the owner's acceptance decision. No release, publication
+or stable installation change is authorised by this recommendation. The final
+record update changes informational Markdown only; reuse the product checks above
+and run documentation/link checks, not another product validation cycle.
+
+### Corrected normal-build samples
+
+| Platform | Workload | Mode | First | Seven measured samples, ms |
+| --- | --- | --- | ---: | --- |
+| Local M5 Pro | cat | serial | 35.16 | 51.46, 33.42, 44.79, 34.05, 35.05, 34.01, 37.99 |
+| Local M5 Pro | cat | 1 | 36.07 | 36.06, 34.31, 50.78, 36.09, 35.81, 34.72, 35.02 |
+| Local M5 Pro | cat | 4 | 27.25 | 39.05, 26.69, 34.46, 27.05, 27.87, 27.65, 35.17 |
+| Local M5 Pro | delay-50ms | serial | 1324.92 | 1359.25, 1342.71, 1403.18, 1288.07, 1298.45, 1356.42, 1323.47 |
+| Local M5 Pro | delay-50ms | 1 | 1387.33 | 1286.48, 1387.29, 1323.14, 1322.36, 1365.62, 1208.59, 1274.04 |
+| Local M5 Pro | delay-50ms | 4 | 318.66 | 292.62, 317.23, 317.96, 315.72, 308.38, 293.00, 306.00 |
+| ubuntu-22.04 | cat | serial | 193.90 | 194.29, 194.11, 194.79, 193.95, 194.03, 194.22, 194.23 |
+| ubuntu-22.04 | cat | 1 | 197.15 | 197.82, 197.42, 197.21, 196.82, 187.31, 197.30, 196.82 |
+| ubuntu-22.04 | cat | 4 | 65.47 | 64.93, 64.58, 57.67, 65.29, 67.22, 65.43, 65.58 |
+| ubuntu-22.04 | delay-50ms | serial | 1016.61 | 1017.28, 1016.89, 1017.11, 1016.68, 1017.05, 1016.97, 1016.93 |
+| ubuntu-22.04 | delay-50ms | 1 | 1019.88 | 1019.29, 1019.93, 1019.73, 1019.47, 1020.54, 1019.49, 1019.64 |
+| ubuntu-22.04 | delay-50ms | 4 | 270.08 | 270.07, 269.84, 270.01, 269.97, 270.03, 267.89, 269.91 |
+| macos-15 | cat | serial | 91.94 | 123.69, 71.75, 98.27, 83.32, 87.08, 66.47, 55.44 |
+| macos-15 | cat | 1 | 63.64 | 64.15, 116.25, 100.06, 67.10, 68.67, 75.05, 76.97 |
+| macos-15 | cat | 4 | 54.63 | 53.16, 55.55, 66.89, 53.93, 51.82, 55.47, 47.83 |
+| macos-15 | delay-50ms | serial | 1809.97 | 1803.85, 1904.24, 1919.54, 2032.48, 1836.67, 1965.35, 2077.02 |
+| macos-15 | delay-50ms | 1 | 1840.81 | 1854.16, 1797.63, 1747.08, 1753.69, 1966.08, 1873.33, 1881.41 |
+| macos-15 | delay-50ms | 4 | 543.29 | 551.04, 527.96, 546.02, 521.59, 502.36, 472.21, 576.90 |
+
+## Retained normal-build baseline samples
 
 Milliseconds, rounded to two decimals. The first invocation is a warm-up, not
 a controlled cold-cache measurement. Hosted logs retain original precision.

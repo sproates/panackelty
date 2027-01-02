@@ -1,6 +1,7 @@
 #ifndef PANACKELTY_FILESYSTEM_STAGE_H
 #define PANACKELTY_FILESYSTEM_STAGE_H
 #include "vm.h"
+#include "io_owner.h"
 #include "schema.h"
 VMSchemaHandle *filesystem_stage_value_contract(const Value *value);
 VMSchemaStatus filesystem_stage_result(VM *vm, VMSchemaHandle *type, const Value *raw, Value **out);
@@ -21,6 +22,7 @@ void filesystem_stage_lease_release(VMStageLease *lease);
 void filesystem_stage_destroy(VM *vm);
 /* Embedded shutdown transfers cleanup to a bounded worker without host I/O. */
 void filesystem_stage_destroy_deferred(VM *vm);
+void filesystem_stage_destroy_deferred_owned(VM *, VMIOOwner *);
 size_t filesystem_stage_pending_cleanup(void);
 /* Blocking adapter shutdown only; never call from the embedded event loop. */
 void filesystem_stage_drain_cleanup(void);

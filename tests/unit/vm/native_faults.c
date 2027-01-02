@@ -4120,6 +4120,9 @@ int main(int argc, char **argv)
         puts("process allocation failures: ok");
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "filesystem-io")) {
+        root_read_faults(); puts("filesystem ownership faults: ok"); return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "console-io")) {
         console_write_faults();
         console_read_faults();

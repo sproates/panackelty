@@ -1,4 +1,4 @@
-GI#1013 PW3 implementation gates are integrated through core #1044 and browser #26. [PW4 host ownership](docs/roadmap/records/public-worker-host-ownership.md) now connects native process/timer workers to task-specific cleanup, with source/saved overlap and cancellation acceptance. Filesystem/console ownership and matching backend acceptance remain. Performance acceptance and PW5–PW6 remain open. No publication.
+GI#1013 PW3 is integrated, and PW4 process/timer support is merged through #1046. [PW4 host acceptance](docs/roadmap/records/public-worker-host-ownership.md) now includes filesystem/console ownership and a native/browser capability matrix. Final core/browser candidates require focused hosted acceptance and integration. PW5–PW6 and performance acceptance remain open. No publication.
 
 PW1 is complete through merged core #1036 and browser #24. The
 [reconciled acceptance ledger](docs/roadmap/records/public-worker-pw1-acceptance.md)

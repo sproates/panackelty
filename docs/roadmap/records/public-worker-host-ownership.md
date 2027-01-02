@@ -1,8 +1,8 @@
 # PW4: host ownership and process/timer workers
 
 GI#1013. PW3 is integrated through core #1044 and browser #26. The process-owner
-ledger is merged in #1045 (`140dac7c`). The next batch connects that ledger to
-public native workers and adds asynchronous subprocess/timer acceptance.
+ledger is merged in #1045 (`140dac7c`). Process/timer integration is merged in #1046. The final filesystem/console
+batch and matching backend acceptance are described below.
 Performance acceptance remains separate; no release or publication is included.
 
 ## Implemented process/timer integration
@@ -32,7 +32,8 @@ when the whole scope tree has no ready tasks, avoiding a busy loop while host
 work is pending. This is an idle-polling policy, not a throughput guarantee.
 
 A terminal outcome now retains its unsupported-service classification after
-frame destruction. Filesystem/console operations remain refused in public workers.
+frame destruction. The original process batch left filesystem/console operations refused; the final
+I/O batch below adds their owned native grants.
 Ordinary blocking process APIs are not enabled by the async process grant.
 
 The [complete process example](../../../examples/concurrency/process_workers/README.md)
@@ -67,7 +68,7 @@ checks and the retained nested public cases on Linux/macOS without rebuilding th
 compiler. Sanitizer and portable WASI compilation are additional local checks;
 portable compilation alone does not establish browser runtime acceptance.
 
-## Remaining PW4 batch
+## Filesystem/console requirements carried into the final batch
 
 Filesystem and console adapters need task-specific acknowledgement before their
 public grants can be enabled:
@@ -88,3 +89,54 @@ it has relinquished that state.
 PW5's developer-tool overlap and PW6's convenience operation, guides and broader
 acceptance remain separate. This batch does not settle worker performance or
 complete GI#1013. The existing release-dependent website follow-up is unchanged.
+
+## Filesystem/console integration and PW4 acceptance candidate
+
+The final implementation batch adds a lazy task-local I/O ledger shared by
+filesystem operations, console reads/writes and deferred staged-directory cleanup.
+An admitted producer retains its ledger through descriptor, result and temporary
+resource release. The task remains joining until both its process and I/O ledgers
+are quiet. Completing or cancelling one owner never drains unrelated owners.
+
+Staged tables acquire a cleanup charge before being queued. Their final lease
+release, rather than queue removal, discharges it. Failed temporary/staged cleanup
+marks the owner as failed and produces a backend fault instead of successful task
+completion. Cleanup faults remain visible through cancellation of an enclosing
+nested scope. Native cleanup warnings retain their path/error information.
+
+Native invocation grants cover asynchronous filesystem, console output and console
+input. Nested scopes inherit them; an unbridged callback cannot establish a scope.
+The ledger is allocated on first I/O, not on every computation-only task. Staged
+resources remain local capabilities and cannot be transferred through snapshots.
+Accepted temporary paths transfer responsibility to the caller, which must remove
+them explicitly; unaccepted temporary results remain producer-owned.
+
+Cancellation prevents further task effects and waits for producer acknowledgement.
+It does not interrupt an arbitrary blocked host syscall or roll back a write that
+has already happened. A scope deadline stops task work but may wait longer for
+such cleanup. There is no timeout that frees state still in use by a producer.
+Console input remains globally serialised, with unaccepted bytes available to the
+next reader. Concurrent output is not promised to have a deterministic order.
+
+| Backend | Worker filesystem/staging | Worker console output | Worker console input | Worker subprocesses | Async sleep |
+| --- | --- | --- | --- | --- | --- |
+| Native CLI | Granted, task-owned cleanup | Granted, bounded adapter | Granted, shared input arbitration | Granted, four retained processes | Supported |
+| Browser playground | Refused | Bounded captured output | Refused | Refused | Refused by current host adapter |
+| Embedded callback without worker bridge | Scope entry refused before body effects | Same boundary | Same boundary | Same boundary | Same boundary |
+
+The browser keeps its existing capabilities; native grants do not cross the WASI
+boundary. This matrix is about the tested playground adapter, not a claim that
+all possible WASI hosts have identical services.
+
+Focused acceptance now includes nine native source/saved cases plus the complete
+process example: concurrent file operations, nested-stage cancellation with an
+empty directory observed after join, input/output inside workers, and the retained
+process/timer cases. Native fault tests cover paused reads, paused writes,
+independent owners, deferred staged cleanup, cleanup failure, cancelled input and
+allocation failures. Existing channel/nested-owner tests retain stale-completion,
+capacity and cancellation coverage. The browser candidate adds scoped output and
+four explicit backend refusals in source, source-free bytecode and real engines.
+
+PW4's implementation is ready for integration once the core and matching browser
+candidates pass their focused hosted checks. PW5, PW6 and performance acceptance
+remain separate. No release, stable-installation change or publication is included.

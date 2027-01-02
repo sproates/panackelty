@@ -2,6 +2,7 @@
 #define PANACKELTY_ROOT_READ_H
 
 #include "vm.h"
+#include "io_owner.h"
 
 typedef struct VMRootRead VMRootRead;
 
@@ -14,6 +15,7 @@ typedef struct VMRootRead VMRootRead;
 VMRootRead *root_read_start(VM *vm, Value **arguments, bool identity_only);
 /* Closed filesystem operation set; preserves the ordinary host result contract. */
 VMRootRead *filesystem_async_start(VM *vm, const char *operation, Value **arguments);
+VMRootRead *filesystem_async_start_owned(VM *, const char *, Value **, VMIOOwner *);
 bool root_read_poll(VMRootRead *read);
 /* Only the single-operation CLI adapter uses this blocking wait. */
 void root_read_wait(VMRootRead *read);

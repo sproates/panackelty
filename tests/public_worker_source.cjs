@@ -13,6 +13,7 @@ const imports=`import stdlib/workers as w
 import stdlib/console/async as console
 import stdlib/host/async as host
 import stdlib/time as time
+import stdlib/network/tcp/async as tcp
 async echo(value:Nat):Result[Nat,Str] {Ok(value)}
 async fail(value:Nat):Result[Nat,Str] {Error("expected")}
 async forever(value:Nat):Result[Nat,Str] {while true {} Ok(value)}
@@ -131,7 +132,7 @@ try {
   ['unobserved','t <- w.spawn(s,@fail,1) or p {return Error(p.render())}; Ok(0)','w.FailurePolicy.Isolate()','unobserved'],
   ['body-failure','Error("body")','w.FailurePolicy.Isolate()','body'],
   ['scope-cancel','stopped <- w.cancel_scope(s) or p {return Error(p.render())}; Ok(0)','w.FailurePolicy.Isolate()','cancelled'],
-  ['unsupported','written=await console.write_line("MUST NOT PRINT"); Ok(0)','w.FailurePolicy.Isolate()','fault'],
+  ['unsupported','reply=await tcp.exchange("127.0.0.1",1,"unused".encode_utf8(),1,time.milliseconds(10)); Ok(0)','w.FailurePolicy.Isolate()','fault'],
  ]) {
   saved(name,imports+`async body(s:w.Scope):Result[Nat,Str] {${body}}
    async main():Unit {

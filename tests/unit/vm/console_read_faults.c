@@ -22,7 +22,8 @@ void console_read_faults(void)
         assert(write(descriptors[1], "x", 1) == 1); close(descriptors[1]);
         VM vm = {0};
         fault_reset(failure);
-        VMConsoleRead *operation = console_read_start(&vm, limit);
+        VMIOOwner *owner=io_owner_create();
+        VMConsoleRead *operation = owner?console_read_start_owned(&vm,limit,owner):NULL;
         if (operation) {
             console_read_wait(operation);
             Value *result = console_read_result(operation);
@@ -31,6 +32,7 @@ void console_read_faults(void)
             // must leave exactly the original byte available for recovery.
             console_read_destroy(operation);
         }
+        assert(!io_owner_active(owner)); io_owner_release(owner);
         bool triggered = fault_triggered();
         size_t attempts = fault_attempts();
         fault_reset(0);

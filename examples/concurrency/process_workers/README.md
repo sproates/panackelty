@@ -35,6 +35,9 @@ resource-limit error, rather than silently creating an unbounded process pool.
 
 These are cooperative Panackelty tasks; external commands can run concurrently
 on the operating system. This is not a claim of parallel Panackelty bytecode.
-Browser workers do not acquire native process access. Filesystem and console
-operations inside public workers remain outside this PW4 batch; the final report
-is therefore written by `main` after the scope returns.
+Browser workers do not acquire native process access. Native workers can also
+use asynchronous filesystem and console operations. This example writes its final
+report after the scope returns to keep the output order deterministic. Joins wait
+for owned cleanup, including abandoned I/O and staged directories. A blocked host
+syscall can delay cleanup beyond cancellation or a scope deadline; cancellation
+does not roll back effects.

@@ -110,6 +110,7 @@ struct VMExecution {
     bool input_enabled;
     VMProcess *process;
     VMProcessOwner **process_owner;
+    VMIOOwner **io_owner;
     bool process_enabled;
     uint64_t sleep_deadline;
     bool sleeping;
@@ -893,6 +894,15 @@ void vm_numeric_resources_destroy(VM *vm)
     vm->numeric_digests = NULL;
 }
 
+static bool execution_io_prepare(VMExecution *e)
+{
+    if(!e->io_owner || *e->io_owner) return true;
+    *e->io_owner=io_owner_create();
+    if(!*e->io_owner) { e->vm->error="native VM out of memory"; return false; }
+    return true;
+}
+static VMIOOwner *execution_io_owner(VMExecution *e)
+{ return e->io_owner?*e->io_owner:NULL; }
 static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Value **arguments,
                                 bool *called_function, VMSchemaHandle *await_result)
 {
@@ -1067,7 +1077,8 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (execution->embedded && !execution->input_enabled) {
             execution->unsupported_service=true; vm->error = "VM trap: console input is unavailable in this execution";
         } else {
-            execution->console_read = console_read_start(vm, arguments[0]);
+            if(!execution_io_prepare(execution)) return NULL;
+            execution->console_read = console_read_start_owned(vm, arguments[0],execution_io_owner(execution));
             if (!execution->console_read && !vm->error) vm->error = "native VM out of memory";
             if (execution->console_read) execution->status = VM_WAITING;
         }
@@ -1078,16 +1089,17 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (execution->embedded && !execution->console_enabled) {
             execution->unsupported_service=true; vm->error = "VM trap: console service is unavailable in this execution";
         } else {
+            if(!execution_io_prepare(execution)) return NULL;
             if (entry->dispatch == BUILTIN_CONSOLE_OUTPUT_ASYNC) {
                 if (arguments[1]->kind != V_BOOL || arguments[2]->kind != V_BOOL) {
                     vm->error = "VM trap: console output flags require Bool";
                     return NULL;
                 }
-                execution->console_write = console_write_start_mode(vm, arguments[0],
-                    arguments[1]->as.boolean, arguments[2]->as.boolean, false);
+                execution->console_write = console_write_start_owned(vm, arguments[0],
+                    arguments[1]->as.boolean, arguments[2]->as.boolean, false,execution_io_owner(execution));
             } else {
                 execution->console_write =
-                    console_write_start(vm, arguments[0], entry->dispatch == BUILTIN_HOST_STDERR_ASYNC);
+                    console_write_start_owned(vm, arguments[0], entry->dispatch == BUILTIN_HOST_STDERR_ASYNC,true,true,execution_io_owner(execution));
             }
             if (!execution->console_write && !vm->error) {
                 vm->error = "native VM out of memory";
@@ -1103,6 +1115,7 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
         if (execution->embedded && !execution->filesystem_enabled) {
             execution->unsupported_service=true; vm->error = "VM trap: filesystem service is unavailable in this execution";
         } else {
+            if(!execution_io_prepare(execution)) return NULL;
             if (entry->dispatch == BUILTIN_FILESYSTEM_ASYNC) {
                 char operation[64];
                 size_t length = strlen(entry->name) - strlen("_async");
@@ -1112,10 +1125,10 @@ static Value *execution_builtin(VMExecution *execution, const Builtin *entry, Va
                 }
                 memcpy(operation, entry->name, length);
                 operation[length] = 0;
-                execution->root_read = filesystem_async_start(vm, operation, arguments);
+                execution->root_read = filesystem_async_start_owned(vm, operation, arguments,execution_io_owner(execution));
             } else {
                 execution->root_read =
-                    root_read_start(vm, arguments, entry->dispatch == BUILTIN_FS_ROOT_IDENTITY_ASYNC);
+                    filesystem_async_start_owned(vm,entry->dispatch == BUILTIN_FS_ROOT_IDENTITY_ASYNC?"fs_root_identity":"fs_read_beneath",arguments,execution_io_owner(execution));
             }
             if (!execution->root_read && !vm->error) {
                 vm->error = "native VM out of memory";
@@ -1934,6 +1947,9 @@ VMExecutionStatus vm_execution_advance(VMExecution *execution, size_t budget)
                     }
                     for (size_t i = 0; i < VM_SCHEMA_MAX_ARITY; i++) vm_schema_handle_release(types[i]);
                 }
+                if(result_status==SCHEMA_OK && instruction->op==OP_TYPED_HOST_CALL &&
+                   typed_host_filesystem(typed_host_native(instruction->name)) &&
+                   (!execution->embedded || execution->filesystem_enabled) && !execution_io_prepare(execution)) result_status=SCHEMA_NO_MEMORY;
                 if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL && typed_host_filesystem(typed_host_native(instruction->name)) && execution->embedded && !execution->filesystem_enabled) {
                     execution->unsupported_service=true; vm->error = "VM trap: filesystem service is unavailable in this execution";
                 } else if (result_status == SCHEMA_OK && instruction->op == OP_TYPED_HOST_CALL &&
@@ -2346,7 +2362,7 @@ bool vm_execution_destroy(VMExecution *execution)
     process_async_destroy(execution->process);
     tcp_server_destroy(execution->server);
     restore_stop_signals(execution);
-    if (execution->embedded) filesystem_stage_destroy_deferred(execution->vm);
+    if (execution->embedded) filesystem_stage_destroy_deferred_owned(execution->vm,execution_io_owner(execution));
     else filesystem_stage_destroy(execution->vm);
     gzip_stream_destroy(execution->vm);
     http_stream_destroy(execution->vm);
@@ -2735,8 +2751,27 @@ bool vm_execution_process_grant(const VMExecution *execution)
 #endif
 }
 bool vm_execution_host_wait(const VMExecution *execution)
-{ return execution && execution->status==VM_WAITING && (execution->process || execution->sleeping); }
+{ return execution && execution->status==VM_WAITING && (execution->process || execution->sleeping || execution->root_read || execution->console_write || execution->console_read); }
 
+unsigned vm_execution_io_grants(const VMExecution *e)
+{
+    if(!e) return 0;
+    unsigned grants=(!e->embedded || e->console_enabled)?VM_IO_OUTPUT:0;
+#ifndef __wasi__
+    if(!e->embedded || e->filesystem_enabled) grants|=VM_IO_FILESYSTEM;
+    if(!e->embedded || e->input_enabled) grants|=VM_IO_INPUT;
+#endif
+    return grants;
+}
+bool vm_execution_enable_owned_io(VMExecution *e,VMIOOwner **owner,unsigned grants)
+{
+    if(!owner || !e || e->running || e->status!=VM_YIELDED || grants&~7u) return false;
+    e->io_owner=owner;
+    e->filesystem_enabled=(grants&VM_IO_FILESYSTEM)!=0;
+    e->console_enabled=(grants&VM_IO_OUTPUT)!=0;
+    e->input_enabled=(grants&VM_IO_INPUT)!=0;
+    return true;
+}
 bool vm_execution_enable_console_input(VMExecution *execution)
 {
     if (execution->running || execution->status != VM_YIELDED) return false;

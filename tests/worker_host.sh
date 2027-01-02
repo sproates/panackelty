@@ -17,3 +17,8 @@ build/fault/test_faults worker-scope
 make -j2 worker-nested-check
 node tests/public_worker_host.cjs
 node tests/public_worker_nested.cjs
+build/vm/test_modules filesystem-root
+build/vm/test_modules console-io
+build/fault/test_faults filesystem-io
+build/fault/test_faults console-io
+sh tests/browser_runtime_bundle.sh

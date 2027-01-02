@@ -110,7 +110,8 @@ void console_read_contracts(void)
         limit = value_size(4);
         VMExecution *execution = vm_execution_create_async(&embedded, &functions[1], &limit, NULL, NULL, &error);
         assert(execution && !error && vm_execution_enable_console(execution));
-        if (mode) assert(vm_execution_enable_console_input(execution));
+        VMIOOwner *owner=NULL;
+        if (mode) assert(vm_execution_enable_owned_io(execution,&owner,VM_IO_OUTPUT|VM_IO_INPUT));
         VMExecutionStatus status = vm_execution_advance(execution, 10);
         if (!mode) {
             assert(status == VM_TRAPPED && strstr(embedded.error, "console input is unavailable"));
@@ -131,6 +132,9 @@ void console_read_contracts(void)
             }
         }
         assert(vm_execution_destroy(execution)); idle();
+        struct timespec delay={0,1000000};
+        for(size_t i=0;i<5000 && io_owner_active(owner);i++) nanosleep(&delay,NULL);
+        assert(!io_owner_active(owner)); io_owner_release(owner);
         if (mode == 2) chunk(read_value(&vm, 4), "done", 4);
         end(&vm); release(limit);
     }

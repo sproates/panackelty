@@ -31,5 +31,5 @@ The named `stage` closure lets the compiler infer its result types. For an inlin
 async callback, use explicit type arguments, for example
 `workers.scope[Unit,Str](async (child: workers.Scope): Result[Unit,Str] => { ... })`.
 Workers are cooperative. Native process/timer integration is illustrated by the
-[process workers example](../process_workers/README.md); filesystem/console grants
-remain pending. Browser and broader performance acceptance are separate gates.
+[process workers example](../process_workers/README.md). Native filesystem and
+console operations now have task-owned cleanup too. Browser and broader performance acceptance are separate gates.

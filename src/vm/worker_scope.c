@@ -32,6 +32,7 @@ struct VMWorkerScope {
     size_t scope_limit, value_bytes, value_depth, pending_joins;
     size_t borrowed_operations, lent_operations;
     bool pumping, process_enabled;
+    unsigned io_grants;
     Program *program;
     Record *records;
     VMSnapshotBudget *snapshots;
@@ -136,6 +137,7 @@ static VMWorkerScope *create(const VM *vm, VMScopedLimits limits, VMWorkerScope 
     if(parent && parent->process_enabled) {
         vm_tasks_enable_process(s->tasks); s->process_enabled=true;
     }
+    if(parent && parent->io_grants) { vm_tasks_enable_io(s->tasks,parent->io_grants); s->io_grants=parent->io_grants; }
     *error = NULL;
     return s;
 }
@@ -146,6 +148,11 @@ bool vm_worker_scope_enable_process(VMWorkerScope *s)
 {
     if(!s || s->parent || s->status!=SCOPE_NEW || !vm_tasks_enable_process(s->tasks)) return false;
     s->process_enabled=true; return true;
+}
+bool vm_worker_scope_enable_io(VMWorkerScope *s,unsigned grants)
+{
+    if(!s || s->parent || s->status!=SCOPE_NEW || !vm_tasks_enable_io(s->tasks,grants)) return false;
+    s->io_grants=grants; return true;
 }
 bool vm_worker_scope_idle(const VMWorkerScope *s)
 {
@@ -432,6 +439,7 @@ VMScopedResult vm_worker_scope_admit_callable(VMWorkerScope *s, Value *handler, 
 static void stop(VMWorkerScope *s, VMScopedStatus reason)
 {
     for(VMWorkerScope *n=s->root;n;n=n->next) if(within(n,s) && !closed(n)) {
+        if(reason==SCOPE_FAULT) n->stopping=SCOPE_FAULT;
         if(!n->stopping) n->stopping=n==s?reason:reason==SCOPE_DEADLINE?SCOPE_DEADLINE:SCOPE_CANCELLED;
         vm_worker_channels_abort(n->channels);
         if(n->records) for(size_t i=0;i<n->limits.task_records;i++)
@@ -445,6 +453,9 @@ static bool stop_owned(VMWorkerScope *s,VMScopedTask task)
     bool waiting=false;
     for(VMWorkerScope *n=s->root;n;n=n->next) if(n->parent==s && same(n->parent_task,task)) {
         stop(n,SCOPE_CANCELLED);
+        if(n->stats.fault==SCOPED_FAULT_INTERNAL || n->stats.fault==SCOPED_FAULT_ALLOCATION) {
+            s->stats.fault=n->stats.fault; s->stats.fault_task=task; stop(s,SCOPE_FAULT);
+        }
         if(vm_worker_scope_tree_stats(n).active) waiting=true;
     }
     return waiting;
@@ -469,6 +480,7 @@ static void collect(VMWorkerScope *s)
         VMScopedFault fault = status == TASK_EXITED ? SCOPED_FAULT_EXIT : vm_tasks_unsupported_service(s->tasks,r->execution) ? SCOPED_FAULT_UNSUPPORTED : SCOPED_FAULT_EXECUTION;
         const char *task_error=vm_tasks_error(s->tasks,r->execution);
         if(status==TASK_TRAPPED && task_error && !strcmp(task_error,"native VM out of memory")) fault=SCOPED_FAULT_ALLOCATION;
+        if(status==TASK_TRAPPED && task_error && !strcmp(task_error,"VM trap: worker I/O cleanup failed")) fault=SCOPED_FAULT_INTERNAL;
         if (status == TASK_EXITED) s->stats.exit_status = vm_tasks_exit_status(s->tasks, r->execution);
 
         if (status == TASK_COMPLETED) {

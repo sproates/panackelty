@@ -24,15 +24,19 @@ static void wait_for_workers(void)
 static void complete_operation(Value **arguments)
 {
     VM vm = {0};
-    VMRootRead *read = root_read_start(&vm, arguments, false);
+    VMIOOwner *owner=io_owner_create();
+    VMRootRead *read = owner?filesystem_async_start_owned(&vm,"fs_read_beneath",arguments,owner):NULL;
     if (read) {
         root_read_wait(read);
         root_read_destroy(read);
     }
     wait_for_workers();
+    struct timespec delay={0,1000000};
+    for(size_t i=0;i<5000 && io_owner_active(owner);i++) nanosleep(&delay,NULL);
+    assert(!io_owner_active(owner)); io_owner_release(owner);
 }
 
-static void deferred_stage_cleanup(const char *directory)
+static void deferred_stage_cleanup(const char *directory,bool failed)
 {
     VM vm = {0};
     Instruction code[] = {{.op = OP_RETURN}};
@@ -47,15 +51,20 @@ static void deferred_stage_cleanup(const char *directory)
     assert(result && !strcmp(result->as.named.name, "Ok"));
     release(result);
     release(args[0]);
+    VMIOOwner *owner=io_owner_create(); assert(owner);
+    assert(vm_execution_enable_owned_io(execution,&owner,VM_IO_FILESYSTEM));
     fault_pause_fstat(true);
     assert(vm_execution_destroy(execution));
     struct timespec delay = {.tv_nsec = 1000000};
     for (size_t i = 0; i < 5000 && !fault_fstat_paused(); i++) nanosleep(&delay, NULL);
     assert(fault_fstat_paused() && filesystem_stage_pending_cleanup() == 1);
+    assert(io_owner_active(owner)==1);
     /* Destruction already returned while cleanup is blocked in a host call. */
+    if(failed) fault_syscall("fstat",1,EIO);
     fault_pause_fstat(false);
     filesystem_stage_drain_cleanup();
     assert(!filesystem_stage_pending_cleanup());
+    assert(!io_owner_active(owner) && io_owner_failed(owner)==failed); io_owner_release(owner);
 }
 
 void root_read_faults(void)
@@ -92,7 +101,8 @@ void root_read_faults(void)
     fault_reset(0);
     fault_pause_reads(true);
     VM vm = {0};
-    VMRootRead *pending = root_read_start(&vm, arguments, false);
+    VMIOOwner *owner=io_owner_create(); assert(owner);
+    VMRootRead *pending = filesystem_async_start_owned(&vm,"fs_read_beneath",arguments,owner);
     assert(pending);
     struct timespec pause = {.tv_nsec = 1000000};
     for (size_t i = 0; i < 5000 && !fault_read_paused(); i++) {
@@ -100,9 +110,15 @@ void root_read_faults(void)
     }
     assert(fault_read_paused() && !root_read_poll(pending));
     root_read_destroy(pending);
-    assert(root_read_active_count() == 1 && fault_descriptors() > 0);
+    assert(root_read_active_count() == 1 && fault_descriptors() > 0 && io_owner_active(owner)==1);
+    VMIOOwner *peer=io_owner_create(); assert(peer);
+    VMRootRead *metadata=filesystem_async_start_owned(&vm,"fs_metadata",arguments,peer); assert(metadata);
+    root_read_wait(metadata); root_read_destroy(metadata);
+    assert(!io_owner_active(peer) && io_owner_active(owner)==1); io_owner_release(peer);
     fault_pause_reads(false);
     wait_for_workers();
+    for(size_t i=0;i<5000 && io_owner_active(owner);i++) nanosleep(&pause,NULL);
+    assert(!io_owner_active(owner)); io_owner_release(owner);
     assert(fault_live() == baseline && fault_descriptors() == 0);
     /* Every allocation boundary during temporary creation must either return
      * a resource or remove it when its result is abandoned. */
@@ -122,13 +138,16 @@ void root_read_faults(void)
         for (size_t failure = 1; failure < 256; failure++) {
             fault_reset(failure);
             VM temporary_vm = {0};
-            pending = filesystem_async_start(&temporary_vm, temporary[kind], arguments);
+            owner=io_owner_create();
+            pending = owner?filesystem_async_start_owned(&temporary_vm, temporary[kind], arguments,owner):NULL;
             if (pending) {
                 root_read_wait(pending);
                 root_read_destroy(pending);
             }
-            filesystem_stage_destroy(&temporary_vm);
-            wait_for_workers();
+            filesystem_stage_destroy_deferred_owned(&temporary_vm,owner);
+            wait_for_workers(); filesystem_stage_drain_cleanup();
+            for(size_t i=0;i<5000 && io_owner_active(owner);i++) nanosleep(&pause,NULL);
+            assert(!io_owner_active(owner)); io_owner_release(owner);
             assert(fault_live() == baseline && fault_descriptors() == 0);
             DIR *entries = opendir(directory);
             assert(entries);
@@ -147,7 +166,14 @@ void root_read_faults(void)
         release(arguments[i]);
     }
     assert(fault_live() == 0 && fault_descriptors() == 0);
-    deferred_stage_cleanup(directory);
+    deferred_stage_cleanup(directory,false);
+    deferred_stage_cleanup(directory,true);
+    fault_reset(0);
+    DIR *left=opendir(directory); assert(left); struct dirent *entry;
+    while((entry=readdir(left))) if(!strncmp(entry->d_name,".panack-stage-",14)) {
+        char path[512]; snprintf(path,sizeof(path),"%s/%s",directory,entry->d_name); assert(!rmdir(path));
+    }
+    closedir(left);
     assert(fault_live() == 0 && fault_descriptors() == 0);
     assert(unlink(filename) == 0 && rmdir(directory) == 0);
 }

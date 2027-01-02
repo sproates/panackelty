@@ -149,6 +149,10 @@ struct VMProcessOwner;
 bool vm_execution_enable_owned_process(VMExecution *, struct VMProcessOwner **);
 bool vm_execution_process_grant(const VMExecution *);
 bool vm_execution_host_wait(const VMExecution *);
+struct VMIOOwner;
+enum { VM_IO_FILESYSTEM=1, VM_IO_OUTPUT=2, VM_IO_INPUT=4 };
+unsigned vm_execution_io_grants(const VMExecution *);
+bool vm_execution_enable_owned_io(VMExecution *,struct VMIOOwner **,unsigned);
 bool vm_execution_enable_console(VMExecution *execution);
 /* Reading process stdin requires its own explicit embedding permission. */
 bool vm_execution_enable_console_input(VMExecution *execution);

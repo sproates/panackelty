@@ -1,5 +1,6 @@
 #include "tasks.h"
 #include "process_async.h"
+#include "io_owner.h"
 
 #include <stdlib.h>
 
@@ -8,6 +9,7 @@ typedef struct {
     VM vm;
     VMExecution *execution;
     VMProcessOwner *process_owner;
+    VMIOOwner *io_owner;
     bool unsupported_service;
     size_t slot, parent;
     uint64_t deadline, generation, incarnation;
@@ -34,6 +36,7 @@ struct VMTasks {
     uint64_t identity, now;
     size_t registered, released, terminal_count, ready_roots;
     bool pumping, pumped, settle_dirty, reusable, process_enabled;
+    unsigned io_grants;
     uint64_t worker_owner;
     VMWorkerAdmission worker_admission;
     void *worker_context;
@@ -251,11 +254,13 @@ static VMTaskId spawn(VMTasks *tasks, VMTaskId parent, VMCallable callable, Valu
         if(!vm_execution_enable_owned_process(task->execution,&task->process_owner)) {
             vm_execution_destroy(task->execution);
             process_owner_release(task->process_owner);
+            io_owner_release(task->io_owner);
             if(!vm_coverage_run_close(task->vm.coverage_run)) vm_coverage_gap(tasks->template_vm.coverage);
             *task=(Task){.incarnation=previous_incarnation};
             *error="native VM out of memory"; return (VMTaskId){0};
         }
     }
+    if(tasks->io_grants) vm_execution_enable_owned_io(task->execution,&task->io_owner,tasks->io_grants);
     vm_execution_enable_worker(task->execution, register_worker, task);
     if (index == tasks->count) tasks->count++;
     if (!task->parent) tasks->ready_roots++;
@@ -280,6 +285,11 @@ bool vm_tasks_enable_process(VMTasks *tasks)
 {
     if(!tasks || tasks->count || tasks->pumping || tasks->pumped) return false;
     tasks->process_enabled=true; return true;
+}
+bool vm_tasks_enable_io(VMTasks *tasks,unsigned grants)
+{
+    if(!tasks || tasks->count || tasks->pumping || tasks->pumped || grants&~7u) return false;
+    tasks->io_grants=grants; return true;
 }
 bool vm_tasks_host_wait(const VMTasks *tasks,VMTaskId id)
 { const Task *t=lookup(tasks,id); return t && vm_execution_host_wait(t->execution); }
@@ -358,10 +368,18 @@ static void finish_body(Task *task, VMTaskStatus outcome)
 
 static bool quiescent(const Task *task)
 {
-    if(process_owner_active(task->process_owner)) return false;
+    if(process_owner_active(task->process_owner) || io_owner_active(task->io_owner)) return false;
     for(size_t i=task->slot;i<task->owner->count;i++)
         if(task->owner->tasks[i].parent==task->slot && !terminal(&task->owner->tasks[i])) return false;
     return true;
+}
+static void finish_status(Task *task,VMTaskStatus status)
+{
+    if(io_owner_failed(task->io_owner)) {
+        status=TASK_TRAPPED; task->error="VM trap: worker I/O cleanup failed";
+        release(task->result); task->result=NULL;
+    }
+    set_status(task,status); task->owner->terminal_count++;
 }
 static void cancel_tree(VMTasks *tasks, size_t root)
 {
@@ -370,7 +388,7 @@ static void cancel_tree(VMTasks *tasks, size_t root)
         Task *task = &tasks->tasks[i];
         if (task->status != TASK_INVALID && !terminal(task) && descendant(tasks, task, root)) {
             finish_body(task, TASK_CANCELLED);
-            if(quiescent(task)) { set_status(task,TASK_CANCELLED); tasks->terminal_count++; }
+            if(quiescent(task)) { finish_status(task,TASK_CANCELLED); }
         }
     }
 }
@@ -381,7 +399,7 @@ static void cancel_children(VMTasks *tasks, size_t parent)
         Task *task = &tasks->tasks[i];
         if (task->status != TASK_INVALID && task->slot != parent && !terminal(task) && descendant(tasks, task, parent)) {
             finish_body(task, TASK_CANCELLED);
-            if(quiescent(task)) { set_status(task,TASK_CANCELLED); tasks->terminal_count++; }
+            if(quiescent(task)) { finish_status(task,TASK_CANCELLED); }
         }
     }
 }
@@ -398,9 +416,8 @@ static void settle(VMTasks *tasks)
         Task *task = &tasks->tasks[i];
         if (task->status == TASK_JOINING) {
             if (quiescent(task)) {
-                set_status(task, task->outcome);
-                tasks->terminal_count++;
-            } else if(process_owner_active(task->process_owner)) {
+                finish_status(task,task->outcome);
+            } else if(process_owner_active(task->process_owner) || io_owner_active(task->io_owner)) {
                 /* Producer acknowledgement is external to the VM event queue.
                  * Pure task trees retain event-driven settlement. */
                 tasks->settle_dirty = true;
@@ -436,6 +453,7 @@ bool vm_tasks_retire(VMTasks *tasks, VMTaskId id)
         task->execution || task->pending || task->parent) return false;
     release(task->result);
     process_owner_release(task->process_owner);
+    io_owner_release(task->io_owner);
     uint64_t incarnation = task->incarnation;
     *task = (Task){.incarnation = incarnation};
     tasks->terminal_count--;
@@ -636,6 +654,7 @@ bool vm_tasks_destroy(VMTasks *tasks)
         Task *task = &tasks->tasks[i];
         vm_execution_destroy(task->execution);
         process_owner_release(task->process_owner);
+        io_owner_release(task->io_owner);
         if (!vm_coverage_run_close(task->vm.coverage_run)) vm_coverage_gap(tasks->template_vm.coverage);
         release_request(task);
         release(task->result);

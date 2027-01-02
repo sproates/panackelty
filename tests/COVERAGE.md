@@ -5035,3 +5035,12 @@ include task admission, lazy producer-ledger creation, cancellation and owner
 destruction. The focused worker-host route retains task/scope/nested lifecycle
 and public nested source cases. Filesystem/console worker grants and matching
 browser capability acceptance are not claimed by these checks.
+
+PW4 filesystem/console acceptance extends `public_worker_host.cjs` to nine
+source/saved cases. Native tests retain blocked-read and blocked-write ownership,
+independent-owner progress, input cancellation/redelivery, deferred stage cleanup,
+failed cleanup and allocation sweeps. The worker-host route runs those adapter
+contracts plus retained nested/channel cases. The matching browser candidate
+checks scoped captured output and filesystem/input/process/timer refusals through
+source, source-free artifacts and Chromium/Firefox/WebKit. No execution-coverage
+percentage or worker-performance acceptance is inferred from these checks.

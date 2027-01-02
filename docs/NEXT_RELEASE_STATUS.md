@@ -1,6 +1,6 @@
 # Next release status
 
-GI#1013 PW1–PW6 implementation and functional acceptance are integrated through core #1052 (`308a29b8`) and matching browser #28 (`cc22aaef`). All seven generality scenarios, guides/reference and relocated source/saved installation are covered. Overall performance acceptance remains open; GI#1013 stays open. No full verification or publication. See the [PW6 ledger](roadmap/records/public-worker-pw6-acceptance.md). The [bounded correction](roadmap/records/public-worker-subprocess-diagnosis.md) replaces blind native polling sleeps with completion notifications. Focused Linux/macOS correctness and seven-sample application comparisons pass the proposed budgets. Recommendation: accept this performance scope and stop tuning; the owner acceptance decision remains open.
+GI#1013 public workers are complete. PW1–PW6 functional acceptance is integrated through core #1052 and browser #28; the owner accepted the performance scope after #1056 (`536dfa56`) on 2 January 2027. GAP-001 is resolved on next, with no further tuning selected. See the [owner acceptance](roadmap/records/public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027). Release allocation and publication remain separate; this completion update uses documentation checks only.
 
 GI#555: compiler-error and text-explanation colouring is accepted on `next`,
 not yet released. The owner accepted the first scope on 31 December 2026;

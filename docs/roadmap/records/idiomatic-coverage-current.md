@@ -40,7 +40,7 @@ evidence. It does not mean that every exported symbol has a dedicated example.
 | I15 Resource lifetime | Practical staged publication, inventory, raw stream and gzip | Acquire/work/close, create-only publication, cleanup and alias invalidation. Process termination is not source-level cleanup execution |
 | I16 Subprocesses | [Developer tasks B3-11–16](../../guides/DEVELOPER_TASKS.md) | Explicit environment/arguments, stdin, bounded outputs, failure and partial sequence completion; source/saved/installed acceptance reused |
 | I17 Time/async | [B3-30–31](../../guides/COMPOSITION_EXAMPLES.md), uptime service | Monotonic readings, exact durations, deadline equality, expiry and immediate versus suspending work; deterministic arithmetic and controlled slow peer |
-| I18 State/concurrency | [Work queue B3-18–21](../../guides/WORK_QUEUE.md), catalogue routing/export, composition walkthrough | Atomic mutation/results, snapshots, rolling admission, partial cancellation and completion order. GAP-001 public worker creation remains separate |
+| I18 State/concurrency | [Work queue B3-18–21](../../guides/WORK_QUEUE.md), catalogue routing/export, composition walkthrough | Atomic mutation/results, snapshots, rolling admission, partial cancellation and completion order. GAP-001 resolved on next: public workers and developer pool accepted under GI#1013 |
 | I19 TCP/HTTP clients | [B3-32–34](../../guides/COMPOSITION_EXAMPLES.md), diagnostic client, retained TCP exchange | Raw versus framed body bytes, limits, EOF, HTTP status and TLS detail. Existing transport conformance is reused, not rerun wholesale |
 | I20 Services/contracts | [Work queue B3-17–21](../../guides/WORK_QUEUE.md), typed HTTP and listener lifecycle | Strict peer validation, concurrent calls, bounded state and orderly stop. Persistence/authentication are outside the selected application |
 | I21 JSON | B2 round-trip/configuration/limits, ledger schema, inventory snapshots | Exact numbers, duplicates, escaping, budgets, NonFiniteDecimal and explicit domain conversion. Automatic record codecs are not promised |
@@ -82,7 +82,9 @@ two representative applications. Human replay remains. Existing wider installer
 checks are reused, not relabelled as independent evidence.
 Follow-up documentation review is separate from the initial unaided discovery.
 
-GAP-001 public worker creation retains its separate design/classification decision.
+GAP-001 public worker creation is resolved on next: GI#1013 implementation,
+functional acceptance and the performance scope are complete. See the [owner acceptance](public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027).
+This adds no counted curriculum units and does not establish human replay.
 GAP-007 now has Map key snapshots and optional lookup on next. GAP-006 now has checked Rat-to-Nat conversion
 and a numeric-quantity stock replay on next; other checked conversions are not
 implied by that delivery. A missing capability

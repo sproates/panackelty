@@ -8,7 +8,7 @@ PR #100's unpublished 15-page candidate. The owner accepted the preview; the
 checks six local app archives and identifies missing native crawl-package content,
 exact version/lock alignment and archive-documentation gates. Release selection
 and publication remain; no release is allocated or published.
-Existing execution evidence is reused, with documentation/rendering checks only.
+Existing installation evidence is reused, with documentation/rendering checks\nand bounded application-archive inventory and byte comparisons.
 
 GI#1013 public workers are complete. PW1–PW6 functional acceptance is integrated through core #1052 and browser #28; the owner accepted the performance scope after #1056 (`536dfa56`) on 2 January 2027. GAP-001 is resolved on next, with no further tuning selected. See the [owner acceptance](roadmap/records/public-worker-pw6-acceptance.md#owner-acceptance-2-january-2027). Release allocation and publication remain separate; this completion update uses documentation checks only.
 

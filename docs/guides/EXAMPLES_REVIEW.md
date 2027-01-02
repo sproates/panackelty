@@ -252,5 +252,7 @@ Website changes, release allocation and publication need a separate decision.
 
 The [release handover preparation](../roadmap/records/idiomatic-release-handover.md)
 now links the unpublished website candidate and its version/installation guidance.
-All three selected walkthroughs remain accepted; website preview review and
-release-specific promotion are separate.
+All three selected walkthroughs remain accepted. The owner also accepted website
+preview #100 at `0a3ce83f` on 2 January 2027, without publication approval. The
+[distribution checklist](../roadmap/records/idiomatic-distribution-readiness.md)
+records the inspected app contents and remaining release-specific gates.

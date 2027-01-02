@@ -3,6 +3,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawnSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
+const acceptance=process.argv[2]==='--acceptance';
+assert.ok(process.argv.length===2 || (process.argv.length===3 && acceptance),'usage: node tests/developer_worker_benchmark.cjs [--acceptance]');
+const repetitions=acceptance?7:3;
+const modes=acceptance?['serial',1,4]:['serial',1,2,4];
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'panack-developer-measure-'));
 const input=path.join(work,'input'),output=path.join(work,'output'),bc=path.join(work,'tools.bc');
 fs.mkdirSync(input);fs.mkdirSync(output);
@@ -15,11 +19,11 @@ let passed=false;
 try {
  execute(['run',path.resolve('bootstrap/compiler-v10.bc'),'compile',path.resolve('examples/tools/developer_tools/src/main.panack'),'-o',bc]);
  execute(['check',bc]);
- const result={platform:process.platform,arch:process.arch,cpu:os.cpus()[0].model,files:count,bytes_per_file:4096,revision:spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).stdout.trim(),compilation_timed:false,application_sha256:Object.fromEntries(fs.readdirSync('examples/tools/developer_tools/src').sort().filter(n=>n.endsWith('.panack')).map(n=>[n,createHash('sha256').update(fs.readFileSync(path.join('examples/tools/developer_tools/src',n))).digest('hex')])),rows:[]};
+ const result={platform:process.platform,arch:process.arch,cpu:os.cpus()[0].model,files:count,bytes_per_file:4096,revision:spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).stdout.trim(),compilation_timed:false,repetitions,modes,vm_sha256:createHash('sha256').update(fs.readFileSync('./panack-vm')).digest('hex'),compiler_sha256:createHash('sha256').update(fs.readFileSync('bootstrap/compiler-v10.bc')).digest('hex'),application_sha256:Object.fromEntries(fs.readdirSync('examples/tools/developer_tools/src').sort().filter(n=>n.endsWith('.panack')).map(n=>[n,createHash('sha256').update(fs.readFileSync(path.join('examples/tools/developer_tools/src',n))).digest('hex')])),rows:[]};
  for(const workload of ['cat','delay-50ms']) {
-  const rows=['serial',1,2,4].map(jobs=>({workload,jobs,first_ms:null,warm_ms:[]}));
+  const rows=modes.map(jobs=>({workload,jobs,first_ms:null,warm_ms:[]}));
   // Rotate order between repetitions to reduce ordering/thermal bias.
-  for(let repeat=0;repeat<4;repeat++) {
+  for(let repeat=0;repeat<=repetitions;repeat++) {
    for(let offset=0;offset<rows.length;offset++) {
     const row=rows[(offset+repeat)%rows.length];
     fs.rmSync(output,{recursive:true});fs.mkdirSync(output);
@@ -31,7 +35,7 @@ try {
     if(repeat===0)row.first_ms=r.ms;else row.warm_ms.push(r.ms);
    }
   }
-  for(const row of rows){const values=[...row.warm_ms].sort((a,b)=>a-b);row.median_ms=values[1];row.min_ms=values[0];row.max_ms=values[2];result.rows.push(row);}
+  for(const row of rows){const values=[...row.warm_ms].sort((a,b)=>a-b);row.median_ms=values[Math.floor(values.length/2)];row.min_ms=values[0];row.max_ms=values.at(-1);result.rows.push(row);}
  }
  console.log(JSON.stringify(result,null,2));passed=true;
 } finally {if(passed)fs.rmSync(work,{recursive:true,force:true});else console.error('Retained fixture: '+work);}

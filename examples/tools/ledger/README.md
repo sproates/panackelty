@@ -9,6 +9,10 @@ compiles, runs the balanced sample and packs this application, with configurable
 per-step deadlines. The runner needs the matching development toolchain; the
 ledger itself retains its alpha.20 API baseline.
 
+The [worker batch guide](../../../docs/guides/LEDGER_BATCH.md) processes the
+repository's [account inputs](batch) concurrently through this same application.
+It compiles once and publishes a JSON report for each reconciled account.
+
 From this directory with native alpha.20 or a matching development toolchain:
 
 ```sh

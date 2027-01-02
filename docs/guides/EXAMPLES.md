@@ -158,7 +158,7 @@ above supplies its own page-scheduling abstraction over concurrent work.
 | Keep a worker serving requests | [Request/reply](../../examples/concurrency/request_reply/README.md) | Forty request cycles and safe channel reuse |
 | Give a stage its own lifetime | [Nested workers](../../examples/concurrency/nested_workers/README.md) | Child scopes, ancestor channel borrowing and cancellation boundaries |
 | Overlap external commands | [Process workers](../../examples/concurrency/process_workers/README.md) | Start both commands before joining; host permissions still apply |
-| Apply workers to a real tool | [Concurrent developer builds](DEVELOPER_TOOLS.md#concurrent-builds-in-the-development-version) | Incremental discovery, subprocess work, per-file publication and partial failure |
+| Reconcile a batch of account files | [Ledger worker workflow](LEDGER_BATCH.md), [concurrent developer builds](DEVELOPER_TOOLS.md#concurrent-builds-in-the-development-version) | Compile the ledger once; bounded worker processes produce exact reports with configurable per-file timeouts and partial failure |
 
 The [accepted worker evidence](../roadmap/records/public-worker-pw6-acceptance.md)
 is separate from the [pending human examples review](EXAMPLES_REVIEW.md).

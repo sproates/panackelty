@@ -44,7 +44,7 @@ inputs = profile.fetch('on', profile[true]).fetch('workflow_dispatch').fetch('in
 abort 'workflow dispatch exceeds GitHub input limit' if inputs.size > 25
 application = inputs.fetch('application')
 abort 'application route must be opt-in' unless application['default'] == 'none'
-abort 'application route choices changed' unless application['options'] == ['none', 'task-config', 'ledger', 'inventory', 'catalogue', 'composition', 'documents', 'pack-lock', 'numeric', 'map-access', 'worker-foundation', 'worker-pool', 'worker-host', 'worker-acceptance', 'nightly-worker-contracts', 'worker-performance', 'worker-diagnosis']
+abort 'application route choices changed' unless application['options'] == ['none', 'task-config', 'worker-build', 'ledger', 'inventory', 'catalogue', 'composition', 'documents', 'pack-lock', 'numeric', 'map-access', 'worker-foundation', 'worker-pool', 'worker-host', 'worker-acceptance', 'nightly-worker-contracts', 'worker-performance', 'worker-diagnosis']
 applications = {'inventory' => 'inventory', 'ledger' => 'ledger', 'catalogue_collector' => 'catalogue', 'composition_examples' => 'composition', 'application_pack_lock' => 'pack-lock', 'worker_foundation' => 'worker-foundation', 'worker_pool' => 'worker-pool', 'worker_host' => 'worker-host', 'worker_acceptance' => 'worker-acceptance', 'nightly_worker_contracts' => 'nightly-worker-contracts', 'worker_performance' => 'worker-performance', 'worker_diagnosis' => 'worker-diagnosis', 'map_access' => 'map-access', 'checked_numeric' => 'numeric'}
 profile.fetch('jobs').each do |name, job|
   expected = name == 'documentation_replay' ? 'documents' : applications.fetch(name, 'none')
@@ -83,7 +83,7 @@ def selected(expression, inputs)
   body = body.gsub(/inputs\.([a-z_0-9]+)/) { inputs.fetch(Regexp.last_match(1)).inspect }
   eval(body)
 end
-%w[task-config none].each do |choice|
+%w[task-config worker-build none].each do |choice|
   values = inputs.transform_values { |input| input['default'] }
   values['application'] = choice
   values['developer_tasks'] = choice == 'none'
@@ -92,11 +92,15 @@ end
   worker_runs = tasks.fetch('steps').select { |step| (step['run'] || '').match?(/developer_worker/) }
   abort 'missing worker gates' unless worker_runs.length == 3
   worker_runs.each do |step|
-    abort 'worker reuse selection changed' unless selected(step.fetch('if'), values) == (choice == 'none')
+    benchmark = step.fetch('run').include?('benchmark')
+    expected = choice == 'none' || (choice == 'worker-build' && !benchmark)
+    abort 'worker reuse selection changed' unless selected(step.fetch('if'), values) == expected
   end
   %w[tests/developer_tasks.sh tests/developer_tools.sh].each do |path|
     step = tasks.fetch('steps').find { |item| item['run'] == "sh #{path}" }
-    abort "task selection skips #{path}" if step['if'] && !selected(step['if'], values)
+    expected = !(choice == "worker-build" && path == "tests/developer_tasks.sh")
+    actual = step["if"] ? selected(step["if"], values) : true
+    abort "task selection changed #{path}" unless actual == expected
   end
 end
 abort 'developer-task route invokes full verification' if tasks.fetch('steps').any? { |step| (step['run'] || '').match?(/make\s+check(?:\s|$|-)/) }

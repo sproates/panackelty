@@ -145,7 +145,10 @@ and cause. A failed command or read does not replace that input's existing outpu
 Files successfully published earlier in the run remain, and empty output
 directories may remain. Publication is atomic per file, not across the whole
 build. External commands may have their own effects; the tool does not undo them.
-The five-second process limit applies per input, not to the whole build.
+The pinned released version has a five-second process limit per input. On the
+current development version, builds default to 60 seconds per child and accept
+`--timeout-seconds 1..3600` before the input directory, with or without `--jobs`.
+This is not a deadline for the whole build.
 
 ## How the pieces fit
 
@@ -165,11 +168,12 @@ local transformations, not a replacement for a dependency-graph build system.
 
 ## Concurrent builds in the development version
 
-With the matching development toolchain, add `--jobs 1`, `--jobs 2` or `--jobs 4`
-(`3` is also accepted) before the build paths:
+For a real project workload, follow [batch ledger reconciliation](LEDGER_BATCH.md).
+Compile the ledger once, then process independent account files into exact JSON
+reports. After that guide's preparation, the build command is:
 
 ```sh
-./bin/panack run --project examples/tools/developer_tools/panack.json build --jobs 4 demo/input demo/output '**/*.txt' '**/generated/**' /usr/bin/tr a-z A-Z
+./bin/panack run --project examples/tools/developer_tools/panack.json build --jobs 4 --timeout-seconds 60 examples/tools/ledger/batch build/ledger-batch/reports '**/*.json' none ./bin/panack run build/ledger-batch/ledger.bc reconcile - --json
 ```
 
 One producer discovers inputs incrementally. A bounded queue feeds the requested
@@ -183,7 +187,11 @@ any failed file makes the command exit 1. Its previous output is preserved.
 Discovery or pipeline failure cancels outstanding work and reports an error,
 without a final success summary. Already published files remain.
 
-The existing discovery, file-size, process-output and timeout limits apply.
+Use one to four workers. `--timeout-seconds` accepts 1–3600 whole seconds and
+defaults to 60 per child. Either option order is accepted before the build paths;
+duplicates or invalid values reject before discovery. The separate `run` command
+retains its five-second limit. Existing discovery, file-size and process-output
+limits still apply.
 Both queues hold at most the requested number of items. Input discovery and
 output-parent creation belong to one producer, so workers do not compete to create
 shared folders. Omit `--jobs` to keep the original sorted serial behaviour.

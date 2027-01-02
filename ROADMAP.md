@@ -1,3 +1,5 @@
+2 January: **GI#310 real worker workload.** The [ledger batch](docs/roadmap/records/idiomatic-worker-workload.md) uses the public worker build to produce exact per-account reports. Serial and worker builds accept `--timeout-seconds 1..3600`, defaulting to 60 seconds per child. Focused checks only; revised human acceptance and release handover remain pending.
+
 2 January: **GI#310 developer review follow-up.** The [real project workflow](docs/roadmap/records/idiomatic-developer-workflow.md) checks, compiles, samples and packages the ledger application. Configured task timeouts default to 60 seconds, with task/step overrides bounded to 1–3600 seconds. Focused checks only; revised human acceptance and release handover remain pending.
 
 2 January: **GI#310 B5 acceptance preparation.** The [human review pack](docs/guides/EXAMPLES_REVIEW.md) connects developer tasks, site audit and exact ledgers to retained evidence. The task catalogue includes accepted public workers and concurrent builds. Human acceptance and release-specific handover remain; documentation checks only, no full verification or publication.

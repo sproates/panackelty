@@ -46,12 +46,17 @@ for focused configuration, task-sequence and installed-command acceptance.
 
 ## Development worker builds
 
-The matching development toolchain supports `build --jobs 1..4` before the input
-and output paths. Discovery streams into bounded queues; workers overlap child
+The matching development toolchain supports `build --jobs 1..4` and
+`--timeout-seconds 1..3600` before the input and output paths, in either order.
+Builds default to 60 seconds per child, including the serial form. The separate
+`run` command retains five seconds. Discovery streams into bounded queues; workers overlap child
 processes and publish each successful output. Per-file failures are counted while
 other work continues. Progress order is unspecified. The command without this
 option and configured task sequences retain their serial behaviour.
 
-See the concurrent-build section of the complete guide. This worker mode is not
+The [batch ledger workflow](../../../docs/guides/LEDGER_BATCH.md) uses the real
+ledger application to produce independent account reports, with exact balances
+and per-file recovery. See the concurrent-build section of the complete guide.
+This worker mode is not
 available in the published alpha.20 toolchain. Its focused acceptance is
 `sh tests/developer_workers.sh`.

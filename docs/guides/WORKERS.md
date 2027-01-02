@@ -15,7 +15,7 @@ asynchronous waits; they do not execute CPU-heavy code on several cores.
 | Several processing stages | [two-stage pipeline](../../examples/concurrency/two_stage/main.panack) |
 | A service handling repeated requests | [request/reply server](../../examples/concurrency/request_reply/main.panack) |
 | A stage with its own cancellation boundary | [nested workers](../../examples/concurrency/nested_workers/README.md) |
-| Build files through bounded subprocesses | [developer tool](../../examples/tools/developer_tools/README.md) |
+| Process account files through bounded subprocesses | [ledger batch and developer tool](LEDGER_BATCH.md) |
 
 For a few files, the [map example](../../examples/concurrency/mapped_workers/README.md)
 is enough. Its async handler reads a file and returns a size or a readable error.

@@ -77,8 +77,10 @@ while directory preparation and the sample retain a one-minute limit:
 This excerpt illustrates inheritance; use the linked complete configuration for
 all five steps and their environments. The task value is a **per-step default**,
 not a total task deadline. Time spent by completed steps does not reduce the next
-step's budget. There is no unbounded setting. The original `run` and file `build`
-commands retain their five-second per-child limit.
+step's budget. There is no unbounded setting. The separate `run`
+command retains its five-second per-child limit. File builds now have their own
+[configurable per-file timeout](LEDGER_BATCH.md#choose-a-deadline-for-each-child),
+defaulting to 60 seconds.
 
 Tasks are independent named sequences, not dependencies in a build graph. There
 is no cycle resolution, parallel scheduling of configured steps, implicit retry

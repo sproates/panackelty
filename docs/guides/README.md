@@ -26,6 +26,7 @@
 ## Practical tools
 
 - [Developer tools](DEVELOPER_TOOLS.md): configurable discovery, subprocesses and a tiny build loop.
+- [Batch ledger reconciliation](LEDGER_BATCH.md): process real account files with bounded workers, exact reports and per-file timeouts.
 
 ## Async programs
 

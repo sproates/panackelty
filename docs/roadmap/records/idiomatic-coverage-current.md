@@ -20,6 +20,10 @@ evidence. Preparation is complete; no new human replay or execution is claimed.
 
 The first human developer-tool review requested a substantial workflow and configurable timeouts. The [follow-up](idiomatic-developer-workflow.md) implements ledger project packaging and bounded per-step settings. The owner accepted the revised developer-tool example on 2 January 2027 through an assisted walkthrough; counts are unchanged.
 
+The site-audit review requested configurable response and timeout budgets; the
+[follow-up](idiomatic-site-audit-budgets.md) records that change. Final site-audit
+acceptance remains pending.
+
 ## All 24 strands
 
 The worker-build human review also requested a real workload and configurable

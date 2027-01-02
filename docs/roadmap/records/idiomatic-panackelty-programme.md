@@ -56,6 +56,10 @@ The B2 guarded-port rejection has a [focused compiler correction and regression
 record](guarded-interpolation.md). It does not change the programme's release
 classification or close the remaining numeric/collection API proposals.
 
+The site-audit review requested configurable response and timeout budgets; the
+[follow-up](idiomatic-site-audit-budgets.md) records that change. Final site-audit
+acceptance remains pending.
+
 ## Purpose: evidence for the first non-alpha release
 
 Owner clarification, 31 December 2026: the curriculum and applications are also

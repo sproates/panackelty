@@ -41,7 +41,7 @@ no public website is contacted by repository acceptance.
 ## Command contract
 
 ```text
-site-audit URL [--max-pages 1..128] [--concurrency 1..16] [--json]
+site-audit URL [--max-pages 1..128] [--concurrency 1..16] [budget options] [--json]
 site-audit --help
 ```
 
@@ -61,11 +61,38 @@ Robots preparation uses the crawler's existing control-request redirect policy,
 which can follow redirects to another origin. Failure to prepare robots stops the
 audit rather than silently ignoring the rules.
 
-Each page has a five-second fetch budget, 8 KiB response headers and 64 KiB body
-limit. The scheduler has a 60-second deadline and a ten-second invocation budget.
-Discovery uses a 1 MiB frontier-text budget and depth limit 16. At most 256 anchor
-links per page are considered. These are explicit first-version limits, not
-recommended settings for every website.
+Response and timeout budgets are configurable:
+
+| Option | Default | Allowed range |
+| --- | --- | --- |
+| `--max-body-bytes` | 1048576 (1 MiB) | 1..1048576 |
+| `--max-header-bytes` | 65536 (64 KiB) | 1..65536 |
+| `--fetch-timeout-seconds` | 30 | 1..60 |
+| `--page-timeout-seconds` | 60 | 1..60 |
+| `--crawl-timeout-seconds` | 300 (five minutes) | 1..3600 |
+
+For example, allow a slow site a full minute per fetch and ten minutes of crawling:
+
+```sh
+panack site-audit https://example.com/ --fetch-timeout-seconds 60 --crawl-timeout-seconds 600 --json
+```
+
+Header and body limits apply to each page response, including redirects, and count
+bytes rather than characters. These maxima match the existing public HTTP API.
+Robots preparation retains its separate 64 KiB header and 512 KiB body limits;
+it uses the configured fetch timeout as its own preparation budget.
+
+The fetch timeout covers pacing and the redirect chain. The page timeout covers
+a dispatched invocation, including fetching, parsing and emission. The crawl
+timeout covers the scheduler after robots preparation, not the entire command's
+wall-clock duration. Preparation, final report rendering and cleanup are separate.
+Budgets need not be ordered: whichever enclosing deadline expires first wins.
+
+A response-size limit or fetch timeout becomes a page finding. A page or scheduler
+deadline makes the audit incomplete, retaining completed results; failure to load
+robots is a setup error. Increasing the body allowance does not remove parser
+node, depth or work limits. Discovery still uses a 1 MiB frontier-text budget,
+depth limit 16 and at most 256 anchor links per page.
 
 ## Report contract, schema 1
 
@@ -136,4 +163,7 @@ Run `sh tests/site_audit.sh` from the repository root. The controlled fixture
 covers twelve admitted addresses, redirects, duplicates, missing/blank metadata,
 malformed HTML, invalid UTF-8, robots exclusion and a failing endpoint. Acceptance
 compares serial/concurrent reports, source/saved execution, smaller capacity,
-invalid commands and installed named dispatch. It does not run full verification.
+invalid commands and installed named dispatch. Configurable budgets cover exact
+body-byte boundaries, larger UTF-8 pages and headers, slow fetches and robots,
+page/scheduler deadlines with partial results, and validation before any network
+request. The isolated installed application also exercises the new options. It does not run full verification.

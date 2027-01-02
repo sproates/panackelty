@@ -4944,6 +4944,12 @@ oracle; serial/concurrent bytes agree and a server rendezvous proves overlap.
 The matrix covers missing/blank metadata, recovered HTML, bad UTF-8, HTTP failure,
 redirects, robots denial, duplicates, exclusions, invalid links, capacity and
 link caps, command validation, setup failure and installed named dispatch.
+Budget acceptance covers exact 1024-byte success/1023-byte rejection, the 1 MiB
+body ceiling, UTF-8 HTML above the old 64 KiB default, headers above 8 KiB,
+slow fetch success and configured timeout, page/scheduler deadlines retaining
+partial results, and the separate robots preparation timeout. Invalid and duplicate
+budget flags must fail before page or robots requests. Source, saved bytecode and
+relocated installed dispatch exercise the options.
 Linux additionally checks failed output using `/dev/full`. This is application
 acceptance, not a repetition of parser/crawler conformance or full validation.
 

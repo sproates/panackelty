@@ -3,24 +3,50 @@ import stdlib/state/async as state
 import stdlib/time/async as time
 import stdlib/host/async as host
 
-record Counts { requests: Nat, denied: Nat, active: Nat, peak: Nat, parallel: Bool }
+record Counts { requests: Nat, denied: Nat, active: Nat, peak: Nat, parallel: Bool, robots: Nat, slow_robots: Bool }
 pure page(title: Str, content: Str): Str {
   "<!doctype html><html><head><title>${title}</title><meta name=description content=Description></head><body>${content}</body></html>"
 }
 async serve(request: http.Request, response: http.ResponseWriter, counts: State[Counts]): Result[Unit,Str] {
   path = request.path
   if path == "/ready" { response.send("ready"); return Ok(()) }
-  if path == "/reset" || path == "/reset-parallel" {
-    value = await state.update(counts,pure (old: Counts): Counts => Counts(0,0,0,0,path == "/reset-parallel"))
+  if path == "/reset" || path == "/reset-parallel" || path == "/reset-slow-robots" {
+    value = await state.update(counts,pure (old: Counts): Counts => Counts(0,0,0,0,path == "/reset-parallel",0,path == "/reset-slow-robots"))
     response.send("reset"); return Ok(())
   }
   if path == "/stats" {
     value = await state.read(counts)
-    response.send("requests=${value.requests} denied=${value.denied} overlap=${value.peak >= 2}"); return Ok(())
+    response.send("requests=${value.requests} denied=${value.denied} overlap=${value.peak >= 2} robots=${value.robots}"); return Ok(())
   }
   response.header("Content-Type",if path == "/non-html" { "application/json" } else { "text/html; charset=utf-8" })
-  if path == "/robots.txt" { response.send("User-agent: *\nDisallow: /denied\n"); return Ok(()) }
+  if path == "/robots.txt" {
+    current = await state.update(counts,pure (old: Counts): Counts => ({ ..old, robots: old.robots+1 }))
+    if current.slow_robots { await time.sleep(time.seconds(3)) or problem { return Error("fixture clock") } }
+    response.send("User-agent: *\nDisallow: /denied\n"); return Ok(())
+  }
   value = await state.update(counts,pure (old: Counts): Counts => ({ ..old, requests: old.requests+1 }))
+  if path == "/body-1024" || path == "/body-max" {
+    response.header("Content-Type","application/octet-stream")
+    mut content = "x"
+    for index in 0..(if path == "/body-max" { 20 } else { 10 }) { content += content }
+    response.send(content); return Ok(())
+  }
+  if path == "/large" {
+    mut content = "λ"; for index in 0..16 { content += content }
+    response.send(page("Large",content)); return Ok(())
+  }
+  if path == "/large-header" {
+    mut padding = "x"; for index in 0..13 { padding += padding }
+    response.header("X-Padding",padding)
+    response.send(page("Headers","")); return Ok(())
+  }
+  if path == "/slow" || path == "/long" {
+    await time.sleep(time.seconds(if path == "/long" { 6 } else { 3 })) or problem { return Error("fixture clock") }
+    response.send(page("Delayed","")); return Ok(())
+  }
+  if path == "/budget-links" {
+    response.send(page("Budget","<a href=/clean>Clean</a><a href=/slow>Slow</a>")); return Ok(())
+  }
   if path == "/denied" {
     changed = await state.update(counts,pure (old: Counts): Counts => ({ ..old, denied: old.denied+1 }))
     response.send(page("Forbidden","")); return Ok(())
@@ -40,7 +66,7 @@ async serve(request: http.Request, response: http.ResponseWriter, counts: State[
   if path == "/invalid-utf8" { response.send_bytes(bytes().push(255)); return Ok(()) }
   if path == "/non-html" { response.send("{}"); return Ok(()) }
   if path == "/a" || path == "/b" {
-    active = await state.update(counts,pure (old: Counts): Counts => Counts(old.requests,old.denied,old.active+1,if old.active+1 > old.peak { old.active+1 } else { old.peak },old.parallel))
+    active = await state.update(counts,pure (old: Counts): Counts => ({ ..old, active: old.active+1, peak: if old.active+1 > old.peak { old.active+1 } else { old.peak } }))
     if active.parallel {
       mut together = false
       for attempt in 0..400 {
@@ -49,7 +75,7 @@ async serve(request: http.Request, response: http.ResponseWriter, counts: State[
       }
       if !together { response.status(503); response.send("no overlap"); return Ok(()) }
     }
-    changed = await state.update(counts,pure (old: Counts): Counts => { active_count = old.active; Counts(old.requests,old.denied,if active_count > 0 { active_count-1 } else { 0 },old.peak,old.parallel) })
+    changed = await state.update(counts,pure (old: Counts): Counts => { active_count = old.active; ({ ..old, active: if active_count > 0 { active_count-1 } else { 0 } }) })
   }
   if path == "/" {
     mut links = ""
@@ -73,7 +99,7 @@ async serve(request: http.Request, response: http.ResponseWriter, counts: State[
 }
 async main(): Unit {
   arguments = await host.arguments()
-  counts = await state.create(Counts(0,0,0,0,false))
+  counts = await state.create(Counts(0,0,0,0,false,0,false))
   server = http.create_bound_server("127.0.0.1",arguments[0].parse_nat())
   server.fallback(async (request: http.Request,response: http.ResponseWriter): Result[Unit,Str] => { await serve(request,response,counts) })
   await server.listen() or problem { reported = await host.stderr(problem.message); await host.exit(1) }

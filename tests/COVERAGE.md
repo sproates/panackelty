@@ -1,3 +1,5 @@
+GI#170 nested guarded Map diagnostics: the Map suite now has twenty negative controls and six source/saved fixtures. Nested values/arrays, keys, reverse conversion and callbacks retain rejection with source-positioned messages; proven and runtime-validated payloads retain acceptance. The former internal-message exception is removed. [Evidence](../docs/roadmap/records/map-guard-diagnostics.md).
+
 GI#170 Map insertion: `tests/map_context.sh` covers six source/saved execution fixtures, fifteen negative cases, exact ambiguity positions, imported generic context and cold/warm/rebound cache reuse. Empty constructors cannot hide callback or State keys; permitted callback values remain valid. [Evidence and diagnostic limits](../docs/roadmap/records/map-context-inference.md).
 
 GI#170: named/default callback inference now has six source/saved execution

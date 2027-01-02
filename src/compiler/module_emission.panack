@@ -1,4 +1,7 @@
 import project/src/compiler/module_bodies::{body_anonymous_functions}
+import project/src/compiler/body_evidence::{body_evidence_children}
+import project/src/compiler/body_types::{body_type_text, body_is_hole}
+import project/src/compiler/module_signatures::{signature_declaration}
 import project/src/compiler/owned_intrinsics::{owned_intrinsic_lowering}
 import project/src/compiler/module_bodies::{
   BodyTarget, BodyTarget.BodyCore, BodyTarget.BodyDeclaration,
@@ -821,6 +824,84 @@ pub pure opaque_emission_diagnostics(modules: [LoadedModule]): [Diagnostic] {
   diagnostics
 }
 
+// These diagnostics run only after identity emission has already refused the
+// function. They must not change checking, proof retention or acceptance.
+pure module_emission_guarded(modules: [LoadedModule], type: SignatureType): Bool {
+  match type.identity {
+    SignatureNominal(identity) => match signature_declaration(modules, identity) {
+      Error(message) => false,
+      Ok(declaration) => match declaration {
+        TypeDeclaration(name, base, guard_name, guard) => true,
+        ImportDeclaration(path) => false, RecordDeclaration(name, parameters, fields) => false,
+        EnumDeclaration(name, parameters, variants) => false,
+        FunctionDeclaration(name, parameters, result, pure_flag, async_flag, body, types) => false
+      }
+    },
+    SignatureCore(name) => false, SignatureParameter(owner, index) => false,
+    SignatureHole(owner, path, index) => false, SignatureCallable(effect) => false
+  }
+}
+
+pure module_emission_nested_guard_mismatch(modules: [LoadedModule], actual: SignatureType,
+  expected: SignatureType): Bool {
+  if actual == expected || actual.identity != expected.identity || actual.arguments.len() != expected.arguments.len() {
+    return false
+  }
+  for index in 0..actual.arguments.len() {
+    from = actual.arguments[index]
+    to = expected.arguments[index]
+    if from != to && !body_is_hole(from) && !body_is_hole(to) &&
+        (module_emission_guarded(modules, from) || module_emission_guarded(modules, to)) {
+      return true
+    }
+    if module_emission_nested_guard_mismatch(modules, from, to) { return true }
+  }
+  false
+}
+
+pure module_emission_map_guard_diagnostics(modules: [LoadedModule], body: BoundBody): [Diagnostic] {
+  mut diagnostics: [Diagnostic] = []
+  for child in body_evidence_children(body) {
+    diagnostics = diagnostics.concat(module_emission_map_guard_diagnostics(modules, child))
+  }
+  mut put = false
+  match body.node {
+    BodyCall(target, types, evidence) => match target {
+      BodyCore(name) => { put = name == "map_put" },
+      BodyDeclaration(binding) => match binding.intrinsic {
+        None() => {}, Some(id) => { put = owned_intrinsic_lowering(id) == "map_put" }
+      }
+    },
+    BodyLiteral(value) => {}, BodyInterpolation(parts) => {}, BodyLocalUse(local, facts) => {},
+    BodyFunction(binding) => {}, BodyAnonymousFunction(anonymous) => {}, BodyArray() => {},
+    BodyUnary(operator) => {}, BodyBinary(operator) => {}, BodyField(name) => {}, BodyIndex() => {},
+    BodyIf(has_else) => {}, BodyBlock(has_tail, span, spans) => {}, BodyMatch(targets, bindings, locations) => {},
+    BodyBinding(local, type, mutable, inferred, evidence) => {}, BodyAssignment(local, evidence) => {},
+    BodyWhile() => {}, BodyFor(local) => {}, BodyEmpty() => {}
+  }
+  if put && body.children.len() == 3 {
+    match body.children[0].type {
+      None() => {}, Some(collection) => if collection.identity == SignatureCore("Map") && collection.arguments.len() == 2 {
+        for index in 0..2 {
+          argument = body.children[index + 1]
+          match argument.type {
+            None() => {}, Some(actual) => {
+              expected = collection.arguments[index]
+              if module_emission_nested_guard_mismatch(modules, actual, expected) {
+                role = if index == 0 { "key" } else { "value" }
+                diagnostics = diagnostics.append(Diagnostic("Map.put " + role + " is " + body_type_text(actual) +
+                  ", expected " + body_type_text(expected) +
+                  ". Cannot establish the required nested type; convert or validate the payload before inserting it.", argument.span.start))
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  diagnostics
+}
+
 pub pure module_emission_program_reusing(
   graph: ModuleBindingGraph, modules: [LoadedModule], signatures: [ModuleSignature],
   bodies: [BoundFunctionBody], entry: ModuleIdentity, skipped: [ModuleIdentity]
@@ -948,16 +1029,18 @@ pub pure module_emission_program_reusing(
           None() => match declaration {
           FunctionDeclaration(name, parameters, return_type, pure_flag, async_flag, body, type_parameters) => if !skip {
               mut detail: Str = ""
+              diagnostic_start = diagnostics.len()
               for checked_body in bodies {
                 if checked_body.signature.binding.identity == DeclarationIdentity(module.bindings.identity, name) && checked_body.deferred.len() > 0 {
+                  diagnostics = diagnostics.concat(module_emission_map_guard_diagnostics(modules, checked_body.body))
                   first: SourceSpan = checked_body.deferred[0]
                   detail = " (" + module_emission_nat_text(checked_body.deferred.len()) + " deferred type check(s); first at " + first.start.file + ":" + module_emission_nat_text(first.start.line) + ":" + module_emission_nat_text(first.start.column) + ")"
                 } else {}
               }
-              diagnostics = diagnostics.append(Diagnostic(
+              if diagnostics.len() == diagnostic_start { diagnostics = diagnostics.append(Diagnostic(
                 "function is not completely checked for identity emission: " + name + detail,
                 module_emission_declaration_span(module, name).start
-              ))
+              )) }
             },
             ImportDeclaration(path) => {},
             TypeDeclaration(name, base, guard_name, guard) => {},
@@ -979,7 +1062,16 @@ pub pure module_emission_program_reusing(
         if anonymous.status == BodyIdentityChecked() && anonymous.deferred.len() == 0 {
           declarations = declarations.append(module_emission_anonymous(graph, entry, anonymous))
         } else {
-          diagnostics = diagnostics.append(Diagnostic("anonymous function is not completely checked for emission", anonymous.signature.binding.span.start))
+          specific = module_emission_map_guard_diagnostics(modules, anonymous.body)
+          if specific.len() == 0 {
+            diagnostics = diagnostics.append(Diagnostic("anonymous function is not completely checked for emission", anonymous.signature.binding.span.start))
+          } else {
+            for problem in specific {
+              mut reported = false
+              for prior in diagnostics { reported = reported || prior == problem }
+              if !reported { diagnostics = diagnostics.append(problem) }
+            }
+          }
         }
       }
     }

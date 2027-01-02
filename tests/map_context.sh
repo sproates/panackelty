@@ -39,14 +39,14 @@ for name in map_access collections owned_intrinsics owned_core_methods; do
 done
 accept group-orders examples/group_orders.panack tests/functional/expected/examples/group_orders.stdout
 reject() {
-    name=$1; diagnostic=$2; allow_deferred=${3:-false}
+    name=$1; diagnostic=$2
     cat > "$work/project/$name.panack"
     if compile "$work/project/$name.panack" "$work/$name.bc" > "$work/$name.out" 2> "$work/$name.err"; then
         echo "Accepted invalid Map case: $name" >&2; exit 1
     else result=$?; test "$result" -eq 1; fi
     test ! -e "$work/$name.bc"
     if ! grep -F "$diagnostic" "$work/$name.err" > /dev/null; then cat "$work/$name.err" >&2; exit 1; fi
-    if test "$allow_deferred" = false && grep -q 'not completely checked for identity emission' "$work/$name.err"; then cat "$work/$name.err" >&2; exit 1; fi
+    if grep -q 'not completely checked' "$work/$name.err"; then cat "$work/$name.err" >&2; exit 1; fi
     printf 'map context rejection: %s\n' "$name"
 }
 reject wrong-value 'value to map_put is Option[Str], expected Option[Nat]' <<'SOURCE'
@@ -62,12 +62,39 @@ reject guarded-value 'value to map_put is Nat, expected guarded-value.panack:Pos
 type Positive=Nat where n=>n>0
 main():Void {values:Map[Str,Positive]=map(); print(values.put("bad",0))}
 SOURCE
-# Nested guard conversion already defers in the baseline. Preserve rejection;
-# this Map hole-inference correction does not introduce a new conversion rule.
-reject nested-guarded-value 'not completely checked for identity emission' true <<'SOURCE'
+reject nested-guarded-value 'Map.put value is Option[Nat], expected Option[nested-guarded-value.panack:Positive]' <<'SOURCE'
 type Positive=Nat where n=>n>0
-main():Void {values:Map[Str,Option[Positive]]=map(); print(values.put("bad",Some(0)))}
+main():Void {
+  values:Map[Str,Option[Positive]]=map()
+  print(values.put("bad",Some(0)))
+}
 SOURCE
+grep -F 'nested-guarded-value.panack:4:26:' "$work/nested-guarded-value.err" > /dev/null
+reject unproven-nested-value 'Cannot establish the required nested type' <<'SOURCE'
+type Positive=Nat where n=>n>0
+main():Void {values:Map[Str,Option[Positive]]=map(); print(values.put("bad",Some(1)))}
+SOURCE
+reject nested-guarded-array 'Map.put value is Option[Array[Nat]], expected Option[Array[nested-guarded-array.panack:Positive]]' <<'SOURCE'
+type Positive=Nat where n=>n>0
+main():Void {values:Map[Str,Option[[Positive]]]=map(); print(values.put("bad",Some([0])))}
+SOURCE
+reject nested-guarded-key 'Map.put key is Option[Nat], expected Option[nested-guarded-key.panack:Positive]' <<'SOURCE'
+type Positive=Nat where n=>n>0
+main():Void {values:Map[Option[Positive],Str]=map(); print(values.put(Some(0),"bad"))}
+SOURCE
+reject nested-guard-unwrapping 'Map.put value is Option[nested-guard-unwrapping.panack:Positive], expected Option[Nat]' <<'SOURCE'
+type Positive=Nat where n=>n>0
+main():Void {positive:Positive=1; values:Map[Str,Option[Nat]]=map(); print(values.put("guarded",Some(positive)))}
+SOURCE
+reject nested-guard-callback 'Map.put value is Option[Nat], expected Option[nested-guard-callback.panack:Positive]' <<'SOURCE'
+type Positive=Nat where n=>n>0
+main():Void {
+  values:Map[Str,Option[Positive]]=map()
+  callback=(n:Nat):Map[Str,Option[Positive]]=>values.put("bad",Some(n))
+  print(callback(0))
+}
+SOURCE
+test "$(grep -c 'Map.put value is' "$work/nested-guard-callback.err")" -eq 1
 reject callback-key 'Map keys and Set elements cannot contain State cells or callbacks' <<'SOURCE'
 main():Void {values=map().put((n:Nat):Nat=>n,1); print(values)}
 SOURCE

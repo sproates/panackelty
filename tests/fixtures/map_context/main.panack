@@ -27,6 +27,12 @@ main():Void {
   print(library.fresh().lookup("none"))
   guarded:Map[Str,Option[Positive]]=map()
   print(guarded.put("none",None()).lookup("none"))
+  positive:Positive=1
+  print(guarded.put("proven",Some(positive)).has("proven"))
+  match validate[Positive](2) {
+    Ok(validated) => { print(guarded.put("validated",Some(validated)).has("validated")) },
+    Error(problem) => { print(false) }
+  }
   callbacks:Map[Str,Option[PureFn[Nat,Nat]]]=map()
   print(callbacks.put("none",None()).has("none"))
   print(receiver().put(key(),value()).lookup("none"))

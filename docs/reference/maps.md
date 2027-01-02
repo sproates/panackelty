@@ -30,6 +30,11 @@ On `next`, the receiver also supplies missing insertion types: a
 Nested empty values follow the same rule. Concrete type conflicts still reject;
 an insertion with no usable type context asks for an annotation.
 
+A mismatch involving nested guarded types reports the actual and required types
+at the insertion argument. Establish or validate the payload's guarded type before
+wrapping it in `Some` or another container. This diagnostic does not introduce
+implicit conversion through containers.
+
 ## Traversal order and lifetime
 
 Each `put` removes any equal previous key and appends the supplied key/value pair.

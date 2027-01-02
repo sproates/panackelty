@@ -12,6 +12,8 @@ Some(None())
 Some(None())
 Some(None())
 true
+true
+true
 receiver
 key
 value
